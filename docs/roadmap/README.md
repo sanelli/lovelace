@@ -7,7 +7,7 @@ Ordered planning docs. Filenames use `{series}.{nnn}-roadmap-….md`.
 | Id | Doc | Summary |
 | --- | --- | --- |
 | 1.001 | [print integer (WASI)](1.001-roadmap-print-integer-wasi.md) | Flavor `#if`, export, multi-unit, synthesized WASI print, HelloPrint E2E (historical `import` keyword → `using` in 1.002) |
-| 1.002 | [replace synthesized print](1.002-roadmap-replace-synthesized-print.md) | Comments, `@intrinsic`/`@native`, literals, boolean, `:=` + **`using`** (unit + block) + **resolve/scope** + **definite assignment** + **typechecker**/`Lovelace_Type` + warnings CLI, coverage, TextMate `.love`/`.tlir`, exprs, ops, if, loop, `unsigned integer<8>` + minimal casts, Lovelace `print` |
+| 1.002 | [replace synthesized print](1.002-roadmap-replace-synthesized-print.md) | Comments through `PrintString`, functions/blocks, memory, arrays, string-literal actuals, WASI `ReadInteger32` / random `GenerateRandomInteger32`, samples + guess game |
 | 1.003 | [web print integer](1.003-roadmap-print-integer-web.md) | `--flavor web` console integer print; flavor-keyed `@intrinsic` table |
 | 1.004 | [native print + libaugusta](1.004-roadmap-print-integer-native.md) | wasmtime embed, freestanding `libaugusta` on Linux/Windows/macOS |
 | 1.005 | [IDE plugins build/run](1.005-roadmap-ide-plugins-build-run.md) | IntelliJ / VS Code: configure executable + libraries; build; run default via `lovelace` (optional wasmtime for wasi; web needs browser + wasm-tools); `.lir` dump CLI + binary viewer (blocks ↔ textual form); optional WIT/WAT viewers |
@@ -18,11 +18,11 @@ Ordered planning docs. Filenames use `{series}.{nnn}-roadmap-….md`.
 
 | Id | Doc | Summary |
 | --- | --- | --- |
-| 2.001 | [more language features](2.001-roadmap-more-language-features.md) | More loops, switch/case, expression blocks, `using … as …` / unqualified use (block `using` already in 1.002), remaining `integer<N>`/`float<N>`, cast matrix, … |
-| 2.002 | [arrays & type records](2.002-roadmap-arrays-type-records.md) | Arrays, type records; `PrintUTF8String(unsigned integer<8>[])` stream shim |
-| 2.003 | [allocation, pointers, modes](2.003-roadmap-allocation-pointers.md) | Alloc/free, pointers, `in`/`out`/`inout`, multi-return |
+| 2.001 | [more language features](2.001-roadmap-more-language-features.md) | More loops, switch/case, richer blocks beyond 1.002 step 18, `using … as …` / unqualified use (block `using` already in 1.002), remaining `integer<N>`/`float<N>`, cast matrix, … |
+| 2.002 | [type records & array productization](2.002-roadmap-arrays-type-records.md) | Type records; returning arrays; remaining array productization (basic arrays / `PrintString` in 1.002) |
+| 2.003 | [allocation, pointers, modes](2.003-roadmap-allocation-pointers.md) | User `allocate`/`deallocate`, pointers, `in`/`out`/`inout`, multi-return (LIR memory infra in 1.002) |
 | 2.004 | [residual numerics](2.004-roadmap-floats-integer-types.md) | Soft-float / decimal / leftover numeric polish (types+casts → 2.001) |
-| 2.005 | [strings](2.005-roadmap-strings.md) | String type/library; number ↔ string conversion |
+| 2.005 | [strings](2.005-roadmap-strings.md) | Strings as `array<unsigned integer<8>>`; literal init of locals; library; number ↔ string |
 | 2.006 | [async / await / stream](2.006-roadmap-async-await-stream.md) | WASI-aligned async language features |
 | 2.007 | [templates / generics](2.007-roadmap-templates-generics.md) | Generics (module and/or type record/subroutine — TBC) |
 | 2.008 | [inheritance / traits / interfaces](2.008-roadmap-inheritance-traits-interfaces.md) | Shared behavior model (details TBC) |
