@@ -49,6 +49,97 @@ package body Lovelace.Lir.Tests.Type_Codes is
         (Opcodes.To_Word (Opcodes.Add_I32) = 5, "add word");
       AUnit.Assertions.Assert
         (Opcodes.To_Word (Opcodes.Mod_I32) = 10, "mod word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Eq_I32) = 0, "Eq_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Eq_I32) = 2, "Eq_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Eq_I32) = 11, "Eq_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Ne_I32) = 0, "Ne_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Ne_I32) = 2, "Ne_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Ne_I32) = 12, "Ne_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Lt_S_I32) = 0,
+         "Lt_S_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Lt_S_I32) = 2, "Lt_S_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Lt_S_I32) = 13, "Lt_S_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Gt_S_I32) = 0,
+         "Gt_S_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Gt_S_I32) = 2, "Gt_S_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Gt_S_I32) = 14, "Gt_S_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Le_S_I32) = 0,
+         "Le_S_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Le_S_I32) = 2, "Le_S_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Le_S_I32) = 15, "Le_S_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Ge_S_I32) = 0,
+         "Ge_S_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Ge_S_I32) = 2, "Ge_S_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Ge_S_I32) = 16, "Ge_S_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Spaceship_I32) = 0,
+         "Spaceship_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Spaceship_I32) = 2,
+         "Spaceship_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Spaceship_I32) = 17, "Spaceship_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.And_I32) = 0, "And_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.And_I32) = 2, "And_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.And_I32) = 18, "And_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Or_I32) = 0, "Or_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Or_I32) = 2, "Or_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Or_I32) = 19, "Or_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Eqz_I32) = 0, "Eqz_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Eqz_I32) = 2, "Eqz_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Eqz_I32) = 20, "Eqz_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.And_Then_I32) = 0,
+         "And_Then_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.And_Then_I32) = 2,
+         "And_Then_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.And_Then_I32) = 21, "And_Then_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Or_Else_I32) = 0,
+         "Or_Else_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Or_Else_I32) = 2,
+         "Or_Else_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Or_Else_I32) = 22, "Or_Else_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.End_Short_Circuit) = 0,
+         "End_Short_Circuit immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.End_Short_Circuit) = 2,
+         "End_Short_Circuit encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.End_Short_Circuit) = 23,
+         "End_Short_Circuit word");
    end Test_Encoded_Length;
 
    procedure Test_Type_Codes (The_Test : in out Fixture) is

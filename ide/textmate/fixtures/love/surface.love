@@ -34,6 +34,9 @@ begin
    F := 1_000E12;
    N := (1 + 2) * 3 rem 4;
    🚀 := true;
-   Other.Mod.sink(N);
+   🚀 := N < 10 and then true;
+   🚀 := N between 1 and 100;
+   N := N <=> 0;
+   Other.Mod.sink(N + 1);
 end;
 end.

@@ -11,9 +11,21 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Expressions (The_Test : in out Fixture);
 
+   --  Boolean eager/short-circuit ops and unary not lower to And/Or/Eqz and delimited short-circuit.
+   --  @param The_Test Unused fixture.
+   procedure Test_Boolean_Expressions (The_Test : in out Fixture);
+
+   --  Comparisons: relational opcodes, between (Le_S, Le_S, And), and spaceship.
+   --  @param The_Test Unused fixture.
+   procedure Test_Comparison_Expressions (The_Test : in out Fixture);
+
    --  Assignment + identifier read + call with identifier arg emit Local_Set/Get/Constant/Call.
    --  @param The_Test Unused fixture.
    procedure Test_Assignment_And_Local_Access (The_Test : in out Fixture);
+
+   --  Call actuals: arithmetic, comparison, boolean expressions, and locals lower then Call.
+   --  @param The_Test Unused fixture.
+   procedure Test_Call_Expression_Actuals (The_Test : in out Fixture);
 
    --  Canonical program Hello; begin end. lowers to matching LIR structure and origins.
    --  @param The_Test Unused fixture.

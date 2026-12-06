@@ -20,7 +20,21 @@ package Lovelace.Lir.Instructions is
             | Opcodes.Mul_I32
             | Opcodes.Div_S_I32
             | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32 =>
+            | Opcodes.Mod_I32
+            | Opcodes.Eq_I32
+            | Opcodes.Ne_I32
+            | Opcodes.Lt_S_I32
+            | Opcodes.Gt_S_I32
+            | Opcodes.Le_S_I32
+            | Opcodes.Ge_S_I32
+            | Opcodes.Spaceship_I32
+            | Opcodes.And_I32
+            | Opcodes.Or_I32
+            | Opcodes.Eqz_I32
+            | Opcodes.And_Then_I32
+            | Opcodes.Or_Else_I32
+            | Opcodes.End_Short_Circuit
+         =>
             null;
 
          when Opcodes.Constant_I32 =>

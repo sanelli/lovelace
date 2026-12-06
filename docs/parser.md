@@ -63,7 +63,7 @@ See [compilation-unit-grammar.md](compilation-unit-grammar.md) for the full EBNF
 - Modules: `module` qualified name `;` zero or more `module_declaration`s, then `end` `.`.
 - **Block:** `{ using …; }` `[ declare … ] begin { statement } end`. Usings (if any) come before `declare` before `begin`. When `declare` is present, at least one variable declaration is required.
 - Statements: qualified call, assignment (`id := expr;`), or nested `block` + `;` (nested terminator is `end;`).
-- Expressions (this slice): layered precedence — additive (`+` `-`) → multiplicative (`*` `/` `mod` `rem`) → unary (`+` `-`) → primary (integer literal | `true` | `false` | identifier | `( expression )`). Binary arithmetic is left-associative. Call arguments are expressions.
+- Expressions (this slice): layered precedence — disjunction (`or` / `or else`) → conjunction (`and` / `and then`) → comparison / `between` / `<=>` (non-associative) → additive (`+` `-`) → multiplicative (`*` `/` `mod` `rem`) → unary (`+` `-` `not`) → primary (integer literal | `true` | `false` | identifier | `( expression )`). Arithmetic and boolean binary ops are left-associative. Call arguments are general expressions.
 - `module_declaration`: `procedure` (ordinary, `@intrinsic`, or `@native`) **or** flavor conditional (`#if $flavor = "…" … `#end`).
 - Flavor conditional: parse **all** arms; keep only the active arm’s declarations; discard the rest (no AST for inactive arms). Conditions are only `$flavor = "wasi"|"native"|"web"`. See [directives.md](directives.md).
 - Ordinary procedure: `[ export ] procedure` name `(` [parameter list] `)` `;` block `;`.

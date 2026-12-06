@@ -11,6 +11,15 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Body (The_Test : in out Fixture);
 
+   --  Or_I32 / Eqz_I32 lower to i32.or / i32.eqz; And_Then_I32 / Or_Else_I32 / End_Short_Circuit lower to
+   --  `if (result i32)` blocks; unbalanced delimiters fail.
+   --  @param The_Test Unused fixture.
+   procedure Test_Boolean_Body (The_Test : in out Fixture);
+
+   --  Compare opcodes and And_I32 lower to i32.eq/ne/lt_s/gt_s/le_s/ge_s/and without scratch locals.
+   --  @param The_Test Unused fixture.
+   procedure Test_Comparison_Body (The_Test : in out Fixture);
+
    --  Constant_I32 + Call lower to i32.const and call in WAT.
    --  @param The_Test Unused fixture.
    procedure Test_Const_And_Call_Body (The_Test : in out Fixture);
@@ -86,6 +95,10 @@ package Lovelace.Compiler.Tests.Backend is
    --  Noop body still emits a valid empty-ish function in WAT.
    --  @param The_Test Unused fixture.
    procedure Test_Noop_Body (The_Test : in out Fixture);
+
+   --  Spaceship_I32 expands to nested if/else yielding -1, 0, or 1 with scratch locals.
+   --  @param The_Test Unused fixture.
+   procedure Test_Spaceship_Body (The_Test : in out Fixture);
 
    --  Two export-only subroutines, no entrypoint: two WIT/WAT exports; no _start or run.
    --  @param The_Test Unused fixture.

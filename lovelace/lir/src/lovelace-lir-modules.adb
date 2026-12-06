@@ -16,35 +16,25 @@ package body Lovelace.Lir.Modules is
    Ok_Result : constant Results.Result := Results.From_Success ((null record));
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Parameter_Length
-     (Sequence : Types.Parameter_Sequence) return Natural renames Types.Length;
-   function Parameter_At
-     (Sequence : Types.Parameter_Sequence; Index : Positive) return Types.Parameter
-     renames Types.Element;
-   function Instruction_Length
-     (Sequence : Instructions.Instruction_Sequence) return Natural
-     renames Instructions.Length;
+   function Parameter_Length (Sequence : Types.Parameter_Sequence) return Natural renames Types.Length;
+   function Parameter_At (Sequence : Types.Parameter_Sequence; Index : Positive) return Types.Parameter
+   renames Types.Element;
+   function Instruction_Length (Sequence : Instructions.Instruction_Sequence) return Natural
+   renames Instructions.Length;
    function Instruction_At
-     (Sequence : Instructions.Instruction_Sequence; Index : Positive)
-      return Instructions.Instruction renames Instructions.Element;
-   function Unbounded_Text
-     (Source : Ada.Strings.Unbounded.Unbounded_String) return String
-     renames Ada.Strings.Unbounded.To_String;
-   function Get_Instructions
-     (The_Subroutine : Subroutines.Subroutine) return Instructions.Instruction_Sequence
-     renames Subroutines.Get_Instructions;
-   function Get_Locals
-     (The_Subroutine : Subroutines.Subroutine) return Types.Parameter_Sequence
-     renames Subroutines.Get_Locals;
-   function Get_Signature
-     (The_Subroutine : Subroutines.Subroutine) return Subroutines.Signature
-     renames Subroutines.Get_Signature;
-   function Get_Flags
-     (The_Subroutine : Subroutines.Subroutine) return Subroutines.Subroutine_Flags
-     renames Subroutines.Get_Flags;
-   function Has_Entrypoint
-     (Flags : Subroutines.Subroutine_Flags) return Boolean
-     renames Subroutines.Has_Entrypoint;
+     (Sequence : Instructions.Instruction_Sequence; Index : Positive) return Instructions.Instruction
+   renames Instructions.Element;
+   function Unbounded_Text (Source : Ada.Strings.Unbounded.Unbounded_String) return String
+   renames Ada.Strings.Unbounded.To_String;
+   function Get_Instructions (The_Subroutine : Subroutines.Subroutine) return Instructions.Instruction_Sequence
+   renames Subroutines.Get_Instructions;
+   function Get_Locals (The_Subroutine : Subroutines.Subroutine) return Types.Parameter_Sequence
+   renames Subroutines.Get_Locals;
+   function Get_Signature (The_Subroutine : Subroutines.Subroutine) return Subroutines.Signature
+   renames Subroutines.Get_Signature;
+   function Get_Flags (The_Subroutine : Subroutines.Subroutine) return Subroutines.Subroutine_Flags
+   renames Subroutines.Get_Flags;
+   function Has_Entrypoint (Flags : Subroutines.Subroutine_Flags) return Boolean renames Subroutines.Has_Entrypoint;
 
    function Dependency_At (The_Module : Module; Index : Positive) return Dependency;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
@@ -208,10 +198,23 @@ package body Lovelace.Lir.Modules is
             | Opcodes.Mul_I32
             | Opcodes.Div_S_I32
             | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32 =>
+            | Opcodes.Mod_I32
+            | Opcodes.Eq_I32
+            | Opcodes.Ne_I32
+            | Opcodes.Lt_S_I32
+            | Opcodes.Gt_S_I32
+            | Opcodes.Le_S_I32
+            | Opcodes.Ge_S_I32
+            | Opcodes.Spaceship_I32
+            | Opcodes.And_I32
+            | Opcodes.Or_I32
+            | Opcodes.Eqz_I32
+            | Opcodes.And_Then_I32
+            | Opcodes.Or_Else_I32
+            | Opcodes.End_Short_Circuit             =>
             null;
 
-         when Opcodes.Call =>
+         when Opcodes.Call                          =>
             if Item.Target_Index = 0 or else Natural (Item.Target_Index) > Subroutine_Count (The_Module) then
                return Results.From_Failure (Errors.Invalid_Call_Target);
             end if;
@@ -233,8 +236,7 @@ package body Lovelace.Lir.Modules is
       for Instruction_Index in 1 .. Instruction_Length (Body_Instrs) loop
          declare
             Check : constant Results.Result :=
-              Check_Instruction
-                (The_Module, Slot_Limit, Instruction_At (Body_Instrs, Instruction_Index));
+              Check_Instruction (The_Module, Slot_Limit, Instruction_At (Body_Instrs, Instruction_Index));
          begin
             if not Check.Ok then
                return Check;
@@ -257,8 +259,7 @@ package body Lovelace.Lir.Modules is
                return Check;
             end if;
             if Has_Name_Before (Locals, Local_Index - 1, Local_Name_Text)
-              or else Has_Name_Before
-                        (Parameters, Parameter_Length (Parameters), Local_Name_Text)
+              or else Has_Name_Before (Parameters, Parameter_Length (Parameters), Local_Name_Text)
             then
                return Results.From_Failure (Errors.Duplicate_Name);
             end if;
@@ -291,9 +292,7 @@ package body Lovelace.Lir.Modules is
 
    function Check_Native_Names (Binding : Subroutines.Native_Binding) return Results.Result is
    begin
-      return
-        Check_Names
-          (Unbounded_Text (Binding.Library), Unbounded_Text (Binding.Function_Name));
+      return Check_Names (Unbounded_Text (Binding.Library), Unbounded_Text (Binding.Function_Name));
    end Check_Native_Names;
 
    function Check_No_Body (The_Subroutine : Subroutines.Subroutine) return Results.Result is

@@ -77,9 +77,15 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Integer / boolean literal expression | `Constant_I32` |
 | Unary `+` | Operand only (noop) |
 | Unary `-` | `Constant_I32 0`, operand, `Sub_I32` |
+| Unary `not` | Operand, then `Eqz_I32` |
 | Binary `+` `-` `*` `/` `mod` `rem` | Left, right, then `Add_I32` / `Sub_I32` / `Mul_I32` / `Div_S_I32` / `Mod_I32` / `Rem_S_I32` |
+| Relational `<` `>` `<=` `>=` `=` `<>` | Left, right, then `Lt_S_I32` / `Gt_S_I32` / `Le_S_I32` / `Ge_S_I32` / `Eq_I32` / `Ne_I32` |
+| `<=>` | Left, right, then `Spaceship_I32` (backend expands to -1/0/+1) |
+| `X between Y and Z` | `Y`, `X`, `Le_S_I32`; `X`, `Z`, `Le_S_I32`; `And_I32` |
+| Eager `and` / `or` | Left, right, then `And_I32` / `Or_I32` |
+| Short-circuit `and then` / `or else` | Left; `And_Then_I32` / `Or_Else_I32`; right; `End_Short_Circuit` (backend expands to Wasm `if`) |
 | Group `( … )` | Recurse into operand |
-| Same-unit / cross-module `MODULE.SUBROUTINE(…)` | Push args then `Call` (1-based subroutine index); select overload by name + argument types (assignability); **semantics already resolved** |
+| Same-unit / cross-module `MODULE.SUBROUTINE(…)` | Lower each actual expression, then `Call` (1-based subroutine index); overload already selected by semantics |
 | Procedure LIR name | Always `Module.Proc` (root and dependencies). Overloads **share** the name; distinction is the index (see LIR/TLIR `(index)` / binary preamble). Non-root units also set `from-dependency` |
 
 ### Intrinsics (this slice)
@@ -88,9 +94,9 @@ Closed table (`Lovelace.Compiler.Intrinsics`): only `augusta.std.io` / `print` /
 
 ### Call lowering (this slice)
 
-Call-target resolve (module in scope via `using`, subroutine exists, `Export_Flag` for cross-module) is **semantics**, not IR. Failures there → `Call_Without_Using` (`LV00017`), `Not_Exported` (`LV00018`), or `Unresolved_Call` (`LV00014`).
+Call-target resolve (module in scope via `using`, subroutine exists, `Export_Flag` for cross-module) and actual-vs-formal typing are **semantics**, not IR. Failures there → `Call_Without_Using` (`LV00017`), `Not_Exported` (`LV00018`), or `Unresolved_Call` (`LV00014`) when no overload matches.
 
-IR still checks argument lowering details where needed. **Integer** formals (signed/unsigned size ≤ 32) take integer literals as `Constant_I32` (negative literals rejected for unsigned). **`boolean`** formals take only `true` / `false` → `Constant_I32` **1** / **0**. Identifier args lower via `Local_Get`. Failures → `Invalid_Arguments` (`LV00015`) where still emitted from IR.
+IR lowers **every** actual with the same `Lower_Expression` path used for assignment RHS (literals, locals, arithmetic, comparisons, boolean ops, `between`, groups). After all actuals are on the stack it emits `Call` at the resolved flat index. There is no separate IR argument-type gate.
 
 ### Type map
 
@@ -116,8 +122,8 @@ Origins use [`Lovelace.Common.Source`](source-locations.md). They are copied ont
 
 | Code | LV | Meaning |
 | --- | --- | --- |
-| `Internal_Error` | `LV00001` | Compiler bug (e.g. LIR `Validate` failed after lowering) |
-| `Invalid_Arguments` | `LV00015` | Wrong arity, out-of-range literal, or unsupported formal |
+| `Internal_Error` | `LV00001` | Compiler bug (e.g. LIR `Validate` failed after lowering, or a call that semantics should have resolved) |
+| `Unknown_Native_Binding` | — | `@native` metadata missing when expected |
 | `Unknown_Intrinsic` | `LV00025` | `@intrinsic` signature is not in the closed intrinsic table |
 
 Call resolve diagnostics (`LV00014` / `LV00017` / `LV00018`) and name/type/DA/unused codes are **not** produced by IR — see [diagnostics.md](diagnostics.md) (Semantics stage).
@@ -125,8 +131,7 @@ Call resolve diagnostics (`LV00014` / `LV00017` / `LV00018`) and name/type/DA/un
 ## Out of scope
 
 - Emitting `No_Operation` for empty bodies
-- Comparison / boolean operators (later roadmap steps)
-- Float arithmetic
+- Float arithmetic / float relational ops
 - Analysis and optimization (beyond what semantics already did)
 
 WASM / WAT / WIT emission from LIR (including native intrinsic synthesis) is implemented separately; see [codegen.md](codegen.md).

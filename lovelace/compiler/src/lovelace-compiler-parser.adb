@@ -146,8 +146,28 @@ package body Lovelace.Compiler.Parser is
      (The_Cursor : in out Cursor; Source_Text : String; The_Unit : out Unit_Parse) return Step_Result;
    function Parse_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   function Parse_Comparison_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
    function Parse_Additive_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   function Comparison_Operator (The_Token : Tokens.Token; Op : out Ast.Binary_Operator) return Boolean;
+   --  True when The_Token is a relational / spaceship punctuation; sets Op.
+   function Comparison_Not_Chained (The_Cursor : Cursor; Source_Text : String) return Step_Result;
+   --  Fail when another comparison / between follows; otherwise Ok.
+   function Parse_Between_Tail
+     (The_Cursor : in out Cursor; Source_Text : String; Subject : Ast.Expression; The_Expression : out Ast.Expression)
+      return Step_Result;
+   --  After `between`, parse `additive and additive` into a Between_Expression.
+   function Parse_Conjunction_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   --  Comparison { (and | and then) comparison }.
+   function Parse_Disjunction_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   --  Conjunction { (or | or else) conjunction }.
+   function Match_Conjunction_Operator (The_Cursor : in out Cursor; Op : out Ast.Binary_Operator) return Boolean;
+   --  Consume `and` or `and then` when present.
+   function Match_Disjunction_Operator (The_Cursor : in out Cursor; Op : out Ast.Binary_Operator) return Boolean;
+   --  Consume `or` or `or else` when present.
    function Parse_Multiplicative_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
    function Parse_Unary_Expression
@@ -451,23 +471,33 @@ package body Lovelace.Compiler.Parser is
       Tokens.Declare_Keyword   => "keyword ""declare""  ",
       Tokens.Using_Keyword     => "keyword ""using""    ",
       Tokens.Mod_Keyword       => "keyword ""mod""      ",
-      Tokens.Rem_Keyword       => "keyword ""rem""      "];
+      Tokens.Rem_Keyword       => "keyword ""rem""      ",
+      Tokens.And_Keyword       => "keyword ""and""      ",
+      Tokens.Between_Keyword   => "keyword ""between""  ",
+      Tokens.Or_Keyword        => "keyword ""or""       ",
+      Tokens.Not_Keyword       => "keyword ""not""      ",
+      Tokens.Then_Keyword      => "keyword ""then""     ",
+      Tokens.Else_Keyword      => "keyword ""else""     "];
 
-   Punctuation_Descriptions : constant array (Tokens.Punctuation_Subtype) of String (1 .. 16) :=
-     [Tokens.Semicolon         => "punctuation "";"" ",
-      Tokens.Full_Stop         => "punctuation ""."" ",
-      Tokens.Left_Parenthesis  => "punctuation ""("" ",
-      Tokens.Right_Parenthesis => "punctuation "")"" ",
-      Tokens.Comma             => "punctuation "","" ",
-      Tokens.Colon_Equals      => "punctuation "":=""",
-      Tokens.Colon             => "punctuation "":"" ",
-      Tokens.Less_Than         => "punctuation ""<"" ",
-      Tokens.Greater_Than      => "punctuation "">"" ",
-      Tokens.Equals            => "punctuation ""="" ",
-      Tokens.Plus              => "punctuation ""+"" ",
-      Tokens.Minus             => "punctuation ""-"" ",
-      Tokens.Star              => "punctuation ""*"" ",
-      Tokens.Slash             => "punctuation ""/"" "];
+   Punctuation_Descriptions : constant array (Tokens.Punctuation_Subtype) of String (1 .. 17) :=
+     [Tokens.Semicolon         => "punctuation "";""  ",
+      Tokens.Full_Stop         => "punctuation "".""  ",
+      Tokens.Left_Parenthesis  => "punctuation ""(""  ",
+      Tokens.Right_Parenthesis => "punctuation "")""  ",
+      Tokens.Comma             => "punctuation "",""  ",
+      Tokens.Colon_Equals      => "punctuation "":="" ",
+      Tokens.Colon             => "punctuation "":""  ",
+      Tokens.Spaceship         => "punctuation ""<=>""",
+      Tokens.Less_Equal        => "punctuation ""<="" ",
+      Tokens.Not_Equals        => "punctuation ""<>"" ",
+      Tokens.Less_Than         => "punctuation ""<""  ",
+      Tokens.Greater_Equal     => "punctuation "">="" ",
+      Tokens.Greater_Than      => "punctuation "">""  ",
+      Tokens.Equals            => "punctuation ""=""  ",
+      Tokens.Plus              => "punctuation ""+""  ",
+      Tokens.Minus             => "punctuation ""-""  ",
+      Tokens.Star              => "punctuation ""*""  ",
+      Tokens.Slash             => "punctuation ""/""  "];
 
    Directive_Descriptions : constant array (Tokens.Directive_Subtype) of String (1 .. 18) :=
      [Tokens.If_Directive    => "directive ""#if""   ",
@@ -830,11 +860,265 @@ package body Lovelace.Compiler.Parser is
       return False;
    end Using_Name_Exists;
 
+   function Comparison_Not_Chained (The_Cursor : Cursor; Source_Text : String) return Step_Result is
+      Unused_Op : Ast.Binary_Operator;
+   begin
+      if At_End (The_Cursor) then
+         return (Ok => True);
+      end if;
+
+      declare
+         Next : constant Tokens.Token := Peek (The_Cursor);
+      begin
+         if Is_Keyword (Next, Tokens.Between_Keyword) or else Comparison_Operator (Next, Unused_Op) then
+            return
+              Make_Failure
+                (Code     => Unexpected_Token,
+                 Span     => Next.Span,
+                 Filename => Next.Filename,
+                 Detail   => "chained comparison is not allowed, found " & Describe_Token (Source_Text, Next));
+         end if;
+      end;
+
+      return (Ok => True);
+   end Comparison_Not_Chained;
+
+   function Comparison_Operator (The_Token : Tokens.Token; Op : out Ast.Binary_Operator) return Boolean is
+   begin
+      if The_Token.Kind /= Tokens.Punctuation then
+         return False;
+      end if;
+
+      case The_Token.Punctuation_Value is
+         when Tokens.Equals        =>
+            Op := Ast.Equal;
+            return True;
+
+         when Tokens.Not_Equals    =>
+            Op := Ast.Not_Equal;
+            return True;
+
+         when Tokens.Less_Than     =>
+            Op := Ast.Less;
+            return True;
+
+         when Tokens.Less_Equal    =>
+            Op := Ast.Less_Equal;
+            return True;
+
+         when Tokens.Greater_Than  =>
+            Op := Ast.Greater;
+            return True;
+
+         when Tokens.Greater_Equal =>
+            Op := Ast.Greater_Equal;
+            return True;
+
+         when Tokens.Spaceship     =>
+            Op := Ast.Spaceship;
+            return True;
+
+         when others               =>
+            return False;
+      end case;
+   end Comparison_Operator;
+
    function Parse_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result is
    begin
-      return Parse_Additive_Expression (The_Cursor, Source_Text, The_Expression);
+      return Parse_Disjunction_Expression (The_Cursor, Source_Text, The_Expression);
    end Parse_Expression;
+
+   function Parse_Between_Tail
+     (The_Cursor : in out Cursor; Source_Text : String; Subject : Ast.Expression; The_Expression : out Ast.Expression)
+      return Step_Result
+   is
+      Step : Step_Result;
+      Low  : Ast.Expression;
+      High : Ast.Expression;
+   begin
+      The_Expression := (others => <>);
+      Step := Parse_Additive_Expression (The_Cursor, Source_Text, Low);
+      if not Step.Ok then
+         return Step;
+      end if;
+      Step :=
+        Expect_Keyword
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.And_Keyword, Label => "and");
+      if not Step.Ok then
+         return Step;
+      end if;
+      Step := Parse_Additive_Expression (The_Cursor, Source_Text, High);
+      if not Step.Ok then
+         return Step;
+      end if;
+      The_Expression := Ast.Make_Between_Expression (Subject, Low, High);
+      return (Ok => True);
+   end Parse_Between_Tail;
+
+   --  Comparison: additive [ (relop | <=>) additive | between additive and additive ]
+   --  Relational ops are non-associative (no chaining).
+   function Parse_Comparison_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
+   is
+      Step : Step_Result;
+      Left : Ast.Expression;
+   begin
+      The_Expression := (others => <>);
+      Step := Parse_Additive_Expression (The_Cursor, Source_Text, Left);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      if At_End (The_Cursor) then
+         The_Expression := Left;
+         return (Ok => True);
+      end if;
+
+      declare
+         Current : constant Tokens.Token := Peek (The_Cursor);
+         Op      : Ast.Binary_Operator;
+      begin
+         if Is_Keyword (Current, Tokens.Between_Keyword) then
+            Advance (The_Cursor);
+            declare
+               Between_Expr : Ast.Expression;
+            begin
+               Step := Parse_Between_Tail (The_Cursor, Source_Text, Left, Between_Expr);
+               if not Step.Ok then
+                  return Step;
+               end if;
+               Left := Between_Expr;
+            end;
+         elsif Comparison_Operator (Current, Op) then
+            Advance (The_Cursor);
+            declare
+               Right : Ast.Expression;
+            begin
+               Step := Parse_Additive_Expression (The_Cursor, Source_Text, Right);
+               if not Step.Ok then
+                  return Step;
+               end if;
+               Left := Ast.Make_Binary_Expression (Op, Left, Right);
+            end;
+         else
+            The_Expression := Left;
+            return (Ok => True);
+         end if;
+      end;
+
+      Step := Comparison_Not_Chained (The_Cursor, Source_Text);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      The_Expression := Left;
+      return (Ok => True);
+   end Parse_Comparison_Expression;
+
+   function Match_Conjunction_Operator (The_Cursor : in out Cursor; Op : out Ast.Binary_Operator) return Boolean is
+   begin
+      Op := Ast.Logical_And;
+      if At_End (The_Cursor) then
+         return False;
+      end if;
+      if not Is_Keyword (Peek (The_Cursor), Tokens.And_Keyword) then
+         return False;
+      end if;
+      Advance (The_Cursor);
+      if not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Then_Keyword) then
+         Advance (The_Cursor);
+         Op := Ast.Logical_And_Then;
+      else
+         Op := Ast.Logical_And;
+      end if;
+      return True;
+   end Match_Conjunction_Operator;
+
+   function Match_Disjunction_Operator (The_Cursor : in out Cursor; Op : out Ast.Binary_Operator) return Boolean is
+   begin
+      Op := Ast.Logical_Or;
+      if At_End (The_Cursor) then
+         return False;
+      end if;
+      if not Is_Keyword (Peek (The_Cursor), Tokens.Or_Keyword) then
+         return False;
+      end if;
+      Advance (The_Cursor);
+      if not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Else_Keyword) then
+         Advance (The_Cursor);
+         Op := Ast.Logical_Or_Else;
+      else
+         Op := Ast.Logical_Or;
+      end if;
+      return True;
+   end Match_Disjunction_Operator;
+
+   function Parse_Conjunction_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
+   is
+      Step : Step_Result;
+      Left : Ast.Expression;
+   begin
+      The_Expression := (others => <>);
+      Step := Parse_Comparison_Expression (The_Cursor, Source_Text, Left);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      loop
+         declare
+            Op : Ast.Binary_Operator;
+         begin
+            exit when not Match_Conjunction_Operator (The_Cursor, Op);
+            declare
+               Right : Ast.Expression;
+            begin
+               Step := Parse_Comparison_Expression (The_Cursor, Source_Text, Right);
+               if not Step.Ok then
+                  return Step;
+               end if;
+               Left := Ast.Make_Binary_Expression (Op, Left, Right);
+            end;
+         end;
+      end loop;
+
+      The_Expression := Left;
+      return (Ok => True);
+   end Parse_Conjunction_Expression;
+
+   function Parse_Disjunction_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
+   is
+      Step : Step_Result;
+      Left : Ast.Expression;
+   begin
+      The_Expression := (others => <>);
+      Step := Parse_Conjunction_Expression (The_Cursor, Source_Text, Left);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      loop
+         declare
+            Op : Ast.Binary_Operator;
+         begin
+            exit when not Match_Disjunction_Operator (The_Cursor, Op);
+            declare
+               Right : Ast.Expression;
+            begin
+               Step := Parse_Conjunction_Expression (The_Cursor, Source_Text, Right);
+               if not Step.Ok then
+                  return Step;
+               end if;
+               Left := Ast.Make_Binary_Expression (Op, Left, Right);
+            end;
+         end;
+      end loop;
+
+      The_Expression := Left;
+      return (Ok => True);
+   end Parse_Disjunction_Expression;
 
    --  Additive: multiplicative { (+ | -) multiplicative }
    function Parse_Additive_Expression
@@ -932,7 +1216,7 @@ package body Lovelace.Compiler.Parser is
       end loop;
    end Parse_Multiplicative_Expression;
 
-   --  Unary: (+ | -) unary | primary
+   --  Unary: (+ | - | not) unary | primary
    function Parse_Unary_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
    is
@@ -952,6 +1236,8 @@ package body Lovelace.Compiler.Parser is
             Op := Ast.Unary_Plus;
          elsif Is_Punctuation (Current, Tokens.Minus) then
             Op := Ast.Unary_Minus;
+         elsif Is_Keyword (Current, Tokens.Not_Keyword) then
+            Op := Ast.Unary_Not;
          else
             return Parse_Primary_Expression (The_Cursor, Source_Text, The_Expression);
          end if;

@@ -260,6 +260,18 @@ package body Lovelace.Compiler.Ast is
       return (Kind_Value => Assignment, The_Assignment => The_Assignment);
    end Make_Assignment_Statement;
 
+   function Make_Between_Expression (Value : Expression; Low : Expression; High : Expression) return Expression is
+   begin
+      return
+        (Kind     => Between_Expression,
+         Left     => new Expression'(Value),
+         Operand  => new Expression'(Low),
+         Right    => new Expression'(High),
+         Span     => (First => Value.Span.First, Last => High.Span.Last),
+         Filename => Value.Filename,
+         others   => <>);
+   end Make_Between_Expression;
+
    function Make_Binary_Expression (Operator : Binary_Operator; Left : Expression; Right : Expression) return Expression
    is
    begin

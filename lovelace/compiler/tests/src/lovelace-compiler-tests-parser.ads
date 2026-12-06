@@ -11,6 +11,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Bad_Type_Size (The_Test : in out Fixture);
 
+   --  Boolean `and`/`or`/`and then`/`or else`/`not` precedence and forms.
+   --  @param The_Test Unused fixture.
+   procedure Test_Boolean_Expressions (The_Test : in out Fixture);
+
    --  `boolean` parameters and `true`/`false` call args parse; bad boolean spellings fail.
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Type (The_Test : in out Fixture);
@@ -107,6 +111,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Expressions (The_Test : in out Fixture);
 
+   --  Relational / spaceship / between expression trees, precedence, and non-associativity.
+   --  @param The_Test Unused fixture.
+   procedure Test_Comparison_Expressions (The_Test : in out Fixture);
+
    --  `Name := expression;` and identifier call arguments.
    --  @param The_Test Unused fixture.
    procedure Test_Assignment_Statements (The_Test : in out Fixture);
@@ -152,6 +160,10 @@ package Lovelace.Compiler.Tests.Parser is
    procedure Test_Wrong_Order_And_Incomplete (The_Test : in out Fixture);
 
    --  Call statements: empty argument list, missing punctuation, bad arguments, end of input.
+   --  Call arguments may be arithmetic, comparison, or boolean expressions.
+   --  @param The_Test Unused fixture.
+   procedure Test_Call_Expression_Actuals (The_Test : in out Fixture);
+
    --  @param The_Test Unused fixture.
    procedure Test_Call_Syntax_Errors (The_Test : in out Fixture);
 

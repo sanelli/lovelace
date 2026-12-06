@@ -32,12 +32,20 @@ call_statement        = callee_name , "(" , [ argument_list ] , ")" , ";" ;
 callee_name           = identifier , "." , identifier , { "." , identifier } ;
 argument_list         = argument , { "," , argument } ;
 argument              = expression ;
-expression            = additive_expression ;
+expression            = disjunction_expression ;
+disjunction_expression = conjunction_expression ,
+                         { ( "or" | "or" , "else" ) , conjunction_expression } ;
+conjunction_expression = comparison_expression ,
+                         { ( "and" | "and" , "then" ) , comparison_expression } ;
+comparison_expression = additive_expression ,
+                        [ ( "<" | ">" | "<=" | ">=" | "=" | "<>" | "<=>" ) , additive_expression
+                        | "between" , additive_expression , "and" , additive_expression ] ;
+(* comparisons are non-associative — no chaining; between's middle and is form syntax *)
 additive_expression   = multiplicative_expression ,
                         { ( "+" | "-" ) , multiplicative_expression } ;
 multiplicative_expression = unary_expression ,
                             { ( "*" | "/" | "mod" | "rem" ) , unary_expression } ;
-unary_expression      = ( "+" | "-" ) , unary_expression
+unary_expression      = ( "+" | "-" | "not" ) , unary_expression
                       | primary_expression ;
 primary_expression    = integer_literal | "true" | "false" | identifier
                       | "(" , expression , ")" ;
@@ -74,6 +82,7 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `"integer"` / `"float"` / `"signed"` / `"unsigned"` / `"boolean"` | matching keywords |
 | `"true"` / `"false"` | boolean literal keywords (expressions / call arguments) |
 | `"mod"` / `"rem"` | arithmetic keywords (multiplicative operators) |
+| `"and"` / `"or"` / `"not"` / `"then"` / `"else"` / `"between"` | boolean / between keywords (`and then` / `or else` are two tokens) |
 | `"begin"` | keyword `begin` |
 | `"end"` | keyword `end` |
 | `"declare"` | keyword `declare` |
@@ -81,10 +90,10 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `identifier` | identifier (including `@foo`, Unicode names; also `import` / `native`) |
 | `"$flavor"` | system-variable token (directive conditions) |
 | `string_literal` | double-quoted string (no escapes in this slice) |
-| `";"` / `"."` / `"("` / `")"` / `","` / `":"` / `":="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
+| `";"` / `"."` / `"("` / `")"` / `","` / `":"` / `":="` / `"<=>"` / `"<="` / `"<>"` / `">="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
 | integer sizes in types | `Integer_Literal` tokens `8` / `16` / `32` / `64` |
 
-Operator precedence (high → low; all binary arithmetic left-associative): `( … )` overrides; unary `+` / `-`; then `*` / `/` / `mod` / `rem`; then binary `+` / `-`. Comparison and boolean operators (later slices) bind looser than arithmetic.
+Operator precedence (high → low): `( … )` overrides; unary `+` / `-` / `not`; then `*` / `/` / `mod` / `rem` (left-assoc); then binary `+` / `-` (left-assoc); then comparisons / `between` / `<=>` (**non-associative**); then `and` / `and then` (left-assoc); then `or` / `or else` (left-assoc).
 
 Examples (all valid when tokenized then parsed):
 
@@ -99,6 +108,9 @@ Examples (all valid when tokenized then parsed):
 | `program P; declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
 | `program P; declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |
 | `program P; declare X, A, B : integer; begin X := A mod B; end.` | `mod` / `rem` are keywords |
+| `program P; declare F : boolean; X : integer; begin X := 5; F := X between 1 and 10; end.` | `between` form |
+| `program P; declare F : boolean; begin F := true or false and not true; end.` | `and` binds tighter than `or`; `not` is unary |
+| `module C; procedure S(V : integer); begin end; procedure R(); begin C.S(1+2); end; end.` | Call actual is a general expression |
 | `program IDENTIFIER;begin end.` | No space after `;` |
 | `    program   X ; begin end .  ` | Arbitrary spaces |
 | `module Empty; end.` | Canonical empty module |
@@ -114,7 +126,7 @@ Examples (all valid when tokenized then parsed):
 
 Usings may be **file-leading** (before `program` / `module`) **or** at the start of a **block** (before optional `declare` / `begin`). Duplicate using names and self-using (using name equals the unit name), or a nested using that shadows an enclosing using, are `Name_Clash` ([`LV00011`](diagnostics.md)). Sibling nested blocks may each `using M;`. `using … as …` is reserved and not parsed. Lexeme `import` is not a keyword — writing `import M;` fails as `Unexpected_Token`.
 
-Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module …; begin end.` (modules have no unit-level `begin`), procedures inside `program` units, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), comparison / boolean operators (later slices), float arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types is allowed (overload). Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
+Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module …; begin end.` (modules have no unit-level `begin`), procedures inside `program` units, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), chained comparisons (`1 < 2 < 3`), float relational/arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types is allowed (overload). Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
 
 **Scopes:** each block’s usings and `declare` push names for that block only (visible inward, not outward). Nested blocks must not shadow enclosing usings/locals/parameters or clash with the unit name / subroutine names in the same unit. Sibling nested blocks may reuse the same local or using name. Semantic resolve / DA / types / unused: [semantics.md](semantics.md).
 

@@ -39,6 +39,14 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Assign_Punctuation (The_Test : in out Fixture);
 
+   --  Comparison punct `<=>` `<=` `<>` `>=` and keywords `and` / `between`.
+   --  @param The_Test Unused fixture.
+   procedure Test_Comparison_Punctuation (The_Test : in out Fixture);
+
+   --  Boolean keywords `or` `not` `then` `else`; case and longer identifiers stay identifiers.
+   --  @param The_Test Unused fixture.
+   procedure Test_Boolean_Keywords (The_Test : in out Fixture);
+
    --  Leading ASCII digits form Integer_Literal tokens (2foo is two tokens).
    --  @param The_Test Unused fixture.
    procedure Test_Leading_Digits (The_Test : in out Fixture);
@@ -131,7 +139,7 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Comment_Invalid_Utf_8 (The_Test : in out Fixture);
 
-   --  `{` â¦ `}` comments are skipped like whitespace; braces inside strings are not comments.
+   --  `{` ... `}` comments are skipped like whitespace; braces inside strings are not comments.
    --  @param The_Test Unused fixture.
    procedure Test_Comments (The_Test : in out Fixture);
 

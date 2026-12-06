@@ -120,9 +120,15 @@ package body Lovelace.Compiler.Tokenizer is
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("declare"), Value => Tokens.Declare_Keyword),
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("using"), Value => Tokens.Using_Keyword),
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("mod"), Value => Tokens.Mod_Keyword),
-      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("rem"), Value => Tokens.Rem_Keyword)];
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("rem"), Value => Tokens.Rem_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("and"), Value => Tokens.And_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("between"), Value => Tokens.Between_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("or"), Value => Tokens.Or_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("not"), Value => Tokens.Not_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("then"), Value => Tokens.Then_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("else"), Value => Tokens.Else_Keyword)];
 
-   --  Exact lexemes classified as punctuation tokens (`:=` before `:` for longest match).
+   --  Exact lexemes classified as punctuation tokens (longer forms before prefixes for match order).
    Punctuation_Table : constant Punctuation_Entry_List :=
      [Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (";"), Value => Tokens.Semicolon),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("."), Value => Tokens.Full_Stop),
@@ -131,7 +137,11 @@ package body Lovelace.Compiler.Tokenizer is
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (","), Value => Tokens.Comma),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (":="), Value => Tokens.Colon_Equals),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (":"), Value => Tokens.Colon),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("<=>"), Value => Tokens.Spaceship),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("<="), Value => Tokens.Less_Equal),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("<>"), Value => Tokens.Not_Equals),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("<"), Value => Tokens.Less_Than),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (">="), Value => Tokens.Greater_Equal),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (">"), Value => Tokens.Greater_Than),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("="), Value => Tokens.Equals),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("+"), Value => Tokens.Plus),

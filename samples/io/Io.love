@@ -1,10 +1,11 @@
-{ IO showcase: @version, emoji, :=, arithmetic, digit separators, bases, nested declare, Augusta print. }
+{ IO showcase: @version, emoji, :=, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, Augusta print. }
 using augusta.std.io;
 @version("1.0.0")
 program Io;
 declare
    🚀 : integer;
    Value : integer;
+   Flag : boolean;
 begin
    🚀 := 0x2A;
    Value := 1_000 + 🚀 rem 0b1010;
@@ -14,5 +15,7 @@ begin
       Nested := (2 * 3) + 1'000 rem 993;
       Value := Value + Nested;
    end;
-   augusta.std.io.print(Value);
+   Flag := Value > 0 and Value between 1 and 2_000;
+   Flag := Flag or else not (Value < 0);
+   augusta.std.io.print(Value + 0);
 end.
