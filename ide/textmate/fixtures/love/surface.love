@@ -4,11 +4,11 @@ using Other.Mod;
 { Block comment: braces inside "strings" are not comments. }
 module TextMate.Surface;
 
-#if flavor = "wasi"
+#if $flavor = "wasi"
 
 export @intrinsic procedure sink(value : integer);
 
-#elsif flavor = "native"
+#elsif $flavor = "native"
 
 export @native("libx", "sink_fn") procedure sink(value : integer);
 

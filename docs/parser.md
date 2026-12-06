@@ -64,8 +64,8 @@ See [compilation-unit-grammar.md](compilation-unit-grammar.md) for the full EBNF
 - **Block:** `{ using …; }` `[ declare … ] begin { statement } end`. Usings (if any) come before `declare` before `begin`. When `declare` is present, at least one variable declaration is required.
 - Statements: qualified call, assignment (`id := expr;`), or nested `block` + `;` (nested terminator is `end;`).
 - Expressions (this slice): layered precedence — additive (`+` `-`) → multiplicative (`*` `/` `mod` `rem`) → unary (`+` `-`) → primary (integer literal | `true` | `false` | identifier | `( expression )`). Binary arithmetic is left-associative. Call arguments are expressions.
-- `module_declaration`: `procedure` (ordinary, `@intrinsic`, or `@native`) **or** flavor conditional (`#if flavor = "…" … `#end`).
-- Flavor conditional: parse **all** arms; keep only the active arm’s declarations; discard the rest (no AST for inactive arms). Conditions are only `flavor = "wasi"|"native"|"web"`. See [directives.md](directives.md).
+- `module_declaration`: `procedure` (ordinary, `@intrinsic`, or `@native`) **or** flavor conditional (`#if $flavor = "…" … `#end`).
+- Flavor conditional: parse **all** arms; keep only the active arm’s declarations; discard the rest (no AST for inactive arms). Conditions are only `$flavor = "wasi"|"native"|"web"`. See [directives.md](directives.md).
 - Ordinary procedure: `[ export ] procedure` name `(` [parameter list] `)` `;` block `;`.
 - Intrinsic: `[ export ] @intrinsic procedure` name `(` [parameter list] `)` `;` — **no** body; AST sets `Intrinsic_Flag` (signature checked in IR).
 - Native FFI: `[ export ] @native ( string , string ) procedure` name `(` [parameter list] `)` `;` — **no** body; AST sets `Native_Flag` and stores library/function (quotes stripped).

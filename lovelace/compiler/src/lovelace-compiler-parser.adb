@@ -108,6 +108,8 @@ package body Lovelace.Compiler.Parser is
    function Expect_Punctuation
      (The_Cursor : in out Cursor; Source_Text : String; Expected : Tokens.Punctuation_Subtype; Label : String)
       return Step_Result;
+   function Expect_System_Variable (The_Cursor : in out Cursor; Source_Text : String) return Step_Result;
+   --  Consume one System_Variable token or fail.
    function Failure_From_Step (Step : Step_Result) return Parse_Result;
    procedure Bind_Unit_Usings (Stack : in out Scope_Stack; Usings : Ast.Using_Sequence);
    function Is_Directive (The_Token : Tokens.Token; Expected : Tokens.Directive_Subtype) return Boolean;
@@ -611,6 +613,29 @@ package body Lovelace.Compiler.Parser is
          return (Ok => True);
       end;
    end Expect_Punctuation;
+
+   function Expect_System_Variable (The_Cursor : in out Cursor; Source_Text : String) return Step_Result is
+   begin
+      if At_End (The_Cursor) then
+         return Step_End_Of_Input (The_Cursor, "expected system variable, found end of input");
+      end if;
+
+      declare
+         Current : constant Tokens.Token := Peek (The_Cursor);
+      begin
+         if Current.Kind /= Tokens.System_Variable then
+            return
+              Make_Failure
+                (Code     => Unexpected_Token,
+                 Span     => Current.Span,
+                 Filename => Current.Filename,
+                 Detail   => "expected system variable, found " & Describe_Token (Source_Text, Current));
+         end if;
+
+         Advance (The_Cursor);
+         return (Ok => True);
+      end;
+   end Expect_System_Variable;
 
    function Failure_From_Step (Step : Step_Result) return Parse_Result is
       Errors : Parser_Error_Sequence := Empty_Error_Sequence;
@@ -1845,7 +1870,8 @@ package body Lovelace.Compiler.Parser is
    function Parse_Flavor_Condition
      (The_Cursor : in out Cursor; Source_Text : String; Condition_Flavor : out Flavor.Flavor) return Step_Result
    is
-      Flavor_Token : Tokens.Token := Dummy_Identifier;
+      Flavor_Token : Tokens.Token :=
+        (Kind => Tokens.System_Variable, Span => Origin_Span, Filename => Source.Absent_Filename);
       String_Token : Tokens.Token :=
         (Kind => Tokens.String_Literal, Span => Origin_Span, Filename => Source.Absent_Filename);
       Step         : Step_Result;
@@ -1853,26 +1879,26 @@ package body Lovelace.Compiler.Parser is
    begin
       Condition_Flavor := Flavor.Wasi;
 
-      --  flavor_condition = "flavor" , "=" , string_literal
-      Step := Expect_Identifier (The_Cursor => The_Cursor, Source_Text => Source_Text);
+      --  flavor_condition = "$flavor" , "=" , string_literal
+      Step := Expect_System_Variable (The_Cursor => The_Cursor, Source_Text => Source_Text);
       case Step.Ok is
          when False =>
             return Step;
 
          when True  =>
             Flavor_Token :=
-              (Kind     => Tokens.Identifier,
+              (Kind     => Tokens.System_Variable,
                Span     => The_Cursor.Last_Consumed_Span,
                Filename => The_Cursor.Last_Consumed_Filename);
       end case;
 
-      if Tokens.Lexeme (Source_Text, Flavor_Token) /= "flavor" then
+      if Tokens.Lexeme (Source_Text, Flavor_Token) /= "$flavor" then
          return
            Make_Failure
              (Code     => Unexpected_Token,
               Span     => Flavor_Token.Span,
               Filename => Flavor_Token.Filename,
-              Detail   => "expected identifier ""flavor"", found " & Describe_Token (Source_Text, Flavor_Token));
+              Detail   => "expected system variable ""$flavor"", found " & Describe_Token (Source_Text, Flavor_Token));
       end if;
 
       Step :=

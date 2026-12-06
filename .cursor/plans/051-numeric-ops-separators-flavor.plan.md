@@ -25,10 +25,10 @@ todos:
     status: completed
   - id: "8"
     content: "8. Directives: $flavor condition; Augusta + docs; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. Semantics operator typing via Typecheck API; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. LIR arithmetic opcodes + IR lower + backend Wasm; AUnit; gnatformat."
     status: pending
@@ -180,6 +180,8 @@ Files: [`lovelace-compiler-parser.adb`](../../lovelace/compiler/src/lovelace-com
 - Update Augusta [`augusta.std.io.love`](../../augusta/lovelace/augusta.std.io.love), docs [`directives.md`](../../docs/directives.md)
 - AUnit parser directive cases
 
+**Done:** `$flavor` required; Augusta/sample/fixture/docs; AUnit; gnatformat.
+
 ### 9. Semantics: operator typing
 
 Files: [`lovelace-compiler-semantics*.adb`](../../lovelace/compiler/src/), typecheck API
@@ -187,6 +189,8 @@ Files: [`lovelace-compiler-semantics*.adb`](../../lovelace/compiler/src/), typec
 - Recurse into operands; DA marks name reads in operands
 - Add `Typecheck` helper for arithmetic result type; `Type_Mismatch` on bad operands
 - No parallel checker
+
+**Done:** `Check_Unary_Arithmetic` / `Check_Binary_Arithmetic`; Analyze_Expression wired; AUnit; docs; gnatformat.
 
 ### 10. LIR opcodes + codecs + backend
 

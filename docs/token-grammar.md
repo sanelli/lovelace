@@ -85,7 +85,7 @@ Examples:
 | `boolean` `true` `false` | keywords |
 | `#if` `#elsif` `#else` `#end` | directive tokens |
 | `"wasi"` | string literal (lexeme includes quotes) |
-| `flavor = "web"` | identifier `flavor`, `=`, string `"web"` |
+| `$flavor = "web"` | system variable `$flavor`, `=`, string `"web"` |
 | `end;` | `end` `;` |
 | `Program` | identifier `Program` |
 | `programmer` | identifier `programmer` |

@@ -30,6 +30,15 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    function Mismatch
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result;
 
+   function Type_Failure (Detail : String) return Type_Result;
+   --  Failed Type_Result with Detail.
+
+   function Default_Arithmetic_Type return Lovelace_Types.Lovelace_Type;
+   --  Signed integer / integer<32> result of arithmetic in this slice.
+
+   function Is_Arithmetic_Operand (The_Type : Lovelace_Types.Lovelace_Type) return Boolean;
+   --  True for Unknown, integer literals, and signed integer / integer<32>.
+
    function Type_Of_Integer_Literal (Lexeme : String) return Type_Result;
    --  Typecheck an integer literal lexeme (bare or sized/signedness-suffixed).
 
@@ -54,6 +63,28 @@ package body Lovelace.Compiler.Semantics.Typecheck is
             return Check_Float_Target (Target, Source);
       end case;
    end Check_Assignable;
+
+   function Check_Binary_Arithmetic
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result is
+   begin
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if not Is_Arithmetic_Operand (Left) then
+         return
+           Type_Failure
+             ("arithmetic left operand must be integer or integer<32>, found " & Lovelace_Types.Image (Left));
+      end if;
+
+      if not Is_Arithmetic_Operand (Right) then
+         return
+           Type_Failure
+             ("arithmetic right operand must be integer or integer<32>, found " & Lovelace_Types.Image (Right));
+      end if;
+
+      return (Ok => True, The_Type => Default_Arithmetic_Type);
+   end Check_Binary_Arithmetic;
 
    function Check_Boolean_Target
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
@@ -95,10 +126,45 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       end case;
    end Check_Integer_Target;
 
+   function Check_Unary_Arithmetic (Operand : Lovelace_Types.Lovelace_Type) return Type_Result is
+   begin
+      if Operand.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if not Is_Arithmetic_Operand (Operand) then
+         return
+           Type_Failure ("arithmetic operand must be integer or integer<32>, found " & Lovelace_Types.Image (Operand));
+      end if;
+
+      return (Ok => True, The_Type => Default_Arithmetic_Type);
+   end Check_Unary_Arithmetic;
+
+   function Default_Arithmetic_Type return Lovelace_Types.Lovelace_Type is
+   begin
+      return Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
+   end Default_Arithmetic_Type;
+
    function Failure (Detail : String) return Assign_Result is
    begin
       return (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String (Detail));
    end Failure;
+
+   function Is_Arithmetic_Operand (The_Type : Lovelace_Types.Lovelace_Type) return Boolean is
+   begin
+      case The_Type.Class is
+         when Lovelace_Types.Unknown_Class | Lovelace_Types.Integer_Literal_Class =>
+            return True;
+
+         when Lovelace_Types.Integer_Class                                        =>
+            return
+              The_Type.Expression.The_Signedness = Types.Signed
+              and then The_Type.Expression.Integer_Bit_Size = Types.Bits_32;
+
+         when others                                                              =>
+            return False;
+      end case;
+   end Is_Arithmetic_Operand;
 
    function Is_Assignable (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Boolean
    is
@@ -157,6 +223,11 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    begin
       return Failure ("cannot assign " & Lovelace_Types.Image (Source) & " to " & Lovelace_Types.Image (Target));
    end Mismatch;
+
+   function Type_Failure (Detail : String) return Type_Result is
+   begin
+      return (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String (Detail));
+   end Type_Failure;
 
    function Type_Of_Integer_Literal (Lexeme : String) return Type_Result is
       Interpreted : constant Literals.Integer_Literal_Results.Result := Literals.Interpret_Integer (Lexeme);

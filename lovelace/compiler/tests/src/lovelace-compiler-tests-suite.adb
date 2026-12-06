@@ -534,6 +534,9 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: arithmetic typing", Lovelace.Compiler.Tests.Semantics.Test_Arithmetic_Typing'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: definite assignment", Lovelace.Compiler.Tests.Semantics.Test_Definite_Assignment'Access));
       Result.Add_Test
         (Semantics_Caller.Create

@@ -713,11 +713,11 @@ package body Lovelace.Compiler.Tests.Parser is
       Flavor_Source  : constant String :=
         "module Lib;"
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "export procedure WasiPrint(Value : integer); begin end;"
         & ASCII.LF
-        & "#elsif flavor = ""native"""
+        & "#elsif $flavor = ""native"""
         & ASCII.LF
         & "procedure NativeOnly(); begin end;"
         & ASCII.LF
@@ -753,7 +753,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Source_Text : constant String :=
         "module M;"
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "procedure Dup(); begin end;"
         & ASCII.LF
@@ -774,7 +774,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Source_Text : constant String :=
         "module M;"
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "procedure Same(); begin end;"
         & ASCII.LF
@@ -796,7 +796,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Source_Text : constant String :=
         "module M;"
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "procedure Ok(); begin end;"
         & ASCII.LF
@@ -819,7 +819,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Source_Text : constant String :=
         "module M;"
         & ASCII.LF
-        & "#if flavor = ""nope"""
+        & "#if $flavor = ""nope"""
         & ASCII.LF
         & "procedure P(); begin end;"
         & ASCII.LF
@@ -839,9 +839,9 @@ package body Lovelace.Compiler.Tests.Parser is
       Source_Text : constant String :=
         "module M;"
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "procedure Inner(); begin end;"
         & ASCII.LF
@@ -869,7 +869,7 @@ package body Lovelace.Compiler.Tests.Parser is
         & ASCII.LF
         & "begin"
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "#end"
         & ASCII.LF
@@ -886,7 +886,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Placement_In_Program (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "program Hello;" & ASCII.LF & "#if flavor = ""wasi""" & ASCII.LF & "#end" & ASCII.LF & "begin end.";
+        "program Hello;" & ASCII.LF & "#if $flavor = ""wasi""" & ASCII.LF & "#end" & ASCII.LF & "begin end.";
       Errors      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse (Source_Text, "if in program", Flavor.Wasi);
    begin
@@ -899,11 +899,11 @@ package body Lovelace.Compiler.Tests.Parser is
       Source_Text   : constant String :=
         "module FlavorSelect;"
         & ASCII.LF
-        & "#if flavor = ""wasi"""
+        & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "procedure WasiOnly(); begin end;"
         & ASCII.LF
-        & "#elsif flavor = ""native"""
+        & "#elsif $flavor = ""native"""
         & ASCII.LF
         & "procedure NativeOnly(); begin end;"
         & ASCII.LF
@@ -931,7 +931,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Inactive_Source : constant String :=
         "module M;"
         & ASCII.LF
-        & "#if flavor = ""native"""
+        & "#if $flavor = ""native"""
         & ASCII.LF
         & "@intrinsic procedure A();"
         & ASCII.LF
@@ -946,27 +946,27 @@ package body Lovelace.Compiler.Tests.Parser is
    begin
       AUnit.Assertions.Assert (Ast.Subroutine_Count (Inactive_Wasi) = 0, "inactive arm: nothing kept");
       Assert_Parse_Error
-        ("module M; #if flavor = ""wasi"" procedure P(); begin end;",
+        ("module M; #if $flavor = ""wasi"" procedure P(); begin end;",
          Compiler_Parser.Unexpected_End_Of_Input,
          "conditional missing #end at end",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if flavor = ""wasi"" #else #else #end end.",
+        ("module M; #if $flavor = ""wasi"" #else #else #end end.",
          Compiler_Parser.Unexpected_Token,
          "conditional second else",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if flavor = ""wasi"" #else #elsif flavor = ""native"" #end end.",
+        ("module M; #if $flavor = ""wasi"" #else #elsif $flavor = ""native"" #end end.",
          Compiler_Parser.Unexpected_Token,
          "conditional elsif after else",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if flavor = ""wasi"" #elsif flavor = ""nope"" #end end.",
+        ("module M; #if $flavor = ""wasi"" #elsif $flavor = ""nope"" #end end.",
          Compiler_Parser.Invalid_Flavor_Condition,
          "conditional invalid elsif",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if flavor = ""wasi"" end.",
+        ("module M; #if $flavor = ""wasi"" end.",
          Compiler_Parser.Unexpected_Token,
          "conditional arm stops at end keyword",
          Flavor.Wasi);
@@ -976,12 +976,21 @@ package body Lovelace.Compiler.Tests.Parser is
       Assert_Parse_Error
         ("module M; #if mode = ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional wrong name");
       Assert_Parse_Error
-        ("module M; #if flavor ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional missing equals");
-      Assert_Parse_Error ("module M; #if flavor", Compiler_Parser.Unexpected_End_Of_Input, "conditional equals at end");
+        ("module M; #if flavor = ""wasi"" #end end.",
+         Compiler_Parser.Unexpected_Token,
+         "conditional bare flavor identifier");
       Assert_Parse_Error
-        ("module M; #if flavor =", Compiler_Parser.Unexpected_End_Of_Input, "conditional string at end");
+        ("module M; #if $other = ""wasi"" #end end.",
+         Compiler_Parser.Unexpected_Token,
+         "conditional unknown system var");
       Assert_Parse_Error
-        ("module M; #if flavor = wasi #end end.", Compiler_Parser.Unexpected_Token, "conditional unquoted flavor");
+        ("module M; #if $flavor ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional missing equals");
+      Assert_Parse_Error
+        ("module M; #if $flavor", Compiler_Parser.Unexpected_End_Of_Input, "conditional equals at end");
+      Assert_Parse_Error
+        ("module M; #if $flavor =", Compiler_Parser.Unexpected_End_Of_Input, "conditional string at end");
+      Assert_Parse_Error
+        ("module M; #if $flavor = wasi #end end.", Compiler_Parser.Unexpected_Token, "conditional unquoted flavor");
       Assert_Parse_Error ("module M; #end end.", Compiler_Parser.Unexpected_Token, "stray #end");
       Assert_Parse_Error ("module M; #else end.", Compiler_Parser.Unexpected_Token, "stray #else");
 
@@ -1129,7 +1138,7 @@ package body Lovelace.Compiler.Tests.Parser is
           ("module M; procedure Sink(); begin end; procedure Sink(V : integer); begin end; end.", "arity overload");
       Inactive_Name  : constant Ast.Module :=
         Support.Must_Parse
-          ("module M; #if flavor = ""native"" procedure M(); begin end; #end end.",
+          ("module M; #if $flavor = ""native"" procedure M(); begin end; #end end.",
            "inactive module-named procedure",
            Flavor.Wasi);
    begin
@@ -1577,7 +1586,7 @@ package body Lovelace.Compiler.Tests.Parser is
       In_Body        : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse ("module M; procedure P(); begin using X; end; end.", "using without begin");
       In_Flavor      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; #if flavor = ""wasi"" using X; #end end.", "using in flavor", Flavor.Wasi);
+        Support.Must_Fail_Parse ("module M; #if $flavor = ""wasi"" using X; #end end.", "using in flavor", Flavor.Wasi);
       Duplicate      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse ("using A; using A; program P; begin end.", "duplicate using");
       Self_Using     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=

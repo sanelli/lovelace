@@ -1,18 +1,18 @@
 module augusta.std.io;
 
-#if flavor = "wasi"
+#if $flavor = "wasi"
 
 { TEMPORARY: print is @intrinsic until Lovelace can format digits
   in-language (roadmap 1.002). }
 export @intrinsic procedure print(value : integer);
 
-#elsif flavor = "native"
+#elsif $flavor = "native"
 
 export procedure print(value : integer);
 begin
 end;
 
-#elsif flavor = "web"
+#elsif $flavor = "web"
 
 export procedure print(value : integer);
 begin

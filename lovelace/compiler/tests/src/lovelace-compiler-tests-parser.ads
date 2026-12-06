@@ -63,7 +63,7 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Inactive_Syntax_Error (The_Test : in out Fixture);
 
-   --  `#if flavor = "nope"` yields Invalid_Flavor_Condition.
+   --  `#if $flavor = "nope"` yields Invalid_Flavor_Condition.
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Invalid_Condition (The_Test : in out Fixture);
 

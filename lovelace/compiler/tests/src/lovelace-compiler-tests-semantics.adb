@@ -147,6 +147,33 @@ package body Lovelace.Compiler.Tests.Semantics is
          Used             => False);
    end Make_Entity;
 
+   procedure Test_Arithmetic_Typing (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Ok_Ops      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X, A, B : integer; begin A := 1; B := 2; X := A + B * 3 - -A mod B rem 1; end.",
+           "well-typed arithmetic");
+      Bool_Op     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; F : boolean; begin F := true; X := F + 1; end.",
+           "boolean arithmetic operand");
+      Unsigned_Op : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; U : unsigned integer; begin U := 1; X := U + 1; end.",
+           "unsigned arithmetic operand");
+      Unassigned  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P; declare X, A : integer; begin X := A + 1; end.", "unassigned operand read");
+      Unary_Bool  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; F : boolean; begin F := false; X := -F; end.", "unary boolean operand");
+   begin
+      Assert_Clean (Ok_Ops, "well-typed arithmetic");
+      Assert_Only_Error (Bool_Op, Compiler_Semantics.Type_Mismatch, "boolean arithmetic operand");
+      Assert_Only_Error (Unsigned_Op, Compiler_Semantics.Type_Mismatch, "unsigned arithmetic operand");
+      Assert_Only_Error (Unassigned, Compiler_Semantics.Use_Before_Assignment, "unassigned operand read");
+      Assert_Only_Error (Unary_Bool, Compiler_Semantics.Type_Mismatch, "unary boolean operand");
+   end Test_Arithmetic_Typing;
+
    procedure Test_Definite_Assignment (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Before_Assign         : constant Compiler_Semantics.Analysis_Result :=
@@ -607,6 +634,20 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Nothing, Flag), "nothing takes no value");
       AUnit.Assertions.Assert (Typecheck.Is_Assignable (Unknown, Flag), "unknown target avoids cascade");
       AUnit.Assertions.Assert (Typecheck.Is_Assignable (Int_32, Unknown), "unknown source avoids cascade");
+
+      declare
+         Unary_Ok   : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Literal (3));
+         Unary_Bad  : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Flag);
+         Binary_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Int_32, Literal (1));
+         Binary_Bad : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Flag, Int_32);
+      begin
+         AUnit.Assertions.Assert
+           (Unary_Ok.Ok and then Unary_Ok.The_Type.Class = Lovelace_Types.Integer_Class, "unary arithmetic ok");
+         AUnit.Assertions.Assert (not Unary_Bad.Ok, "unary boolean rejected");
+         AUnit.Assertions.Assert
+           (Binary_Ok.Ok and then Binary_Ok.The_Type.Class = Lovelace_Types.Integer_Class, "binary arithmetic ok");
+         AUnit.Assertions.Assert (not Binary_Bad.Ok, "binary boolean rejected");
+      end;
 
       AUnit.Assertions.Assert (not Failure.Ok, "check reports failure");
       AUnit.Assertions.Assert (Ada.Strings.Unbounded.Length (Failure.Detail) > 0, "failure carries detail");

@@ -54,7 +54,7 @@ flavor_conditional    = "#if" , flavor_condition , { module_declaration } ,
                         { "#elsif" , flavor_condition , { module_declaration } } ,
                         [ "#else" , { module_declaration } ] ,
                         "#end" ;
-flavor_condition      = "flavor" , "=" , string_literal ;
+flavor_condition      = "$flavor" , "=" , string_literal ;
 ```
 
 `string_literal` content for `@version` must be a module version, `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]`: numeric parts are non-negative integers without leading zeroes, and the preview name is `[A-Za-z0-9-]+` ([`LV00034`](diagnostics.md) otherwise). The attribute is optional and, when present, comes after the leading usings and before `program` / `module`. Version priority: `@version`, then the library's `.loveversion`, then `lovelace compile --module-version`, then `0.0.1` ([cli.md](cli.md)).
@@ -78,7 +78,8 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `"end"` | keyword `end` |
 | `"declare"` | keyword `declare` |
 | `"#if"` / `"#elsif"` / `"#else"` / `"#end"` | directive tokens |
-| `identifier` | identifier (including `@foo`, Unicode names; `flavor` in conditions; also `import` / `native`) |
+| `identifier` | identifier (including `@foo`, Unicode names; also `import` / `native`) |
+| `"$flavor"` | system-variable token (directive conditions) |
 | `string_literal` | double-quoted string (no escapes in this slice) |
 | `";"` / `"."` / `"("` / `")"` / `","` / `":"` / `":="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
 | integer sizes in types | `Integer_Literal` tokens `8` / `16` / `32` / `64` |
@@ -109,7 +110,7 @@ Examples (all valid when tokenized then parsed):
 | `module Lib; export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `begin`…`end`) |
 | `module Calls; procedure Sink(V : integer); begin end; procedure Run(); begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
 | `module Bools; procedure Sink(F : boolean); begin end; procedure Run(); begin Bools.Sink(true); end; end.` | `boolean` param + `true`/`false` args |
-| `module FlavorSelect; #if flavor = "wasi" procedure WasiOnly(); begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
+| `module FlavorSelect; #if $flavor = "wasi" procedure WasiOnly(); begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
 
 Usings may be **file-leading** (before `program` / `module`) **or** at the start of a **block** (before optional `declare` / `begin`). Duplicate using names and self-using (using name equals the unit name), or a nested using that shadows an enclosing using, are `Name_Clash` ([`LV00011`](diagnostics.md)). Sibling nested blocks may each `using M;`. `using … as …` is reserved and not parsed. Lexeme `import` is not a keyword — writing `import M;` fails as `Unexpected_Token`.
 
