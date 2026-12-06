@@ -14,7 +14,13 @@ package Lovelace.Lir.Instructions is
    --  @field Local_Index 1-based local slot for Local_Get / Local_Set (params then flattened locals).
    type Instruction (Operation : Opcodes.Opcode := Opcodes.No_Operation) is record
       case Operation is
-         when Opcodes.No_Operation =>
+         when Opcodes.No_Operation
+            | Opcodes.Add_I32
+            | Opcodes.Sub_I32
+            | Opcodes.Mul_I32
+            | Opcodes.Div_S_I32
+            | Opcodes.Rem_S_I32
+            | Opcodes.Mod_I32 =>
             null;
 
          when Opcodes.Constant_I32 =>

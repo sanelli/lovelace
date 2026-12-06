@@ -38,8 +38,7 @@ package body Lovelace.Compiler.Semantics is
 
    procedure Analyze_Unit (The_Context : in out Context; Unit_Index : Positive);
 
-   function Unit_At
-     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
+   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
    procedure Emit_Unused_Usings (The_Context : in out Context);
@@ -281,6 +280,53 @@ package body Lovelace.Compiler.Semantics is
                end if;
                The_Type := Entity.Value.Value_Type;
             end;
+
+         when Ast.Group_Expression                      =>
+            Analyze_Expression (The_Context, The_Expression.Operand.all, The_Type);
+
+         when Ast.Unary_Expression                      =>
+            declare
+               Operand_Type : Lovelace_Types.Lovelace_Type;
+               Outcome      : Typecheck.Type_Result;
+            begin
+               Analyze_Expression (The_Context, The_Expression.Operand.all, Operand_Type);
+               Outcome := Typecheck.Check_Unary_Arithmetic (Operand_Type);
+               case Outcome.Ok is
+                  when True  =>
+                     The_Type := Outcome.The_Type;
+
+                  when False =>
+                     Add_Error
+                       (The_Context,
+                        Type_Mismatch,
+                        The_Expression.Span,
+                        Ada.Strings.Unbounded.To_String (Outcome.Detail));
+                     The_Type := Lovelace_Types.Unknown_Type;
+               end case;
+            end;
+
+         when Ast.Binary_Expression                     =>
+            declare
+               Left_Type  : Lovelace_Types.Lovelace_Type;
+               Right_Type : Lovelace_Types.Lovelace_Type;
+               Outcome    : Typecheck.Type_Result;
+            begin
+               Analyze_Expression (The_Context, The_Expression.Left.all, Left_Type);
+               Analyze_Expression (The_Context, The_Expression.Right.all, Right_Type);
+               Outcome := Typecheck.Check_Binary_Arithmetic (Left_Type, Right_Type);
+               case Outcome.Ok is
+                  when True  =>
+                     The_Type := Outcome.The_Type;
+
+                  when False =>
+                     Add_Error
+                       (The_Context,
+                        Type_Mismatch,
+                        The_Expression.Span,
+                        Ada.Strings.Unbounded.To_String (Outcome.Detail));
+                     The_Type := Lovelace_Types.Unknown_Type;
+               end case;
+            end;
       end case;
    end Analyze_Expression;
 
@@ -413,8 +459,7 @@ package body Lovelace.Compiler.Semantics is
       return Result.Errors.Is_Empty;
    end Succeeded;
 
-   function Unit_At
-     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
+   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
    begin
       return Units.Element (Index);
    end Unit_At;

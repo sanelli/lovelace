@@ -63,23 +63,106 @@ package Lovelace.Compiler.Ast is
    --  Ordered list of parameters on a subroutine.
    type Parameter_Sequence is private;
 
-   --  Expression kind for this slice (literals + name references).
+   --  Expression kind (leaves, unary/binary operators, parenthesized group).
    --  @enum Integer_Literal Integer literal token.
    --  @enum Boolean_Literal `true` / `false`.
    --  @enum Name_Reference Identifier (local / parameter).
-   type Expression_Kind is (Integer_Literal, Boolean_Literal, Name_Reference);
+   --  @enum Unary_Expression Unary `+` / `-`.
+   --  @enum Binary_Expression Binary arithmetic (`+` `-` `*` `/` `mod` `rem`).
+   --  @enum Group_Expression Parenthesized `( expression )`.
+   type Expression_Kind is
+     (Integer_Literal, Boolean_Literal, Name_Reference, Unary_Expression, Binary_Expression, Group_Expression);
+
+   --  Unary operator for Unary_Expression nodes.
+   --  @enum Unary_Plus `+`
+   --  @enum Unary_Minus `-`
+   type Unary_Operator is (Unary_Plus, Unary_Minus);
+
+   --  Binary operator for Binary_Expression nodes.
+   --  @enum Add `+`
+   --  @enum Subtract `-`
+   --  @enum Multiply `*`
+   --  @enum Divide `/`
+   --  @enum Modulo `mod`
+   --  @enum Remainder `rem`
+   type Binary_Operator is (Add, Subtract, Multiply, Divide, Modulo, Remainder);
+
+   --  Heap child of an expression tree node (unary/binary/group).
+   type Expression;
+   type Expression_Access is access Expression;
 
    --  One expression node (shared by assignment RHS and call actuals).
    --  @field Kind Which expression form.
-   --  @field Lexeme UTF-8 spelling (`42`, `true`, or the identifier).
-   --  @field Span Source span of the expression token.
+   --  @field Lexeme UTF-8 spelling for leaves (`42`, `true`, or the identifier).
+   --  @field Span Source span of the whole expression.
    --  @field Filename Optional shared filename from the token.
+   --  @field Unary_Op Operator when Kind is Unary_Expression.
+   --  @field Binary_Op Operator when Kind is Binary_Expression.
+   --  @field Operand Child for Unary_Expression and Group_Expression.
+   --  @field Left Left child for Binary_Expression.
+   --  @field Right Right child for Binary_Expression.
    type Expression is record
-      Kind     : Expression_Kind;
-      Lexeme   : Ada.Strings.Unbounded.Unbounded_String;
-      Span     : Source.Source_Span;
-      Filename : Source.Filename_Option;
+      Kind      : Expression_Kind := Integer_Literal;
+      Lexeme    : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.Null_Unbounded_String;
+      Span      : Source.Source_Span :=
+        (First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1));
+      Filename  : Source.Filename_Option := Source.Absent_Filename;
+      Unary_Op  : Unary_Operator := Unary_Plus;
+      Binary_Op : Binary_Operator := Add;
+      Operand   : Expression_Access := null;
+      Left      : Expression_Access := null;
+      Right     : Expression_Access := null;
    end record;
+
+   --  Build a leaf integer-literal expression.
+   --  @param Lexeme UTF-8 integer lexeme.
+   --  @param Span Source span.
+   --  @param Filename Optional filename.
+   --  @return Expression with Kind Integer_Literal.
+   function Make_Integer_Literal
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+
+   --  Build a leaf boolean-literal expression.
+   --  @param Lexeme `true` or `false`.
+   --  @param Span Source span.
+   --  @param Filename Optional filename.
+   --  @return Expression with Kind Boolean_Literal.
+   function Make_Boolean_Literal
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+
+   --  Build a leaf name-reference expression.
+   --  @param Lexeme Identifier spelling.
+   --  @param Span Source span.
+   --  @param Filename Optional filename.
+   --  @return Expression with Kind Name_Reference.
+   function Make_Name_Reference
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+
+   --  Build a unary expression node (heaps a copy of Operand).
+   --  @param Operator Unary operator.
+   --  @param Operand Operand expression.
+   --  @param Span Span covering the operator and operand.
+   --  @param Filename Optional filename.
+   --  @return Expression with Kind Unary_Expression.
+   function Make_Unary_Expression
+     (Operator : Unary_Operator; Operand : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option)
+      return Expression;
+
+   --  Build a binary expression node (heaps copies of Left and Right).
+   --  @param Operator Binary operator.
+   --  @param Left Left operand.
+   --  @param Right Right operand.
+   --  @return Expression with Kind Binary_Expression (span from Left through Right).
+   function Make_Binary_Expression
+     (Operator : Binary_Operator; Left : Expression; Right : Expression) return Expression;
+
+   --  Build a parenthesized group (heaps a copy of Inner).
+   --  @param Inner Inner expression.
+   --  @param Span Span covering the parentheses.
+   --  @param Filename Optional filename.
+   --  @return Expression with Kind Group_Expression.
+   function Make_Group_Expression
+     (Inner : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
 
    --  Ordered list of expressions (call actuals).
    type Expression_Sequence is private;

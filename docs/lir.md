@@ -72,6 +72,12 @@ Opcodes in this slice:
 | `Call` | `2` | `(call <index>)` | little-endian `u32` **1-based** subroutine index (4 bytes) |
 | `Local_Get` | `3` | `(local.get <index>)` | little-endian `u32` **1-based** local index (params first, then flattened locals) |
 | `Local_Set` | `4` | `(local.set <index>)` | little-endian `u32` **1-based** local index (params first, then flattened locals) |
+| `Add_I32` | `5` | `(i32.add)` | none |
+| `Sub_I32` | `6` | `(i32.sub)` | none |
+| `Mul_I32` | `7` | `(i32.mul)` | none |
+| `Div_S_I32` | `8` | `(i32.div_s)` | none |
+| `Rem_S_I32` | `9` | `(i32.rem_s)` | none |
+| `Mod_I32` | `10` | `(i32.mod)` | none (backend expands to rem + sign adjust) |
 
 `Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)).
 

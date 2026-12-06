@@ -85,7 +85,7 @@ Same-unit calls do **not** mark usings used. Unqualified calls stay illegal at p
 | Two or more overloads match equally | `Ambiguous_Call` (`LV00033`) |
 | Cross-module: same name exists but none exported | `Not_Exported` (`LV00018`) |
 
-Samples: [`samples/overload/Overload.love`](../samples/overload/Overload.love) (same-module), [`OverloadCaller.love`](../samples/overload/OverloadCaller.love) + [`OverloadLib.love`](../samples/overload/OverloadLib.love) (cross-module).
+Samples: [`samples/overload/`](../samples/overload/) (same-module `Overload.love`; cross-module `OverloadCaller.love` + `OverloadLib.love`).
 
 ## Definite assignment
 
@@ -126,6 +126,10 @@ No implicit narrowing between distinct integer widths. No boolean ↔ integer. E
 
 Bare integer literals are typed as `Integer_Literal_Class` until checked against a target. Literals with a signedness/size suffix are typed as a concrete `Integer_Class` (and must fit that width).
 
+### Arithmetic operators (this slice)
+
+Unary `+` / `-` and binary `+` `-` `*` `/` `mod` `rem` use `Typecheck.Check_Unary_Arithmetic` / `Check_Binary_Arithmetic`. Operands must be integer literals or signed `integer` / `integer<32>` (`Unknown` cascades). Result type is signed `integer` (32-bit). Boolean, float, unsigned, and other integer widths → `Type_Mismatch` (`LV00027`).
+
 ## Unused analysis (warnings)
 
 Runs after resolve / DA / types on a successful-enough walk. Codes are warnings (`LV00028` / `LV00029` / `LV00032`); see [diagnostics.md](diagnostics.md) for CLI promote/suppress.
@@ -142,7 +146,8 @@ A using is marked **used** when call resolve successfully finds that module in s
 
 ## Out of scope (here)
 
-- Operators, `if`, loops, expression forms beyond literal / identifier
+- Comparison / boolean operators, `if`, loops
+- Float / unsigned / non-32-bit integer arithmetic (later roadmap steps)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
 - Explicit casts / full numeric cast matrix

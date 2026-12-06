@@ -14,7 +14,8 @@ with Lovelace.Compiler.Tests.Unit_Graph;
 
 package body Lovelace.Compiler.Tests.Suite is
 
-   package Ast_Caller is new AUnit.Test_Caller (Lovelace.Compiler.Tests.Ast.Fixture);
+   package Ast_Caller is new
+     AUnit.Test_Caller (Lovelace.Compiler.Tests.Ast.Fixture);
    package Backend_Caller is new
      AUnit.Test_Caller (Lovelace.Compiler.Tests.Backend.Fixture);
    package Diagnostics_Caller is new
@@ -182,6 +183,14 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Tokenizer.Test_Multi_Error'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: arithmetic and system vars",
+            Lovelace
+              .Compiler
+              .Tests
+              .Tokenizer
+              .Test_Arithmetic_And_System_Variables'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: invalid utf-8",
             Lovelace.Compiler.Tests.Tokenizer.Test_Invalid_Utf_8'Access));
       Result.Add_Test
@@ -199,7 +208,11 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Tokenizer_Caller.Create
            ("tokenizer: comment invalid utf-8",
-            Lovelace.Compiler.Tests.Tokenizer.Test_Comment_Invalid_Utf_8'Access));
+            Lovelace
+              .Compiler
+              .Tests
+              .Tokenizer
+              .Test_Comment_Invalid_Utf_8'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
            ("tokenizer: directives and strings",
@@ -321,6 +334,14 @@ package body Lovelace.Compiler.Tests.Suite is
         (Parser_Caller.Create
            ("parser: assignment statements",
             Lovelace.Compiler.Tests.Parser.Test_Assignment_Statements'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: arithmetic expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Parser
+              .Test_Arithmetic_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: module begin rejected",
@@ -529,6 +550,14 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Ir_Generator.Test_Internal_Edges'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: arithmetic expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ir_Generator
+              .Test_Arithmetic_Expressions'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: assignment and local access",
             Lovelace
               .Compiler
@@ -604,6 +633,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create
            ("backend: noop body",
             Lovelace.Compiler.Tests.Backend.Test_Noop_Body'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: arithmetic body",
+            Lovelace.Compiler.Tests.Backend.Test_Arithmetic_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: const and call body",
@@ -930,6 +963,10 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: arithmetic typing",
+            Lovelace.Compiler.Tests.Semantics.Test_Arithmetic_Typing'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: definite assignment",
             Lovelace
               .Compiler
@@ -991,23 +1028,37 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: resolve bad callee names",
-            Lovelace.Compiler.Tests.Semantics.Test_Resolve_Bad_Callee_Names'Access));
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_Resolve_Bad_Callee_Names'Access));
 
       Result.Add_Test
         (Ast_Caller.Create
-           ("ast: null block accessors", Lovelace.Compiler.Tests.Ast.Test_Null_Block_Accessors'Access));
+           ("ast: null block accessors",
+            Lovelace.Compiler.Tests.Ast.Test_Null_Block_Accessors'Access));
 
       Result.Add_Test
         (Intrinsics_Caller.Create
            ("intrinsics: ast non-default integer",
-            Lovelace.Compiler.Tests.Intrinsics.Test_Ast_Non_Default_Integer'Access));
+            Lovelace
+              .Compiler
+              .Tests
+              .Intrinsics
+              .Test_Ast_Non_Default_Integer'Access));
       Result.Add_Test
         (Intrinsics_Caller.Create
            ("intrinsics: lir non-unit return",
-            Lovelace.Compiler.Tests.Intrinsics.Test_Lir_Non_Unit_Return'Access));
+            Lovelace
+              .Compiler
+              .Tests
+              .Intrinsics
+              .Test_Lir_Non_Unit_Return'Access));
       Result.Add_Test
         (Intrinsics_Caller.Create
-           ("intrinsics: split lir name", Lovelace.Compiler.Tests.Intrinsics.Test_Split_Lir_Name'Access));
+           ("intrinsics: split lir name",
+            Lovelace.Compiler.Tests.Intrinsics.Test_Split_Lir_Name'Access));
 
       return Result;
    end Suite;

@@ -121,6 +121,101 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       end case;
    end Assert_Entrypoint_Lir;
 
+   procedure Test_Arithmetic_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Source_Text : constant String :=
+        "module Arith;"
+        & ASCII.LF
+        & "procedure Sink(Value : integer); begin end;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   X := 1 + 2 * 3;"
+        & ASCII.LF
+        & "   X := -X;"
+        & ASCII.LF
+        & "   X := (10 mod 3) rem 2;"
+        & ASCII.LF
+        & "   Arith.Sink(X);"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Ast_Module  : constant Ast.Module :=
+        Support.Must_Parse (Source_Text, "arith");
+      Lir_Module  : constant Modules.Module :=
+        Support.Must_Generate (Ast_Module, "arith");
+      Run_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Lir_Module, 2));
+   begin
+      --  1 + 2 * 3 -> const 1; const 2; const 3; mul; add; local.set
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 1).Operation
+         = Lovelace.Lir.Opcodes.Constant_I32
+         and then Lovelace.Lir.Instructions.Element (Run_Body, 1).Immediate_I32
+                  = 1,
+         "arith: 1");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 2).Immediate_I32 = 2,
+         "arith: 2");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 3).Immediate_I32 = 3,
+         "arith: 3");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 4).Operation
+         = Lovelace.Lir.Opcodes.Mul_I32,
+         "arith: mul before add");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 5).Operation
+         = Lovelace.Lir.Opcodes.Add_I32,
+         "arith: add");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 6).Operation
+         = Lovelace.Lir.Opcodes.Local_Set,
+         "arith: store product sum");
+
+      --  -X -> const 0; local.get; sub; local.set
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 7).Operation
+         = Lovelace.Lir.Opcodes.Constant_I32
+         and then Lovelace.Lir.Instructions.Element (Run_Body, 7).Immediate_I32
+                  = 0,
+         "arith: unary minus zero");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 8).Operation
+         = Lovelace.Lir.Opcodes.Local_Get,
+         "arith: unary get X");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 9).Operation
+         = Lovelace.Lir.Opcodes.Sub_I32,
+         "arith: unary sub");
+
+      --  (10 mod 3) rem 2 (after unary store at index 10)
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 11).Immediate_I32 = 10,
+         "arith: 10");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 12).Immediate_I32 = 3,
+         "arith: 3 mod");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 13).Operation
+         = Lovelace.Lir.Opcodes.Mod_I32,
+         "arith: mod");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 14).Immediate_I32 = 2,
+         "arith: 2 rem");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 15).Operation
+         = Lovelace.Lir.Opcodes.Rem_S_I32,
+         "arith: rem");
+   end Test_Arithmetic_Expressions;
+
    procedure Test_Assignment_And_Local_Access (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Assign_Source : constant String :=
@@ -909,7 +1004,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                (Kind     => Ast.Integer_Literal,
                 Lexeme   => U.To_Unbounded_String ("1"),
                 Span     => Origin,
-                Filename => Source.Absent_Filename));
+                Filename => Source.Absent_Filename,
+                others   => <>));
             Ast.Append
               (Call_Stmts,
                Ast.Make_Call_Statement
@@ -999,7 +1095,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                   (Kind     => Ast.Integer_Literal,
                    Lexeme   => U.To_Unbounded_String ("1"),
                    Span     => Origin,
-                   Filename => Source.Absent_Filename))));
+                   Filename => Source.Absent_Filename,
+                   others   => <>))));
          Run_Block :=
            Ast.Create_Block
              (Usings     => Ast.Empty_Using_Sequence,
@@ -1026,7 +1123,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
             (Kind     => Ast.Name_Reference,
              Lexeme   => U.To_Unbounded_String ("Missing"),
              Span     => Origin,
-             Filename => Source.Absent_Filename));
+             Filename => Source.Absent_Filename,
+             others   => <>));
          Ast.Append
            (Stmts,
             Ast.Make_Call_Statement

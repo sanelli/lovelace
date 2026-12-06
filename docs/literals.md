@@ -34,19 +34,33 @@ Optional leading `+` / `-`, then one of:
 
 Optional `s` / `u` signedness, optional size `8` / `16` / `32` / `64`.
 
-Examples: `42`, `-3`, `0xFF`, `0b1010u8`, `0o755`, `+0Xdeads32`.
+Examples: `42`, `-3`, `0xFF`, `0b1010u8`, `0o755`, `+0Xdeads32`, `1_000`, `1'000_000`, `0b0110_0011`.
 
 Ada-style `#BASE#` forms are **not** supported (they fail tokenization).
+
+### Digit separators
+
+Integer and float digit runs may use **`_`** and/or **`'`** as separators (mixable). Rules:
+
+| Rule | Example |
+| --- | --- |
+| Only between digits | `1_000`, `0xF_F` valid; `_1`, `1_`, `0x_FF` invalid |
+| No adjacent separators | `1__0`, `1''0`, `1'_0` invalid |
+| No required group width | `1_0_0` valid |
+
+`Interpret_Integer` strips separators from `Digits_Text` before magnitude evaluation. Invalid placement fails interpretation (and typically does not form a single numeric token in the tokenizer).
+
+Apostrophe is **not** a character-literal delimiter: Lovelace has **no** character type (strings are UTF-8 `array<unsigned integer<8>>` only). A lone `'` is `Unrecognized_Symbol`.
 
 ## Float forms
 
 Optional leading `+` / `-`, then one of:
 
-1. `digits . [digits] [exponent] [width]` — e.g. `3.14`, `7.`, `1.0e-3`, `2.3f64`
-2. `digits exponent [width]` — e.g. `1e3`, `1E3f32`
+1. `digits . [digits] [exponent] [width]` — e.g. `3.14`, `7.`, `1.0e-3`, `2.3f64`, `1_000.000_001`
+2. `digits exponent [width]` — e.g. `1e3`, `1E3f32`, `1_000E12`
 3. `digits width` — e.g. `7f32`, `0F64` (width required when there is no `.` / exponent)
 
-Where `exponent = (e|E) [+|-] digits` and `width = f32|F32|f64|F64`.
+Where `exponent = (e|E) [+|-] digits` and `width = f32|F32|f64|F64`. Digit runs follow the same `_` / `'` separator rules as integers.
 
 | Lexeme shape | Resolved width (`Float_Literal_Value.The_Width`) |
 | --- | --- |
@@ -68,4 +82,3 @@ The value must still fit the pinned type (e.g. `300s8` is a type error). Suffixe
 ## Out of scope
 
 - Evaluating float literals to `Float_32` / `Float_64`
-- Underscores in digit groups

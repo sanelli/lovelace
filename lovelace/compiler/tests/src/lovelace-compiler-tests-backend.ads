@@ -7,6 +7,10 @@ package Lovelace.Compiler.Tests.Backend is
    --  Fixture for backend WIT / WAT emit tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  i32 arithmetic opcodes lower to Wasm ops; Mod_I32 expands with scratch locals.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arithmetic_Body (The_Test : in out Fixture);
+
    --  Constant_I32 + Call lower to i32.const and call in WAT.
    --  @param The_Test Unused fixture.
    procedure Test_Const_And_Call_Body (The_Test : in out Fixture);

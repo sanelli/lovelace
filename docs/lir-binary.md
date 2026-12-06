@@ -131,6 +131,12 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `Call` | `0x0002` | 4 bytes little-endian `u32` (1-based subroutine index) | 6 bytes |
 | `Local_Get` | `0x0003` | 4 bytes little-endian `u32` (1-based local index) | 6 bytes |
 | `Local_Set` | `0x0004` | 4 bytes little-endian `u32` (1-based local index) | 6 bytes |
+| `Add_I32` | `0x0005` | 0 | 2 bytes |
+| `Sub_I32` | `0x0006` | 0 | 2 bytes |
+| `Mul_I32` | `0x0007` | 0 | 2 bytes |
+| `Div_S_I32` | `0x0008` | 0 | 2 bytes |
+| `Rem_S_I32` | `0x0009` | 0 | 2 bytes |
+| `Mod_I32` | `0x000A` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 

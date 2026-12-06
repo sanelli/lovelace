@@ -13,11 +13,16 @@ package body Lovelace.Compiler.Literals is
    function Parse_Float_Width_Suffix
      (Text : String; Last : in out Natural; The_Width : out Types.Float_Size; Found : out Boolean) return Boolean;
    function Is_Decimal_Digit (Byte : Character) return Boolean;
+   function Is_Digit_Separator (Byte : Character) return Boolean;
    function Has_Char
      (Text : String; Index : Positive; Last : Natural; First_Char : Character; Second_Char : Character) return Boolean;
    procedure Parse_Base_Prefix (Text : String; Index : in out Positive; Base : out Positive);
    procedure Parse_Digits
-     (Text : String; Index : in out Positive; Base : Positive; Digits_First : out Positive; Digits_Last : out Natural);
+     (Text        : String;
+      Index       : in out Positive;
+      Base        : Positive;
+      Digits_Text : out Ada.Strings.Unbounded.Unbounded_String;
+      Found       : out Boolean);
    function Parse_Float_Body
      (Text : String; First : Positive; Last : Natural; Has_Dot : out Boolean; Has_Exponent : out Boolean) return String;
    function Parse_Float_Exponent
@@ -30,7 +35,41 @@ package body Lovelace.Compiler.Literals is
       Has_Size       : out Boolean;
       The_Size       : out Types.Integer_Size) return Boolean;
    procedure Parse_Sign (Text : String; Index : in out Positive; Is_Negative : out Boolean);
-   function Skip_Decimal_Digits (Text : String; From : Positive; Last : Natural) return Positive;
+   --  Advance past a digit run that may use `_` / `'` between digits.
+   --  Ok is False when a separator is not followed by a digit (trailing / doubled).
+   --  Next is the index of the first unconsumed character (or Last + 1).
+   --  Returns True when at least one digit was consumed.
+   function Consume_Separated_Decimal_Digits
+     (Text : String; From : Positive; Last : Natural; Next : out Positive; Ok : out Boolean) return Boolean;
+
+   function Consume_Separated_Decimal_Digits
+     (Text : String; From : Positive; Last : Natural; Next : out Positive; Ok : out Boolean) return Boolean
+   is
+      Index : Positive := From;
+      Count : Natural := 0;
+   begin
+      Ok := True;
+      Next := From;
+
+      while Index <= Last loop
+         if Is_Decimal_Digit (Text (Index)) then
+            Count := Count + 1;
+            Index := Index + 1;
+         elsif Count > 0 and then Is_Digit_Separator (Text (Index)) then
+            Index := Index + 1;
+            if Index > Last or else not Is_Decimal_Digit (Text (Index)) then
+               Ok := False;
+               Next := Index;
+               return Count > 0;
+            end if;
+         else
+            exit;
+         end if;
+      end loop;
+
+      Next := Index;
+      return Count > 0;
+   end Consume_Separated_Decimal_Digits;
 
    function Digit_Value (Byte : Character; Base : Positive; Value : out Natural) return Boolean is
    begin
@@ -117,8 +156,8 @@ package body Lovelace.Compiler.Literals is
       Index          : Positive := Lexeme'First;
       Is_Negative    : Boolean;
       Base           : Positive;
-      Digits_First   : Positive;
-      Digits_Last    : Natural;
+      Digits_Text    : Ada.Strings.Unbounded.Unbounded_String;
+      Found_Digits   : Boolean;
       Has_Signedness : Boolean;
       The_Signedness : Types.Signedness;
       Has_Size       : Boolean;
@@ -138,8 +177,8 @@ package body Lovelace.Compiler.Literals is
          return Failure (Invalid_Literal, "integer literal missing digits");
       end if;
 
-      Parse_Digits (Lexeme, Index, Base, Digits_First, Digits_Last);
-      if Digits_Last < Digits_First then
+      Parse_Digits (Lexeme, Index, Base, Digits_Text, Found_Digits);
+      if not Found_Digits then
          return Failure (Invalid_Literal, "integer literal has no valid digits for its base");
       end if;
 
@@ -156,7 +195,7 @@ package body Lovelace.Compiler.Literals is
          Value =>
            (Is_Negative    => Is_Negative,
             Base           => Base,
-            Digits_Text    => Ada.Strings.Unbounded.To_Unbounded_String (Lexeme (Digits_First .. Digits_Last)),
+            Digits_Text    => Digits_Text,
             Has_Signedness => Has_Signedness,
             The_Signedness => The_Signedness,
             Has_Size       => Has_Size,
@@ -188,6 +227,11 @@ package body Lovelace.Compiler.Literals is
       end case;
    end Is_Digit_For_Base;
 
+   function Is_Digit_Separator (Byte : Character) return Boolean is
+   begin
+      return Byte = '_' or else Byte = ''';
+   end Is_Digit_Separator;
+
    --  Consume an optional 0b/0o/0x prefix (either case); Base is 10 when absent.
    procedure Parse_Base_Prefix (Text : String; Index : in out Positive; Base : out Positive) is
    begin
@@ -210,16 +254,40 @@ package body Lovelace.Compiler.Literals is
       end if;
    end Parse_Base_Prefix;
 
-   --  Consume the run of digits valid for Base. Digits_Last < Digits_First when none.
+   --  Consume digits valid for Base, stripping `_` / `'` separators into Digits_Text.
+   --  Separators must sit between digits (no leading / trailing / doubled).
    procedure Parse_Digits
-     (Text : String; Index : in out Positive; Base : Positive; Digits_First : out Positive; Digits_Last : out Natural)
-   is
+     (Text        : String;
+      Index       : in out Positive;
+      Base        : Positive;
+      Digits_Text : out Ada.Strings.Unbounded.Unbounded_String;
+      Found       : out Boolean) is
    begin
-      Digits_First := Index;
-      while Index <= Text'Last and then Is_Digit_For_Base (Text (Index), Base) loop
+      Digits_Text := Ada.Strings.Unbounded.Null_Unbounded_String;
+      Found := False;
+
+      if Index > Text'Last or else not Is_Digit_For_Base (Text (Index), Base) then
+         return;
+      end if;
+
+      loop
+         Ada.Strings.Unbounded.Append (Digits_Text, Text (Index));
+         Found := True;
          Index := Index + 1;
+
+         if Index > Text'Last then
+            return;
+         elsif Is_Digit_Separator (Text (Index)) then
+            Index := Index + 1;
+            if Index > Text'Last or else not Is_Digit_For_Base (Text (Index), Base) then
+               --  Leave the separator (or the bad char after it) as trailing input.
+               Index := Index - 1;
+               return;
+            end if;
+         elsif not Is_Digit_For_Base (Text (Index), Base) then
+            return;
+         end if;
       end loop;
-      Digits_Last := Index - 1;
    end Parse_Digits;
 
    --  Validate mantissa digits, optional fraction and exponent in Text (First .. Last).
@@ -227,18 +295,35 @@ package body Lovelace.Compiler.Literals is
    function Parse_Float_Body
      (Text : String; First : Positive; Last : Natural; Has_Dot : out Boolean; Has_Exponent : out Boolean) return String
    is
-      Index : Positive := Skip_Decimal_Digits (Text, First, Last);
+      Index      : Positive;
+      Separators : Boolean;
+      Has_Int    : constant Boolean := Consume_Separated_Decimal_Digits (Text, First, Last, Index, Separators);
    begin
       Has_Dot := False;
       Has_Exponent := False;
 
-      if Index = First then
+      if not Separators then
+         return "invalid digit separator in float literal";
+      end if;
+
+      if not Has_Int then
          return "float literal missing digits";
       end if;
 
       if Has_Char (Text, Index, Last, '.', '.') then
          Has_Dot := True;
-         Index := Skip_Decimal_Digits (Text, Index + 1, Last);
+         declare
+            Fraction_Ok : Boolean;
+            Has_Frac    : Boolean;
+            After_Frac  : Positive;
+         begin
+            Has_Frac := Consume_Separated_Decimal_Digits (Text, Index + 1, Last, After_Frac, Fraction_Ok);
+            if not Fraction_Ok then
+               return "invalid digit separator in float literal";
+            end if;
+            pragma Unreferenced (Has_Frac);
+            Index := After_Frac;
+         end;
       end if;
 
       if not Parse_Float_Exponent (Text, Index, Last, Has_Exponent) then
@@ -252,9 +337,13 @@ package body Lovelace.Compiler.Literals is
       return "";
    end Parse_Float_Body;
 
-   --  Consume an optional exponent. False when an exponent marker has no digits.
+   --  Consume an optional exponent. False when an exponent marker has no digits
+   --  or separators are misplaced in the exponent digits.
    function Parse_Float_Exponent
-     (Text : String; Index : in out Positive; Last : Natural; Has_Exponent : out Boolean) return Boolean is
+     (Text : String; Index : in out Positive; Last : Natural; Has_Exponent : out Boolean) return Boolean
+   is
+      Next : Positive;
+      Ok   : Boolean;
    begin
       Has_Exponent := Has_Char (Text, Index, Last, 'e', 'E');
       if not Has_Exponent then
@@ -265,11 +354,15 @@ package body Lovelace.Compiler.Literals is
       if Has_Char (Text, Index, Last, '+', '-') then
          Index := Index + 1;
       end if;
-      if Index > Last or else not Is_Decimal_Digit (Text (Index)) then
+
+      if not Consume_Separated_Decimal_Digits (Text, Index, Last, Next, Ok) then
+         return False;
+      end if;
+      if not Ok then
          return False;
       end if;
 
-      Index := Skip_Decimal_Digits (Text, Index, Last);
+      Index := Next;
       return True;
    end Parse_Float_Exponent;
 
@@ -367,16 +460,6 @@ package body Lovelace.Compiler.Literals is
 
       return False;
    end Parse_Size_Suffix;
-
-   --  Index of the first non-decimal-digit at or after From (Last + 1 when none).
-   function Skip_Decimal_Digits (Text : String; From : Positive; Last : Natural) return Positive is
-      Index : Positive := From;
-   begin
-      while Index <= Last and then Is_Decimal_Digit (Text (Index)) loop
-         Index := Index + 1;
-      end loop;
-      return Index;
-   end Skip_Decimal_Digits;
 
    function To_Integer_32 (The_Value : Integer_Literal_Value) return Integer_32_Results.Result is
       Digits_Text : constant String := Ada.Strings.Unbounded.To_String (The_Value.Digits_Text);

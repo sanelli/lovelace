@@ -21,6 +21,57 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Support.Assert_Punctuation (Token_List, 4, Tokens.Full_Stop, Message & " full stop");
    end Assert_Program_Begin_End;
 
+   procedure Test_Arithmetic_And_System_Variables (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Ops          : constant String := "1 + 2 - 3 * 4 / 5 mod 6 rem 7";
+      Ops_Tokens   : constant Tokens.Token_Sequence := Support.Must_Succeed (Ops, "arithmetic ops");
+      Sys          : constant String := "$flavor $other";
+      Sys_Tokens   : constant Tokens.Token_Sequence := Support.Must_Succeed (Sys, "system vars");
+      Signed_Lit   : constant String := "-8 + -3";
+      Signed_Toks  : constant Tokens.Token_Sequence := Support.Must_Succeed (Signed_Lit, "signed vs minus");
+      Glued        : constant String := "1+2*3";
+      Glued_Toks   : constant Tokens.Token_Sequence := Support.Must_Succeed (Glued, "glued arithmetic");
+      Dollar_Alone : constant Compiler_Tokenizer.Tokenizer_Error_Sequence := Support.Must_Fail ("$", "dollar alone");
+      Mod_Case     : constant Tokens.Token_Sequence := Support.Must_Succeed ("Mod", "Mod ident");
+      Remx         : constant Tokens.Token_Sequence := Support.Must_Succeed ("remx", "remx");
+   begin
+      Support.Assert_Token_Count (Ops_Tokens, 13, "arithmetic ops");
+      Support.Assert_Integer_Literal (Ops, Ops_Tokens, 1, "1", "1");
+      Support.Assert_Punctuation (Ops_Tokens, 2, Tokens.Plus, "+");
+      Support.Assert_Integer_Literal (Ops, Ops_Tokens, 3, "2", "2");
+      Support.Assert_Punctuation (Ops_Tokens, 4, Tokens.Minus, "-");
+      Support.Assert_Integer_Literal (Ops, Ops_Tokens, 5, "3", "3");
+      Support.Assert_Punctuation (Ops_Tokens, 6, Tokens.Star, "*");
+      Support.Assert_Integer_Literal (Ops, Ops_Tokens, 7, "4", "4");
+      Support.Assert_Punctuation (Ops_Tokens, 8, Tokens.Slash, "/");
+      Support.Assert_Integer_Literal (Ops, Ops_Tokens, 9, "5", "5");
+      Support.Assert_Keyword (Ops, Ops_Tokens, 10, Tokens.Mod_Keyword, "mod");
+      Support.Assert_Integer_Literal (Ops, Ops_Tokens, 11, "6", "6");
+      Support.Assert_Keyword (Ops, Ops_Tokens, 12, Tokens.Rem_Keyword, "rem");
+      Support.Assert_Integer_Literal (Ops, Ops_Tokens, 13, "7", "7");
+
+      Support.Assert_Token_Count (Sys_Tokens, 2, "system vars");
+      Support.Assert_System_Variable (Sys, Sys_Tokens, 1, "$flavor", "$flavor");
+      Support.Assert_System_Variable (Sys, Sys_Tokens, 2, "$other", "$other");
+
+      Support.Assert_Token_Count (Signed_Toks, 3, "signed vs minus");
+      Support.Assert_Integer_Literal (Signed_Lit, Signed_Toks, 1, "-8", "-8 literal");
+      Support.Assert_Punctuation (Signed_Toks, 2, Tokens.Plus, "+ between");
+      Support.Assert_Integer_Literal (Signed_Lit, Signed_Toks, 3, "-3", "-3 literal");
+
+      Support.Assert_Token_Count (Glued_Toks, 5, "glued arithmetic");
+      Support.Assert_Integer_Literal (Glued, Glued_Toks, 1, "1", "glued 1");
+      Support.Assert_Punctuation (Glued_Toks, 2, Tokens.Plus, "glued +");
+      Support.Assert_Integer_Literal (Glued, Glued_Toks, 3, "2", "glued 2");
+      Support.Assert_Punctuation (Glued_Toks, 4, Tokens.Star, "glued *");
+      Support.Assert_Integer_Literal (Glued, Glued_Toks, 5, "3", "glued 3");
+
+      Support.Assert_Error_Count (Dollar_Alone, 1, "dollar alone");
+      Support.Assert_Error_Code (Dollar_Alone, 1, Compiler_Tokenizer.Unrecognized_Symbol, "dollar alone");
+      Support.Assert_Identifier ("Mod", Mod_Case, 1, "Mod", "Mod identifier");
+      Support.Assert_Identifier ("remx", Remx, 1, "remx", "remx identifier");
+   end Test_Arithmetic_And_System_Variables;
+
    procedure Test_Ascii_Identifiers (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Names      : constant String := "name foo_bar _x foo2";
@@ -266,7 +317,7 @@ package body Lovelace.Compiler.Tests.Tokenizer is
    procedure Test_Filename_Shared_On_Errors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Errors : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
-        Support.Must_Fail ("+$", "src.love", "filename on errors");
+        Support.Must_Fail ("%?", "src.love", "filename on errors");
       First  : Compiler_Tokenizer.Tokenizer_Error;
       Second : Compiler_Tokenizer.Tokenizer_Error;
    begin
@@ -331,12 +382,12 @@ package body Lovelace.Compiler.Tests.Tokenizer is
 
    procedure Test_Invalid_Utf_8 (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Broken : constant String := Character'Val (16#FF#) & "+";
+      Broken : constant String := Character'Val (16#FF#) & "%";
       Errors : constant Compiler_Tokenizer.Tokenizer_Error_Sequence := Support.Must_Fail (Broken, "invalid utf-8");
    begin
-      Support.Assert_Error_Count (Errors, 2, "invalid then plus");
+      Support.Assert_Error_Count (Errors, 2, "invalid then percent");
       Support.Assert_Error_Code (Errors, 1, Compiler_Tokenizer.Invalid_Utf_8, "invalid utf-8");
-      Support.Assert_Error_Code (Errors, 2, Compiler_Tokenizer.Unrecognized_Symbol, "plus after invalid");
+      Support.Assert_Error_Code (Errors, 2, Compiler_Tokenizer.Unrecognized_Symbol, "percent after invalid");
    end Test_Invalid_Utf_8;
 
    procedure Test_Keyword_Case (The_Test : in out Fixture) is
@@ -403,11 +454,11 @@ package body Lovelace.Compiler.Tests.Tokenizer is
    procedure Test_Multi_Error (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Errors : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
-        Support.Must_Fail ("program + begin $ end.", "multi-error");
+        Support.Must_Fail ("program % begin ? end.", "multi-error");
    begin
       Support.Assert_Error_Count (Errors, 2, "multi-error");
-      Support.Assert_Error_Code (Errors, 1, Compiler_Tokenizer.Unrecognized_Symbol, "plus");
-      Support.Assert_Error_Code (Errors, 2, Compiler_Tokenizer.Unrecognized_Symbol, "dollar");
+      Support.Assert_Error_Code (Errors, 1, Compiler_Tokenizer.Unrecognized_Symbol, "percent");
+      Support.Assert_Error_Code (Errors, 2, Compiler_Tokenizer.Unrecognized_Symbol, "question");
    end Test_Multi_Error;
 
    procedure Test_Native_Identifier (The_Test : in out Fixture) is
@@ -448,23 +499,63 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       pragma Unreferenced (The_Test);
       Mixed        : constant String := "10 -8u64 0xFF 0b1010 0o755 0xf 1.5 7. 3.4E3 1e3 7f32 2.3f64";
       Mixed_Tokens : constant Tokens.Token_Sequence := Support.Must_Succeed (Mixed, "mixed literals");
+      Signed_Alone : constant String := "-8u64";
+      Signed_Toks  : constant Tokens.Token_Sequence := Support.Must_Succeed (Signed_Alone, "leading signed");
       Obsolete     : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
         Support.Must_Fail ("#16#FF", "obsolete based");
+      Separators   : constant String := "1_000 1'000_000 0b0110_0011 0xF_F 1_000.000_001 1_000E12";
+      Sep_Tokens   : constant Tokens.Token_Sequence := Support.Must_Succeed (Separators, "digit separators");
+      Trailing_Sep : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
+        Support.Must_Fail ("1'", "trailing apostrophe separator");
+      Mixed_Seps   : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
+        Support.Must_Fail ("1'_0", "mixed adjacent separators");
    begin
-      Support.Assert_Token_Count (Mixed_Tokens, 12, "mixed literals");
+      --  After a primary, `-8u64` is binary Minus + `8u64` (not a glued signed literal).
+      Support.Assert_Token_Count (Mixed_Tokens, 13, "mixed literals");
       Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 1, "10", "10");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 2, "-8u64", "-8u64");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 3, "0xFF", "0xFF");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 4, "0b1010", "0b1010");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 5, "0o755", "0o755");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 6, "0xf", "0xf hex");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 7, "1.5", "1.5");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 8, "7.", "7.");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 9, "3.4E3", "3.4E3");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 10, "1e3", "1e3");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 11, "7f32", "7f32");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 12, "2.3f64", "2.3f64");
+      Support.Assert_Punctuation (Mixed_Tokens, 2, Tokens.Minus, "minus before 8u64");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 3, "8u64", "8u64");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 4, "0xFF", "0xFF");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 5, "0b1010", "0b1010");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 6, "0o755", "0o755");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 7, "0xf", "0xf hex");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 8, "1.5", "1.5");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 9, "7.", "7.");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 10, "3.4E3", "3.4E3");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 11, "1e3", "1e3");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 12, "7f32", "7f32");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 13, "2.3f64", "2.3f64");
+      Support.Assert_Token_Count (Signed_Toks, 1, "leading signed");
+      Support.Assert_Integer_Literal (Signed_Alone, Signed_Toks, 1, "-8u64", "-8u64 alone");
       Support.Assert_Error_Code (Obsolete, 1, Compiler_Tokenizer.Unrecognized_Symbol, "obsolete based");
+
+      Support.Assert_Token_Count (Sep_Tokens, 6, "digit separators");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 1, "1_000", "1_000");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 2, "1'000_000", "1'000_000");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 3, "0b0110_0011", "0b0110_0011");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 4, "0xF_F", "0xF_F");
+      Support.Assert_Float_Literal (Separators, Sep_Tokens, 5, "1_000.000_001", "1_000.000_001");
+      Support.Assert_Float_Literal (Separators, Sep_Tokens, 6, "1_000E12", "1_000E12");
+
+      Support.Assert_Error_Code (Trailing_Sep, 1, Compiler_Tokenizer.Unrecognized_Symbol, "trailing '");
+      Support.Assert_Error_Code (Mixed_Seps, 1, Compiler_Tokenizer.Unrecognized_Symbol, "1'_0");
+
+      --  Invalid separator placement does not form one integer/float lexeme of that spelling.
+      declare
+         Leading        : constant Tokens.Token_Sequence := Support.Must_Succeed ("_1", "leading _");
+         Trailing_Under : constant Tokens.Token_Sequence := Support.Must_Succeed ("1_", "trailing _");
+         After_Prefix   : constant Tokens.Token_Sequence := Support.Must_Succeed ("0x_FF", "sep after 0x");
+         Doubled        : constant Tokens.Token_Sequence := Support.Must_Succeed ("1__0", "doubled _");
+      begin
+         Support.Assert_Token_Count (Leading, 1, "leading _ count");
+         Support.Assert_Identifier ("_1", Leading, 1, "_1", "leading _ is identifier");
+         Support.Assert_Token_Count (Trailing_Under, 2, "trailing _ splits");
+         Support.Assert_Integer_Literal ("1_", Trailing_Under, 1, "1", "trailing _ keeps 1");
+         Support.Assert_Token_Count (After_Prefix, 2, "0x_FF splits");
+         Support.Assert_Integer_Literal ("0x_FF", After_Prefix, 1, "0", "0x_FF keeps 0");
+         Support.Assert_Token_Count (Doubled, 2, "1__0 splits");
+         Support.Assert_Integer_Literal ("1__0", Doubled, 1, "1", "1__0 keeps 1");
+      end;
    end Test_Numeric_Literals;
 
    procedure Test_Procedure_Type_Tokens (The_Test : in out Fixture) is
@@ -570,12 +661,16 @@ package body Lovelace.Compiler.Tests.Tokenizer is
 
    procedure Test_Unrecognized_Symbols (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Plus       : constant Compiler_Tokenizer.Tokenizer_Error_Sequence := Support.Must_Fail ("+", "plus");
+      Percent    : constant Compiler_Tokenizer.Tokenizer_Error_Sequence := Support.Must_Fail ("%", "percent");
+      Plus_Text  : constant String := "+";
+      Plus_List  : constant Tokens.Token_Sequence := Support.Must_Succeed (Plus_Text, "plus");
       Comma_Text : constant String := ",";
       Comma_List : constant Tokens.Token_Sequence := Support.Must_Succeed (Comma_Text, "comma");
    begin
-      Support.Assert_Error_Count (Plus, 1, "plus");
-      Support.Assert_Error_Code (Plus, 1, Compiler_Tokenizer.Unrecognized_Symbol, "plus");
+      Support.Assert_Error_Count (Percent, 1, "percent");
+      Support.Assert_Error_Code (Percent, 1, Compiler_Tokenizer.Unrecognized_Symbol, "percent");
+      Support.Assert_Token_Count (Plus_List, 1, "plus");
+      Support.Assert_Punctuation (Plus_List, 1, Tokens.Plus, "plus punct");
       Support.Assert_Token_Count (Comma_List, 1, "comma");
       Support.Assert_Punctuation (Comma_List, 1, Tokens.Comma, "comma punct");
    end Test_Unrecognized_Symbols;

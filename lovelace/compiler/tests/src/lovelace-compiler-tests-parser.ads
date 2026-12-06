@@ -63,7 +63,7 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Inactive_Syntax_Error (The_Test : in out Fixture);
 
-   --  `#if flavor = "nope"` yields Invalid_Flavor_Condition.
+   --  `#if $flavor = "nope"` yields Invalid_Flavor_Condition.
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Invalid_Condition (The_Test : in out Fixture);
 
@@ -102,6 +102,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  Block usings with declare/nesting, clashes, and sibling reuse.
    --  @param The_Test Unused fixture.
    procedure Test_Block_Usings (The_Test : in out Fixture);
+
+   --  Arithmetic expression trees: precedence, parentheses, unary, mod/rem, errors.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arithmetic_Expressions (The_Test : in out Fixture);
 
    --  `Name := expression;` and identifier call arguments.
    --  @param The_Test Unused fixture.

@@ -80,6 +80,9 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(call <index>)` | `Call` (1-based subroutine index, decimal) |
 | `(local.get <index>)` | `Local_Get` (1-based; params first, then flattened locals) |
 | `(local.set <index>)` | `Local_Set` (1-based; params first, then flattened locals) |
+| `(i32.add)` / `(i32.sub)` / `(i32.mul)` | `Add_I32` / `Sub_I32` / `Mul_I32` |
+| `(i32.div_s)` / `(i32.rem_s)` | `Div_S_I32` / `Rem_S_I32` (toward zero) |
+| `(i32.mod)` | `Mod_I32` (Ada `mod`; sign follows divisor) |
 
 ## Quoted strings
 

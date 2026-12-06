@@ -32,7 +32,15 @@ call_statement        = callee_name , "(" , [ argument_list ] , ")" , ";" ;
 callee_name           = identifier , "." , identifier , { "." , identifier } ;
 argument_list         = argument , { "," , argument } ;
 argument              = expression ;
-expression            = integer_literal | "true" | "false" | identifier ;
+expression            = additive_expression ;
+additive_expression   = multiplicative_expression ,
+                        { ( "+" | "-" ) , multiplicative_expression } ;
+multiplicative_expression = unary_expression ,
+                            { ( "*" | "/" | "mod" | "rem" ) , unary_expression } ;
+unary_expression      = ( "+" | "-" ) , unary_expression
+                      | primary_expression ;
+primary_expression    = integer_literal | "true" | "false" | identifier
+                      | "(" , expression , ")" ;
 parameter_list        = parameter_group , { ";" , parameter_group } ;
 parameter_group       = identifier , { "," , identifier } , ":" , type_name ;
 type_name             = integer_type | float_type | boolean_type ;
@@ -46,7 +54,7 @@ flavor_conditional    = "#if" , flavor_condition , { module_declaration } ,
                         { "#elsif" , flavor_condition , { module_declaration } } ,
                         [ "#else" , { module_declaration } ] ,
                         "#end" ;
-flavor_condition      = "flavor" , "=" , string_literal ;
+flavor_condition      = "$flavor" , "=" , string_literal ;
 ```
 
 `string_literal` content for `@version` must be a module version, `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]`: numeric parts are non-negative integers without leading zeroes, and the preview name is `[A-Za-z0-9-]+` ([`LV00034`](diagnostics.md) otherwise). The attribute is optional and, when present, comes after the leading usings and before `program` / `module`. Version priority: `@version`, then the library's `.loveversion`, then `lovelace compile --module-version`, then `0.0.1` ([cli.md](cli.md)).
@@ -65,14 +73,18 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `"procedure"` | keyword `procedure` |
 | `"integer"` / `"float"` / `"signed"` / `"unsigned"` / `"boolean"` | matching keywords |
 | `"true"` / `"false"` | boolean literal keywords (expressions / call arguments) |
+| `"mod"` / `"rem"` | arithmetic keywords (multiplicative operators) |
 | `"begin"` | keyword `begin` |
 | `"end"` | keyword `end` |
 | `"declare"` | keyword `declare` |
 | `"#if"` / `"#elsif"` / `"#else"` / `"#end"` | directive tokens |
-| `identifier` | identifier (including `@foo`, Unicode names; `flavor` in conditions; also `import` / `native`) |
+| `identifier` | identifier (including `@foo`, Unicode names; also `import` / `native`) |
+| `"$flavor"` | system-variable token (directive conditions) |
 | `string_literal` | double-quoted string (no escapes in this slice) |
-| `";"` / `"."` / `"("` / `")"` / `","` / `":"` / `":="` / `"<"` / `">"` / `"="` | punctuation |
+| `";"` / `"."` / `"("` / `")"` / `","` / `":"` / `":="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
 | integer sizes in types | `Integer_Literal` tokens `8` / `16` / `32` / `64` |
+
+Operator precedence (high → low; all binary arithmetic left-associative): `( … )` overrides; unary `+` / `-`; then `*` / `/` / `mod` / `rem`; then binary `+` / `-`. Comparison and boolean operators (later slices) bind looser than arithmetic.
 
 Examples (all valid when tokenized then parsed):
 
@@ -84,6 +96,9 @@ Examples (all valid when tokenized then parsed):
 | `using augusta.std.io; program Hello; begin end.` | Leading using before program |
 | `program P; begin using Lib; declare X : integer; begin X := 1; end; end.` | Block-scoped using then declare |
 | `program P; declare X : integer; begin X := 7; end.` | Assignment |
+| `program P; declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
+| `program P; declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |
+| `program P; declare X, A, B : integer; begin X := A mod B; end.` | `mod` / `rem` are keywords |
 | `program IDENTIFIER;begin end.` | No space after `;` |
 | `    program   X ; begin end .  ` | Arbitrary spaces |
 | `module Empty; end.` | Canonical empty module |
@@ -95,11 +110,11 @@ Examples (all valid when tokenized then parsed):
 | `module Lib; export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `begin`…`end`) |
 | `module Calls; procedure Sink(V : integer); begin end; procedure Run(); begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
 | `module Bools; procedure Sink(F : boolean); begin end; procedure Run(); begin Bools.Sink(true); end; end.` | `boolean` param + `true`/`false` args |
-| `module FlavorSelect; #if flavor = "wasi" procedure WasiOnly(); begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
+| `module FlavorSelect; #if $flavor = "wasi" procedure WasiOnly(); begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
 
 Usings may be **file-leading** (before `program` / `module`) **or** at the start of a **block** (before optional `declare` / `begin`). Duplicate using names and self-using (using name equals the unit name), or a nested using that shadows an enclosing using, are `Name_Clash` ([`LV00011`](diagnostics.md)). Sibling nested blocks may each `using M;`. `using … as …` is reserved and not parsed. Lexeme `import` is not a keyword — writing `import M;` fails as `Unexpected_Token`.
 
-Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module …; begin end.` (modules have no unit-level `begin`), procedures inside `program` units, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), operators / general expressions beyond literal / identifier, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types is allowed (overload). Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
+Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module …; begin end.` (modules have no unit-level `begin`), procedures inside `program` units, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), comparison / boolean operators (later slices), float arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types is allowed (overload). Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
 
 **Scopes:** each block’s usings and `declare` push names for that block only (visible inward, not outward). Nested blocks must not shadow enclosing usings/locals/parameters or clash with the unit name / subroutine names in the same unit. Sibling nested blocks may reuse the same local or using name. Semantic resolve / DA / types / unused: [semantics.md](semantics.md).
 

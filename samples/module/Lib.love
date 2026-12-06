@@ -1,6 +1,6 @@
-{ Middle.Pass forwards an integer to Augusta print. }
+{ Exported Pass forwards an integer to Augusta print. }
 using augusta.std.io;
-module Middle;
+module Lib;
 export procedure Pass(Value : integer);
 begin
    augusta.std.io.print(Value);

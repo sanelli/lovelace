@@ -7,6 +7,10 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  Fixture for IR Generator matrix tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  Integer arithmetic expressions lower to operand instructions then Add/Sub/Mul/Div/Mod/Rem.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arithmetic_Expressions (The_Test : in out Fixture);
+
    --  Assignment + identifier read + call with identifier arg emit Local_Set/Get/Constant/Call.
    --  @param The_Test Unused fixture.
    procedure Test_Assignment_And_Local_Access (The_Test : in out Fixture);

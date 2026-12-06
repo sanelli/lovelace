@@ -1,9 +1,9 @@
 module FlavorSelect;
-#if flavor = "wasi"
+#if $flavor = "wasi"
    procedure WasiOnly();
    begin
    end;
-#elsif flavor = "native"
+#elsif $flavor = "native"
    procedure NativeOnly();
    begin
    end;

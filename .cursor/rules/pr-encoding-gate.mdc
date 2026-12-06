@@ -1,0 +1,19 @@
+---
+description: Always run encoding, coverage, metrics, and CRAP gates before opening a PR
+alwaysApply: true
+---
+
+# PR quality gates
+
+**Before every** `gh pr create` (and before pushing the commit meant to green CI on an open PR after Ada edits):
+
+Run these in order and require **exit 0** for each:
+
+1. `pwsh scripts/check-encoding.ps1`
+2. `pwsh scripts/coverage.ps1`
+3. `pwsh scripts/metrics.ps1` (cyclomatic ≤ 10, essential ≤ 10, nesting ≤ 4)
+4. `pwsh scripts/crap.ps1`
+
+If any fail: fix (ASCII comments for encoding; split helpers for CC; tests/coverage for CRAP), re-run until clean, then open or update the PR.
+
+Do **not** skip because plan step N−1 ran earlier, or because only docs/samples changed — CI runs these on PRs. Prefer ASCII punctuation in Ada comments (`...`, `->`, `>=`) so gnatformat cannot corrupt them (see ada-standards). Never use `-SkipGates` to greenlight a PR.

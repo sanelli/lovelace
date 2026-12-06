@@ -17,8 +17,8 @@ The compiler tokenizer (`Lovelace.Compiler.Tokenizer`) **does** call `Compile` /
 
 | Concept | Representation |
 | --- | --- |
-| Host / Lovelace **string** text | UTF-8 bytes in Ada `String` / `Unbounded_String` |
-| Lovelace **character** (one scalar) | `Wide_Wide_Character` / `Lovelace.Common.Utf_8.Code_Point` (four bytes) |
+| Host / Lovelace **string** text | UTF-8 bytes in Ada `String` / `Unbounded_String` (Lovelace language strings are `array<unsigned integer<8>>`) |
+| One Unicode **scalar** in host / source scanning | `Wide_Wide_Character` / `Lovelace.Common.Utf_8.Code_Point` (four bytes) — **not** a Lovelace language type (no character type; see [1.002](roadmap/1.002-roadmap-replace-synthesized-print.md)) |
 | Ada sources and `.love` sources | UTF-8 (`-gnatW8` on host crates) |
 
 `Lovelace.Common.Utf_8` provides `Sequence_Length`, `Decode`, and `Encode`. Invalid UTF-8 sequences and surrogate / out-of-range scalars are reported via `Utf_8_Error` (an internal error, not a user diagnostic).

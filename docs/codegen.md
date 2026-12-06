@@ -130,6 +130,9 @@ In the component type section, bare `(result)` is a separate `defvaltype`; the `
 | `Call` | `call` to the 1-based core function with the same index |
 | `Local_Get` | `local.get` (0-based Wasm index = LIR index − 1) |
 | `Local_Set` | `local.set` (0-based Wasm index = LIR index − 1) |
+| `Add_I32` / `Sub_I32` / `Mul_I32` | `i32.add` / `i32.sub` / `i32.mul` |
+| `Div_S_I32` / `Rem_S_I32` | `i32.div_s` / `i32.rem_s` (toward zero) |
+| `Mod_I32` | Ada `mod`: `i32.rem_s` plus sign adjust (two scratch i32 locals appended when needed) |
 | `Intrinsic_Flag` + `Print_Integer_Stdout` | Synthesized decimal format + WASI 0.3 stdout write (locals, stores, stream/future builtins) |
 | `Native_Flag` (`@native`) | Empty noop core body (FFI not wired yet) |
 

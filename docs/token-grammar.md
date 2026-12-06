@@ -5,26 +5,40 @@ Lexical grammar recognized by [`Lovelace.Compiler.Tokenizer`](tokenizer.md). Not
 ```ebnf
 tokens        = { whitespace | comment | token | error } ;
 token         = keyword | identifier | punctuation | integer_literal
-              | float_literal | directive | string_literal ;
+              | float_literal | directive | string_literal | system_variable ;
 keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | "using"
               | "procedure" | "integer" | "float" | "signed" | "unsigned"
-              | "boolean" | "true" | "false" ;
-punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":=" | "<" | ">" | "=" ;
+              | "boolean" | "true" | "false" | "mod" | "rem" ;
+punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":=" | "<" | ">" | "="
+              | "+" | "-" | "*" | "/" ;
 directive     = "#if" | "#elsif" | "#else" | "#end" ;
 string_literal = '"' , { string_character } , '"' ;
 (* no escape sequences in this slice; Lexeme includes both quotes *)
+
+system_variable = "$" , identifier_first , { identifier_continue } ;
+(* not a user identifier; `$` alone is unrecognized_symbol *)
 
 identifier    = [ "@" ] identifier_first { identifier_continue } ;
 (* "@" only after start, whitespace, punctuation, directive, or string *)
 
 integer_literal = [ "+" | "-" ] , prefixed_or_decimal , [ signedness ] , [ size ] ;
+(* Leading +/- is rejected when the previous token ends a primary (identifier, literal,
+   true/false, `)`), so `1+2` is three tokens rather than `1` and `+2`. *)
 prefixed_or_decimal = "0b" , binary_digits | "0B" , binary_digits
                     | "0o" , octal_digits | "0O" , octal_digits
                     | "0x" , hex_digits | "0X" , hex_digits
                     | digits ;
-binary_digits   = "0" | "1" , { "0" | "1" } ;
-octal_digits    = octal_digit , { octal_digit } ;
-hex_digits      = hex_or_digit , { hex_or_digit } ;
+binary_digits   = binary_run , { digit_separator , binary_run } ;
+octal_digits    = octal_run , { digit_separator , octal_run } ;
+hex_digits      = hex_run , { digit_separator , hex_run } ;
+digits          = digit_run , { digit_separator , digit_run } ;
+binary_run      = ( "0" | "1" ) , { "0" | "1" } ;
+octal_run       = octal_digit , { octal_digit } ;
+hex_run         = hex_or_digit , { hex_or_digit } ;
+digit_run       = decimal_digit , { decimal_digit } ;
+digit_separator = "_" | "'" ;
+(* separators only between digits: not leading, trailing, after 0b/0o/0x, or adjacent *)
+decimal_digit   = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 signedness      = "s" | "u" ;
 size            = "8" | "16" | "32" | "64" ;
 
@@ -49,7 +63,7 @@ error         = unrecognized_symbol | invalid_utf_8 | unterminated_string_litera
 
 `identifier_first` / `identifier_continue` are Unicode-scalar predicates documented in [tokenizer.md](tokenizer.md). `_` is allowed; ASCII digits may continue an identifier but must not start one (except after `@`).
 
-Scan order (longest match): float → integer → directive → string → identifier → punctuation. Exact directive lexemes (`#if`, …) still match; old Ada-style `#BASE#` integer spellings are not tokens (ordinary tokenization failure). Punctuation `:=` is a single token (longest match over `:`).
+Scan order (longest match): float → integer → directive → string → system variable → identifier → punctuation. Exact directive lexemes (`#if`, …) still match; old Ada-style `#BASE#` integer spellings are not tokens (ordinary tokenization failure). Punctuation `:=` is a single token (longest match over `:`). Signed numeric literals (longer match) win over unary `+` / `-` punctuation.
 
 Float forms are tried before integer forms so `1.0`, `1e3`, and `7f32` are each one `Float_Literal`. Hex prefixes win over float suffixes (`0xf` / `0xF32` are integers).
 
@@ -71,7 +85,7 @@ Examples:
 | `boolean` `true` `false` | keywords |
 | `#if` `#elsif` `#else` `#end` | directive tokens |
 | `"wasi"` | string literal (lexeme includes quotes) |
-| `flavor = "web"` | identifier `flavor`, `=`, string `"web"` |
+| `$flavor = "web"` | system variable `$flavor`, `=`, string `"web"` |
 | `end;` | `end` `;` |
 | `Program` | identifier `Program` |
 | `programmer` | identifier `programmer` |

@@ -44,6 +44,19 @@ package Lovelace.Compiler.Semantics.Typecheck is
    --  @return Literal type, or failure when the lexeme is not a valid literal.
    function Type_Of_Literal (The_Expression : Ast.Expression) return Type_Result;
 
+   --  Result type of unary `+` / `-` when Operand is arithmetic-compatible.
+   --  Accepted operands: Unknown (cascades), Integer_Literal_Class, or signed integer / integer<32>.
+   --  @param Operand Type of the unary operand.
+   --  @return Signed integer (32-bit) or Unknown, or failure when Operand is not allowed.
+   function Check_Unary_Arithmetic (Operand : Lovelace_Types.Lovelace_Type) return Type_Result;
+
+   --  Result type of binary `+` `-` `*` `/` `mod` `rem` when both operands are arithmetic-compatible.
+   --  @param Left Type of the left operand.
+   --  @param Right Type of the right operand.
+   --  @return Signed integer (32-bit) or Unknown, or failure naming the bad operand.
+   function Check_Binary_Arithmetic
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
+
    --  Check whether a value of type Source may be stored into Target.
    --  Rules: identical concrete types; Unknown on either side; unsuffixed integer literal into a
    --  signed/unsigned integer of at most 32 bits when the value fits.

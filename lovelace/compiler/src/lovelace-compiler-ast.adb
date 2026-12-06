@@ -260,15 +260,81 @@ package body Lovelace.Compiler.Ast is
       return (Kind_Value => Assignment, The_Assignment => The_Assignment);
    end Make_Assignment_Statement;
 
+   function Make_Binary_Expression (Operator : Binary_Operator; Left : Expression; Right : Expression) return Expression
+   is
+   begin
+      return
+        (Kind      => Binary_Expression,
+         Binary_Op => Operator,
+         Left      => new Expression'(Left),
+         Right     => new Expression'(Right),
+         Span      => (First => Left.Span.First, Last => Right.Span.Last),
+         Filename  => Left.Filename,
+         others    => <>);
+   end Make_Binary_Expression;
+
+   function Make_Boolean_Literal
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
+   begin
+      return
+        (Kind     => Boolean_Literal,
+         Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String (Lexeme),
+         Span     => Span,
+         Filename => Filename,
+         others   => <>);
+   end Make_Boolean_Literal;
+
    function Make_Call_Statement (The_Call : Call_Statement) return Statement is
    begin
       return (Kind_Value => Call, The_Call => The_Call);
    end Make_Call_Statement;
 
+   function Make_Group_Expression
+     (Inner : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
+   begin
+      return
+        (Kind => Group_Expression, Operand => new Expression'(Inner), Span => Span, Filename => Filename, others => <>);
+   end Make_Group_Expression;
+
+   function Make_Integer_Literal
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
+   begin
+      return
+        (Kind     => Integer_Literal,
+         Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String (Lexeme),
+         Span     => Span,
+         Filename => Filename,
+         others   => <>);
+   end Make_Integer_Literal;
+
+   function Make_Name_Reference
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
+   begin
+      return
+        (Kind     => Name_Reference,
+         Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String (Lexeme),
+         Span     => Span,
+         Filename => Filename,
+         others   => <>);
+   end Make_Name_Reference;
+
    function Make_Nested_Block_Statement (The_Block : Block) return Statement is
    begin
       return (Kind_Value => Nested_Block, The_Block => The_Block);
    end Make_Nested_Block_Statement;
+
+   function Make_Unary_Expression
+     (Operator : Unary_Operator; Operand : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option)
+      return Expression is
+   begin
+      return
+        (Kind     => Unary_Expression,
+         Unary_Op => Operator,
+         Operand  => new Expression'(Operand),
+         Span     => Span,
+         Filename => Filename,
+         others   => <>);
+   end Make_Unary_Expression;
 
    function Name (The_Module : Module) return String is
    begin

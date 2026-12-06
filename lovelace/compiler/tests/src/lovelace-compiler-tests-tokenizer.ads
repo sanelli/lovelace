@@ -67,7 +67,7 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Using_Keyword (The_Test : in out Fixture);
 
-   --  Integer (0b/0o/0x) and float (f32/f64, bare . / exp) forms; old #base# fails.
+   --  Integer (0b/0o/0x) and float (f32/f64, bare . / exp) forms; digit separators; old #base# fails.
    --  @param The_Test Unused fixture.
    procedure Test_Numeric_Literals (The_Test : in out Fixture);
 
@@ -83,7 +83,7 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_At_Prefix (The_Test : in out Fixture);
 
-   --  $ % ^ ~ ' ? are Unrecognized_Symbol.
+   --  $ % ^ ~ ' ? alone are Unrecognized_Symbol ($name is System_Variable).
    --  @param The_Test Unused fixture.
    procedure Test_Unrecognized_Identifier_Characters (The_Test : in out Fixture);
 
@@ -103,13 +103,17 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Filename_Shared_On_Errors (The_Test : in out Fixture);
 
-   --  + remains Unrecognized_Symbol; comma is Punctuation.
+   --  % remains Unrecognized_Symbol; comma is Punctuation; + is Plus.
    --  @param The_Test Unused fixture.
    procedure Test_Unrecognized_Symbols (The_Test : in out Fixture);
 
-   --  program + begin $ end. reports two Unrecognized_Symbol errors.
+   --  program % begin ? end. reports two Unrecognized_Symbol errors.
    --  @param The_Test Unused fixture.
    procedure Test_Multi_Error (The_Test : in out Fixture);
+
+   --  + - * / mod rem punctuation/keywords; $flavor system variable; $ alone fails.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arithmetic_And_System_Variables (The_Test : in out Fixture);
 
    --  Invalid UTF-8 is reported and scanning continues.
    --  @param The_Test Unused fixture.
@@ -127,7 +131,7 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Comment_Invalid_Utf_8 (The_Test : in out Fixture);
 
-   --  `{` … `}` comments are skipped like whitespace; braces inside strings are not comments.
+   --  `{` â¦ `}` comments are skipped like whitespace; braces inside strings are not comments.
    --  @param The_Test Unused fixture.
    procedure Test_Comments (The_Test : in out Fixture);
 

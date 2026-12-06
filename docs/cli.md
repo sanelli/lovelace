@@ -129,31 +129,27 @@ Skipped stages log an `[info]` line (for example `LIR up to date, skipping front
 #### Examples
 
 ```text
-lovelace compile samples/program/Hello.love
-lovelace compile samples/module/Empty.love
-lovelace compile samples/module/Foo.Bar.love
-lovelace compile samples/directives/FlavorSelect.love
-lovelace compile samples/directives/FlavorSelect.love --flavor native
-lovelace --no-logo compile samples/program/Hello.love --force
-lovelace compile samples/program/Hello.love --generate-tlir
-lovelace compile samples/program/Hello.love --output-format wasm,wat --output-folder /tmp/out
-lovelace compile samples/program/Hello.love --no-wit --output-format wat
-lovelace compile samples/variables/Variables.love --warning-as-errors
-lovelace compile samples/variables/Variables.love --no-warnings LV00028,LV00029,LV00032
+lovelace compile samples/io/Io.love -I augusta/lovelace
+lovelace compile samples/flavor/FlavorSelect.love
+lovelace compile samples/flavor/FlavorSelect.love --flavor native
+lovelace --no-logo compile samples/io/Io.love -I augusta/lovelace --force
+lovelace compile samples/module/ExportDemo.love --generate-tlir
+lovelace compile samples/overload/OverloadCaller.love --output-format wasm,wat --output-folder /tmp/out
+lovelace compile samples/module/ModuleDemo.love -I augusta/lovelace --no-wit --output-format wat
 ```
 
-Samples: [`samples/program/Hello.love`](../samples/program/Hello.love) (program), [`samples/module/Empty.love`](../samples/module/Empty.love) and [`samples/module/Foo.Bar.love`](../samples/module/Foo.Bar.love) (modules), [`samples/directives/FlavorSelect.love`](../samples/directives/FlavorSelect.love) (flavor `#if`). Policy: [samples.md](samples.md).
+Samples: the four sets under [`samples/`](../samples/) (`io/`, `module/`, `overload/`, `flavor/`). Policy: [samples.md](samples.md).
 
 #### Running the artifact
 
 With an entrypoint, plain Wasmtime finds `wasi:cli/run@0.3.0`:
 
 ```text
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Hello.wasm
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Hello.wat
+wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wasm
+wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wat
 ```
 
-Empty modules have no entrypoint; compile them for artifacts only (do not expect `wasmtime run` to succeed).
+Modules without an entrypoint are compile-only (do not expect `wasmtime run` to succeed).
 
 See [codegen.md](codegen.md) for export naming and kebab-case rules.
 
@@ -175,7 +171,7 @@ By default the script runs workspace `alr build`, all unit crates below, then th
 | `lovelace/lir/tests` | `alr -C lovelace/lir/tests run` | LIR types / codecs unit tests |
 | `lovelace/compiler/tests` | `alr -C lovelace/compiler/tests run` | Compiler frontend / backend unit tests |
 | `lovelace/lovelace/tests` (`lovelace_tests`) | `alr -C lovelace/lovelace/tests run` | Unit tests for argument parsing, output-format, help, version, basename |
-| `lovelace/lovelace/integration_tests` (`lovelace_integration_tests`) | `alr -C lovelace/lovelace/integration_tests run` | Optional: compile `samples/program/Hello.love` into `.tests/integration-tests/` and run Wasmtime on `.wasm` / `.wat` (prints `INCONCLUSIVE: wasmtime not found` and passes if Wasmtime is missing); also compiles module samples under `samples/module/` |
+| `lovelace/lovelace/integration_tests` (`lovelace_integration_tests`) | `alr -C lovelace/lovelace/integration_tests run` | Optional: compile the four sample sets into `.tests/integration-tests/` and run Wasmtime on program entrypoints (prints `INCONCLUSIVE: wasmtime not found` and passes if Wasmtime is missing); also validates module-only samples |
 
 Integration tests are **not** part of the default unit-test checklist; use `-SkipIntegration` when you only want units, or `-SkipUnit` when you only want integration.
 

@@ -23,16 +23,16 @@ flavor_conditional = "#if" , flavor_condition , { module_declaration } ,
                      { "#elsif" , flavor_condition , { module_declaration } } ,
                      [ "#else" , { module_declaration } ] ,
                      "#end" ;
-flavor_condition   = "flavor" , "=" , string_literal ;
+flavor_condition      = "$flavor" , "=" , string_literal ;
 ```
 
 - End token is `#end` (not `#endif`).
-- `flavor` is an ordinary identifier (not a keyword).
+- `$flavor` is a system-variable token (not a keyword).
 - The string must be exactly `"wasi"`, `"native"`, or `"web"` (case-sensitive). Other values → [`LV00012`](diagnostics.md).
 - Nesting is allowed.
 - General `#if` expressions, `#pragma`, and OS splits are **not** in this slice.
 
-Example: [`samples/directives/FlavorSelect.love`](../samples/directives/FlavorSelect.love).
+Example: [`samples/flavor/FlavorSelect.love`](../samples/flavor/FlavorSelect.love).
 
 ## Selection rules
 
@@ -46,5 +46,5 @@ Example: [`samples/directives/FlavorSelect.love`](../samples/directives/FlavorSe
 
 - `import … as …` and other directives
 - `#pragma` warning control
-- General conditions beyond `flavor = "…"`
+- General conditions beyond `$flavor = "…"`
 - Per-flavor output folders (`bin/wasi/`, …) — deferred to [1.003](roadmap/1.003-roadmap-print-integer-web.md) / [1.004](roadmap/1.004-roadmap-print-integer-native.md)

@@ -16,7 +16,9 @@ package Lovelace.Compiler.Tokens is
    --  @enum Float_Literal Floating-point numeric literal lexeme.
    --  @enum Directive Language directive introducer such as `#if`.
    --  @enum String_Literal Double-quoted UTF-8 string lexeme (including quotes).
-   type Token_Kind is (Keyword, Identifier, Punctuation, Integer_Literal, Float_Literal, Directive, String_Literal);
+   --  @enum System_Variable `$` + name (directive / host configuration; not a user identifier).
+   type Token_Kind is
+     (Keyword, Identifier, Punctuation, Integer_Literal, Float_Literal, Directive, String_Literal, System_Variable);
 
    --  Which keyword was matched (case-sensitive).
    --  @enum Program_Keyword program
@@ -34,6 +36,8 @@ package Lovelace.Compiler.Tokens is
    --  @enum False_Keyword false
    --  @enum Declare_Keyword declare
    --  @enum Using_Keyword using
+   --  @enum Mod_Keyword mod
+   --  @enum Rem_Keyword rem
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -50,7 +54,9 @@ package Lovelace.Compiler.Tokens is
       True_Keyword,
       False_Keyword,
       Declare_Keyword,
-      Using_Keyword);
+      Using_Keyword,
+      Mod_Keyword,
+      Rem_Keyword);
 
    --  Which punctuation token was matched.
    --  @enum Semicolon ;
@@ -63,6 +69,10 @@ package Lovelace.Compiler.Tokens is
    --  @enum Less_Than <
    --  @enum Greater_Than >
    --  @enum Equals =
+   --  @enum Plus +
+   --  @enum Minus -
+   --  @enum Star *
+   --  @enum Slash /
    type Punctuation_Subtype is
      (Semicolon,
       Full_Stop,
@@ -73,7 +83,11 @@ package Lovelace.Compiler.Tokens is
       Colon,
       Less_Than,
       Greater_Than,
-      Equals);
+      Equals,
+      Plus,
+      Minus,
+      Star,
+      Slash);
 
    --  Which directive token was matched.
    --  @enum If_Directive #if
@@ -102,7 +116,7 @@ package Lovelace.Compiler.Tokens is
          when Directive =>
             Directive_Value : Directive_Subtype;
 
-         when Identifier | Integer_Literal | Float_Literal | String_Literal =>
+         when Identifier | Integer_Literal | Float_Literal | String_Literal | System_Variable =>
             null;
       end case;
    end record;

@@ -31,6 +31,15 @@ Then the implementation steps, continuing the same numbering (4, 5, …).
 
 **Do not create a PR when quality gates fail.** If encoding, coverage, metrics, or CRAP fails, stop: fix the Ada/tests/comments (or complete the in-progress quality work) and re-run N−1. Do **not** `gh pr create`, and do **not** treat “open a draft PR anyway” as acceptable unless the user explicitly overrides this rule in the request. `-SkipGates` is for local diagnosis only — never use it to greenlight a PR.
 
+### Before every `gh pr create` (even outside a plan)
+
+Whenever the user asks to open a PR (plan step N, or an ad-hoc “commit, push, and create PR”):
+
+1. Run the PR quality gates in order and require exit 0 (see `pr-encoding-gate`):  
+   `check-encoding.ps1` → `coverage.ps1` → `metrics.ps1` → `crap.ps1`.
+2. Do **not** open the PR if any gate fails — fix comments / split high-CC routines / add tests as needed, commit, re-run the gates, then create the PR.
+3. Prefer the full N−1 quality list on plan close-out; these four scripts are the hard gates CI blocks on.
+
 When **writing** a plan, include this full numbered envelope (use `<n>` until step 1 exists). When **executing** an approved plan, do the steps for real: issue → linked branch → write `.cursor/plans/<nnn>-*.plan.md` (3-digit zero-padded issue number) → implement → tests → quality gates → PR. Do not wait for a second “please open an issue/PR”.
 
 ### Link branch to issue (step 2)

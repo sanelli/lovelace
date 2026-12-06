@@ -302,7 +302,7 @@ package body Lovelace.Compiler.Tests.Diagnostics is
       AUnit.Assertions.Assert
         (Reporting.Love_Basename ("Hello.love") = "Hello", "simple");
       AUnit.Assertions.Assert
-        (Reporting.Love_Basename ("samples/program/Hello.love") = "Hello",
+        (Reporting.Love_Basename ("samples/io/Io.love") = "Io",
          "with directory");
       AUnit.Assertions.Assert
         (Reporting.Love_Basename ("Hello") = "Hello", "no suffix");
