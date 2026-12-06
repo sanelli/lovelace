@@ -27,7 +27,7 @@
     },
     "instruction": {
       "name": "support.function.instruction.tlir",
-      "match": "\\b(?:i32\\.const|local\\.get|local\\.set|noop|call)\\b"
+      "match": "\\b(?:i32\\.const|i32\\.add|i32\\.sub|i32\\.mul|i32\\.div_s|i32\\.rem_s|i32\\.mod|local\\.get|local\\.set|noop|call)\\b"
     },
     "structural": {
       "name": "keyword.control.tlir",

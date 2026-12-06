@@ -12,8 +12,36 @@ package Lovelace.Lir.Opcodes is
    --  @enum Call Call a subroutine by 1-based index in this module.
    --  @enum Local_Get Push the value of a 1-based local (params first, then flattened locals).
    --  @enum Local_Set Pop and store into a 1-based local (params first, then flattened locals).
-   type Opcode is (No_Operation, Constant_I32, Call, Local_Get, Local_Set);
-   for Opcode use (No_Operation => 0, Constant_I32 => 1, Call => 2, Local_Get => 3, Local_Set => 4);
+   --  @enum Add_I32 Pop two i32 values; push sum.
+   --  @enum Sub_I32 Pop two i32 values; push difference (left - right).
+   --  @enum Mul_I32 Pop two i32 values; push product.
+   --  @enum Div_S_I32 Pop two i32 values; push signed quotient toward zero (`i32.div_s`).
+   --  @enum Rem_S_I32 Pop two i32 values; push signed remainder toward zero (`i32.rem_s` / Ada `rem`).
+   --  @enum Mod_I32 Pop two i32 values; push Ada `mod` (sign follows divisor); backend expands to rem+adjust.
+   type Opcode is
+     (No_Operation,
+      Constant_I32,
+      Call,
+      Local_Get,
+      Local_Set,
+      Add_I32,
+      Sub_I32,
+      Mul_I32,
+      Div_S_I32,
+      Rem_S_I32,
+      Mod_I32);
+   for Opcode use
+     (No_Operation => 0,
+      Constant_I32 => 1,
+      Call         => 2,
+      Local_Get    => 3,
+      Local_Set    => 4,
+      Add_I32      => 5,
+      Sub_I32      => 6,
+      Mul_I32      => 7,
+      Div_S_I32    => 8,
+      Rem_S_I32    => 9,
+      Mod_I32      => 10);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.

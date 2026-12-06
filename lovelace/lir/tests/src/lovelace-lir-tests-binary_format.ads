@@ -31,7 +31,7 @@ package Lovelace.Lir.Tests.Binary_Format is
    --  @param The_Test Unused fixture.
    procedure Test_Noop_Encoding (The_Test : in out Fixture);
 
-   --  Constant_I32 and Call round-trip; encoding sizes and words match.
+   --  Constant_I32, locals, i32 arithmetic, and Call round-trip.
    --  @param The_Test Unused fixture.
    procedure Test_Const_And_Call_Encoding (The_Test : in out Fixture);
 

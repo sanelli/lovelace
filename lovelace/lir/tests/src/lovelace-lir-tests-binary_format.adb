@@ -653,10 +653,20 @@ package body Lovelace.Lir.Tests.Binary_Format is
       Subroutines.Append_Instruction
         (Caller, (Operation => Opcodes.Local_Get, Local_Index => 1));
       Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Constant_I32, Immediate_I32 => 2));
+      Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Add_I32));
+      Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Sub_I32));
+      Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Mul_I32));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Div_S_I32));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Rem_S_I32));
+      Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Mod_I32));
+      Subroutines.Append_Instruction
         (Caller, (Operation => Opcodes.Call, Target_Index => 1));
       Modules.Append_Subroutine (The_Module, Sink);
       Modules.Append_Subroutine (The_Module, Caller);
-      Support.Assert_Binary_Round_Trip (The_Module, "const call local");
+      Support.Assert_Binary_Round_Trip (The_Module, "const call local arith");
 
       declare
          Decoded     : constant Modules.Module :=
@@ -666,7 +676,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
            Subroutines.Get_Instructions (Modules.Get_Subroutine (Decoded, 2));
       begin
          AUnit.Assertions.Assert
-           (Instructions.Length (Body_Instrs) = 4, "body length");
+           (Instructions.Length (Body_Instrs) = 11, "body length");
          AUnit.Assertions.Assert
            (Instructions.Element (Body_Instrs, 1).Operation
             = Opcodes.Constant_I32,
@@ -690,10 +700,30 @@ package body Lovelace.Lir.Tests.Binary_Format is
            (Instructions.Element (Body_Instrs, 3).Local_Index = 1,
             "local.get index");
          AUnit.Assertions.Assert
-           (Instructions.Element (Body_Instrs, 4).Operation = Opcodes.Call,
+           (Instructions.Element (Body_Instrs, 5).Operation = Opcodes.Add_I32,
+            "add");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 6).Operation = Opcodes.Sub_I32,
+            "sub");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 7).Operation = Opcodes.Mul_I32,
+            "mul");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 8).Operation
+            = Opcodes.Div_S_I32,
+            "div_s");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 9).Operation
+            = Opcodes.Rem_S_I32,
+            "rem_s");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 10).Operation = Opcodes.Mod_I32,
+            "mod");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 11).Operation = Opcodes.Call,
             "call opcode");
          AUnit.Assertions.Assert
-           (Instructions.Element (Body_Instrs, 4).Target_Index = 1,
+           (Instructions.Element (Body_Instrs, 11).Target_Index = 1,
             "call target");
       end;
    end Test_Const_And_Call_Encoding;
@@ -1039,7 +1069,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          "local.set past slots");
 
       Expect
-        (With_Instructions (One_Instruction (U16 (5))),
+        (With_Instructions (One_Instruction (U16 (11))),
          Errors.Unknown_Opcode,
          "opcode just past the set");
       Expect

@@ -31,7 +31,7 @@ todos:
     status: completed
   - id: "10"
     content: "10. LIR arithmetic opcodes + IR lower + backend Wasm; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Collapse samples to io/module/overload/flavor; update samples.md + integration tests."
     status: pending
@@ -200,6 +200,8 @@ Files: [`lovelace-lir-opcodes.ads`](../../lovelace/lir/src/lovelace-lir-opcodes.
 - `Lower_Expression` emits operand instructions then op
 - LIR AUnit round-trips; keep format version **1.0** if additive opcodes fit existing scheme, else bump per existing codec rules
 - Update [`docs/lir.md`](../../docs/lir.md), [`docs/lir-text.md`](../../docs/lir-text.md), [`docs/codegen.md`](../../docs/codegen.md), TLIR TextMate instruction list if new opcode names appear in `.tlir`
+
+**Done:** opcodes 5–10 (format 1.0); IR unary/binary lower; backend Wasm/WAT + `Mod_I32` rem+adjust scratch locals; docs/TextMate; AUnit.
 
 ### 11. Samples reorganization
 

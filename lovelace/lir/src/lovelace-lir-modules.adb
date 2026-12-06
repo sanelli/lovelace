@@ -201,15 +201,22 @@ package body Lovelace.Lir.Modules is
      (The_Module : Module; Slot_Limit : Natural; Item : Instructions.Instruction) return Results.Result is
    begin
       case Item.Operation is
-         when Opcodes.No_Operation | Opcodes.Constant_I32 =>
+         when Opcodes.No_Operation
+            | Opcodes.Constant_I32
+            | Opcodes.Add_I32
+            | Opcodes.Sub_I32
+            | Opcodes.Mul_I32
+            | Opcodes.Div_S_I32
+            | Opcodes.Rem_S_I32
+            | Opcodes.Mod_I32 =>
             null;
 
-         when Opcodes.Call                                =>
+         when Opcodes.Call =>
             if Item.Target_Index = 0 or else Natural (Item.Target_Index) > Subroutine_Count (The_Module) then
                return Results.From_Failure (Errors.Invalid_Call_Target);
             end if;
 
-         when Opcodes.Local_Get | Opcodes.Local_Set       =>
+         when Opcodes.Local_Get | Opcodes.Local_Set =>
             if Item.Local_Index = 0 or else Natural (Item.Local_Index) > Slot_Limit then
                return Results.From_Failure (Errors.Invalid_Local_Index);
             end if;

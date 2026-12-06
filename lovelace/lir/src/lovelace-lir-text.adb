@@ -418,14 +418,32 @@ package body Lovelace.Lir.Text is
                return "(i32.const " & Image & ")";
             end;
 
-         when Opcodes.Call         =>
+         when Opcodes.Call =>
             return "(call " & Unsigned_Image (Item.Target_Index) & ")";
 
-         when Opcodes.Local_Get    =>
+         when Opcodes.Local_Get =>
             return "(local.get " & Unsigned_Image (Item.Local_Index) & ")";
 
-         when Opcodes.Local_Set    =>
+         when Opcodes.Local_Set =>
             return "(local.set " & Unsigned_Image (Item.Local_Index) & ")";
+
+         when Opcodes.Add_I32 =>
+            return "(i32.add)";
+
+         when Opcodes.Sub_I32 =>
+            return "(i32.sub)";
+
+         when Opcodes.Mul_I32 =>
+            return "(i32.mul)";
+
+         when Opcodes.Div_S_I32 =>
+            return "(i32.div_s)";
+
+         when Opcodes.Rem_S_I32 =>
+            return "(i32.rem_s)";
+
+         when Opcodes.Mod_I32 =>
+            return "(i32.mod)";
       end case;
    end Instruction_Token;
 
