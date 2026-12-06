@@ -179,8 +179,7 @@ package body Lovelace.Compiler.Semantics.Typecheck is
                        (Ok     => False,
                         Detail =>
                           Ada.Strings.Unbounded.To_Unbounded_String
-                            ("invalid integer literal: "
-                             & Ada.Strings.Unbounded.To_String (Evaluated.Error.Detail)));
+                            ("invalid integer literal: " & Ada.Strings.Unbounded.To_String (Evaluated.Error.Detail)));
 
                   when True  =>
                      --  Trailing signedness/size pins a concrete integer type (disambiguates overloads).
@@ -216,15 +215,14 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       Lexeme : constant String := Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal =>
+         when Ast.Boolean_Literal                                                                      =>
             return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
 
-         when Ast.Integer_Literal =>
+         when Ast.Integer_Literal                                                                      =>
             return Type_Of_Integer_Literal (Lexeme);
 
-         when Ast.Name_Reference  =>
-            return
-              (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String ("'" & Lexeme & "' is not a literal"));
+         when Ast.Name_Reference | Ast.Unary_Expression | Ast.Binary_Expression | Ast.Group_Expression =>
+            return (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String ("expression is not a literal"));
       end case;
    end Type_Of_Literal;
 

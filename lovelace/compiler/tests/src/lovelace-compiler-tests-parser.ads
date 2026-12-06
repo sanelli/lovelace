@@ -103,6 +103,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Block_Usings (The_Test : in out Fixture);
 
+   --  Arithmetic expression trees: precedence, parentheses, unary, mod/rem, errors.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arithmetic_Expressions (The_Test : in out Fixture);
+
    --  `Name := expression;` and identifier call arguments.
    --  @param The_Test Unused fixture.
    procedure Test_Assignment_Statements (The_Test : in out Fixture);

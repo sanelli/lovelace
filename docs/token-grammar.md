@@ -22,6 +22,8 @@ identifier    = [ "@" ] identifier_first { identifier_continue } ;
 (* "@" only after start, whitespace, punctuation, directive, or string *)
 
 integer_literal = [ "+" | "-" ] , prefixed_or_decimal , [ signedness ] , [ size ] ;
+(* Leading +/- is rejected when the previous token ends a primary (identifier, literal,
+   true/false, `)`), so `1+2` is three tokens rather than `1` and `+2`. *)
 prefixed_or_decimal = "0b" , binary_digits | "0B" , binary_digits
                     | "0o" , octal_digits | "0O" , octal_digits
                     | "0x" , hex_digits | "0X" , hex_digits

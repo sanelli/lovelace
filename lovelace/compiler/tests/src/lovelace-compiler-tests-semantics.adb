@@ -284,41 +284,34 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Overload_Resolve (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Overloads     : constant String :=
+      Overloads       : constant String :=
         "module M; export procedure Sink(V : integer); begin end; "
         & "export procedure Sink(V : boolean); begin end; end.";
-      Pick_Bool     : constant Compiler_Semantics.Analysis_Result :=
+      Pick_Bool       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair ("using M; program Caller; begin M.Sink(true); end.", Overloads, "pick boolean");
-      Pick_Int      : constant Compiler_Semantics.Analysis_Result :=
+      Pick_Int        : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair ("using M; program Caller; begin M.Sink(1); end.", Overloads, "pick integer");
-      Wrong_Arity   : constant Compiler_Semantics.Analysis_Result :=
+      Wrong_Arity     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair ("using M; program Caller; begin M.Sink(1, true); end.", Overloads, "wrong arity");
       Width_Overloads : constant String :=
-        "module Calls; procedure Sink(V : integer); begin end; "
-        & "procedure Sink(V : integer<8>); begin end; ";
+        "module Calls; procedure Sink(V : integer); begin end; " & "procedure Sink(V : integer<8>); begin end; ";
       Ambiguous       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text
-          (Width_Overloads & "procedure Run(); begin Calls.Sink(1); end; end.", "ambiguous literal");
+        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1); end; end.", "ambiguous literal");
       Suffix_I8       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text
-          (Width_Overloads & "procedure Run(); begin Calls.Sink(1s8); end; end.", "suffix picks i8");
+        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1s8); end; end.", "suffix picks i8");
       Suffix_I32      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text
-          (Width_Overloads & "procedure Run(); begin Calls.Sink(1s32); end; end.", "suffix picks i32");
+        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1s32); end; end.", "suffix picks i32");
       Suffix_Bad      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text
-          (Width_Overloads & "procedure Run(); begin Calls.Sink(300s8); end; end.", "suffix out of range");
+        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(300s8); end; end.", "suffix out of range");
       Export_Mix      : constant String :=
-        "module Lib; export procedure Sink(V : boolean); begin end; "
-        & "procedure Sink(V : integer); begin end; end.";
+        "module Lib; export procedure Sink(V : boolean); begin end; " & "procedure Sink(V : integer); begin end; end.";
       Export_Ok       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(true); end.", Export_Mix, "exported overload");
       Export_Hidden   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(1); end.", Export_Mix, "non-exported overload");
       Same_Sig        : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module M; procedure Sink(V : integer); begin end; "
-           & "procedure Sink(V : integer); begin end; end.",
+          ("module M; procedure Sink(V : integer); begin end; " & "procedure Sink(V : integer); begin end; end.",
            "identical signature");
    begin
       Assert_Clean (Pick_Bool, "pick boolean");
@@ -368,8 +361,7 @@ package body Lovelace.Compiler.Tests.Semantics is
       for Code in Compiler_Semantics.Semantics_Error_Code loop
          declare
             Message : constant String :=
-              "severity agrees with Is_Warning for "
-              & Compiler_Semantics.Semantics_Error_Code'Image (Code);
+              "severity agrees with Is_Warning for " & Compiler_Semantics.Semantics_Error_Code'Image (Code);
          begin
             AUnit.Assertions.Assert
               ((Error_Codes.Default_Severity (Reporting.To_Error_Code (Code)) = Error_Codes.Warning)
@@ -556,32 +548,38 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Kind     => Ast.Integer_Literal,
          Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String ("42"),
          Span     => Origin,
-         Filename => Source.Absent_Filename);
+         Filename => Source.Absent_Filename,
+         others   => <>);
       Suffixed_I8     : constant Ast.Expression :=
         (Kind     => Ast.Integer_Literal,
          Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String ("1s8"),
          Span     => Origin,
-         Filename => Source.Absent_Filename);
+         Filename => Source.Absent_Filename,
+         others   => <>);
       Suffixed_U8     : constant Ast.Expression :=
         (Kind     => Ast.Integer_Literal,
          Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String ("255u8"),
          Span     => Origin,
-         Filename => Source.Absent_Filename);
+         Filename => Source.Absent_Filename,
+         others   => <>);
       Sign_Only       : constant Ast.Expression :=
         (Kind     => Ast.Integer_Literal,
          Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String ("8u"),
          Span     => Origin,
-         Filename => Source.Absent_Filename);
+         Filename => Source.Absent_Filename,
+         others   => <>);
       Invalid_Literal : constant Ast.Expression :=
         (Kind     => Ast.Integer_Literal,
          Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String ("99999999999"),
          Span     => Origin,
-         Filename => Source.Absent_Filename);
+         Filename => Source.Absent_Filename,
+         others   => <>);
       Boolean_Literal : constant Ast.Expression :=
         (Kind     => Ast.Boolean_Literal,
          Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String ("true"),
          Span     => Origin,
-         Filename => Source.Absent_Filename);
+         Filename => Source.Absent_Filename,
+         others   => <>);
       Valid_Result    : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Valid_Literal);
       Suffixed_I8_Res : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Suffixed_I8);
       Suffixed_U8_Res : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Suffixed_U8);
@@ -713,8 +711,7 @@ package body Lovelace.Compiler.Tests.Semantics is
       Unit_Used      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(1); end.", Lib_Text, "unit using used");
       Block_Unused   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair
-          ("program Caller; begin using Lib; begin end; end.", Lib_Text, "block using unused");
+        Analyze_Pair ("program Caller; begin using Lib; begin end; end.", Lib_Text, "block using unused");
       Sibling_Blocks : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
           ("program Caller; begin using Lib; begin Lib.Sink(1); end; using Lib; begin end; end.",

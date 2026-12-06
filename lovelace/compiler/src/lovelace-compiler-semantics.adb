@@ -38,8 +38,7 @@ package body Lovelace.Compiler.Semantics is
 
    procedure Analyze_Unit (The_Context : in out Context; Unit_Index : Positive);
 
-   function Unit_At
-     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
+   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
    procedure Emit_Unused_Usings (The_Context : in out Context);
@@ -240,7 +239,7 @@ package body Lovelace.Compiler.Semantics is
       The_Type := Lovelace_Types.Unknown_Type;
 
       case The_Expression.Kind is
-         when Ast.Integer_Literal | Ast.Boolean_Literal =>
+         when Ast.Integer_Literal | Ast.Boolean_Literal   =>
             declare
                Literal_Type : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (The_Expression);
             begin
@@ -257,7 +256,7 @@ package body Lovelace.Compiler.Semantics is
                end case;
             end;
 
-         when Ast.Name_Reference                        =>
+         when Ast.Name_Reference                          =>
             declare
                Name   : constant String := Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
                Entity : constant Environment.Lookup_Result := Environment.Lookup_Variable (The_Context.Scope, Name);
@@ -280,6 +279,24 @@ package body Lovelace.Compiler.Semantics is
                      "local '" & Name & "' is read before it is assigned");
                end if;
                The_Type := Entity.Value.Value_Type;
+            end;
+
+         when Ast.Unary_Expression | Ast.Group_Expression =>
+            --  Operator result typing lands in roadmap step 9; still walk children for DA / names.
+            Analyze_Expression (The_Context, The_Expression.Operand.all, The_Type);
+
+         when Ast.Binary_Expression                       =>
+            declare
+               Left_Type  : Lovelace_Types.Lovelace_Type;
+               Right_Type : Lovelace_Types.Lovelace_Type;
+            begin
+               Analyze_Expression (The_Context, The_Expression.Left.all, Left_Type);
+               Analyze_Expression (The_Context, The_Expression.Right.all, Right_Type);
+               --  Full operator typing is roadmap step 9; prefer left, fall back to right.
+               The_Type := Left_Type;
+               if The_Type.Class = Lovelace_Types.Unknown_Class then
+                  The_Type := Right_Type;
+               end if;
             end;
       end case;
    end Analyze_Expression;
@@ -413,8 +430,7 @@ package body Lovelace.Compiler.Semantics is
       return Result.Errors.Is_Empty;
    end Succeeded;
 
-   function Unit_At
-     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
+   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
    begin
       return Units.Element (Index);
    end Unit_At;

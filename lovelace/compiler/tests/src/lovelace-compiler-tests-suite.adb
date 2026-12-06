@@ -194,6 +194,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("parser: assignment statements", Lovelace.Compiler.Tests.Parser.Test_Assignment_Statements'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: arithmetic expressions", Lovelace.Compiler.Tests.Parser.Test_Arithmetic_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: module begin rejected", Lovelace.Compiler.Tests.Parser.Test_Module_Begin_Rejected'Access));
       Result.Add_Test
         (Parser_Caller.Create

@@ -39,21 +39,15 @@ package body Lovelace.Compiler.Ir_Generator is
    package Typecheck renames Lovelace.Compiler.Semantics.Typecheck;
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Ast_Element
-     (Sequence : Ast.Using_Sequence; Index : Positive) return Ast.Using_Declaration
-     renames Ast.Element;
-   function Ast_Parameter_Element
-     (Sequence : Ast.Parameter_Sequence; Index : Positive) return Ast.Parameter
-     renames Ast.Element;
-   function Native_Of
-     (The_Subroutine : Ast.Subroutine) return Ast.Native_Binding_Option
-     renames Ast.Native;
-   function From_Expression
-     (Expression : Lovelace.Compiler.Types.Type_Expression) return Lovelace_Types.Lovelace_Type
-     renames Lovelace_Types.From_Expression;
+   function Ast_Element (Sequence : Ast.Using_Sequence; Index : Positive) return Ast.Using_Declaration
+   renames Ast.Element;
+   function Ast_Parameter_Element (Sequence : Ast.Parameter_Sequence; Index : Positive) return Ast.Parameter
+   renames Ast.Element;
+   function Native_Of (The_Subroutine : Ast.Subroutine) return Ast.Native_Binding_Option renames Ast.Native;
+   function From_Expression (Expression : Lovelace.Compiler.Types.Type_Expression) return Lovelace_Types.Lovelace_Type
+   renames Lovelace_Types.From_Expression;
 
-   function Unit_At
-     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
+   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
    package Actual_Type_Vectors is new
@@ -62,8 +56,7 @@ package body Lovelace.Compiler.Ir_Generator is
         Element_Type => Lovelace_Types.Lovelace_Type,
         "="          => Lovelace_Types."=");
 
-   function Actual_At
-     (Sequence : Actual_Type_Vectors.Vector; Index : Positive) return Lovelace_Types.Lovelace_Type;
+   function Actual_At (Sequence : Actual_Type_Vectors.Vector; Index : Positive) return Lovelace_Types.Lovelace_Type;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
    --  One name -> 1-based LIR local slot binding in a scope frame.
@@ -182,8 +175,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Validate_Module (Lir_Module : Lovelace.Lir.Modules.Module; Root_Unit : Ast.Module) return Generate_Result;
 
-   function Actual_At
-     (Sequence : Actual_Type_Vectors.Vector; Index : Positive) return Lovelace_Types.Lovelace_Type is
+   function Actual_At (Sequence : Actual_Type_Vectors.Vector; Index : Positive) return Lovelace_Types.Lovelace_Type is
    begin
       return Sequence.Element (Index);
    end Actual_At;
@@ -308,7 +300,7 @@ package body Lovelace.Compiler.Ir_Generator is
       Lexeme : constant String := Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal | Ast.Integer_Literal =>
+         when Ast.Boolean_Literal | Ast.Integer_Literal   =>
             declare
                Typed : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (The_Expression);
             begin
@@ -321,7 +313,7 @@ package body Lovelace.Compiler.Ir_Generator is
                end case;
             end;
 
-         when Ast.Name_Reference                        =>
+         when Ast.Name_Reference                          =>
             declare
                Slot       : Positive;
                Value_Type : Lovelace_Types.Lovelace_Type;
@@ -331,6 +323,12 @@ package body Lovelace.Compiler.Ir_Generator is
                end if;
                return Lovelace_Types.Unknown_Type;
             end;
+
+         when Ast.Unary_Expression | Ast.Group_Expression =>
+            return Expression_Type (The_Expression.Operand.all, Locals);
+
+         when Ast.Binary_Expression                       =>
+            return Expression_Type (The_Expression.Left.all, Locals);
       end case;
    end Expression_Type;
 
@@ -419,8 +417,7 @@ package body Lovelace.Compiler.Ir_Generator is
       for Index in 1 .. Ast.Length (Formals) loop
          declare
             Formal_Param : constant Ast.Parameter := Ast_Parameter_Element (Formals, Index);
-            Formal_Type  : constant Lovelace_Types.Lovelace_Type :=
-              From_Expression (Formal_Param.Parameter_Type);
+            Formal_Type  : constant Lovelace_Types.Lovelace_Type := From_Expression (Formal_Param.Parameter_Type);
             Actual_Type  : constant Lovelace_Types.Lovelace_Type := Actual_At (Actual_Types, Index);
          begin
             if not Typecheck.Is_Assignable (Formal_Type, Actual_Type) then
@@ -546,13 +543,13 @@ package body Lovelace.Compiler.Ir_Generator is
       Lexeme : constant String := Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal =>
+         when Ast.Boolean_Literal                          =>
             Lovelace.Lir.Subroutines.Append_Instruction
               (Lir_Subroutine,
                (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => (if Lexeme = "true" then 1 else 0)));
             return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
 
-         when Ast.Integer_Literal =>
+         when Ast.Integer_Literal                          =>
             declare
                Evaluated : constant Literals.Integer_32_Results.Result := Literals.To_Integer_32 (Lexeme);
             begin
@@ -573,7 +570,7 @@ package body Lovelace.Compiler.Ir_Generator is
                end case;
             end;
 
-         when Ast.Name_Reference  =>
+         when Ast.Name_Reference                           =>
             declare
                Slot : Positive;
             begin
@@ -590,6 +587,13 @@ package body Lovelace.Compiler.Ir_Generator is
                   (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => Interfaces.Unsigned_32 (Slot)));
                return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
             end;
+
+         when Ast.Group_Expression                         =>
+            return Lower_Expression (The_Expression.Operand.all, Locals, Lir_Subroutine);
+
+         when Ast.Unary_Expression | Ast.Binary_Expression =>
+            return
+              Failure (Internal_Error, The_Expression.Span, "arithmetic expression lowering is not implemented yet");
       end case;
    end Lower_Expression;
 
@@ -972,8 +976,7 @@ package body Lovelace.Compiler.Ir_Generator is
       return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
    end Success;
 
-   function Unit_At
-     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
+   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
    begin
       return Units.Element (Index);
    end Unit_At;

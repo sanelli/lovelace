@@ -19,10 +19,10 @@ todos:
     status: completed
   - id: "6"
     content: "6. AST recursive expressions (unary/binary/group); gnatformat."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Parser precedence + parentheses; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Directives: $flavor condition; Augusta + docs; AUnit; gnatformat."
     status: pending
@@ -163,12 +163,16 @@ Files: [`lovelace-compiler-ast.ads`](../../lovelace/compiler/src/lovelace-compil
 - Keep assignment RHS and call args as `Expression`
 - GNATdoc on new entities
 
+**Done:** recursive `Expression` with unary/binary/group + constructors; semantics/IR stub arms; gnatformat.
+
 ### 7. Parser: precedence-climbing / layered expression
 
 Files: [`lovelace-compiler-parser.adb`](../../lovelace/compiler/src/lovelace-compiler-parser.adb), [`docs/compilation-unit-grammar.md`](../../docs/compilation-unit-grammar.md)
 
 - `Parse_Expression` → additive → multiplicative → unary → primary (`literal | true | false | id | ( expr )`)
 - AUnit: precedence (`1+2*3`), parens, unary, `mod`/`rem`, errors
+
+**Done:** layered RD parser; grammar + parser.md; AUnit arithmetic expressions green; gnatformat.
 
 ### 8. `$flavor` in directives
 

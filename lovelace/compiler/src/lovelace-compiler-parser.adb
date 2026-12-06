@@ -144,6 +144,14 @@ package body Lovelace.Compiler.Parser is
      (The_Cursor : in out Cursor; Source_Text : String; The_Unit : out Unit_Parse) return Step_Result;
    function Parse_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   function Parse_Additive_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   function Parse_Multiplicative_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   function Parse_Unary_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   function Parse_Primary_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
    function Parse_Flavor_Condition
      (The_Cursor : in out Cursor; Source_Text : String; Condition_Flavor : out Flavor.Flavor) return Step_Result;
    function Parse_Flavor_Conditional
@@ -798,15 +806,157 @@ package body Lovelace.Compiler.Parser is
    end Using_Name_Exists;
 
    function Parse_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result is
+   begin
+      return Parse_Additive_Expression (The_Cursor, Source_Text, The_Expression);
+   end Parse_Expression;
+
+   --  Additive: multiplicative { (+ | -) multiplicative }
+   function Parse_Additive_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
    is
-      Expected : constant String := "expected integer literal, true/false, or identifier";
+      Step : Step_Result;
+      Left : Ast.Expression;
    begin
-      The_Expression :=
-        (Kind     => Ast.Integer_Literal,
-         Lexeme   => Ada.Strings.Unbounded.Null_Unbounded_String,
-         Span     => Origin_Span,
-         Filename => Source.Absent_Filename);
+      The_Expression := (others => <>);
+      Step := Parse_Multiplicative_Expression (The_Cursor, Source_Text, Left);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      loop
+         if At_End (The_Cursor) then
+            The_Expression := Left;
+            return (Ok => True);
+         end if;
+
+         declare
+            Current : constant Tokens.Token := Peek (The_Cursor);
+            Op      : Ast.Binary_Operator;
+         begin
+            if Is_Punctuation (Current, Tokens.Plus) then
+               Op := Ast.Add;
+            elsif Is_Punctuation (Current, Tokens.Minus) then
+               Op := Ast.Subtract;
+            else
+               The_Expression := Left;
+               return (Ok => True);
+            end if;
+
+            Advance (The_Cursor);
+            declare
+               Right : Ast.Expression;
+            begin
+               Step := Parse_Multiplicative_Expression (The_Cursor, Source_Text, Right);
+               if not Step.Ok then
+                  return Step;
+               end if;
+               Left := Ast.Make_Binary_Expression (Op, Left, Right);
+            end;
+         end;
+      end loop;
+   end Parse_Additive_Expression;
+
+   --  Multiplicative: unary { (* | / | mod | rem) unary }
+   function Parse_Multiplicative_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
+   is
+      Step : Step_Result;
+      Left : Ast.Expression;
+   begin
+      The_Expression := (others => <>);
+      Step := Parse_Unary_Expression (The_Cursor, Source_Text, Left);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      loop
+         if At_End (The_Cursor) then
+            The_Expression := Left;
+            return (Ok => True);
+         end if;
+
+         declare
+            Current : constant Tokens.Token := Peek (The_Cursor);
+            Op      : Ast.Binary_Operator;
+         begin
+            if Is_Punctuation (Current, Tokens.Star) then
+               Op := Ast.Multiply;
+            elsif Is_Punctuation (Current, Tokens.Slash) then
+               Op := Ast.Divide;
+            elsif Is_Keyword (Current, Tokens.Mod_Keyword) then
+               Op := Ast.Modulo;
+            elsif Is_Keyword (Current, Tokens.Rem_Keyword) then
+               Op := Ast.Remainder;
+            else
+               The_Expression := Left;
+               return (Ok => True);
+            end if;
+
+            Advance (The_Cursor);
+            declare
+               Right : Ast.Expression;
+            begin
+               Step := Parse_Unary_Expression (The_Cursor, Source_Text, Right);
+               if not Step.Ok then
+                  return Step;
+               end if;
+               Left := Ast.Make_Binary_Expression (Op, Left, Right);
+            end;
+         end;
+      end loop;
+   end Parse_Multiplicative_Expression;
+
+   --  Unary: (+ | -) unary | primary
+   function Parse_Unary_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
+   is
+      Step : Step_Result;
+   begin
+      The_Expression := (others => <>);
+
+      if At_End (The_Cursor) then
+         return Parse_Primary_Expression (The_Cursor, Source_Text, The_Expression);
+      end if;
+
+      declare
+         Current : constant Tokens.Token := Peek (The_Cursor);
+         Op      : Ast.Unary_Operator;
+      begin
+         if Is_Punctuation (Current, Tokens.Plus) then
+            Op := Ast.Unary_Plus;
+         elsif Is_Punctuation (Current, Tokens.Minus) then
+            Op := Ast.Unary_Minus;
+         else
+            return Parse_Primary_Expression (The_Cursor, Source_Text, The_Expression);
+         end if;
+
+         Advance (The_Cursor);
+         declare
+            Operand : Ast.Expression;
+         begin
+            Step := Parse_Unary_Expression (The_Cursor, Source_Text, Operand);
+            if not Step.Ok then
+               return Step;
+            end if;
+            The_Expression :=
+              Ast.Make_Unary_Expression
+                (Operator => Op,
+                 Operand  => Operand,
+                 Span     => (First => Current.Span.First, Last => Operand.Span.Last),
+                 Filename => Current.Filename);
+            return (Ok => True);
+         end;
+      end;
+   end Parse_Unary_Expression;
+
+   --  Primary: integer | true | false | identifier | ( expression )
+   function Parse_Primary_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
+   is
+      Expected : constant String := "expected integer literal, true/false, identifier, or '('";
+   begin
+      The_Expression := (others => <>);
 
       if At_End (The_Cursor) then
          return Step_End_Of_Input (The_Cursor, Expected & ", found end of input");
@@ -814,14 +964,50 @@ package body Lovelace.Compiler.Parser is
 
       declare
          Current : constant Tokens.Token := Peek (The_Cursor);
-         Kind    : Ast.Expression_Kind;
       begin
          if Current.Kind = Tokens.Integer_Literal then
-            Kind := Ast.Integer_Literal;
+            Advance (The_Cursor);
+            The_Expression :=
+              Ast.Make_Integer_Literal (Tokens.Lexeme (Source_Text, Current), Current.Span, Current.Filename);
+            return (Ok => True);
          elsif Is_Keyword (Current, Tokens.True_Keyword) or else Is_Keyword (Current, Tokens.False_Keyword) then
-            Kind := Ast.Boolean_Literal;
+            Advance (The_Cursor);
+            The_Expression :=
+              Ast.Make_Boolean_Literal (Tokens.Lexeme (Source_Text, Current), Current.Span, Current.Filename);
+            return (Ok => True);
          elsif Current.Kind = Tokens.Identifier then
-            Kind := Ast.Name_Reference;
+            Advance (The_Cursor);
+            The_Expression :=
+              Ast.Make_Name_Reference (Tokens.Lexeme (Source_Text, Current), Current.Span, Current.Filename);
+            return (Ok => True);
+         elsif Is_Punctuation (Current, Tokens.Left_Parenthesis) then
+            declare
+               Open_Span : constant Source.Source_Span := Current.Span;
+               Filename  : constant Source.Filename_Option := Current.Filename;
+               Inner     : Ast.Expression;
+               Step      : Step_Result;
+            begin
+               Advance (The_Cursor);
+               Step := Parse_Expression (The_Cursor, Source_Text, Inner);
+               if not Step.Ok then
+                  return Step;
+               end if;
+               Step :=
+                 Expect_Punctuation
+                   (The_Cursor  => The_Cursor,
+                    Source_Text => Source_Text,
+                    Expected    => Tokens.Right_Parenthesis,
+                    Label       => ")");
+               if not Step.Ok then
+                  return Step;
+               end if;
+               The_Expression :=
+                 Ast.Make_Group_Expression
+                   (Inner    => Inner,
+                    Span     => (First => Open_Span.First, Last => The_Cursor.Last_Consumed_Span.Last),
+                    Filename => Filename);
+               return (Ok => True);
+            end;
          else
             return
               Make_Failure
@@ -830,16 +1016,8 @@ package body Lovelace.Compiler.Parser is
                  Filename => Current.Filename,
                  Detail   => Expected & ", found " & Describe_Token (Source_Text, Current));
          end if;
-
-         Advance (The_Cursor);
-         The_Expression :=
-           (Kind     => Kind,
-            Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String (Tokens.Lexeme (Source_Text, Current)),
-            Span     => Current.Span,
-            Filename => Current.Filename);
-         return (Ok => True);
       end;
-   end Parse_Expression;
+   end Parse_Primary_Expression;
 
    function Parse_Assignment_Statement
      (The_Cursor : in out Cursor; Source_Text : String; The_Statement : out Ast.Statement) return Step_Result

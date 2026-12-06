@@ -29,6 +29,8 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Sys_Tokens   : constant Tokens.Token_Sequence := Support.Must_Succeed (Sys, "system vars");
       Signed_Lit   : constant String := "-8 + -3";
       Signed_Toks  : constant Tokens.Token_Sequence := Support.Must_Succeed (Signed_Lit, "signed vs minus");
+      Glued        : constant String := "1+2*3";
+      Glued_Toks   : constant Tokens.Token_Sequence := Support.Must_Succeed (Glued, "glued arithmetic");
       Dollar_Alone : constant Compiler_Tokenizer.Tokenizer_Error_Sequence := Support.Must_Fail ("$", "dollar alone");
       Mod_Case     : constant Tokens.Token_Sequence := Support.Must_Succeed ("Mod", "Mod ident");
       Remx         : constant Tokens.Token_Sequence := Support.Must_Succeed ("remx", "remx");
@@ -56,6 +58,13 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Support.Assert_Integer_Literal (Signed_Lit, Signed_Toks, 1, "-8", "-8 literal");
       Support.Assert_Punctuation (Signed_Toks, 2, Tokens.Plus, "+ between");
       Support.Assert_Integer_Literal (Signed_Lit, Signed_Toks, 3, "-3", "-3 literal");
+
+      Support.Assert_Token_Count (Glued_Toks, 5, "glued arithmetic");
+      Support.Assert_Integer_Literal (Glued, Glued_Toks, 1, "1", "glued 1");
+      Support.Assert_Punctuation (Glued_Toks, 2, Tokens.Plus, "glued +");
+      Support.Assert_Integer_Literal (Glued, Glued_Toks, 3, "2", "glued 2");
+      Support.Assert_Punctuation (Glued_Toks, 4, Tokens.Star, "glued *");
+      Support.Assert_Integer_Literal (Glued, Glued_Toks, 5, "3", "glued 3");
 
       Support.Assert_Error_Count (Dollar_Alone, 1, "dollar alone");
       Support.Assert_Error_Code (Dollar_Alone, 1, Compiler_Tokenizer.Unrecognized_Symbol, "dollar alone");
@@ -490,6 +499,8 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       pragma Unreferenced (The_Test);
       Mixed        : constant String := "10 -8u64 0xFF 0b1010 0o755 0xf 1.5 7. 3.4E3 1e3 7f32 2.3f64";
       Mixed_Tokens : constant Tokens.Token_Sequence := Support.Must_Succeed (Mixed, "mixed literals");
+      Signed_Alone : constant String := "-8u64";
+      Signed_Toks  : constant Tokens.Token_Sequence := Support.Must_Succeed (Signed_Alone, "leading signed");
       Obsolete     : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
         Support.Must_Fail ("#16#FF", "obsolete based");
       Separators   : constant String := "1_000 1'000_000 0b0110_0011 0xF_F 1_000.000_001 1_000E12";
@@ -499,19 +510,23 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Mixed_Seps   : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
         Support.Must_Fail ("1'_0", "mixed adjacent separators");
    begin
-      Support.Assert_Token_Count (Mixed_Tokens, 12, "mixed literals");
+      --  After a primary, `-8u64` is binary Minus + `8u64` (not a glued signed literal).
+      Support.Assert_Token_Count (Mixed_Tokens, 13, "mixed literals");
       Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 1, "10", "10");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 2, "-8u64", "-8u64");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 3, "0xFF", "0xFF");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 4, "0b1010", "0b1010");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 5, "0o755", "0o755");
-      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 6, "0xf", "0xf hex");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 7, "1.5", "1.5");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 8, "7.", "7.");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 9, "3.4E3", "3.4E3");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 10, "1e3", "1e3");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 11, "7f32", "7f32");
-      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 12, "2.3f64", "2.3f64");
+      Support.Assert_Punctuation (Mixed_Tokens, 2, Tokens.Minus, "minus before 8u64");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 3, "8u64", "8u64");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 4, "0xFF", "0xFF");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 5, "0b1010", "0b1010");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 6, "0o755", "0o755");
+      Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 7, "0xf", "0xf hex");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 8, "1.5", "1.5");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 9, "7.", "7.");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 10, "3.4E3", "3.4E3");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 11, "1e3", "1e3");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 12, "7f32", "7f32");
+      Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 13, "2.3f64", "2.3f64");
+      Support.Assert_Token_Count (Signed_Toks, 1, "leading signed");
+      Support.Assert_Integer_Literal (Signed_Alone, Signed_Toks, 1, "-8u64", "-8u64 alone");
       Support.Assert_Error_Code (Obsolete, 1, Compiler_Tokenizer.Unrecognized_Symbol, "obsolete based");
 
       Support.Assert_Token_Count (Sep_Tokens, 6, "digit separators");

@@ -63,7 +63,7 @@ See [compilation-unit-grammar.md](compilation-unit-grammar.md) for the full EBNF
 - Modules: `module` qualified name `;` zero or more `module_declaration`s, then `end` `.`.
 - **Block:** `{ using …; }` `[ declare … ] begin { statement } end`. Usings (if any) come before `declare` before `begin`. When `declare` is present, at least one variable declaration is required.
 - Statements: qualified call, assignment (`id := expr;`), or nested `block` + `;` (nested terminator is `end;`).
-- Expressions (this slice): integer literal | `true` | `false` | identifier. Call arguments are expressions.
+- Expressions (this slice): layered precedence — additive (`+` `-`) → multiplicative (`*` `/` `mod` `rem`) → unary (`+` `-`) → primary (integer literal | `true` | `false` | identifier | `( expression )`). Binary arithmetic is left-associative. Call arguments are expressions.
 - `module_declaration`: `procedure` (ordinary, `@intrinsic`, or `@native`) **or** flavor conditional (`#if flavor = "…" … `#end`).
 - Flavor conditional: parse **all** arms; keep only the active arm’s declarations; discard the rest (no AST for inactive arms). Conditions are only `flavor = "wasi"|"native"|"web"`. See [directives.md](directives.md).
 - Ordinary procedure: `[ export ] procedure` name `(` [parameter list] `)` `;` block `;`.
@@ -97,6 +97,8 @@ Keywords are case-sensitive. The unit terminator after a unit-level `end` is onl
 **Call statement:** `Callee_Name` (dotted), `Name_Span`, ordered expression arguments. Call-target resolve runs in **semantics**, not the parser.
 
 **Assignment:** LHS identifier + RHS expression.
+
+**Expression tree:** leaves (`Integer_Literal`, `Boolean_Literal`, `Name_Reference`); `Unary_Expression` / `Binary_Expression` with operator enums; `Group_Expression` for parentheses. Children are heap `Expression_Access` values.
 
 **Block / locals / usings:** each block holds ordered using list, local list (name + type + span), and statements (`Call`, `Assignment`, or `Nested_Block`). Nested structure is AST-only; IR flattens locals later ([ir-generator.md](ir-generator.md)). Unit graph collects **all** usings (unit-leading and nested).
 

@@ -4,6 +4,8 @@ with Lovelace.Common.Utf_8;
 
 package body Lovelace.Compiler.Tokenizer is
 
+   use type Tokens.Keyword_Subtype;
+   use type Tokens.Punctuation_Subtype;
    use type Tokens.Token_Kind;
 
    subtype Code_Point is Lovelace.Common.Utf_8.Code_Point;
@@ -187,6 +189,7 @@ package body Lovelace.Compiler.Tokenizer is
       Line            : in out Positive;
       Column          : in out Positive;
       After_Delimiter : in out Boolean;
+      After_Primary   : in out Boolean;
       Filename        : Source.Filename_Option);
    --  Scan one non-whitespace, non-comment token or report its error.
    procedure Skip_Comment
@@ -252,6 +255,17 @@ package body Lovelace.Compiler.Tokenizer is
       After_Delimiter  : Boolean) return Boolean;
    --  Drop @-identifiers that are not after a delimiter.
 
+   function Reject_Signed_Literal_After_Primary
+     (Candidate        : Scan_Class;
+      Candidate_Length : Natural;
+      Source_Text      : String;
+      Position         : Positive;
+      After_Primary    : Boolean) return Boolean;
+   --  After a primary, prefer binary +/- punctuation over signed numeric literals.
+
+   function Token_Ends_Primary (The_Token : Tokens.Token) return Boolean;
+   --  True when The_Token can end a primary expression (blocks glued signed literals).
+
    function Truncation_Byte_Ok
      (Point : Code_Point; Length : Natural; Valid : Boolean; After_At_Prefix : Boolean; Consumed : Natural)
       return Boolean;
@@ -261,6 +275,7 @@ package body Lovelace.Compiler.Tokenizer is
      (Source_Text     : String;
       Position        : Positive;
       After_Delimiter : Boolean;
+      After_Primary   : Boolean;
       Match_Length    : out Natural;
       Kind            : out Tokens.Token_Kind);
    procedure Report_Invalid_Utf_8
@@ -603,7 +618,7 @@ package body Lovelace.Compiler.Tokenizer is
       end case;
 
       --  Float before integer so 1.0 / 7. / 7f32 / 1e3 win longest-match over integer forms.
-      --  Signed literals win over unary +/- punctuation via longer match.
+      --  Signed literals win over unary +/- unless After_Primary (then binary +/- wins).
       Must_Register_Scan_Class (Float_Literal_Pattern, Tokens.Float_Literal);
       Must_Register_Scan_Class (Integer_Literal_Pattern, Tokens.Integer_Literal);
       --  Directives before identifiers so #if is not unrecognized.
@@ -812,6 +827,7 @@ package body Lovelace.Compiler.Tokenizer is
      (Source_Text     : String;
       Position        : Positive;
       After_Delimiter : Boolean;
+      After_Primary   : Boolean;
       Match_Length    : out Natural;
       Kind            : out Tokens.Token_Kind)
    is
@@ -825,6 +841,9 @@ package body Lovelace.Compiler.Tokenizer is
          Candidate := Scan_Classes.Element (Index);
          Candidate_Length := Lovelace.Common.Regex.Match_Prefix (Candidate.The_Engine, Source_Text, Position);
          if Reject_At_Identifier (Candidate, Candidate_Length, Source_Text, Position, After_Delimiter) then
+            Candidate_Length := 0;
+         end if;
+         if Reject_Signed_Literal_After_Primary (Candidate, Candidate_Length, Source_Text, Position, After_Primary) then
             Candidate_Length := 0;
          end if;
          if Better_Scan_Candidate (Candidate_Length, Match_Length, Candidate.Kind) then
@@ -926,6 +945,22 @@ package body Lovelace.Compiler.Tokenizer is
         and then Source_Text (Position) = '@'
         and then not After_Delimiter;
    end Reject_At_Identifier;
+
+   function Reject_Signed_Literal_After_Primary
+     (Candidate        : Scan_Class;
+      Candidate_Length : Natural;
+      Source_Text      : String;
+      Position         : Positive;
+      After_Primary    : Boolean) return Boolean is
+   begin
+      if not After_Primary or else Candidate_Length = 0 then
+         return False;
+      end if;
+      if Candidate.Kind /= Tokens.Integer_Literal and then Candidate.Kind /= Tokens.Float_Literal then
+         return False;
+      end if;
+      return Source_Text (Position) = '+' or else Source_Text (Position) = '-';
+   end Reject_Signed_Literal_After_Primary;
 
    procedure Report_Invalid_Utf_8
      (Errors      : in out Tokenizer_Error_Sequence;
@@ -1129,6 +1164,7 @@ package body Lovelace.Compiler.Tokenizer is
       Line            : in out Positive;
       Column          : in out Positive;
       After_Delimiter : in out Boolean;
+      After_Primary   : in out Boolean;
       Filename        : Source.Filename_Option)
    is
       Match_Length : Natural;
@@ -1138,6 +1174,7 @@ package body Lovelace.Compiler.Tokenizer is
         (Source_Text     => Source_Text,
          Position        => Position,
          After_Delimiter => After_Delimiter,
+         After_Primary   => After_Primary,
          Match_Length    => Match_Length,
          Kind            => Kind);
       if Match_Length = 0 then
@@ -1147,6 +1184,7 @@ package body Lovelace.Compiler.Tokenizer is
             Report_Unrecognized_Symbol (Errors, Source_Text, Position, Line, Column, Filename);
          end if;
          After_Delimiter := False;
+         After_Primary := False;
       else
          Append_Matched
            (Token_List   => Token_List,
@@ -1160,6 +1198,11 @@ package body Lovelace.Compiler.Tokenizer is
             Filename     => Filename);
          After_Delimiter :=
            Kind = Tokens.Punctuation or else Kind = Tokens.Directive or else Kind = Tokens.String_Literal;
+         if Tokens.Length (Token_List) > 0 then
+            After_Primary := Token_Ends_Primary (Tokens.Element (Token_List, Tokens.Length (Token_List)));
+         else
+            After_Primary := False;
+         end if;
       end if;
    end Scan_Token;
 
@@ -1246,6 +1289,23 @@ package body Lovelace.Compiler.Tokenizer is
       return "\$" & Negated_Class (First_Exclusions) & Negated_Class (Shared_Exclusions) & "*";
    end System_Variable_Pattern;
 
+   function Token_Ends_Primary (The_Token : Tokens.Token) return Boolean is
+   begin
+      case The_Token.Kind is
+         when Tokens.Integer_Literal | Tokens.Float_Literal | Tokens.Identifier =>
+            return True;
+
+         when Tokens.Keyword                                                    =>
+            return The_Token.Keyword_Value = Tokens.True_Keyword or else The_Token.Keyword_Value = Tokens.False_Keyword;
+
+         when Tokens.Punctuation                                                =>
+            return The_Token.Punctuation_Value = Tokens.Right_Parenthesis;
+
+         when others                                                            =>
+            return False;
+      end case;
+   end Token_Ends_Primary;
+
    function Tokenize (Source_Text : String) return Tokenize_Result is
    begin
       return Tokenize (Source_Text => Source_Text, Filename => "");
@@ -1279,6 +1339,7 @@ package body Lovelace.Compiler.Tokenizer is
       Last_Position     : Source.Source_Position;
       Start_Position    : Positive;
       After_Delimiter   : Boolean := True;
+      After_Primary     : Boolean := False;
    begin
       if Source_Text'Length = 0 then
          return Success_Result (Token_List);
@@ -1296,6 +1357,7 @@ package body Lovelace.Compiler.Tokenizer is
                Column        => Column,
                Last_Position => Last_Position);
             After_Delimiter := True;
+         --  After_Primary is sticky across whitespace so `1 +2` still prefers binary +.
          elsif Source_Text (Position) = '}' then
             Report_Stray_Comment_Closer (Errors, Source_Text, Position, Line, Column, Filename);
             After_Delimiter := True;
@@ -1311,6 +1373,7 @@ package body Lovelace.Compiler.Tokenizer is
                Line            => Line,
                Column          => Column,
                After_Delimiter => After_Delimiter,
+               After_Primary   => After_Primary,
                Filename        => Filename);
          end if;
 
