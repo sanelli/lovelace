@@ -50,6 +50,8 @@ Integer and float digit runs may use **`_`** and/or **`'`** as separators (mixab
 
 `Interpret_Integer` strips separators from `Digits_Text` before magnitude evaluation. Invalid placement fails interpretation (and typically does not form a single numeric token in the tokenizer).
 
+Apostrophe is **not** a character-literal delimiter: Lovelace has **no** character type (strings are UTF-8 `array<unsigned integer<8>>` only). A lone `'` is `Unrecognized_Symbol`.
+
 ## Float forms
 
 Optional leading `+` / `-`, then one of:

@@ -129,11 +129,11 @@ If any error is collected — user or internal — `Tokenize` returns `Ok => Fal
 
 Clean input such as `begin` succeeds (`Ok => True`). That also shows the built-in patterns compiled.
 
-## Not yet tokenized
+## Not tokenized (and character literals never will be)
 
 This slice does **not** emit tokens for:
 
-- Character literals
+- **Character literals** — **never**. Lovelace has no character type; text is UTF-8 `array<unsigned integer<8>>`. Apostrophe `'` is only a digit separator inside numeric literals (otherwise `Unrecognized_Symbol`). See [1.002](roadmap/1.002-roadmap-replace-synthesized-print.md) locked decision and [literals.md](literals.md).
 - Operators beyond the punctuation list above
 - Line comments (`--`, `//`, …) — only `{` … `}` block comments are recognized
 

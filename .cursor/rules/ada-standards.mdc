@@ -46,8 +46,8 @@ end Report;
 
 ## UTF-8
 
-- Host string manipulation uses UTF-8. Ada `String` / `Unbounded_String` are UTF-8 **byte** sequences, not Latin-1 code units. Do not treat `Character` as a Lovelace character.
-- Lovelace **string** literals are stored as UTF-8. Lovelace **character** literals are one Unicode scalar stored in 4 bytes (`Wide_Wide_Character` / a `Code_Point` subtype).
+- Host string manipulation uses UTF-8. Ada `String` / `Unbounded_String` are UTF-8 **byte** sequences, not Latin-1 code units. Do not treat Ada `Character` as a Lovelace value.
+- Lovelace **string** literals are UTF-8 text typed as **`array<unsigned integer<8>>`**. **Never** implement a Lovelace character type or `'…'` character literals (see utf8-and-naming / 1.002 locked decision). Host Unicode scalars use `Wide_Wide_Character` / `Code_Point` in Ada only.
 - `.love` and Ada sources are UTF-8 (identifiers and literals may include emoji).
 
 ## Style
