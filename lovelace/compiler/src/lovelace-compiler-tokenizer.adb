@@ -116,7 +116,9 @@ package body Lovelace.Compiler.Tokenizer is
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("true"), Value => Tokens.True_Keyword),
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("false"), Value => Tokens.False_Keyword),
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("declare"), Value => Tokens.Declare_Keyword),
-      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("using"), Value => Tokens.Using_Keyword)];
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("using"), Value => Tokens.Using_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("mod"), Value => Tokens.Mod_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("rem"), Value => Tokens.Rem_Keyword)];
 
    --  Exact lexemes classified as punctuation tokens (`:=` before `:` for longest match).
    Punctuation_Table : constant Punctuation_Entry_List :=
@@ -129,7 +131,11 @@ package body Lovelace.Compiler.Tokenizer is
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (":"), Value => Tokens.Colon),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("<"), Value => Tokens.Less_Than),
       Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String (">"), Value => Tokens.Greater_Than),
-      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("="), Value => Tokens.Equals)];
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("="), Value => Tokens.Equals),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("+"), Value => Tokens.Plus),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("-"), Value => Tokens.Minus),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("*"), Value => Tokens.Star),
+      Punctuation_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("/"), Value => Tokens.Slash)];
 
    --  Exact lexemes classified as directive tokens (longest match prefers #elsif over #else).
    Directive_Table : constant Directive_Entry_List :=
@@ -193,6 +199,7 @@ package body Lovelace.Compiler.Tokenizer is
    --  Consume a brace-delimited comment (no token). Nested open brace and EOF are errors.
    function String_Literal_Pattern return String;
    function Success_Result (Token_List : Tokens.Token_Sequence) return Tokenize_Result;
+   function System_Variable_Pattern return String;
    function Tokenize_Core (Source_Text : String; Filename : Source.Filename_Option) return Tokenize_Result;
    function Truncate_Identifier_Length (Source_Text : String; From : Positive; Max_Length : Natural) return Natural;
    function Unicode_Ranges_To_Class (Ranges : Scalar_Range_List) return String;
@@ -390,8 +397,12 @@ package body Lovelace.Compiler.Tokenizer is
             Tokens.Append
               (Token_List, Tokens.Token'(Kind => Tokens.String_Literal, Span => Token_Span, Filename => Filename));
 
+         when Tokens.System_Variable =>
+            Tokens.Append
+              (Token_List, Tokens.Token'(Kind => Tokens.System_Variable, Span => Token_Span, Filename => Filename));
+
          when others                 =>
-            raise Program_Error with "Append_Lexeme_Token expects a literal kind";
+            raise Program_Error with "Append_Lexeme_Token expects a lexeme kind";
       end case;
    end Append_Lexeme_Token;
 
@@ -498,20 +509,20 @@ package body Lovelace.Compiler.Tokenizer is
       end Append_Punctuation_Token;
    begin
       case Kind is
-         when Tokens.Identifier | Tokens.Keyword                                    =>
+         when Tokens.Identifier | Tokens.Keyword                                                             =>
             Append_Id_Or_Keyword;
             if Consumed = 0 then
                return;
             end if;
 
-         when Tokens.Integer_Literal | Tokens.Float_Literal | Tokens.String_Literal =>
+         when Tokens.Integer_Literal | Tokens.Float_Literal | Tokens.String_Literal | Tokens.System_Variable =>
             Append_Lexeme_Token (Token_List, Source_Text, Position, Line, Column, Consumed, Kind, Filename);
 
-         when Tokens.Directive                                                      =>
+         when Tokens.Directive                                                                               =>
             Append_Directive_Token;
          --  Lookup miss raises; Consumed stays Match_Length on success.
 
-         when Tokens.Punctuation                                                    =>
+         when Tokens.Punctuation                                                                             =>
             Append_Punctuation_Token;
       end case;
 
@@ -592,11 +603,13 @@ package body Lovelace.Compiler.Tokenizer is
       end case;
 
       --  Float before integer so 1.0 / 7. / 7f32 / 1e3 win longest-match over integer forms.
+      --  Signed literals win over unary +/- punctuation via longer match.
       Must_Register_Scan_Class (Float_Literal_Pattern, Tokens.Float_Literal);
       Must_Register_Scan_Class (Integer_Literal_Pattern, Tokens.Integer_Literal);
       --  Directives before identifiers so #if is not unrecognized.
       Must_Register_Scan_Class (Directive_Pattern, Tokens.Directive);
       Must_Register_Scan_Class (String_Literal_Pattern, Tokens.String_Literal);
+      Must_Register_Scan_Class (System_Variable_Pattern, Tokens.System_Variable);
       Must_Register_Scan_Class (Identifier_Pattern, Tokens.Identifier);
       Must_Register_Scan_Class (Punctuation_Pattern, Tokens.Punctuation);
 
@@ -1220,6 +1233,18 @@ package body Lovelace.Compiler.Tokenizer is
    begin
       return (Ok => True, Tokens => Token_List);
    end Success_Result;
+
+   --  `$` + identifier-shaped name (not a user identifier; `$` alone does not match).
+   function System_Variable_Pattern return String is
+      Shared_Exclusions : constant String :=
+        Unicode_Ranges_To_Class (Whitespace_Ranges)
+        & Unicode_Ranges_To_Class (Punctuation_Ranges)
+        & Ascii_Punctuation_Class
+        & Scalar_To_Class (Wide_Wide_Character'Val (Character'Pos ('@')));
+      First_Exclusions  : constant String := Shared_Exclusions & "0-9";
+   begin
+      return "\$" & Negated_Class (First_Exclusions) & Negated_Class (Shared_Exclusions) & "*";
+   end System_Variable_Pattern;
 
    function Tokenize (Source_Text : String) return Tokenize_Result is
    begin

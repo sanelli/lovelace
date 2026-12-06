@@ -174,6 +174,19 @@ package body Lovelace.Compiler.Tests.Support is
       AUnit.Assertions.Assert (Tokens.Lexeme (Source_Text, Item) = Expected_Lexeme, Message & ": lexeme");
    end Assert_String_Literal;
 
+   procedure Assert_System_Variable
+     (Source_Text     : String;
+      Token_List      : Tokens.Token_Sequence;
+      Index           : Positive;
+      Expected_Lexeme : String;
+      Message         : String)
+   is
+      Item : constant Tokens.Token := Tokens.Element (Token_List, Index);
+   begin
+      AUnit.Assertions.Assert (Item.Kind = Tokens.System_Variable, Message & ": kind System_Variable");
+      AUnit.Assertions.Assert (Tokens.Lexeme (Source_Text, Item) = Expected_Lexeme, Message & ": lexeme");
+   end Assert_System_Variable;
+
    procedure Assert_Token_Count (Token_List : Tokens.Token_Sequence; Expected_Length : Natural; Message : String) is
       Actual_Length : constant Natural := Tokens.Length (Token_List);
    begin

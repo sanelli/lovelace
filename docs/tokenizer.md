@@ -48,19 +48,20 @@ Empty source, whitespace-only source, and comment-only source succeed with an em
 
 | `Token_Kind` | Subtype | This slice |
 | --- | --- | --- |
-| `Keyword` | `Keyword_Subtype` | `program`, `module`, `begin`, `end`, `declare`, `export`, `using`, `procedure`, `integer`, `float`, `signed`, `unsigned`, `boolean`, `true`, `false` |
+| `Keyword` | `Keyword_Subtype` | `program`, `module`, `begin`, `end`, `declare`, `export`, `using`, `procedure`, `integer`, `float`, `signed`, `unsigned`, `boolean`, `true`, `false`, `mod`, `rem` |
 | `Identifier` | (none) | Names, including `@foo`, `café`, emoji; also lexemes `import` and `native` (not keywords) |
-| `Punctuation` | `Punctuation_Subtype` | `;` `.` `(` `)` `,` `:` `:=` `<` `>` `=` |
+| `Punctuation` | `Punctuation_Subtype` | `;` `.` `(` `)` `,` `:` `:=` `<` `>` `=` `+` `-` `*` `/` |
 | `Integer_Literal` | (none) | Optional sign, `0b`/`0o`/`0x` or decimal, optional `_`/`'` digit separators, optional `s`/`u` size (see [token-grammar.md](token-grammar.md)) |
 | `Float_Literal` | (none) | Decimal forms with `.`, exponent, and/or `f32`/`f64` width |
 | `Directive` | `Directive_Subtype` | `#if`, `#elsif`, `#else`, `#end` |
 | `String_Literal` | (none) | `"…"` with no escapes; Lexeme includes both quotes |
+| `System_Variable` | (none) | `$` + identifier-shaped name (e.g. `$flavor`); not a user identifier. `$` alone is `Unrecognized_Symbol` |
 
-Keywords are **case-sensitive**. `Program`, `Module`, `BEGIN`, `Procedure`, `Export`, `Native`, `Import`, and `End` are identifiers. `#end` is a **directive**, distinct from keyword `end`. Lexeme `import` is **not** a keyword (ordinary identifier); module visibility uses keyword `using`.
+Keywords are **case-sensitive**. `Program`, `Module`, `BEGIN`, `Procedure`, `Export`, `Native`, `Import`, `End`, `Mod`, and `Rem` are identifiers. `#end` is a **directive**, distinct from keyword `end`. Lexeme `import` is **not** a keyword (ordinary identifier); module visibility uses keyword `using`.
 
 The scanner matches a full identifier first, then classifies. `programmer` is one identifier, not `program` plus `mer`. `programbegin`, `modulex`, and `exporter` are identifiers.
 
-Longest-match scan order: float → integer → directive → string → identifier → punctuation. Exact directive forms (`#if`, …) still match; old `#BASE#` integer spellings fail tokenization. Punctuation `:=` is one token (longest match over bare `:`).
+Longest-match scan order: float → integer → directive → string → system variable → identifier → punctuation. Exact directive forms (`#if`, …) still match; old `#BASE#` integer spellings fail tokenization. Punctuation `:=` is one token (longest match over bare `:`). Signed literals win over unary `+`/`-` punctuation when longer.
 
 Float literal patterns are tried **before** integer patterns so `1.0`, `1e3`, and `7f32` are each a single `Float_Literal`.
 
@@ -101,7 +102,7 @@ Scan Unicode **scalars** via `Lovelace.Common.Utf_8`. Do not treat Ada `Characte
 
 **Allowed:** `name`, `foo_bar`, `_x`, `foo2`, letters with diacritics (`café`), emoji and other symbols (`🚀`).
 
-**Not identifier characters** (errors, not tokens): ASCII graphic punctuation other than `_` and the punctuation subtypes above (`$` `%` `^` `~` `'` `?` and the rest of that set), plus Unicode punctuation blocks listed in the tokenizer body.
+**Not identifier characters** (errors, not tokens): ASCII graphic punctuation other than `_` and the punctuation subtypes above (`%` `^` `~` `'` `?` and the rest of that set), plus Unicode punctuation blocks listed in the tokenizer body. A lone `$` is unrecognized; `$name` is a `System_Variable` token (not an identifier).
 
 ## Filename sharing
 
@@ -134,7 +135,6 @@ Clean input such as `begin` succeeds (`Ok => True`). That also shows the built-i
 This slice does **not** emit tokens for:
 
 - **Character literals** — **never**. Lovelace has no character type; text is UTF-8 `array<unsigned integer<8>>`. Apostrophe `'` is only a digit separator inside numeric literals (otherwise `Unrecognized_Symbol`). See [1.002](roadmap/1.002-roadmap-replace-synthesized-print.md) locked decision and [literals.md](literals.md).
-- Operators beyond the punctuation list above
 - Line comments (`--`, `//`, …) — only `{` … `}` block comments are recognized
 
 ## Tests

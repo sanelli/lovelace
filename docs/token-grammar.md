@@ -5,14 +5,18 @@ Lexical grammar recognized by [`Lovelace.Compiler.Tokenizer`](tokenizer.md). Not
 ```ebnf
 tokens        = { whitespace | comment | token | error } ;
 token         = keyword | identifier | punctuation | integer_literal
-              | float_literal | directive | string_literal ;
+              | float_literal | directive | string_literal | system_variable ;
 keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | "using"
               | "procedure" | "integer" | "float" | "signed" | "unsigned"
-              | "boolean" | "true" | "false" ;
-punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":=" | "<" | ">" | "=" ;
+              | "boolean" | "true" | "false" | "mod" | "rem" ;
+punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":=" | "<" | ">" | "="
+              | "+" | "-" | "*" | "/" ;
 directive     = "#if" | "#elsif" | "#else" | "#end" ;
 string_literal = '"' , { string_character } , '"' ;
 (* no escape sequences in this slice; Lexeme includes both quotes *)
+
+system_variable = "$" , identifier_first , { identifier_continue } ;
+(* not a user identifier; `$` alone is unrecognized_symbol *)
 
 identifier    = [ "@" ] identifier_first { identifier_continue } ;
 (* "@" only after start, whitespace, punctuation, directive, or string *)
@@ -57,7 +61,7 @@ error         = unrecognized_symbol | invalid_utf_8 | unterminated_string_litera
 
 `identifier_first` / `identifier_continue` are Unicode-scalar predicates documented in [tokenizer.md](tokenizer.md). `_` is allowed; ASCII digits may continue an identifier but must not start one (except after `@`).
 
-Scan order (longest match): float → integer → directive → string → identifier → punctuation. Exact directive lexemes (`#if`, …) still match; old Ada-style `#BASE#` integer spellings are not tokens (ordinary tokenization failure). Punctuation `:=` is a single token (longest match over `:`).
+Scan order (longest match): float → integer → directive → string → system variable → identifier → punctuation. Exact directive lexemes (`#if`, …) still match; old Ada-style `#BASE#` integer spellings are not tokens (ordinary tokenization failure). Punctuation `:=` is a single token (longest match over `:`). Signed numeric literals (longer match) win over unary `+` / `-` punctuation.
 
 Float forms are tried before integer forms so `1.0`, `1e3`, and `7f32` are each one `Float_Literal`. Hex prefixes win over float suffixes (`0xf` / `0xF32` are integers).
 

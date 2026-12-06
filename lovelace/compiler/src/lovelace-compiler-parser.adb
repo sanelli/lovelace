@@ -15,15 +15,12 @@ package body Lovelace.Compiler.Parser is
    use type Tokens.Token_Kind;
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Unbounded_Text
-     (Source : Ada.Strings.Unbounded.Unbounded_String) return String
-     renames Ada.Strings.Unbounded.To_String;
-   function Ast_Parameter_Element
-     (Sequence : Ast.Parameter_Sequence; Index : Positive) return Ast.Parameter
-     renames Ast.Element;
-   function Ast_Using_Element
-     (Sequence : Ast.Using_Sequence; Index : Positive) return Ast.Using_Declaration
-     renames Ast.Element;
+   function Unbounded_Text (Source : Ada.Strings.Unbounded.Unbounded_String) return String
+   renames Ada.Strings.Unbounded.To_String;
+   function Ast_Parameter_Element (Sequence : Ast.Parameter_Sequence; Index : Positive) return Ast.Parameter
+   renames Ast.Element;
+   function Ast_Using_Element (Sequence : Ast.Using_Sequence; Index : Positive) return Ast.Using_Declaration
+   renames Ast.Element;
 
    Origin_Span : constant Source.Source_Span :=
      (First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1));
@@ -442,7 +439,9 @@ package body Lovelace.Compiler.Parser is
       Tokens.True_Keyword      => "keyword ""true""     ",
       Tokens.False_Keyword     => "keyword ""false""    ",
       Tokens.Declare_Keyword   => "keyword ""declare""  ",
-      Tokens.Using_Keyword     => "keyword ""using""    "];
+      Tokens.Using_Keyword     => "keyword ""using""    ",
+      Tokens.Mod_Keyword       => "keyword ""mod""      ",
+      Tokens.Rem_Keyword       => "keyword ""rem""      "];
 
    Punctuation_Descriptions : constant array (Tokens.Punctuation_Subtype) of String (1 .. 16) :=
      [Tokens.Semicolon         => "punctuation "";"" ",
@@ -454,7 +453,11 @@ package body Lovelace.Compiler.Parser is
       Tokens.Colon             => "punctuation "":"" ",
       Tokens.Less_Than         => "punctuation ""<"" ",
       Tokens.Greater_Than      => "punctuation "">"" ",
-      Tokens.Equals            => "punctuation ""="" "];
+      Tokens.Equals            => "punctuation ""="" ",
+      Tokens.Plus              => "punctuation ""+"" ",
+      Tokens.Minus             => "punctuation ""-"" ",
+      Tokens.Star              => "punctuation ""*"" ",
+      Tokens.Slash             => "punctuation ""/"" "];
 
    Directive_Descriptions : constant array (Tokens.Directive_Subtype) of String (1 .. 18) :=
      [Tokens.If_Directive    => "directive ""#if""   ",
@@ -485,6 +488,9 @@ package body Lovelace.Compiler.Parser is
 
          when Tokens.String_Literal  =>
             return "string literal """ & Tokens.Lexeme (Source_Text, The_Token) & '"';
+
+         when Tokens.System_Variable =>
+            return "system variable """ & Tokens.Lexeme (Source_Text, The_Token) & '"';
       end case;
    end Describe_Token;
 
@@ -1612,8 +1618,7 @@ package body Lovelace.Compiler.Parser is
    end Parse_Compilation_Unit;
 
    --  Optional "export" prefix; sets Export_Flag when present.
-   procedure Parse_Export_Prefix
-     (The_Cursor : in out Cursor; Source_Text : String; Flags : in out Ast.Subroutine_Flags)
+   procedure Parse_Export_Prefix (The_Cursor : in out Cursor; Source_Text : String; Flags : in out Ast.Subroutine_Flags)
    is
       pragma Unreferenced (Source_Text);
    begin
@@ -1752,8 +1757,7 @@ package body Lovelace.Compiler.Parser is
       --  Caller only enters on Peek If_Directive; consume and parse the first arm.
       Advance (The_Cursor);
       Step :=
-        Parse_Flavor_Arm
-          (The_Cursor, Source_Text, The_Unit, Keep_Declarations, Is_Else => False, Matched => Matched);
+        Parse_Flavor_Arm (The_Cursor, Source_Text, The_Unit, Keep_Declarations, Is_Else => False, Matched => Matched);
 
       while Step.Ok and then not At_End (The_Cursor) and then Is_Directive (Peek (The_Cursor), Tokens.Elsif_Directive)
       loop
@@ -1898,8 +1902,7 @@ package body Lovelace.Compiler.Parser is
                     Span     => Current.Span,
                     Filename => Current.Filename,
                     Detail   =>
-                      "expected integer size 8, 16, 32, or 64, found "
-                      & Describe_Token (Source_Text, Current));
+                      "expected integer size 8, 16, 32, or 64, found " & Describe_Token (Source_Text, Current));
             elsif Try_Integer_Size (Tokens.Lexeme (Source_Text, Current), The_Size) then
                Advance (The_Cursor);
             else
@@ -2773,8 +2776,7 @@ package body Lovelace.Compiler.Parser is
                     Filename => Current.Filename,
                     Detail   => "expected string literal, found " & Describe_Token (Source_Text, Current));
             else
-               Value :=
-                 Ada.Strings.Unbounded.To_Unbounded_String (String_Literal_Content (Source_Text, Current));
+               Value := Ada.Strings.Unbounded.To_Unbounded_String (String_Literal_Content (Source_Text, Current));
                Advance (The_Cursor);
             end if;
          end;
@@ -2871,8 +2873,7 @@ package body Lovelace.Compiler.Parser is
                  Span     => Current.Span,
                  Filename => Current.Filename,
                  Detail   =>
-                   "expected keyword ""program"" or ""module"", found "
-                   & Describe_Token (Source_Text, Current));
+                   "expected keyword ""program"" or ""module"", found " & Describe_Token (Source_Text, Current));
          end if;
       end;
 

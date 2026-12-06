@@ -16,7 +16,7 @@ todos:
     status: completed
   - id: "5"
     content: "5. Tokens: + - * / mod rem; $ system vars; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. AST recursive expressions (unary/binary/group); gnatformat."
     status: pending
@@ -152,6 +152,8 @@ Files: [`lovelace-compiler-tokenizer.adb`](../../lovelace/compiler/src/lovelace-
 - Keywords: `mod`, `rem`
 - System-variable token for `$ident`; reject `$` alone / `$` in declare names
 - AUnit tokenizer
+
+**Done:** `Plus`/`Minus`/`Star`/`Slash`, `mod`/`rem` keywords, `System_Variable` kind; docs/TextMate; compiler AUnit green.
 
 ### 6. AST: recursive expressions
 

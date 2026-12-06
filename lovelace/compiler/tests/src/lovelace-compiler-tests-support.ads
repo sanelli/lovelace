@@ -115,6 +115,19 @@ package Lovelace.Compiler.Tests.Support is
       Expected_Lexeme : String;
       Message         : String);
 
+   --  Assert token Kind System_Variable and lexeme (including leading `$`).
+   --  @param Source_Text Original UTF-8 source.
+   --  @param Token_List Token sequence.
+   --  @param Index 1-based token index.
+   --  @param Expected_Lexeme Expected lexeme bytes.
+   --  @param Message Assertion message.
+   procedure Assert_System_Variable
+     (Source_Text     : String;
+      Token_List      : Tokens.Token_Sequence;
+      Index           : Positive;
+      Expected_Lexeme : String;
+      Message         : String);
+
    --  Assert Integer_Literal kind and lexeme.
    --  @param Source_Text Original UTF-8 source.
    --  @param Token_List Token sequence.
@@ -198,8 +211,7 @@ package Lovelace.Compiler.Tests.Support is
    --  @param The_Module Frontend AST module.
    --  @param Message Assertion message on unexpected success.
    --  @return IR Generator error payload.
-   function Must_Fail_Generate
-     (The_Module : Ast.Module; Message : String) return Ir_Generator.Ir_Generator_Error;
+   function Must_Fail_Generate (The_Module : Ast.Module; Message : String) return Ir_Generator.Ir_Generator_Error;
 
    --  Tokenize then Parse Source_Text; require parse failure and return errors.
    --  @param Source_Text UTF-8 Lovelace source (must tokenize successfully).
