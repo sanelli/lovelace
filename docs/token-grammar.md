@@ -22,9 +22,17 @@ prefixed_or_decimal = "0b" , binary_digits | "0B" , binary_digits
                     | "0o" , octal_digits | "0O" , octal_digits
                     | "0x" , hex_digits | "0X" , hex_digits
                     | digits ;
-binary_digits   = "0" | "1" , { "0" | "1" } ;
-octal_digits    = octal_digit , { octal_digit } ;
-hex_digits      = hex_or_digit , { hex_or_digit } ;
+binary_digits   = binary_run , { digit_separator , binary_run } ;
+octal_digits    = octal_run , { digit_separator , octal_run } ;
+hex_digits      = hex_run , { digit_separator , hex_run } ;
+digits          = digit_run , { digit_separator , digit_run } ;
+binary_run      = ( "0" | "1" ) , { "0" | "1" } ;
+octal_run       = octal_digit , { octal_digit } ;
+hex_run         = hex_or_digit , { hex_or_digit } ;
+digit_run       = decimal_digit , { decimal_digit } ;
+digit_separator = "_" | "'" ;
+(* separators only between digits: not leading, trailing, after 0b/0o/0x, or adjacent *)
+decimal_digit   = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 signedness      = "s" | "u" ;
 size            = "8" | "16" | "32" | "64" ;
 

@@ -246,11 +246,8 @@ package body Lovelace.Compiler.Tokenizer is
    --  Drop @-identifiers that are not after a delimiter.
 
    function Truncation_Byte_Ok
-     (Point           : Code_Point;
-      Length          : Natural;
-      Valid           : Boolean;
-      After_At_Prefix : Boolean;
-      Consumed        : Natural) return Boolean;
+     (Point : Code_Point; Length : Natural; Valid : Boolean; After_At_Prefix : Boolean; Consumed : Natural)
+      return Boolean;
    --  True when a decoded UTF-8 scalar may extend an identifier truncation.
 
    procedure Longest_Scan_Match
@@ -378,11 +375,7 @@ package body Lovelace.Compiler.Tokenizer is
    is
       Token_Span : constant Source.Source_Span :=
         Make_Span
-          (Source_Text => Source_Text,
-           Position    => Position,
-           Byte_Count  => Consumed,
-           Line        => Line,
-           Column      => Column);
+          (Source_Text => Source_Text, Position => Position, Byte_Count => Consumed, Line => Line, Column => Column);
    begin
       case Kind is
          when Tokens.Integer_Literal =>
@@ -460,11 +453,7 @@ package body Lovelace.Compiler.Tokenizer is
 
          Token_Span :=
            Make_Span
-             (Source_Text => Source_Text,
-              Position    => Position,
-              Byte_Count  => Consumed,
-              Line        => Line,
-              Column      => Column);
+             (Source_Text => Source_Text, Position => Position, Byte_Count => Consumed, Line => Line, Column => Column);
          Keyword_Found := Lookup_Keyword (Source_Text (Position .. Position + Consumed - 1));
          case Keyword_Found.Present is
             when True  =>
@@ -509,21 +498,20 @@ package body Lovelace.Compiler.Tokenizer is
       end Append_Punctuation_Token;
    begin
       case Kind is
-         when Tokens.Identifier | Tokens.Keyword =>
+         when Tokens.Identifier | Tokens.Keyword                                    =>
             Append_Id_Or_Keyword;
             if Consumed = 0 then
                return;
             end if;
 
          when Tokens.Integer_Literal | Tokens.Float_Literal | Tokens.String_Literal =>
-            Append_Lexeme_Token
-              (Token_List, Source_Text, Position, Line, Column, Consumed, Kind, Filename);
+            Append_Lexeme_Token (Token_List, Source_Text, Position, Line, Column, Consumed, Kind, Filename);
 
-         when Tokens.Directive                   =>
+         when Tokens.Directive                                                      =>
             Append_Directive_Token;
-            --  Lookup miss raises; Consumed stays Match_Length on success.
+         --  Lookup miss raises; Consumed stays Match_Length on success.
 
-         when Tokens.Punctuation                 =>
+         when Tokens.Punctuation                                                    =>
             Append_Punctuation_Token;
       end case;
 
@@ -640,14 +628,26 @@ package body Lovelace.Compiler.Tokenizer is
    end Failure_Result;
 
    function Float_Literal_Pattern return String is
+      --  Digit runs with `_` / `'` only between runs (no leading/trailing/doubled).
+      Dec : constant String := "[0-9]+([_'][0-9]+)*";
    begin
       --  Form 1: digits . [digits] [exp] [f32|f64]
       --  Form 2: digits exp [f32|f64]
       --  Form 3: digits f32|f64 (width required when no . / exp)
       return
-        "[+-]?([0-9]+\.([0-9]+)?([eE][+-]?[0-9]+)?([fF](32|64))?|"
-        & "[0-9]+[eE][+-]?[0-9]+([fF](32|64))?|"
-        & "[0-9]+[fF](32|64))";
+        "[+-]?("
+        & Dec
+        & "\.("
+        & Dec
+        & ")?([eE][+-]?"
+        & Dec
+        & ")?([fF](32|64))?|"
+        & Dec
+        & "[eE][+-]?"
+        & Dec
+        & "([fF](32|64))?|"
+        & Dec
+        & "[fF](32|64))";
    end Float_Literal_Pattern;
 
    function Format_Scalar (Point : Code_Point) return String is
@@ -689,8 +689,13 @@ package body Lovelace.Compiler.Tokenizer is
    end Identifier_Pattern;
 
    function Integer_Literal_Pattern return String is
+      --  Digit runs allow `_` / `'` only between digit groups (no leading/trailing/doubled).
+      Bin : constant String := "[01]+([_'][01]+)*";
+      Oct : constant String := "[0-7]+([_'][0-7]+)*";
+      Hex : constant String := "[0-9A-Fa-f]+([_'][0-9A-Fa-f]+)*";
+      Dec : constant String := "[0-9]+([_'][0-9]+)*";
    begin
-      return "[+-]?(0[bB][01]+|0[oO][0-7]+|0[xX][0-9A-Fa-f]+|[0-9]+)([su](8|16|32|64)?)?";
+      return "[+-]?(0[bB]" & Bin & "|0[oO]" & Oct & "|0[xX]" & Hex & "|" & Dec & ")([su](8|16|32|64)?)?";
    end Integer_Literal_Pattern;
 
    function Is_Crlf_Pair
@@ -1330,14 +1335,10 @@ package body Lovelace.Compiler.Tokenizer is
    end Truncate_Identifier_Length;
 
    function Truncation_Byte_Ok
-     (Point           : Code_Point;
-      Length          : Natural;
-      Valid           : Boolean;
-      After_At_Prefix : Boolean;
-      Consumed        : Natural) return Boolean is
+     (Point : Code_Point; Length : Natural; Valid : Boolean; After_At_Prefix : Boolean; Consumed : Natural)
+      return Boolean is
    begin
-      return
-        Valid and then Length > 0 and then Is_Valid_Identifier_Char (Point, After_At_Prefix or else Consumed = 0);
+      return Valid and then Length > 0 and then Is_Valid_Identifier_Char (Point, After_At_Prefix or else Consumed = 0);
    end Truncation_Byte_Ok;
 
    function Unicode_Ranges_To_Class (Ranges : Scalar_Range_List) return String is

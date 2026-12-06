@@ -13,7 +13,7 @@ todos:
     status: completed
   - id: "4"
     content: "4. Digit separators in tokenizer + literal interpreter; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "5"
     content: "5. Tokens: + - * / mod rem; $ system vars; AUnit; gnatformat."
     status: pending
@@ -143,6 +143,8 @@ Files: [`lovelace-compiler-tokenizer.adb`](../../lovelace/compiler/src/lovelace-
 - Extend integer/float patterns so `_`/`'` appear only between digits (all bases / float parts / exponent)
 - Strip separators in `Interpret_*` before magnitude
 - AUnit: valid examples from roadmap; invalid (`_1`, `1_`, `0x_FF`, `1__0`, `1'_0`, trailing sep)
+
+**Done:** tokenizer + interpreter + docs/TextMate numeric rules; compiler AUnit green.
 
 ### 5. Tokens for arithmetic + `mod`/`rem` + `$` system vars
 

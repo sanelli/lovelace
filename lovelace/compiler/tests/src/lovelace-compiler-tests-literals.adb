@@ -160,6 +160,23 @@ package body Lovelace.Compiler.Tests.Literals is
       Assert_Float_Invalid ("1.5x", "trailing characters");
       Assert_Float_Invalid ("10", "integer shape");
       Assert_Float_Invalid ("1", "single digit integer shape");
+
+      --  Digit separators in float forms.
+      declare
+         Grouped : constant Compiler_Literals.Float_Literal_Results.Result :=
+           Compiler_Literals.Interpret_Float ("1_000.000_001");
+         Exp_Sep : constant Compiler_Literals.Float_Literal_Results.Result :=
+           Compiler_Literals.Interpret_Float ("1_000E1_2");
+      begin
+         AUnit.Assertions.Assert (Grouped.Ok, "1_000.000_001 should succeed");
+         AUnit.Assertions.Assert (Exp_Sep.Ok, "1_000E1_2 should succeed");
+      end;
+
+      Assert_Float_Invalid ("1_.5", "trailing separator before dot");
+      Assert_Float_Invalid ("1._5", "separator after dot");
+      Assert_Float_Invalid ("1.5_", "trailing separator in fraction");
+      Assert_Float_Invalid ("1e_3", "separator after exponent marker");
+      Assert_Float_Invalid ("1e3_", "trailing separator in exponent");
    end Test_Float_Forms;
 
    procedure Test_Integer_Forms (The_Test : in out Fixture) is
@@ -224,6 +241,33 @@ package body Lovelace.Compiler.Tests.Literals is
             AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Octal.Value.Digits_Text) = "755", "0o755 digits");
       end case;
 
+      --  Digit separators are stripped from Digits_Text.
+      declare
+         Underscore : constant Compiler_Literals.Integer_Literal_Results.Result :=
+           Compiler_Literals.Interpret_Integer ("1_000");
+         Mixed_Seps : constant Compiler_Literals.Integer_Literal_Results.Result :=
+           Compiler_Literals.Interpret_Integer ("1'000_000");
+         Hex_Sep    : constant Compiler_Literals.Integer_Literal_Results.Result :=
+           Compiler_Literals.Interpret_Integer ("0xF_Fs32");
+         Bin_Sep    : constant Compiler_Literals.Integer_Literal_Results.Result :=
+           Compiler_Literals.Interpret_Integer ("0b0110_0011");
+      begin
+         AUnit.Assertions.Assert
+           (Underscore.Ok and then Ada.Strings.Unbounded.To_String (Underscore.Value.Digits_Text) = "1000",
+            "1_000 digits stripped");
+         AUnit.Assertions.Assert
+           (Mixed_Seps.Ok and then Ada.Strings.Unbounded.To_String (Mixed_Seps.Value.Digits_Text) = "1000000",
+            "1'000_000 digits stripped");
+         AUnit.Assertions.Assert
+           (Hex_Sep.Ok
+            and then Ada.Strings.Unbounded.To_String (Hex_Sep.Value.Digits_Text) = "FF"
+            and then Hex_Sep.Value.The_Size = Types.Bits_32,
+            "0xF_Fs32 digits stripped");
+         AUnit.Assertions.Assert
+           (Bin_Sep.Ok and then Ada.Strings.Unbounded.To_String (Bin_Sep.Value.Digits_Text) = "01100011",
+            "0b0110_0011 digits stripped");
+      end;
+
       --  Size suffix forms and a leading zero that is not a base prefix.
       declare
          Sized_16     : constant Compiler_Literals.Integer_Literal_Results.Result :=
@@ -281,6 +325,12 @@ package body Lovelace.Compiler.Tests.Literals is
       Assert_Integer_Invalid ("0b2", "digit outside base");
       Assert_Integer_Invalid ("12x", "trailing characters");
       Assert_Integer_Invalid ("8s1", "truncated size suffix");
+      Assert_Integer_Invalid ("1_", "trailing separator");
+      Assert_Integer_Invalid ("1'", "trailing apostrophe separator");
+      Assert_Integer_Invalid ("_1", "leading separator");
+      Assert_Integer_Invalid ("0x_FF", "separator after base prefix");
+      Assert_Integer_Invalid ("1__0", "doubled separator");
+      Assert_Integer_Invalid ("1'_0", "mixed adjacent separators");
    end Test_Invalid_Integer;
 
    procedure Test_To_Integer_32 (The_Test : in out Fixture) is
@@ -341,11 +391,16 @@ package body Lovelace.Compiler.Tests.Literals is
             AUnit.Assertions.Assert (Min_Ok.Value = Interfaces.Integer_32'First, "min value");
       end case;
 
-      --  Lowercase hex digits.
+      --  Lowercase hex digits and digit separators.
       declare
          Lower_Hex : constant Compiler_Literals.Integer_32_Results.Result := Compiler_Literals.To_Integer_32 ("0xff");
+         Grouped   : constant Compiler_Literals.Integer_32_Results.Result := Compiler_Literals.To_Integer_32 ("1_000");
+         Mixed     : constant Compiler_Literals.Integer_32_Results.Result :=
+           Compiler_Literals.To_Integer_32 ("1'000_000");
       begin
          AUnit.Assertions.Assert (Lower_Hex.Ok and then Lower_Hex.Value = 255, "0xff value");
+         AUnit.Assertions.Assert (Grouped.Ok and then Grouped.Value = 1_000, "1_000 value");
+         AUnit.Assertions.Assert (Mixed.Ok and then Mixed.Value = 1_000_000, "1'000_000 value");
       end;
 
       --  Interpretation failures are forwarded.

@@ -67,25 +67,25 @@
     },
     "float": {
       "name": "constant.numeric.float.lovelace",
-      "match": "[+-]?(?:\\d+\\.\\d*(?:[eE][+-]?\\d+)?(?:[fF](?:32|64))?|\\d+[eE][+-]?\\d+(?:[fF](?:32|64))?|\\d+[fF](?:32|64))"
+      "match": "[+-]?(?:\\d+(?:[_']\\d+)*\\.(?:\\d+(?:[_']\\d+)*)?(?:[eE][+-]?\\d+(?:[_']\\d+)*)?(?:[fF](?:32|64))?|\\d+(?:[_']\\d+)*[eE][+-]?\\d+(?:[_']\\d+)*(?:[fF](?:32|64))?|\\d+(?:[_']\\d+)*[fF](?:32|64))"
     },
     "integer": {
       "patterns": [
         {
           "name": "constant.numeric.binary.lovelace",
-          "match": "[+-]?0[bB][01]+(?:[sSuU](?:8|16|32|64))?"
+          "match": "[+-]?0[bB][01]+(?:[_'][01]+)*(?:[sSuU](?:8|16|32|64))?"
         },
         {
           "name": "constant.numeric.octal.lovelace",
-          "match": "[+-]?0[oO][0-7]+(?:[sSuU](?:8|16|32|64))?"
+          "match": "[+-]?0[oO][0-7]+(?:[_'][0-7]+)*(?:[sSuU](?:8|16|32|64))?"
         },
         {
           "name": "constant.numeric.hex.lovelace",
-          "match": "[+-]?0[xX][0-9A-Fa-f]+(?:[sSuU](?:8|16|32|64))?"
+          "match": "[+-]?0[xX][0-9A-Fa-f]+(?:[_'][0-9A-Fa-f]+)*(?:[sSuU](?:8|16|32|64))?"
         },
         {
           "name": "constant.numeric.integer.lovelace",
-          "match": "[+-]?\\d+(?:[sSuU](?:8|16|32|64))?"
+          "match": "[+-]?\\d+(?:[_']\\d+)*(?:[sSuU](?:8|16|32|64))?"
         }
       ]
     },

@@ -24,7 +24,7 @@ package Lovelace.Compiler.Literals is
    --  Interpreted integer literal (not yet typed into a Lovelace Integer type).
    --  @field Is_Negative True when the lexeme had a leading '-'.
    --  @field Base Numeric base 2, 8, 10, or 16.
-   --  @field Digits_Text Digit characters after any base prefix (no sign/suffix).
+   --  @field Digits_Text Digit characters after any base prefix (no sign/suffix; `_` / `'` separators stripped).
    --  @field Has_Signedness True when an s/u suffix was present.
    --  @field The_Signedness Signedness from suffix when Has_Signedness.
    --  @field Has_Size True when a size suffix (8/16/32/64) was present.

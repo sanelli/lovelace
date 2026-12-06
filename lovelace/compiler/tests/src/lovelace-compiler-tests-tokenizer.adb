@@ -450,6 +450,12 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Mixed_Tokens : constant Tokens.Token_Sequence := Support.Must_Succeed (Mixed, "mixed literals");
       Obsolete     : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
         Support.Must_Fail ("#16#FF", "obsolete based");
+      Separators   : constant String := "1_000 1'000_000 0b0110_0011 0xF_F 1_000.000_001 1_000E12";
+      Sep_Tokens   : constant Tokens.Token_Sequence := Support.Must_Succeed (Separators, "digit separators");
+      Trailing_Sep : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
+        Support.Must_Fail ("1'", "trailing apostrophe separator");
+      Mixed_Seps   : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
+        Support.Must_Fail ("1'_0", "mixed adjacent separators");
    begin
       Support.Assert_Token_Count (Mixed_Tokens, 12, "mixed literals");
       Support.Assert_Integer_Literal (Mixed, Mixed_Tokens, 1, "10", "10");
@@ -465,6 +471,34 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 11, "7f32", "7f32");
       Support.Assert_Float_Literal (Mixed, Mixed_Tokens, 12, "2.3f64", "2.3f64");
       Support.Assert_Error_Code (Obsolete, 1, Compiler_Tokenizer.Unrecognized_Symbol, "obsolete based");
+
+      Support.Assert_Token_Count (Sep_Tokens, 6, "digit separators");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 1, "1_000", "1_000");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 2, "1'000_000", "1'000_000");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 3, "0b0110_0011", "0b0110_0011");
+      Support.Assert_Integer_Literal (Separators, Sep_Tokens, 4, "0xF_F", "0xF_F");
+      Support.Assert_Float_Literal (Separators, Sep_Tokens, 5, "1_000.000_001", "1_000.000_001");
+      Support.Assert_Float_Literal (Separators, Sep_Tokens, 6, "1_000E12", "1_000E12");
+
+      Support.Assert_Error_Code (Trailing_Sep, 1, Compiler_Tokenizer.Unrecognized_Symbol, "trailing '");
+      Support.Assert_Error_Code (Mixed_Seps, 1, Compiler_Tokenizer.Unrecognized_Symbol, "1'_0");
+
+      --  Invalid separator placement does not form one integer/float lexeme of that spelling.
+      declare
+         Leading        : constant Tokens.Token_Sequence := Support.Must_Succeed ("_1", "leading _");
+         Trailing_Under : constant Tokens.Token_Sequence := Support.Must_Succeed ("1_", "trailing _");
+         After_Prefix   : constant Tokens.Token_Sequence := Support.Must_Succeed ("0x_FF", "sep after 0x");
+         Doubled        : constant Tokens.Token_Sequence := Support.Must_Succeed ("1__0", "doubled _");
+      begin
+         Support.Assert_Token_Count (Leading, 1, "leading _ count");
+         Support.Assert_Identifier ("_1", Leading, 1, "_1", "leading _ is identifier");
+         Support.Assert_Token_Count (Trailing_Under, 2, "trailing _ splits");
+         Support.Assert_Integer_Literal ("1_", Trailing_Under, 1, "1", "trailing _ keeps 1");
+         Support.Assert_Token_Count (After_Prefix, 2, "0x_FF splits");
+         Support.Assert_Integer_Literal ("0x_FF", After_Prefix, 1, "0", "0x_FF keeps 0");
+         Support.Assert_Token_Count (Doubled, 2, "1__0 splits");
+         Support.Assert_Integer_Literal ("1__0", Doubled, 1, "1", "1__0 keeps 1");
+      end;
    end Test_Numeric_Literals;
 
    procedure Test_Procedure_Type_Tokens (The_Test : in out Fixture) is

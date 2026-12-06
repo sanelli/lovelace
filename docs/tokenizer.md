@@ -51,7 +51,7 @@ Empty source, whitespace-only source, and comment-only source succeed with an em
 | `Keyword` | `Keyword_Subtype` | `program`, `module`, `begin`, `end`, `declare`, `export`, `using`, `procedure`, `integer`, `float`, `signed`, `unsigned`, `boolean`, `true`, `false` |
 | `Identifier` | (none) | Names, including `@foo`, `café`, emoji; also lexemes `import` and `native` (not keywords) |
 | `Punctuation` | `Punctuation_Subtype` | `;` `.` `(` `)` `,` `:` `:=` `<` `>` `=` |
-| `Integer_Literal` | (none) | Optional sign, `0b`/`0o`/`0x` or decimal, optional `s`/`u` size (see [token-grammar.md](token-grammar.md)) |
+| `Integer_Literal` | (none) | Optional sign, `0b`/`0o`/`0x` or decimal, optional `_`/`'` digit separators, optional `s`/`u` size (see [token-grammar.md](token-grammar.md)) |
 | `Float_Literal` | (none) | Decimal forms with `.`, exponent, and/or `f32`/`f64` width |
 | `Directive` | `Directive_Subtype` | `#if`, `#elsif`, `#else`, `#end` |
 | `String_Literal` | (none) | `"…"` with no escapes; Lexeme includes both quotes |
