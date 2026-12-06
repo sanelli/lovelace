@@ -35,9 +35,10 @@ Then the implementation steps, continuing the same numbering (4, 5, …).
 
 Whenever the user asks to open a PR (plan step N, or an ad-hoc “commit, push, and create PR”):
 
-1. Run **`pwsh scripts/check-encoding.ps1`** first and require exit 0 (see also `pr-encoding-gate`).
-2. Do **not** open the PR if encoding fails — fix Ada/docs comments (ASCII `...` / `->` / `>=`), commit the fix, re-run the script, then create the PR.
-3. Prefer re-running the full N−1 quality list when this is a plan close-out; encoding alone is the hard gate that CI always blocks on.
+1. Run the PR quality gates in order and require exit 0 (see `pr-encoding-gate`):  
+   `check-encoding.ps1` → `coverage.ps1` → `metrics.ps1` → `crap.ps1`.
+2. Do **not** open the PR if any gate fails — fix comments / split high-CC routines / add tests as needed, commit, re-run the gates, then create the PR.
+3. Prefer the full N−1 quality list on plan close-out; these four scripts are the hard gates CI blocks on.
 
 When **writing** a plan, include this full numbered envelope (use `<n>` until step 1 exists). When **executing** an approved plan, do the steps for real: issue → linked branch → write `.cursor/plans/<nnn>-*.plan.md` (3-digit zero-padded issue number) → implement → tests → quality gates → PR. Do not wait for a second “please open an issue/PR”.
 

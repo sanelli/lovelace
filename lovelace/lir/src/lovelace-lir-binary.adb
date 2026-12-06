@@ -160,6 +160,9 @@ package body Lovelace.Lir.Binary is
    function Build_Instruction
      (Operation : Opcodes.Opcode; Operand : Interfaces.Unsigned_32)
       return Instructions.Instruction;
+   function Build_Nullary_Instruction
+     (Operation : Opcodes.Opcode) return Instructions.Instruction;
+   --  Build a nullary instruction; Operation must have Immediate_Length 0.
    function Parse_Bodies
      (Bytes      : Byte_Sequence;
       Cursor     : in out Natural;
@@ -459,6 +462,35 @@ package body Lovelace.Lir.Binary is
       return Instructions.Instruction is
    begin
       case Operation is
+         when Opcodes.No_Operation
+            | Opcodes.Add_I32
+            | Opcodes.Sub_I32
+            | Opcodes.Mul_I32
+            | Opcodes.Div_S_I32
+            | Opcodes.Rem_S_I32
+            | Opcodes.Mod_I32      =>
+            return Build_Nullary_Instruction (Operation);
+
+         when Opcodes.Constant_I32 =>
+            return
+              (Operation     => Opcodes.Constant_I32,
+               Immediate_I32 => Bits_To_Integer_32 (Operand));
+
+         when Opcodes.Call         =>
+            return (Operation => Opcodes.Call, Target_Index => Operand);
+
+         when Opcodes.Local_Get    =>
+            return (Operation => Opcodes.Local_Get, Local_Index => Operand);
+
+         when Opcodes.Local_Set    =>
+            return (Operation => Opcodes.Local_Set, Local_Index => Operand);
+      end case;
+   end Build_Instruction;
+
+   function Build_Nullary_Instruction
+     (Operation : Opcodes.Opcode) return Instructions.Instruction is
+   begin
+      case Operation is
          when Opcodes.No_Operation =>
             return (Operation => Opcodes.No_Operation);
 
@@ -480,21 +512,10 @@ package body Lovelace.Lir.Binary is
          when Opcodes.Mod_I32      =>
             return (Operation => Opcodes.Mod_I32);
 
-         when Opcodes.Constant_I32 =>
-            return
-              (Operation     => Opcodes.Constant_I32,
-               Immediate_I32 => Bits_To_Integer_32 (Operand));
-
-         when Opcodes.Call         =>
-            return (Operation => Opcodes.Call, Target_Index => Operand);
-
-         when Opcodes.Local_Get    =>
-            return (Operation => Opcodes.Local_Get, Local_Index => Operand);
-
-         when Opcodes.Local_Set    =>
-            return (Operation => Opcodes.Local_Set, Local_Index => Operand);
+         when others               =>
+            return (Operation => Opcodes.No_Operation);
       end case;
-   end Build_Instruction;
+   end Build_Nullary_Instruction;
 
    function Decode (Bytes : Byte_Sequence) return Decode_Result is
       Cursor           : Natural := 1;

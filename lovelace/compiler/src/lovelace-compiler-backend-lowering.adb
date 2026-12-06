@@ -87,6 +87,13 @@ package body Lovelace.Compiler.Backend.Lowering is
       Outcome       : in out Lower_Result);
    --  Append the lowered form of one LIR instruction, or set Outcome on failure.
 
+   procedure Lower_Stack_Arithmetic
+     (Operation     : Opcodes.Opcode;
+      Body_Out      : in out Model.Instruction_Sequence;
+      Divisor_Local : Natural;
+      Rem_Local     : Natural);
+   --  Lower Add/Sub/Mul/Div_S/Rem_S/Mod_I32 (Mod expands via Append_Mod_I32).
+
    function Needs_Mod_Scratch
      (The_Instructions : Instructions.Instruction_Sequence) return Boolean;
    --  True when any instruction is Mod_I32 (needs two scratch i32 locals).
@@ -453,25 +460,46 @@ package body Lovelace.Compiler.Backend.Lowering is
                (Kind        => Model.Local_Set,
                 Local_Index => Natural (Item.Local_Index) - 1));
 
-         when Opcodes.Add_I32      =>
-            Model.Append (Body_Out, (Kind => Model.I32_Add));
-
-         when Opcodes.Sub_I32      =>
-            Model.Append (Body_Out, (Kind => Model.I32_Sub));
-
-         when Opcodes.Mul_I32      =>
-            Model.Append (Body_Out, (Kind => Model.I32_Mul));
-
-         when Opcodes.Div_S_I32    =>
-            Model.Append (Body_Out, (Kind => Model.I32_Div_S));
-
-         when Opcodes.Rem_S_I32    =>
-            Model.Append (Body_Out, (Kind => Model.I32_Rem_S));
-
-         when Opcodes.Mod_I32      =>
-            Append_Mod_I32 (Body_Out, Divisor_Local, Rem_Local);
+         when Opcodes.Add_I32
+            | Opcodes.Sub_I32
+            | Opcodes.Mul_I32
+            | Opcodes.Div_S_I32
+            | Opcodes.Rem_S_I32
+            | Opcodes.Mod_I32      =>
+            Lower_Stack_Arithmetic
+              (Item.Operation, Body_Out, Divisor_Local, Rem_Local);
       end case;
    end Lower_One_Instruction;
+
+   procedure Lower_Stack_Arithmetic
+     (Operation     : Opcodes.Opcode;
+      Body_Out      : in out Model.Instruction_Sequence;
+      Divisor_Local : Natural;
+      Rem_Local     : Natural) is
+   begin
+      case Operation is
+         when Opcodes.Add_I32   =>
+            Model.Append (Body_Out, (Kind => Model.I32_Add));
+
+         when Opcodes.Sub_I32   =>
+            Model.Append (Body_Out, (Kind => Model.I32_Sub));
+
+         when Opcodes.Mul_I32   =>
+            Model.Append (Body_Out, (Kind => Model.I32_Mul));
+
+         when Opcodes.Div_S_I32 =>
+            Model.Append (Body_Out, (Kind => Model.I32_Div_S));
+
+         when Opcodes.Rem_S_I32 =>
+            Model.Append (Body_Out, (Kind => Model.I32_Rem_S));
+
+         when Opcodes.Mod_I32   =>
+            Append_Mod_I32 (Body_Out, Divisor_Local, Rem_Local);
+
+         when others            =>
+            null;
+      end case;
+   end Lower_Stack_Arithmetic;
 
    function Lower_Subroutine
      (The_Module       : Modules.Module;

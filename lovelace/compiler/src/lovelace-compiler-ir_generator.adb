@@ -146,6 +146,13 @@ package body Lovelace.Compiler.Ir_Generator is
      (The_Subroutine : Ast.Subroutine;
       Actual_Types   : Actual_Type_Vectors.Vector) return Boolean;
 
+   function Lower_Binary_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Emit left, right, then the binary arithmetic opcode.
+
    function Lower_Call
      (The_Call       : Ast.Call_Statement;
       Symbols        : Flat_Symbol_Vectors.Vector;
@@ -158,6 +165,13 @@ package body Lovelace.Compiler.Ir_Generator is
       Locals         : Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
+
+   function Lower_Unary_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Emit unary + (noop) or unary - as 0 - operand.
 
    function Lower_Intrinsic_Subroutine
      (Symbol         : Flat_Symbol;
@@ -611,6 +625,57 @@ package body Lovelace.Compiler.Ir_Generator is
       return Validate_Module (Lir_Module, Root_Unit);
    end Generate;
 
+   function Lower_Binary_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Left_Result : constant Generate_Result :=
+        Lower_Expression (The_Expression.Left.all, Locals, Lir_Subroutine);
+   begin
+      if not Left_Result.Ok then
+         return Left_Result;
+      end if;
+
+      declare
+         Right_Result : constant Generate_Result :=
+           Lower_Expression (The_Expression.Right.all, Locals, Lir_Subroutine);
+      begin
+         if not Right_Result.Ok then
+            return Right_Result;
+         end if;
+      end;
+
+      case The_Expression.Binary_Op is
+         when Ast.Add       =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Add_I32));
+
+         when Ast.Subtract  =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Sub_I32));
+
+         when Ast.Multiply  =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Mul_I32));
+
+         when Ast.Divide    =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Div_S_I32));
+
+         when Ast.Modulo    =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Mod_I32));
+
+         when Ast.Remainder =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Rem_S_I32));
+      end case;
+
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+   end Lower_Binary_Expression;
+
    function Lower_Call
      (The_Call       : Ast.Call_Statement;
       Symbols        : Flat_Symbol_Vectors.Vector;
@@ -741,86 +806,12 @@ package body Lovelace.Compiler.Ir_Generator is
                 (The_Expression.Operand.all, Locals, Lir_Subroutine);
 
          when Ast.Unary_Expression  =>
-            case The_Expression.Unary_Op is
-               when Ast.Unary_Plus  =>
-                  return
-                    Lower_Expression
-                      (The_Expression.Operand.all, Locals, Lir_Subroutine);
-
-               when Ast.Unary_Minus =>
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
-                      Immediate_I32 => 0));
-                  declare
-                     Operand_Result : constant Generate_Result :=
-                       Lower_Expression
-                         (The_Expression.Operand.all, Locals, Lir_Subroutine);
-                  begin
-                     if not Operand_Result.Ok then
-                        return Operand_Result;
-                     end if;
-                  end;
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation => Lovelace.Lir.Opcodes.Sub_I32));
-                  return
-                    (Ok         => True,
-                     The_Module => Lovelace.Lir.Modules.Create (""));
-            end case;
+            return
+              Lower_Unary_Expression (The_Expression, Locals, Lir_Subroutine);
 
          when Ast.Binary_Expression =>
-            declare
-               Left_Result : constant Generate_Result :=
-                 Lower_Expression
-                   (The_Expression.Left.all, Locals, Lir_Subroutine);
-            begin
-               if not Left_Result.Ok then
-                  return Left_Result;
-               end if;
-            end;
-            declare
-               Right_Result : constant Generate_Result :=
-                 Lower_Expression
-                   (The_Expression.Right.all, Locals, Lir_Subroutine);
-            begin
-               if not Right_Result.Ok then
-                  return Right_Result;
-               end if;
-            end;
-            case The_Expression.Binary_Op is
-               when Ast.Add       =>
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation => Lovelace.Lir.Opcodes.Add_I32));
-
-               when Ast.Subtract  =>
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation => Lovelace.Lir.Opcodes.Sub_I32));
-
-               when Ast.Multiply  =>
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation => Lovelace.Lir.Opcodes.Mul_I32));
-
-               when Ast.Divide    =>
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation => Lovelace.Lir.Opcodes.Div_S_I32));
-
-               when Ast.Modulo    =>
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation => Lovelace.Lir.Opcodes.Mod_I32));
-
-               when Ast.Remainder =>
-                  Lovelace.Lir.Subroutines.Append_Instruction
-                    (Lir_Subroutine,
-                     (Operation => Lovelace.Lir.Opcodes.Rem_S_I32));
-            end case;
             return
-              (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+              Lower_Binary_Expression (The_Expression, Locals, Lir_Subroutine);
       end case;
    end Lower_Expression;
 
@@ -1108,6 +1099,39 @@ package body Lovelace.Compiler.Ir_Generator is
          return Lower_Source_Subroutine (Symbol, Symbols, Lir_Subroutine);
       end if;
    end Lower_Symbol_Flags;
+
+   function Lower_Unary_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result is
+   begin
+      case The_Expression.Unary_Op is
+         when Ast.Unary_Plus  =>
+            return
+              Lower_Expression
+                (The_Expression.Operand.all, Locals, Lir_Subroutine);
+
+         when Ast.Unary_Minus =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
+                Immediate_I32 => 0));
+            declare
+               Operand_Result : constant Generate_Result :=
+                 Lower_Expression
+                   (The_Expression.Operand.all, Locals, Lir_Subroutine);
+            begin
+               if not Operand_Result.Ok then
+                  return Operand_Result;
+               end if;
+            end;
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Sub_I32));
+            return
+              (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      end case;
+   end Lower_Unary_Expression;
 
    function Map_Flags
      (Flags : Ast.Subroutine_Flags)
