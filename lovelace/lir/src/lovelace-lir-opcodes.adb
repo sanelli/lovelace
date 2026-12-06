@@ -35,7 +35,12 @@ package body Lovelace.Lir.Opcodes is
             | Le_S_I32
             | Ge_S_I32
             | Spaceship_I32
-            | And_I32                                     =>
+            | And_I32
+            | Or_I32
+            | Eqz_I32
+            | And_Then_I32
+            | Or_Else_I32
+            | End_Short_Circuit                           =>
             return 0;
 
          when Constant_I32 | Call | Local_Get | Local_Set =>

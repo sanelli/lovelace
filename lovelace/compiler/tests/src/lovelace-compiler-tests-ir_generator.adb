@@ -238,6 +238,60 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         (Lovelace.Lir.Instructions.Element (Nested_Body, 6).Local_Index = 1, "nested: set Outer from Inner");
    end Test_Assignment_And_Local_Access;
 
+   procedure Test_Boolean_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      Source_Text : constant String :=
+        "module Bool;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true and false;"
+        & ASCII.LF
+        & "   F := true or false;"
+        & ASCII.LF
+        & "   F := not true;"
+        & ASCII.LF
+        & "   F := true and then false;"
+        & ASCII.LF
+        & "   F := false or else true;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Ast_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "bool");
+      Lir_Module  : constant Modules.Module := Support.Must_Generate (Ast_Module, "bool");
+      Run_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Lir_Module, 1));
+
+      procedure Assert_Op (Index : Positive; Expected : Lovelace.Lir.Opcodes.Opcode; Message : String);
+      --  Assert instruction Index of Run_Body has opcode Expected.
+
+      procedure Assert_Op (Index : Positive; Expected : Lovelace.Lir.Opcodes.Opcode; Message : String) is
+      begin
+         AUnit.Assertions.Assert (Lovelace.Lir.Instructions.Element (Run_Body, Index).Operation = Expected, Message);
+      end Assert_Op;
+   begin
+      --  true and false -> const 1; const 0; and; local.set  (indices 1..4)
+      Assert_Op (3, Lovelace.Lir.Opcodes.And_I32, "bool: and");
+      --  true or false -> const 1; const 0; or; local.set
+      Assert_Op (7, Lovelace.Lir.Opcodes.Or_I32, "bool: or");
+      --  not true -> const 1; eqz; local.set
+      Assert_Op (10, Lovelace.Lir.Opcodes.Eqz_I32, "bool: not");
+      --  true and then false -> const 1; and_then; const 0; end_sc; local.set
+      Assert_Op (13, Lovelace.Lir.Opcodes.And_Then_I32, "bool: and_then");
+      Assert_Op (15, Lovelace.Lir.Opcodes.End_Short_Circuit, "bool: end after and_then");
+      --  false or else true -> const 0; or_else; const 1; end_sc; local.set
+      Assert_Op (18, Lovelace.Lir.Opcodes.Or_Else_I32, "bool: or_else");
+      Assert_Op (20, Lovelace.Lir.Opcodes.End_Short_Circuit, "bool: end after or_else");
+   end Test_Boolean_Expressions;
+
    procedure Test_Canonical_Multiline (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String := "program Hello;" & ASCII.LF & "begin" & ASCII.LF & "end.";

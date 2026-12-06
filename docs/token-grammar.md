@@ -8,7 +8,8 @@ token         = keyword | identifier | punctuation | integer_literal
               | float_literal | directive | string_literal | system_variable ;
 keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | "using"
               | "procedure" | "integer" | "float" | "signed" | "unsigned"
-              | "boolean" | "true" | "false" | "mod" | "rem" | "and" | "between" ;
+              | "boolean" | "true" | "false" | "mod" | "rem" | "and" | "between"
+              | "or" | "not" | "then" | "else" ;
 punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
               | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
               | "+" | "-" | "*" | "/" ;

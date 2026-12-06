@@ -73,6 +73,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("tokenizer: comparison punctuation", Lovelace.Compiler.Tests.Tokenizer.Test_Comparison_Punctuation'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: boolean keywords", Lovelace.Compiler.Tests.Tokenizer.Test_Boolean_Keywords'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: ascii identifiers", Lovelace.Compiler.Tests.Tokenizer.Test_Ascii_Identifiers'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
@@ -200,6 +203,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("parser: arithmetic expressions", Lovelace.Compiler.Tests.Parser.Test_Arithmetic_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: boolean expressions", Lovelace.Compiler.Tests.Parser.Test_Boolean_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: comparison expressions", Lovelace.Compiler.Tests.Parser.Test_Comparison_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
@@ -323,6 +329,9 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Ir_Generator.Test_Arithmetic_Expressions'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: boolean expressions", Lovelace.Compiler.Tests.Ir_Generator.Test_Boolean_Expressions'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: comparison expressions",
             Lovelace.Compiler.Tests.Ir_Generator.Test_Comparison_Expressions'Access));
       Result.Add_Test
@@ -369,6 +378,8 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: arithmetic body", Lovelace.Compiler.Tests.Backend.Test_Arithmetic_Body'Access));
+      Result.Add_Test
+        (Backend_Caller.Create ("backend: boolean body", Lovelace.Compiler.Tests.Backend.Test_Boolean_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: comparison body", Lovelace.Compiler.Tests.Backend.Test_Comparison_Body'Access));
@@ -557,6 +568,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: arithmetic typing", Lovelace.Compiler.Tests.Semantics.Test_Arithmetic_Typing'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: boolean typing", Lovelace.Compiler.Tests.Semantics.Test_Boolean_Typing'Access));
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: comparison typing", Lovelace.Compiler.Tests.Semantics.Test_Comparison_Typing'Access));

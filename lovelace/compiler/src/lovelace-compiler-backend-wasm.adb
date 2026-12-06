@@ -51,6 +51,7 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.I32_Div_S        => 16#6D#,
       Model.I32_Rem_S        => 16#6F#,
       Model.I32_And          => 16#71#,
+      Model.I32_Or           => 16#72#,
       Model.I32_Eqz          => 16#45#,
       Model.I32_Eq           => 16#46#,
       Model.I32_Ne           => 16#47#,
@@ -65,6 +66,7 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.I64_Shr_U        => 16#88#,
       Model.Unreachable      => 16#00#,
       Model.If_Empty         => 16#04#,
+      Model.If_I32           => 16#04#,
       Model.Else_Op          => 16#05#,
       Model.End_Op           => 16#0B#,
       Model.Loop_Empty       => 16#03#,
@@ -394,6 +396,9 @@ package body Lovelace.Compiler.Backend.Wasm is
 
          when Model.If_Empty | Model.Loop_Empty    =>
             Append (Sequence, 16#40#); -- empty blocktype
+
+         when Model.If_I32                         =>
+            Append (Sequence, 16#7F#); -- blocktype: single i32 result
 
          when others                               =>
             null;

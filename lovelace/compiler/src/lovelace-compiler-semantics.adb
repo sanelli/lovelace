@@ -324,8 +324,15 @@ package body Lovelace.Compiler.Semantics is
                Operand_Type : Lovelace_Types.Lovelace_Type;
             begin
                Analyze_Expression (The_Context, The_Expression.Operand.all, Operand_Type);
-               Apply_Type_Outcome
-                 (The_Context, The_Expression.Span, Typecheck.Check_Unary_Arithmetic (Operand_Type), The_Type);
+               case The_Expression.Unary_Op is
+                  when Ast.Unary_Plus | Ast.Unary_Minus =>
+                     Apply_Type_Outcome
+                       (The_Context, The_Expression.Span, Typecheck.Check_Unary_Arithmetic (Operand_Type), The_Type);
+
+                  when Ast.Unary_Not                    =>
+                     Apply_Type_Outcome
+                       (The_Context, The_Expression.Span, Typecheck.Check_Unary_Not (Operand_Type), The_Type);
+               end case;
             end;
 
          when Ast.Binary_Expression                     =>
@@ -486,14 +493,20 @@ package body Lovelace.Compiler.Semantics is
       return Typecheck.Type_Result is
    begin
       case Operator is
-         when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder         =>
+         when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder =>
             return Typecheck.Check_Binary_Arithmetic (Left, Right);
 
-         when Ast.Spaceship                                                                           =>
+         when Ast.Spaceship                                                                   =>
             return Typecheck.Check_Spaceship (Left, Right);
 
-         when Ast.Equal | Ast.Not_Equal | Ast.Less | Ast.Less_Equal | Ast.Greater | Ast.Greater_Equal =>
+         when Ast.Equal | Ast.Not_Equal                                                       =>
+            return Typecheck.Check_Equality (Left, Right);
+
+         when Ast.Less | Ast.Less_Equal | Ast.Greater | Ast.Greater_Equal                     =>
             return Typecheck.Check_Comparison (Left, Right);
+
+         when Ast.Logical_And | Ast.Logical_Or | Ast.Logical_And_Then | Ast.Logical_Or_Else   =>
+            return Typecheck.Check_Boolean_Binary (Left, Right);
       end case;
    end Typecheck_Binary_Op;
 

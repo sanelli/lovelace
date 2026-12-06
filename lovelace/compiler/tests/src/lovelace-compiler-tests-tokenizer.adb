@@ -132,6 +132,39 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Support.Assert_Error_Code (At_Digit_Err, 1, Compiler_Tokenizer.Unrecognized_Symbol, "@2 @");
    end Test_At_Prefix;
 
+   procedure Test_Boolean_Keywords (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Phrase     : constant String := "not true and then false or else true";
+      Phrase_Tok : constant Tokens.Token_Sequence := Support.Must_Succeed (Phrase, "boolean phrase");
+      Or_Case    : constant Tokens.Token_Sequence := Support.Must_Succeed ("Or", "Or ident");
+      Not_Case   : constant Tokens.Token_Sequence := Support.Must_Succeed ("Not", "Not ident");
+      Then_Case  : constant Tokens.Token_Sequence := Support.Must_Succeed ("Then", "Then ident");
+      Else_Case  : constant Tokens.Token_Sequence := Support.Must_Succeed ("Else", "Else ident");
+      Ortho      : constant Tokens.Token_Sequence := Support.Must_Succeed ("ortho", "ortho");
+      Nothing    : constant Tokens.Token_Sequence := Support.Must_Succeed ("nothing", "nothing");
+      Thenx      : constant Tokens.Token_Sequence := Support.Must_Succeed ("thenx", "thenx");
+      Elsewhere  : constant Tokens.Token_Sequence := Support.Must_Succeed ("elsewhere", "elsewhere");
+   begin
+      Support.Assert_Token_Count (Phrase_Tok, 8, "boolean phrase");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 1, Tokens.Not_Keyword, "not");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 2, Tokens.True_Keyword, "true");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 3, Tokens.And_Keyword, "and");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 4, Tokens.Then_Keyword, "then");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 5, Tokens.False_Keyword, "false");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 6, Tokens.Or_Keyword, "or");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 7, Tokens.Else_Keyword, "else");
+      Support.Assert_Keyword (Phrase, Phrase_Tok, 8, Tokens.True_Keyword, "true trailing");
+
+      Support.Assert_Identifier ("Or", Or_Case, 1, "Or", "Or identifier");
+      Support.Assert_Identifier ("Not", Not_Case, 1, "Not", "Not identifier");
+      Support.Assert_Identifier ("Then", Then_Case, 1, "Then", "Then identifier");
+      Support.Assert_Identifier ("Else", Else_Case, 1, "Else", "Else identifier");
+      Support.Assert_Identifier ("ortho", Ortho, 1, "ortho", "ortho identifier");
+      Support.Assert_Identifier ("nothing", Nothing, 1, "nothing", "nothing identifier");
+      Support.Assert_Identifier ("thenx", Thenx, 1, "thenx", "thenx identifier");
+      Support.Assert_Identifier ("elsewhere", Elsewhere, 1, "elsewhere", "elsewhere identifier");
+   end Test_Boolean_Keywords;
+
    procedure Test_Clean_Begin (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String := "begin";

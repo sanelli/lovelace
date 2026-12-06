@@ -11,6 +11,10 @@ package Lovelace.Compiler.Tests.Semantics is
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Typing (The_Test : in out Fixture);
 
+   --  Boolean ops and boolean `=` / `<>` typing; Check_Boolean_Binary / Check_Unary_Not / Check_Equality.
+   --  @param The_Test Unused fixture.
+   procedure Test_Boolean_Typing (The_Test : in out Fixture);
+
    --  Comparison typing: relational/between/spaceship results, Check_* API, Type_Mismatch on bad operands.
    --  @param The_Test Unused fixture.
    procedure Test_Comparison_Typing (The_Test : in out Fixture);

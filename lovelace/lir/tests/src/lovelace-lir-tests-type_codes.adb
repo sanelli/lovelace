@@ -103,6 +103,43 @@ package body Lovelace.Lir.Tests.Type_Codes is
         (Opcodes.Encoded_Length (Opcodes.And_I32) = 2, "And_I32 encoded");
       AUnit.Assertions.Assert
         (Opcodes.To_Word (Opcodes.And_I32) = 18, "And_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Or_I32) = 0, "Or_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Or_I32) = 2, "Or_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Or_I32) = 19, "Or_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Eqz_I32) = 0, "Eqz_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Eqz_I32) = 2, "Eqz_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Eqz_I32) = 20, "Eqz_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.And_Then_I32) = 0,
+         "And_Then_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.And_Then_I32) = 2,
+         "And_Then_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.And_Then_I32) = 21, "And_Then_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Or_Else_I32) = 0,
+         "Or_Else_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Or_Else_I32) = 2,
+         "Or_Else_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Or_Else_I32) = 22, "Or_Else_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.End_Short_Circuit) = 0,
+         "End_Short_Circuit immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.End_Short_Circuit) = 2,
+         "End_Short_Circuit encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.End_Short_Circuit) = 23,
+         "End_Short_Circuit word");
    end Test_Encoded_Length;
 
    procedure Test_Type_Codes (The_Test : in out Fixture) is

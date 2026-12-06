@@ -50,10 +50,12 @@ package body Lovelace.Lir.Text is
      (Buffer : in out Ada.Strings.Unbounded.Unbounded_String; Flags_Value : Subroutines.Subroutine_Flags);
    procedure Append_Subroutine_Origin
      (Buffer : in out Ada.Strings.Unbounded.Unbounded_String; The_Subroutine : Subroutines.Subroutine);
+   function Constant_Token (Value : Interfaces.Integer_32) return String;
    function Hex_Digits (Scalar : Natural) return String;
    function Indent (Level : Natural) return String;
    function Instruction_Token (Item : Instructions.Instruction) return String;
    function Stack_Arithmetic_Token (Operation : Opcodes.Opcode) return String;
+   function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Compare_Token (Operation : Opcodes.Opcode) return String;
    --  Text form for Add/Sub/Mul/Div_S/Rem_S/Mod nullary opcodes.
    function Type_Token (The_Type : Types.Value_Type) return String;
@@ -377,6 +379,15 @@ package body Lovelace.Lir.Text is
       end case;
    end Append_Subroutine_Origin;
 
+   function Constant_Token (Value : Interfaces.Integer_32) return String is
+      Image : constant String := Interfaces.Integer_32'Image (Value);
+   begin
+      if Image'Length > 0 and then Image (Image'First) = ' ' then
+         return "(i32.const " & Image (Image'First + 1 .. Image'Last) & ")";
+      end if;
+      return "(i32.const " & Image & ")";
+   end Constant_Token;
+
    function Hex_Digits (Scalar : Natural) return String is
       Hex           : constant String := "0123456789ABCDEF";
       Digits_Needed : Natural := 1;
@@ -408,26 +419,24 @@ package body Lovelace.Lir.Text is
    function Instruction_Token (Item : Instructions.Instruction) return String is
    begin
       case Item.Operation is
-         when Opcodes.No_Operation =>
+         when Opcodes.No_Operation
+         =>
             return "(noop)";
 
-         when Opcodes.Constant_I32 =>
-            declare
-               Image : constant String := Interfaces.Integer_32'Image (Item.Immediate_I32);
-            begin
-               if Image'Length > 0 and then Image (Image'First) = ' ' then
-                  return "(i32.const " & Image (Image'First + 1 .. Image'Last) & ")";
-               end if;
-               return "(i32.const " & Image & ")";
-            end;
+         when Opcodes.Constant_I32
+         =>
+            return Constant_Token (Item.Immediate_I32);
 
-         when Opcodes.Call         =>
+         when Opcodes.Call
+         =>
             return "(call " & Unsigned_Image (Item.Target_Index) & ")";
 
-         when Opcodes.Local_Get    =>
+         when Opcodes.Local_Get
+         =>
             return "(local.get " & Unsigned_Image (Item.Local_Index) & ")";
 
-         when Opcodes.Local_Set    =>
+         when Opcodes.Local_Set
+         =>
             return "(local.set " & Unsigned_Image (Item.Local_Index) & ")";
 
          when Opcodes.Add_I32
@@ -435,7 +444,8 @@ package body Lovelace.Lir.Text is
             | Opcodes.Mul_I32
             | Opcodes.Div_S_I32
             | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32      =>
+            | Opcodes.Mod_I32
+         =>
             return Stack_Arithmetic_Token (Item.Operation);
 
          when Opcodes.Eq_I32
@@ -445,8 +455,13 @@ package body Lovelace.Lir.Text is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32      =>
+            | Opcodes.And_I32
+         =>
             return Stack_Compare_Token (Item.Operation);
+
+         when Opcodes.Or_I32 | Opcodes.Eqz_I32 | Opcodes.And_Then_I32 | Opcodes.Or_Else_I32 | Opcodes.End_Short_Circuit
+         =>
+            return Stack_Boolean_Token (Item.Operation);
       end case;
    end Instruction_Token;
 
@@ -488,6 +503,29 @@ package body Lovelace.Lir.Text is
             return "(noop)";
       end case;
    end Stack_Arithmetic_Token;
+
+   function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String is
+   begin
+      case Operation is
+         when Opcodes.Or_I32            =>
+            return "(i32.or)";
+
+         when Opcodes.Eqz_I32           =>
+            return "(i32.eqz)";
+
+         when Opcodes.And_Then_I32      =>
+            return "(i32.and_then)";
+
+         when Opcodes.Or_Else_I32       =>
+            return "(i32.or_else)";
+
+         when Opcodes.End_Short_Circuit =>
+            return "(end_short_circuit)";
+
+         when others                    =>
+            return "(noop)";
+      end case;
+   end Stack_Boolean_Token;
 
    function Stack_Compare_Token (Operation : Opcodes.Opcode) return String is
    begin

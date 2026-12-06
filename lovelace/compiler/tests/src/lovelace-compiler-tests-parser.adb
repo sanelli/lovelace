@@ -320,6 +320,52 @@ package body Lovelace.Compiler.Tests.Parser is
         (Local_Clash, 1, Lovelace.Compiler.Parser.Name_Clash, "local named like using code");
    end Test_Block_Usings;
 
+   procedure Test_Boolean_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      function Assignment_Rhs (Source_Text : String; Message : String) return Ast.Expression;
+      --  Parse Source_Text and return the sole assignment RHS.
+
+      function Assignment_Rhs (Source_Text : String; Message : String) return Ast.Expression is
+         The_Module : constant Ast.Module := Support.Must_Parse (Source_Text, Message);
+         Statements : constant Ast.Statement_Sequence :=
+           Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (The_Module, 1)));
+      begin
+         AUnit.Assertions.Assert (Ast.Length (Statements) = 1, Message & ": one statement");
+         AUnit.Assertions.Assert (Ast.Kind (Ast.Element (Statements, 1)) = Ast.Assignment, Message & ": assignment");
+         return Ast.Assignment_Of (Ast.Element (Statements, 1)).Value;
+      end Assignment_Rhs;
+
+      And_Expr   : constant Ast.Expression :=
+        Assignment_Rhs ("program P; declare F : boolean; begin F := true and false; end.", "and");
+      Or_Expr    : constant Ast.Expression :=
+        Assignment_Rhs ("program P; declare F : boolean; begin F := true or false; end.", "or");
+      And_Then   : constant Ast.Expression :=
+        Assignment_Rhs ("program P; declare F : boolean; begin F := true and then false; end.", "and then");
+      Or_Else    : constant Ast.Expression :=
+        Assignment_Rhs ("program P; declare F : boolean; begin F := false or else true; end.", "or else");
+      Not_Expr   : constant Ast.Expression :=
+        Assignment_Rhs ("program P; declare F : boolean; begin F := not true; end.", "not");
+      Precedence : constant Ast.Expression :=
+        Assignment_Rhs
+          ("program P; declare F : boolean; begin F := true or false and not true; end.", "boolean precedence");
+   begin
+      AUnit.Assertions.Assert (And_Expr.Kind = Ast.Binary_Expression, "and: binary");
+      AUnit.Assertions.Assert (And_Expr.Binary_Op = Ast.Logical_And, "and: op");
+      AUnit.Assertions.Assert (Or_Expr.Binary_Op = Ast.Logical_Or, "or: op");
+      AUnit.Assertions.Assert (And_Then.Binary_Op = Ast.Logical_And_Then, "and then: op");
+      AUnit.Assertions.Assert (Or_Else.Binary_Op = Ast.Logical_Or_Else, "or else: op");
+      AUnit.Assertions.Assert (Not_Expr.Kind = Ast.Unary_Expression, "not: unary");
+      AUnit.Assertions.Assert (Not_Expr.Unary_Op = Ast.Unary_Not, "not: op");
+
+      AUnit.Assertions.Assert (Precedence.Kind = Ast.Binary_Expression, "prec: binary root");
+      AUnit.Assertions.Assert (Precedence.Binary_Op = Ast.Logical_Or, "prec: or at root");
+      AUnit.Assertions.Assert (Precedence.Right.all.Kind = Ast.Binary_Expression, "prec: right and");
+      AUnit.Assertions.Assert (Precedence.Right.all.Binary_Op = Ast.Logical_And, "prec: and under or");
+      AUnit.Assertions.Assert (Precedence.Right.all.Right.all.Kind = Ast.Unary_Expression, "prec: not under and");
+      AUnit.Assertions.Assert (Precedence.Right.all.Right.all.Unary_Op = Ast.Unary_Not, "prec: not op");
+   end Test_Boolean_Expressions;
+
    procedure Test_Boolean_Type (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=

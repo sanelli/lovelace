@@ -83,7 +83,8 @@ package Lovelace.Compiler.Ast is
    --  Unary operator for Unary_Expression nodes.
    --  @enum Unary_Plus `+`
    --  @enum Unary_Minus `-`
-   type Unary_Operator is (Unary_Plus, Unary_Minus);
+   --  @enum Unary_Not `not`
+   type Unary_Operator is (Unary_Plus, Unary_Minus, Unary_Not);
 
    --  Binary operator for Binary_Expression nodes.
    --  @enum Add `+`
@@ -99,6 +100,10 @@ package Lovelace.Compiler.Ast is
    --  @enum Greater `>`
    --  @enum Greater_Equal `>=`
    --  @enum Spaceship `<=>`
+   --  @enum Logical_And Eager `and`
+   --  @enum Logical_Or Eager `or`
+   --  @enum Logical_And_Then Short-circuit `and then`
+   --  @enum Logical_Or_Else Short-circuit `or else`
    type Binary_Operator is
      (Add,
       Subtract,
@@ -112,7 +117,11 @@ package Lovelace.Compiler.Ast is
       Less_Equal,
       Greater,
       Greater_Equal,
-      Spaceship);
+      Spaceship,
+      Logical_And,
+      Logical_Or,
+      Logical_And_Then,
+      Logical_Or_Else);
 
    --  Heap child of an expression tree node (unary/binary/group).
    type Expression;

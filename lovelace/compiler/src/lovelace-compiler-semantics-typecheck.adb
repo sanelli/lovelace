@@ -113,6 +113,24 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       return (Ok => True, The_Type => Default_Arithmetic_Type);
    end Check_Binary_Arithmetic;
 
+   function Check_Boolean_Binary
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result is
+   begin
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if Left.Class /= Lovelace_Types.Boolean_Class then
+         return Type_Failure ("boolean operator left operand must be boolean, found " & Lovelace_Types.Image (Left));
+      end if;
+
+      if Right.Class /= Lovelace_Types.Boolean_Class then
+         return Type_Failure ("boolean operator right operand must be boolean, found " & Lovelace_Types.Image (Right));
+      end if;
+
+      return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
+   end Check_Boolean_Binary;
+
    function Check_Boolean_Target
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
    begin
@@ -137,6 +155,20 @@ package body Lovelace.Compiler.Semantics.Typecheck is
 
       return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
    end Check_Comparison;
+
+   function Check_Equality
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result is
+   begin
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if Left.Class = Lovelace_Types.Boolean_Class and then Right.Class = Lovelace_Types.Boolean_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
+      end if;
+
+      return Check_Comparison (Left, Right);
+   end Check_Equality;
 
    function Check_Float_Target
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
@@ -220,6 +252,19 @@ package body Lovelace.Compiler.Semantics.Typecheck is
 
       return (Ok => True, The_Type => Default_Arithmetic_Type);
    end Check_Unary_Arithmetic;
+
+   function Check_Unary_Not (Operand : Lovelace_Types.Lovelace_Type) return Type_Result is
+   begin
+      if Operand.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if Operand.Class /= Lovelace_Types.Boolean_Class then
+         return Type_Failure ("not operand must be boolean, found " & Lovelace_Types.Image (Operand));
+      end if;
+
+      return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
+   end Check_Unary_Not;
 
    function Default_Arithmetic_Type return Lovelace_Types.Lovelace_Type is
    begin

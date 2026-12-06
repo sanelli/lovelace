@@ -91,13 +91,21 @@ package body Lovelace.Compiler.Ir_Generator is
 
    procedure Append_Binary_Opcode
      (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine; Operator : Ast.Binary_Operator);
-   --  Emit the LIR opcode for a binary arithmetic or comparison operator.
+   --  Emit the LIR opcode for a binary arithmetic, comparison, or boolean operator.
+
+   procedure Append_Boolean_Opcode
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine; Operator : Ast.Binary_Operator);
+   --  Emit eager And_I32 / Or_I32 for Operator (no-op otherwise).
 
    procedure Append_Compare_Opcode
      (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine; Operator : Ast.Binary_Operator);
    --  Emit one comparison / spaceship LIR opcode for Operator (no-op otherwise).
 
    procedure Append_Usings_From_Block (The_Block : Ast.Block; Into : in out Ast.Using_Sequence);
+
+   function Binary_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map) return Lovelace_Types.Lovelace_Type;
+   --  Result type of a Binary_Expression (arithmetic, comparison, boolean, spaceship).
 
    procedure Bind_Local
      (The_Map : in out Local_Map; Name : String; Index : Positive; Value_Type : Lovelace_Types.Lovelace_Type);
@@ -131,7 +139,12 @@ package body Lovelace.Compiler.Ir_Generator is
    function Lower_Binary_Expression
      (The_Expression : Ast.Expression; Locals : Local_Map; Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
-   --  Emit left, right, then the binary arithmetic / comparison opcode.
+   --  Emit left, right, then the binary arithmetic / comparison / boolean opcode.
+
+   function Lower_Short_Circuit_Binary
+     (The_Expression : Ast.Expression; Locals : Local_Map; Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Emit left, And_Then_I32/Or_Else_I32, right, End_Short_Circuit.
 
    function Lower_Call
      (The_Call       : Ast.Call_Statement;
@@ -198,6 +211,10 @@ package body Lovelace.Compiler.Ir_Generator is
    --  Resolved version of the unit named Module_Name in Units, else the default.
    function Success return Generate_Result;
 
+   function Unary_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map) return Lovelace_Types.Lovelace_Type;
+   --  Result type of a Unary_Expression (+ / - / not).
+
    function Unit_Version (Units : Unit_Graph.Compilation_Set; Module_Name : String) return String;
 
    function Validate_Module (Lir_Module : Lovelace.Lir.Modules.Module; Root_Unit : Ast.Module) return Generate_Result;
@@ -229,28 +246,22 @@ package body Lovelace.Compiler.Ir_Generator is
    begin
       case Operator is
          when Ast.Add       =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Add_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Add_I32));
 
          when Ast.Subtract  =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Sub_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Sub_I32));
 
          when Ast.Multiply  =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Mul_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Mul_I32));
 
          when Ast.Divide    =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Div_S_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Div_S_I32));
 
          when Ast.Modulo    =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Mod_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Mod_I32));
 
          when Ast.Remainder =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Rem_S_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Rem_S_I32));
 
          when others        =>
             null;
@@ -261,47 +272,56 @@ package body Lovelace.Compiler.Ir_Generator is
      (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine; Operator : Ast.Binary_Operator) is
    begin
       case Operator is
-         when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder =>
+         when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder                         =>
             Append_Arithmetic_Opcode (Lir_Subroutine, Operator);
 
-         when Ast.Equal
-            | Ast.Not_Equal
-            | Ast.Less
-            | Ast.Less_Equal
-            | Ast.Greater
-            | Ast.Greater_Equal
-            | Ast.Spaceship =>
+         when Ast.Equal | Ast.Not_Equal | Ast.Less | Ast.Less_Equal | Ast.Greater | Ast.Greater_Equal | Ast.Spaceship =>
             Append_Compare_Opcode (Lir_Subroutine, Operator);
+
+         when Ast.Logical_And | Ast.Logical_Or                                                                        =>
+            Append_Boolean_Opcode (Lir_Subroutine, Operator);
+
+         when Ast.Logical_And_Then | Ast.Logical_Or_Else                                                              =>
+            null; --  Emitted by Lower_Short_Circuit_Binary.
       end case;
    end Append_Binary_Opcode;
+
+   procedure Append_Boolean_Opcode
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine; Operator : Ast.Binary_Operator) is
+   begin
+      case Operator is
+         when Ast.Logical_And =>
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.And_I32));
+
+         when Ast.Logical_Or  =>
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Or_I32));
+
+         when others          =>
+            null;
+      end case;
+   end Append_Boolean_Opcode;
 
    procedure Append_Compare_Opcode
      (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine; Operator : Ast.Binary_Operator) is
    begin
       case Operator is
          when Ast.Equal         =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Eq_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Eq_I32));
 
          when Ast.Not_Equal     =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Ne_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Ne_I32));
 
          when Ast.Less          =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Lt_S_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Lt_S_I32));
 
          when Ast.Less_Equal    =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Le_S_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Le_S_I32));
 
          when Ast.Greater       =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Gt_S_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Gt_S_I32));
 
          when Ast.Greater_Equal =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Ge_S_I32));
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Ge_S_I32));
 
          when Ast.Spaceship     =>
             Lovelace.Lir.Subroutines.Append_Instruction
@@ -330,6 +350,32 @@ package body Lovelace.Compiler.Ir_Generator is
          end;
       end loop;
    end Append_Usings_From_Block;
+
+   function Binary_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map) return Lovelace_Types.Lovelace_Type is
+   begin
+      case The_Expression.Binary_Op is
+         when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder =>
+            return Expression_Type (The_Expression.Left.all, Locals);
+
+         when Ast.Spaceship                                                                   =>
+            return
+              From_Expression
+                (Lovelace.Compiler.Types.Integer_Type (Lovelace.Compiler.Types.Signed, Lovelace.Compiler.Types.Bits_8));
+
+         when Ast.Equal
+            | Ast.Not_Equal
+            | Ast.Less
+            | Ast.Less_Equal
+            | Ast.Greater
+            | Ast.Greater_Equal
+            | Ast.Logical_And
+            | Ast.Logical_Or
+            | Ast.Logical_And_Then
+            | Ast.Logical_Or_Else                                                             =>
+            return Lovelace_Types.Boolean_Type;
+      end case;
+   end Binary_Expression_Type;
 
    procedure Bind_Local
      (The_Map : in out Local_Map; Name : String; Index : Positive; Value_Type : Lovelace_Types.Lovelace_Type)
@@ -415,7 +461,7 @@ package body Lovelace.Compiler.Ir_Generator is
       Lexeme : constant String := Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal | Ast.Integer_Literal   =>
+         when Ast.Boolean_Literal | Ast.Integer_Literal =>
             declare
                Typed : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (The_Expression);
             begin
@@ -428,7 +474,7 @@ package body Lovelace.Compiler.Ir_Generator is
                end case;
             end;
 
-         when Ast.Name_Reference                          =>
+         when Ast.Name_Reference                        =>
             declare
                Slot       : Positive;
                Value_Type : Lovelace_Types.Lovelace_Type;
@@ -439,25 +485,16 @@ package body Lovelace.Compiler.Ir_Generator is
                return Lovelace_Types.Unknown_Type;
             end;
 
-         when Ast.Unary_Expression | Ast.Group_Expression =>
+         when Ast.Group_Expression                      =>
             return Expression_Type (The_Expression.Operand.all, Locals);
 
-         when Ast.Binary_Expression                       =>
-            case The_Expression.Binary_Op is
-               when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder         =>
-                  return Expression_Type (The_Expression.Left.all, Locals);
+         when Ast.Unary_Expression                      =>
+            return Unary_Expression_Type (The_Expression, Locals);
 
-               when Ast.Spaceship                                                                           =>
-                  return
-                    From_Expression
-                      (Lovelace.Compiler.Types.Integer_Type
-                         (Lovelace.Compiler.Types.Signed, Lovelace.Compiler.Types.Bits_8));
+         when Ast.Binary_Expression                     =>
+            return Binary_Expression_Type (The_Expression, Locals);
 
-               when Ast.Equal | Ast.Not_Equal | Ast.Less | Ast.Less_Equal | Ast.Greater | Ast.Greater_Equal =>
-                  return Lovelace_Types.Boolean_Type;
-            end case;
-
-         when Ast.Between_Expression                      =>
+         when Ast.Between_Expression                    =>
             return Lovelace_Types.Boolean_Type;
       end case;
    end Expression_Type;
@@ -666,25 +703,34 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Binary_Expression
      (The_Expression : Ast.Expression; Locals : Local_Map; Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
-      return Generate_Result
-   is
-      Left_Result : constant Generate_Result := Lower_Expression (The_Expression.Left.all, Locals, Lir_Subroutine);
+      return Generate_Result is
    begin
-      if not Left_Result.Ok then
-         return Left_Result;
-      end if;
+      case The_Expression.Binary_Op is
+         when Ast.Logical_And_Then | Ast.Logical_Or_Else =>
+            return Lower_Short_Circuit_Binary (The_Expression, Locals, Lir_Subroutine);
 
-      declare
-         Right_Result : constant Generate_Result := Lower_Expression (The_Expression.Right.all, Locals, Lir_Subroutine);
-      begin
-         if not Right_Result.Ok then
-            return Right_Result;
-         end if;
-      end;
+         when others                                     =>
+            declare
+               Left_Result : constant Generate_Result :=
+                 Lower_Expression (The_Expression.Left.all, Locals, Lir_Subroutine);
+            begin
+               if not Left_Result.Ok then
+                  return Left_Result;
+               end if;
 
-      Append_Binary_Opcode (Lir_Subroutine, The_Expression.Binary_Op);
+               declare
+                  Right_Result : constant Generate_Result :=
+                    Lower_Expression (The_Expression.Right.all, Locals, Lir_Subroutine);
+               begin
+                  if not Right_Result.Ok then
+                     return Right_Result;
+                  end if;
+               end;
 
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+               Append_Binary_Opcode (Lir_Subroutine, The_Expression.Binary_Op);
+               return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+            end;
+      end case;
    end Lower_Binary_Expression;
 
    function Lower_Call
@@ -847,6 +893,42 @@ package body Lovelace.Compiler.Ir_Generator is
          Ada.Strings.Unbounded.To_String (Ast_Native.Value.Function_Name));
       return Success;
    end Lower_Native_Subroutine;
+
+   function Lower_Short_Circuit_Binary
+     (The_Expression : Ast.Expression; Locals : Local_Map; Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Left_Result : constant Generate_Result := Lower_Expression (The_Expression.Left.all, Locals, Lir_Subroutine);
+   begin
+      if not Left_Result.Ok then
+         return Left_Result;
+      end if;
+
+      case The_Expression.Binary_Op is
+         when Ast.Logical_And_Then =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.And_Then_I32));
+
+         when Ast.Logical_Or_Else  =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Or_Else_I32));
+
+         when others               =>
+            null;
+      end case;
+
+      declare
+         Right_Result : constant Generate_Result := Lower_Expression (The_Expression.Right.all, Locals, Lir_Subroutine);
+      begin
+         if not Right_Result.Ok then
+            return Right_Result;
+         end if;
+      end;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_Short_Circuit));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+   end Lower_Short_Circuit_Binary;
 
    function Lower_Source_Subroutine
      (Symbol         : Flat_Symbol;
@@ -1064,6 +1146,18 @@ package body Lovelace.Compiler.Ir_Generator is
             end;
             Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Sub_I32));
             return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+
+         when Ast.Unary_Not   =>
+            declare
+               Operand_Result : constant Generate_Result :=
+                 Lower_Expression (The_Expression.Operand.all, Locals, Lir_Subroutine);
+            begin
+               if not Operand_Result.Ok then
+                  return Operand_Result;
+               end if;
+            end;
+            Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Eqz_I32));
+            return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
       end case;
    end Lower_Unary_Expression;
 
@@ -1199,6 +1293,18 @@ package body Lovelace.Compiler.Ir_Generator is
    begin
       return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
    end Success;
+
+   function Unary_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map) return Lovelace_Types.Lovelace_Type is
+   begin
+      case The_Expression.Unary_Op is
+         when Ast.Unary_Plus | Ast.Unary_Minus =>
+            return Expression_Type (The_Expression.Operand.all, Locals);
+
+         when Ast.Unary_Not                    =>
+            return Lovelace_Types.Boolean_Type;
+      end case;
+   end Unary_Expression_Type;
 
    function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
    begin

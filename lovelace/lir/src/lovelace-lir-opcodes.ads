@@ -26,6 +26,11 @@ package Lovelace.Lir.Opcodes is
    --  @enum Ge_S_I32 Pop two i32 values; push 1 if left >= right (signed), else 0.
    --  @enum Spaceship_I32 Pop two i32 values; push -1, 0, or 1 for left <, =, > right (signed).
    --  @enum And_I32 Pop two i32 values; push bitwise and.
+   --  @enum Or_I32 Pop two i32 values; push bitwise or.
+   --  @enum Eqz_I32 Pop one i32 value; push 1 if zero, else 0.
+   --  @enum And_Then_I32 Short-circuit and: left on stack; following instructions up to End_Short_Circuit are the RHS.
+   --  @enum Or_Else_I32 Short-circuit or: left on stack; following instructions up to End_Short_Circuit are the RHS.
+   --  @enum End_Short_Circuit End of the RHS delimited by And_Then_I32 or Or_Else_I32.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -45,27 +50,37 @@ package Lovelace.Lir.Opcodes is
       Le_S_I32,
       Ge_S_I32,
       Spaceship_I32,
-      And_I32);
+      And_I32,
+      Or_I32,
+      Eqz_I32,
+      And_Then_I32,
+      Or_Else_I32,
+      End_Short_Circuit);
    for Opcode use
-     (No_Operation  => 0,
-      Constant_I32  => 1,
-      Call          => 2,
-      Local_Get     => 3,
-      Local_Set     => 4,
-      Add_I32       => 5,
-      Sub_I32       => 6,
-      Mul_I32       => 7,
-      Div_S_I32     => 8,
-      Rem_S_I32     => 9,
-      Mod_I32       => 10,
-      Eq_I32        => 11,
-      Ne_I32        => 12,
-      Lt_S_I32      => 13,
-      Gt_S_I32      => 14,
-      Le_S_I32      => 15,
-      Ge_S_I32      => 16,
-      Spaceship_I32 => 17,
-      And_I32       => 18);
+     (No_Operation      => 0,
+      Constant_I32      => 1,
+      Call              => 2,
+      Local_Get         => 3,
+      Local_Set         => 4,
+      Add_I32           => 5,
+      Sub_I32           => 6,
+      Mul_I32           => 7,
+      Div_S_I32         => 8,
+      Rem_S_I32         => 9,
+      Mod_I32           => 10,
+      Eq_I32            => 11,
+      Ne_I32            => 12,
+      Lt_S_I32          => 13,
+      Gt_S_I32          => 14,
+      Le_S_I32          => 15,
+      Ge_S_I32          => 16,
+      Spaceship_I32     => 17,
+      And_I32           => 18,
+      Or_I32            => 19,
+      Eqz_I32           => 20,
+      And_Then_I32      => 21,
+      Or_Else_I32       => 22,
+      End_Short_Circuit => 23);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.

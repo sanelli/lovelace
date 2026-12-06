@@ -145,6 +145,11 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `Ge_S_I32` | `0x0010` | 0 | 2 bytes |
 | `Spaceship_I32` | `0x0011` | 0 | 2 bytes |
 | `And_I32` | `0x0012` | 0 | 2 bytes |
+| `Or_I32` | `0x0013` | 0 | 2 bytes |
+| `Eqz_I32` | `0x0014` | 0 | 2 bytes |
+| `And_Then_I32` | `0x0015` | 0 | 2 bytes |
+| `Or_Else_I32` | `0x0016` | 0 | 2 bytes |
+| `End_Short_Circuit` | `0x0017` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 

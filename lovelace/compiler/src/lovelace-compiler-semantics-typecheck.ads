@@ -57,15 +57,34 @@ package Lovelace.Compiler.Semantics.Typecheck is
    function Check_Binary_Arithmetic
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
 
-   --  Result type of relational `<` `>` `<=` `>=` `=` `<>` on the integer slice â `boolean`.
-   --  Boolean equality is enabled later (with boolean operators); this slice rejects boolean operands.
+   --  Result type of relational `<` `>` `<=` `>=` `=` `<>` on the integer slice Ã¢ÂÂ `boolean`.
+   --  Integer relational ops only; boolean `=` / `<>` go through Check_Equality.
    --  @param Left Type of the left operand.
    --  @param Right Type of the right operand.
    --  @return Boolean or Unknown, or failure naming the bad operand.
    function Check_Comparison
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
 
-   --  Result type of `Value between Low and High` â `boolean` (all three integer-slice operands).
+   --  Result type of `=` / `<>` when both operands are boolean or both are integer-slice -> `boolean`.
+   --  @param Left Type of the left operand.
+   --  @param Right Type of the right operand.
+   --  @return Boolean or Unknown, or failure naming the bad operand.
+   function Check_Equality
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
+
+   --  Result type of eager/short-circuit `and` / `or` when both operands are boolean -> `boolean`.
+   --  @param Left Type of the left operand.
+   --  @param Right Type of the right operand.
+   --  @return Boolean or Unknown, or failure naming the bad operand.
+   function Check_Boolean_Binary
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
+
+   --  Result type of unary `not` when Operand is boolean -> `boolean`.
+   --  @param Operand Type of the operand.
+   --  @return Boolean or Unknown, or failure when Operand is not boolean.
+   function Check_Unary_Not (Operand : Lovelace_Types.Lovelace_Type) return Type_Result;
+
+   --  Result type of `Value between Low and High` Ã¢ÂÂ `boolean` (all three integer-slice operands).
    --  @param Value Type of the subject.
    --  @param Low Type of the lower bound.
    --  @param High Type of the upper bound.
@@ -74,7 +93,7 @@ package Lovelace.Compiler.Semantics.Typecheck is
      (Value : Lovelace_Types.Lovelace_Type; Low : Lovelace_Types.Lovelace_Type; High : Lovelace_Types.Lovelace_Type)
       return Type_Result;
 
-   --  Result type of `<=>` â `signed integer<8>` when both operands are integer-slice.
+   --  Result type of `<=>` Ã¢ÂÂ `signed integer<8>` when both operands are integer-slice.
    --  @param Left Type of the left operand.
    --  @param Right Type of the right operand.
    --  @return Signed integer<8> or Unknown, or failure naming the bad operand.

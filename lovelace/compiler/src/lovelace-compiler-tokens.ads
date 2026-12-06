@@ -40,6 +40,10 @@ package Lovelace.Compiler.Tokens is
    --  @enum Rem_Keyword rem
    --  @enum And_Keyword and (also the connector in `between Ã¢ÂÂ¦ and Ã¢ÂÂ¦`)
    --  @enum Between_Keyword between
+   --  @enum Or_Keyword or
+   --  @enum Not_Keyword not
+   --  @enum Then_Keyword then (second word of `and then`)
+   --  @enum Else_Keyword else (second word of `or else`; distinct from directive `#else`)
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -60,7 +64,11 @@ package Lovelace.Compiler.Tokens is
       Mod_Keyword,
       Rem_Keyword,
       And_Keyword,
-      Between_Keyword);
+      Between_Keyword,
+      Or_Keyword,
+      Not_Keyword,
+      Then_Keyword,
+      Else_Keyword);
 
    --  Which punctuation token was matched.
    --  @enum Semicolon ;

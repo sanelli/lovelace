@@ -206,7 +206,12 @@ package body Lovelace.Lir.Modules is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32                       =>
+            | Opcodes.And_I32
+            | Opcodes.Or_I32
+            | Opcodes.Eqz_I32
+            | Opcodes.And_Then_I32
+            | Opcodes.Or_Else_I32
+            | Opcodes.End_Short_Circuit             =>
             null;
 
          when Opcodes.Call                          =>

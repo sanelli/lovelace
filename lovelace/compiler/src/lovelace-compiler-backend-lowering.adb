@@ -1,4 +1,5 @@
 with Ada.Characters.Handling;
+with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 with Interfaces;
 
@@ -24,6 +25,9 @@ package body Lovelace.Compiler.Backend.Lowering is
    renames Subroutines.Get_Signature;
    function Unbounded_Text (Source : Ada.Strings.Unbounded.Unbounded_String) return String
    renames Ada.Strings.Unbounded.To_String;
+
+   --  Pending short-circuit blocks (innermost last): True = And_Then_I32, False = Or_Else_I32.
+   package Pending_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
 
    use type Interfaces.Integer_32;
    use type Interfaces.Unsigned_32;
@@ -57,6 +61,10 @@ package body Lovelace.Compiler.Backend.Lowering is
      (Body_Out : in out Model.Instruction_Sequence; Left_Local : Natural; Right_Local : Natural);
    --  Expand spaceship from stack [a, b] to -1/0/+1 using scratch locals.
 
+   procedure Close_Short_Circuit
+     (Body_Out : in out Model.Instruction_Sequence; Pending : in out Pending_Vectors.Vector; Balanced : in out Boolean);
+   --  Close the innermost And_Then_I32 / Or_Else_I32 block; clear Balanced when none is open.
+
    procedure Lower_Instruction_Body
      (The_Instructions : Instructions.Instruction_Sequence;
       Parameter_Count  : Natural;
@@ -78,9 +86,17 @@ package body Lovelace.Compiler.Backend.Lowering is
      (Item          : Instructions.Instruction;
       Body_Out      : in out Model.Instruction_Sequence;
       Divisor_Local : Natural;
-      Rem_Local     : Natural;
-      Outcome       : in out Lower_Result);
-   --  Append the lowered form of one LIR instruction, or set Outcome on failure.
+      Rem_Local     : Natural);
+   --  Append the lowered form of one LIR instruction (short-circuit delimiters are handled by Lower_Short_Circuit).
+
+   procedure Lower_Short_Circuit
+     (Operation : Opcodes.Opcode;
+      Body_Out  : in out Model.Instruction_Sequence;
+      Pending   : in out Pending_Vectors.Vector;
+      Balanced  : in out Boolean);
+   --  Lower And_Then_I32 / Or_Else_I32 / End_Short_Circuit to `if (result i32)` blocks.
+   --  And_Then: `if (result i32) <rhs> else i32.const 0 end`.
+   --  Or_Else: `if (result i32) i32.const 1 else <rhs> end`.
 
    procedure Lower_Stack_Arithmetic
      (Operation     : Opcodes.Opcode;
@@ -89,12 +105,15 @@ package body Lovelace.Compiler.Backend.Lowering is
       Rem_Local     : Natural);
    --  Lower Add/Sub/Mul/Div_S/Rem_S/Mod_I32 (Mod expands via Append_Mod_I32).
 
+   procedure Lower_Stack_Boolean (Operation : Opcodes.Opcode; Body_Out : in out Model.Instruction_Sequence);
+   --  Lower Or_I32 and Eqz_I32.
+
    procedure Lower_Stack_Compare
      (Operation   : Opcodes.Opcode;
       Body_Out    : in out Model.Instruction_Sequence;
       Left_Local  : Natural;
       Right_Local : Natural);
-   --  Lower Eq/Ne/Lt/Gt/Le/Ge/And and Spaceship_I32 expand.
+   --  Lower Eq/Ne/Lt/Gt/Le/Ge/Logical_And and Spaceship_I32 expand.
 
    function Needs_Scratch_Locals (The_Instructions : Instructions.Instruction_Sequence) return Boolean;
    --  True when Mod_I32 or Spaceship_I32 needs two scratch i32 locals.
@@ -259,6 +278,23 @@ package body Lovelace.Compiler.Backend.Lowering is
       return Success;
    end Check_Signature;
 
+   procedure Close_Short_Circuit
+     (Body_Out : in out Model.Instruction_Sequence; Pending : in out Pending_Vectors.Vector; Balanced : in out Boolean)
+   is
+   begin
+      if Pending.Is_Empty then
+         Balanced := False;
+         return;
+      end if;
+
+      if Pending.Last_Element then
+         Model.Append (Body_Out, (Kind => Model.Else_Op));
+         Model.Append (Body_Out, (Kind => Model.I32_Constant, Value => 0));
+      end if;
+      Model.Append (Body_Out, (Kind => Model.End_Op));
+      Pending.Delete_Last;
+   end Close_Short_Circuit;
+
    function Failure (Code : Backend_Error_Code; Detail : String) return Lower_Result is
    begin
       return (Ok => False, Error => Make_Error (Code, Detail));
@@ -336,9 +372,10 @@ package body Lovelace.Compiler.Backend.Lowering is
    is
       Divisor_Local : Natural := 0;
       Rem_Local     : Natural := 0;
+      Pending       : Pending_Vectors.Vector;
+      Balanced      : Boolean := True;
    begin
       Body_Out := Model.Empty_Instructions;
-      Outcome := (Ok => True, The_Model => Model.Create (""));
 
       if Needs_Scratch_Locals (The_Instructions) then
          Divisor_Local := Parameter_Count + Model.Length (Local_Types);
@@ -349,9 +386,24 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       for Index in 1 .. Instructions.Length (The_Instructions) loop
          --  LIR Validate already rejected zero Target_Index / Local_Index.
-         Lower_One_Instruction
-           (Instructions.Element (The_Instructions, Index), Body_Out, Divisor_Local, Rem_Local, Outcome);
+         declare
+            Item : constant Instructions.Instruction := Instructions.Element (The_Instructions, Index);
+         begin
+            case Item.Operation is
+               when Opcodes.And_Then_I32 | Opcodes.Or_Else_I32 | Opcodes.End_Short_Circuit =>
+                  Lower_Short_Circuit (Item.Operation, Body_Out, Pending, Balanced);
+
+               when others                                                                 =>
+                  Lower_One_Instruction (Item, Body_Out, Divisor_Local, Rem_Local);
+            end case;
+         end;
       end loop;
+
+      if Balanced and then Pending.Is_Empty then
+         Outcome := Success;
+      else
+         Outcome := Failure (Invalid_Module, "unbalanced short-circuit delimiters in LIR subroutine body");
+      end if;
    end Lower_Instruction_Body;
 
    function Lower_Intrinsic_Body
@@ -399,25 +451,22 @@ package body Lovelace.Compiler.Backend.Lowering is
      (Item          : Instructions.Instruction;
       Body_Out      : in out Model.Instruction_Sequence;
       Divisor_Local : Natural;
-      Rem_Local     : Natural;
-      Outcome       : in out Lower_Result)
-   is
-      pragma Unreferenced (Outcome);
+      Rem_Local     : Natural) is
    begin
       case Item.Operation is
-         when Opcodes.No_Operation =>
+         when Opcodes.No_Operation                                                   =>
             null;
 
-         when Opcodes.Constant_I32 =>
+         when Opcodes.Constant_I32                                                   =>
             Model.Append (Body_Out, (Kind => Model.I32_Constant, Value => Item.Immediate_I32));
 
-         when Opcodes.Call         =>
+         when Opcodes.Call                                                           =>
             Model.Append (Body_Out, (Kind => Model.Call_Function, Target_Index => Positive (Item.Target_Index)));
 
-         when Opcodes.Local_Get    =>
+         when Opcodes.Local_Get                                                      =>
             Model.Append (Body_Out, (Kind => Model.Local_Get, Local_Index => Natural (Item.Local_Index) - 1));
 
-         when Opcodes.Local_Set    =>
+         when Opcodes.Local_Set                                                      =>
             Model.Append (Body_Out, (Kind => Model.Local_Set, Local_Index => Natural (Item.Local_Index) - 1));
 
          when Opcodes.Add_I32
@@ -425,7 +474,7 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.Mul_I32
             | Opcodes.Div_S_I32
             | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32      =>
+            | Opcodes.Mod_I32                                                        =>
             Lower_Stack_Arithmetic (Item.Operation, Body_Out, Divisor_Local, Rem_Local);
 
          when Opcodes.Eq_I32
@@ -435,10 +484,41 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32      =>
+            | Opcodes.And_I32                                                        =>
             Lower_Stack_Compare (Item.Operation, Body_Out, Divisor_Local, Rem_Local);
+
+         when Opcodes.Or_I32 | Opcodes.Eqz_I32                                       =>
+            Lower_Stack_Boolean (Item.Operation, Body_Out);
+
+         when Opcodes.And_Then_I32 | Opcodes.Or_Else_I32 | Opcodes.End_Short_Circuit =>
+            null; --  Lowered by Lower_Short_Circuit (needs the pending-block stack).
       end case;
    end Lower_One_Instruction;
+
+   procedure Lower_Short_Circuit
+     (Operation : Opcodes.Opcode;
+      Body_Out  : in out Model.Instruction_Sequence;
+      Pending   : in out Pending_Vectors.Vector;
+      Balanced  : in out Boolean) is
+   begin
+      case Operation is
+         when Opcodes.And_Then_I32      =>
+            Model.Append (Body_Out, (Kind => Model.If_I32));
+            Pending.Append (True);
+
+         when Opcodes.Or_Else_I32       =>
+            Model.Append (Body_Out, (Kind => Model.If_I32));
+            Model.Append (Body_Out, (Kind => Model.I32_Constant, Value => 1));
+            Model.Append (Body_Out, (Kind => Model.Else_Op));
+            Pending.Append (False);
+
+         when Opcodes.End_Short_Circuit =>
+            Close_Short_Circuit (Body_Out, Pending, Balanced);
+
+         when others                    =>
+            null;
+      end case;
+   end Lower_Short_Circuit;
 
    procedure Lower_Stack_Arithmetic
      (Operation     : Opcodes.Opcode;
@@ -469,6 +549,20 @@ package body Lovelace.Compiler.Backend.Lowering is
             null;
       end case;
    end Lower_Stack_Arithmetic;
+
+   procedure Lower_Stack_Boolean (Operation : Opcodes.Opcode; Body_Out : in out Model.Instruction_Sequence) is
+   begin
+      case Operation is
+         when Opcodes.Or_I32  =>
+            Model.Append (Body_Out, (Kind => Model.I32_Or));
+
+         when Opcodes.Eqz_I32 =>
+            Model.Append (Body_Out, (Kind => Model.I32_Eqz));
+
+         when others          =>
+            null;
+      end case;
+   end Lower_Stack_Boolean;
 
    procedure Lower_Stack_Compare
      (Operation   : Opcodes.Opcode;

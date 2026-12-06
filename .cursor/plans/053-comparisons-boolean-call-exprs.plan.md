@@ -28,16 +28,16 @@ todos:
     status: completed
   - id: "9"
     content: "9. Tokens: or not then else; and then / or else; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. AST/parser boolean layers + unary not; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Typecheck boolean ops + boolean =/<>; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. LIR and/or/not/short-circuit + IR + Wasm I32_And/Or; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Call-actual expression tests + ir-generator/grammar docs."
     status: pending

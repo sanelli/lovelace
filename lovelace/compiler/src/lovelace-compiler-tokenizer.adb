@@ -122,7 +122,11 @@ package body Lovelace.Compiler.Tokenizer is
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("mod"), Value => Tokens.Mod_Keyword),
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("rem"), Value => Tokens.Rem_Keyword),
       Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("and"), Value => Tokens.And_Keyword),
-      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("between"), Value => Tokens.Between_Keyword)];
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("between"), Value => Tokens.Between_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("or"), Value => Tokens.Or_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("not"), Value => Tokens.Not_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("then"), Value => Tokens.Then_Keyword),
+      Keyword_Entry'(Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("else"), Value => Tokens.Else_Keyword)];
 
    --  Exact lexemes classified as punctuation tokens (longer forms before prefixes for match order).
    Punctuation_Table : constant Punctuation_Entry_List :=

@@ -11,6 +11,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Bad_Type_Size (The_Test : in out Fixture);
 
+   --  Boolean `and`/`or`/`and then`/`or else`/`not` precedence and forms.
+   --  @param The_Test Unused fixture.
+   procedure Test_Boolean_Expressions (The_Test : in out Fixture);
+
    --  `boolean` parameters and `true`/`false` call args parse; bad boolean spellings fail.
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Type (The_Test : in out Fixture);

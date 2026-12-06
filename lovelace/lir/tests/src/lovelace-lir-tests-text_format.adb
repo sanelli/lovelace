@@ -335,6 +335,16 @@ package body Lovelace.Lir.Tests.Text_Format is
          Subroutines.Append_Instruction
            (Caller, (Operation => Opcodes.And_I32));
          Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.Or_I32));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.Eqz_I32));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.And_Then_I32));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.Or_Else_I32));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.End_Short_Circuit));
+         Subroutines.Append_Instruction
            (Caller, (Operation => Opcodes.Call, Target_Index => 1));
          Modules.Append_Subroutine (Call_Module, Sink);
          Modules.Append_Subroutine (Call_Module, Caller);
@@ -387,6 +397,24 @@ package body Lovelace.Lir.Tests.Text_Format is
            (Ada.Strings.Unbounded.To_String (Call_Text),
             "(i32.and)",
             "i32.and");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text), "(i32.or)", "i32.or");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(i32.eqz)",
+            "i32.eqz");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(i32.and_then)",
+            "i32.and_then");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(i32.or_else)",
+            "i32.or_else");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(end_short_circuit)",
+            "end_short_circuit");
          Support.Assert_Contains
            (Ada.Strings.Unbounded.To_String (Call_Text),
             "(call 1)",

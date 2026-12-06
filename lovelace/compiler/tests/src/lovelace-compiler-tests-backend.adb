@@ -215,6 +215,88 @@ package body Lovelace.Compiler.Tests.Backend is
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i32.eqz", "mod zero check");
    end Test_Arithmetic_Body;
 
+   procedure Test_Boolean_Body (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module : Modules.Module := Modules.Create ("Bool");
+      The_Sub    : Subroutines.Subroutine := Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      Bad_Module : Modules.Module := Modules.Create ("Bad");
+      Bad_Sub    : Subroutines.Subroutine := Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      Emitted    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      Bad_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction);
+      --  Append Item to The_Sub.
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction) is
+      begin
+         Subroutines.Append_Instruction (The_Sub, Item);
+      end Append_Op;
+   begin
+      Subroutines.Append_Local (The_Sub, "X", Types.I32);
+      --  or / eqz
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Or_I32));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Eqz_I32));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      --  1 and then (1 or else 1)
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.And_Then_I32));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Or_Else_I32));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.End_Short_Circuit));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.End_Short_Circuit));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      Modules.Append_Subroutine (The_Module, The_Sub);
+      Emitted := Must_Emit_Wat (The_Module, "boolean");
+
+      declare
+         Wat_Text : constant String := Ada.Strings.Unbounded.To_String (Emitted.Wat_Text);
+      begin
+         Assert_Contains (Wat_Text, "i32.or", "or");
+         Assert_Contains (Wat_Text, "i32.eqz", "eqz");
+         Assert_Contains (Wat_Text, "if (result i32)", "short-circuit if");
+         Assert_Contains (Wat_Text, "else", "short-circuit else");
+         Assert_Contains (Wat_Text, "i32.const 0", "and_then false arm");
+         --  Short-circuit needs no scratch locals (only X).
+         Assert_Contains (Wat_Text, "(local i32)", "no scratch locals");
+         Assert_Not_Contains (Wat_Text, "(local i32 i32 i32)", "no scratch locals extra");
+      end;
+
+      declare
+         Wasm_Emitted : constant Lovelace.Compiler.Backend.Wasm_Emit_Result := Must_Emit_Wasm (The_Module, "boolean");
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Compiler.Backend.Length (Wasm_Emitted.Wasm_Bytes) > 0, "boolean wasm: non-empty");
+      end;
+
+      --  A stray End_Short_Circuit is rejected.
+      Subroutines.Append_Instruction (Bad_Sub, (Operation => Lovelace.Lir.Opcodes.End_Short_Circuit));
+      Modules.Append_Subroutine (Bad_Module, Bad_Sub);
+      Bad_Wat := Wat_Backend.Emit_Wat (Bad_Module);
+      case Bad_Wat.Ok is
+         when True  =>
+            AUnit.Assertions.Assert (False, "unbalanced end: expected failure");
+
+         when False =>
+            Assert_Contains
+              (Ada.Strings.Unbounded.To_String (Bad_Wat.Error.Detail), "unbalanced short-circuit", "unbalanced end");
+      end case;
+
+      --  An unclosed And_Then_I32 is rejected too.
+      declare
+         Open_Module : Modules.Module := Modules.Create ("Open");
+         Open_Sub    : Subroutines.Subroutine := Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Open_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction (Open_Sub, (Operation => Lovelace.Lir.Opcodes.And_Then_I32));
+         Modules.Append_Subroutine (Open_Module, Open_Sub);
+         Open_Wat := Wat_Backend.Emit_Wat (Open_Module);
+         AUnit.Assertions.Assert (not Open_Wat.Ok, "unclosed and_then: expected failure");
+      end;
+   end Test_Boolean_Body;
+
    procedure Test_Comparison_Body (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       The_Module : Modules.Module := Modules.Create ("Cmp");

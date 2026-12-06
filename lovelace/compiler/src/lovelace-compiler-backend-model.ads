@@ -41,6 +41,7 @@ package Lovelace.Compiler.Backend.Model is
       I32_Div_S,
       I32_Rem_S,
       I32_And,
+      I32_Or,
       I32_Eqz,
       I32_Eq,
       I32_Ne,
@@ -55,6 +56,7 @@ package Lovelace.Compiler.Backend.Model is
       I64_Shr_U,
       Unreachable,
       If_Empty,
+      If_I32,
       Else_Op,
       End_Op,
       Loop_Empty,
@@ -93,6 +95,7 @@ package Lovelace.Compiler.Backend.Model is
             | I32_Div_S
             | I32_Rem_S
             | I32_And
+            | I32_Or
             | I32_Eqz
             | I32_Eq
             | I32_Ne
@@ -107,6 +110,7 @@ package Lovelace.Compiler.Backend.Model is
             | I64_Shr_U
             | Unreachable
             | If_Empty
+            | If_I32
             | Else_Op
             | End_Op
             | Loop_Empty

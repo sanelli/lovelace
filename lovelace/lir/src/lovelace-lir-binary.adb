@@ -197,7 +197,12 @@ package body Lovelace.Lir.Binary is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32                       =>
+            | Opcodes.And_I32
+            | Opcodes.Or_I32
+            | Opcodes.Eqz_I32
+            | Opcodes.And_Then_I32
+            | Opcodes.Or_Else_I32
+            | Opcodes.End_Short_Circuit             =>
             null;
 
          when Opcodes.Constant_I32                  =>
@@ -376,19 +381,24 @@ package body Lovelace.Lir.Binary is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32      =>
+            | Opcodes.And_I32
+            | Opcodes.Or_I32
+            | Opcodes.Eqz_I32
+            | Opcodes.And_Then_I32
+            | Opcodes.Or_Else_I32
+            | Opcodes.End_Short_Circuit =>
             return Build_Nullary_Instruction (Operation);
 
-         when Opcodes.Constant_I32 =>
+         when Opcodes.Constant_I32      =>
             return (Operation => Opcodes.Constant_I32, Immediate_I32 => Bits_To_Integer_32 (Operand));
 
-         when Opcodes.Call         =>
+         when Opcodes.Call              =>
             return (Operation => Opcodes.Call, Target_Index => Operand);
 
-         when Opcodes.Local_Get    =>
+         when Opcodes.Local_Get         =>
             return (Operation => Opcodes.Local_Get, Local_Index => Operand);
 
-         when Opcodes.Local_Set    =>
+         when Opcodes.Local_Set         =>
             return (Operation => Opcodes.Local_Set, Local_Index => Operand);
       end case;
    end Build_Instruction;
@@ -410,14 +420,19 @@ package body Lovelace.Lir.Binary is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32 =>
+            | Opcodes.And_I32
+            | Opcodes.Or_I32
+            | Opcodes.Eqz_I32
+            | Opcodes.And_Then_I32
+            | Opcodes.Or_Else_I32
+            | Opcodes.End_Short_Circuit =>
             declare
                Result : Instructions.Instruction (Operation);
             begin
                return Result;
             end;
 
-         when others          =>
+         when others                    =>
             return (Operation => Opcodes.No_Operation);
       end case;
    end Build_Nullary_Instruction;

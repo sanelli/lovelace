@@ -86,6 +86,11 @@ Opcodes in this slice:
 | `Ge_S_I32` | `16` | `(i32.ge_s)` | none (signed `>=`, push 1/0) |
 | `Spaceship_I32` | `17` | `(i32.spaceship)` | none (signed compare, push -1/0/1) |
 | `And_I32` | `18` | `(i32.and)` | none (bitwise and) |
+| `Or_I32` | `19` | `(i32.or)` | none (bitwise or) |
+| `Eqz_I32` | `20` | `(i32.eqz)` | none (pop one, push 1 if zero else 0) |
+| `And_Then_I32` | `21` | `(i32.and_then)` | none (short-circuit `and`: left on stack; RHS instructions follow until `End_Short_Circuit`) |
+| `Or_Else_I32` | `22` | `(i32.or_else)` | none (short-circuit `or`: left on stack; RHS instructions follow until `End_Short_Circuit`) |
+| `End_Short_Circuit` | `23` | `(end_short_circuit)` | none (ends the RHS opened by `And_Then_I32` / `Or_Else_I32`) |
 
 `Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)).
 
