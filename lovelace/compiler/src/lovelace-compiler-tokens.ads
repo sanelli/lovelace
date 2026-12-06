@@ -38,7 +38,7 @@ package Lovelace.Compiler.Tokens is
    --  @enum Using_Keyword using
    --  @enum Mod_Keyword mod
    --  @enum Rem_Keyword rem
-   --  @enum And_Keyword and (also the connector in `between Ã¢ÂÂ¦ and Ã¢ÂÂ¦`)
+   --  @enum And_Keyword and (also the connector in `between ... and ...`)
    --  @enum Between_Keyword between
    --  @enum Or_Keyword or
    --  @enum Not_Keyword not
