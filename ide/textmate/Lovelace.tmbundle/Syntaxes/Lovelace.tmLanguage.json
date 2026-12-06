@@ -62,7 +62,7 @@
         },
         {
           "name": "keyword.operator.word.lovelace",
-          "match": "\\b(?:mod|rem)\\b"
+          "match": "\\b(?:mod|rem|and|or|not|then|else|between)\\b"
         },
         {
           "name": "keyword.control.lovelace",
@@ -110,7 +110,7 @@
         },
         {
           "name": "keyword.operator.comparison.lovelace",
-          "match": "[=<>]"
+          "match": "<=>|<=|<>|>=|[=<>]"
         },
         {
           "name": "punctuation.separator.lovelace",

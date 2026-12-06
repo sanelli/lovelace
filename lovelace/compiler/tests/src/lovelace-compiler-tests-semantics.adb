@@ -654,9 +654,18 @@ package body Lovelace.Compiler.Tests.Semantics is
            "two wrong actuals");
       Call_Ok        : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Flag : boolean); begin end; "
-           & "procedure Run(); declare F : boolean; begin F := true; Calls.Sink(F); Calls.Sink(false); end; end.",
+          ("module Calls; procedure Sink(Value : integer); begin end; "
+           & "procedure FlagSink(Flag : boolean); begin end; "
+           & "procedure Run(); declare X : integer; F : boolean; begin "
+           & "X := 3; F := true; "
+           & "Calls.Sink(1 + 2); Calls.FlagSink(1 < 2); Calls.FlagSink(true and false); "
+           & "Calls.Sink(X); Calls.FlagSink(F); end; end.",
            "well-typed calls");
+      Call_Expr_Bad  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module Calls; procedure Sink(Value : integer); begin end; "
+           & "procedure Run(); begin Calls.Sink(1 < 2); end; end.",
+           "boolean expression to integer formal");
    begin
       Assert_Only_Error (Int_Bool, Compiler_Semantics.Type_Mismatch, "assign boolean to integer");
       Assert_Only_Error (Bool_Int, Compiler_Semantics.Type_Mismatch, "assign literal to boolean");
@@ -673,6 +682,7 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Only_Error (Call_Var, Compiler_Semantics.Unresolved_Call, "integer variable to boolean formal");
       Assert_Only_Error (Call_Arity, Compiler_Semantics.Unresolved_Call, "arity mismatch");
       Assert_Only_Error (Call_Two_Wrong, Compiler_Semantics.Unresolved_Call, "two wrong actuals");
+      Assert_Only_Error (Call_Expr_Bad, Compiler_Semantics.Unresolved_Call, "boolean expression to integer formal");
       Assert_Clean (Call_Ok, "well-typed calls");
    end Test_Type_Mismatch;
 

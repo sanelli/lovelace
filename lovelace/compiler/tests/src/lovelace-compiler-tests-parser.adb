@@ -417,6 +417,40 @@ package body Lovelace.Compiler.Tests.Parser is
       Support.Assert_Parser_Error_Code (Sized_Bool, 1, Lovelace.Compiler.Parser.Unexpected_Token, "boolean size code");
    end Test_Boolean_Type;
 
+   procedure Test_Call_Expression_Actuals (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Source_Text : constant String :=
+        "module Calls;"
+        & ASCII.LF
+        & "procedure Sink(V : integer); begin end;"
+        & ASCII.LF
+        & "procedure FlagSink(F : boolean); begin end;"
+        & ASCII.LF
+        & "procedure Run(); begin"
+        & ASCII.LF
+        & "   Calls.Sink(1 + 2);"
+        & ASCII.LF
+        & "   Calls.FlagSink(1 < 2);"
+        & ASCII.LF
+        & "   Calls.FlagSink(true and false);"
+        & ASCII.LF
+        & "end; end.";
+      The_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "call expr actuals");
+      Run_Body    : constant Ast.Statement_Sequence :=
+        Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (The_Module, 3)));
+      Arg1        : constant Ast.Expression := Ast.Element (Ast.Call_Of (Ast.Element (Run_Body, 1)).Arguments, 1);
+      Arg2        : constant Ast.Expression := Ast.Element (Ast.Call_Of (Ast.Element (Run_Body, 2)).Arguments, 1);
+      Arg3        : constant Ast.Expression := Ast.Element (Ast.Call_Of (Ast.Element (Run_Body, 3)).Arguments, 1);
+   begin
+      AUnit.Assertions.Assert (Ast.Length (Run_Body) = 3, "three calls");
+      AUnit.Assertions.Assert (Arg1.Kind = Ast.Binary_Expression, "arith actual: binary");
+      AUnit.Assertions.Assert (Arg1.Binary_Op = Ast.Add, "arith actual: add");
+      AUnit.Assertions.Assert (Arg2.Kind = Ast.Binary_Expression, "compare actual: binary");
+      AUnit.Assertions.Assert (Arg2.Binary_Op = Ast.Less, "compare actual: less");
+      AUnit.Assertions.Assert (Arg3.Kind = Ast.Binary_Expression, "boolean actual: binary");
+      AUnit.Assertions.Assert (Arg3.Binary_Op = Ast.Logical_And, "boolean actual: and");
+   end Test_Call_Expression_Actuals;
+
    procedure Test_Call_Syntax_Errors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Empty_Call : constant Ast.Module :=

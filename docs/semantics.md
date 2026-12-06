@@ -107,7 +107,7 @@ Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with
 
 ### Assignability (this slice)
 
-`:=` and call actuals vs formals use the **same** `Typecheck.Is_Assignable` / `Check_Assignable` API. Mismatch → `Type_Mismatch` (`LV00027`).
+`:=` uses `Typecheck.Is_Assignable` / `Check_Assignable`. Mismatch → `Type_Mismatch` (`LV00027`). Call actuals use the same assignability rules inside overload resolve; when no overload matches → `Unresolved_Call` (`LV00014`), not a separate `Type_Mismatch` on the call.
 
 | Target | Source | Result |
 | --- | --- | --- |
@@ -130,6 +130,12 @@ Bare integer literals are typed as `Integer_Literal_Class` until checked against
 
 Unary `+` / `-` and binary `+` `-` `*` `/` `mod` `rem` use `Typecheck.Check_Unary_Arithmetic` / `Check_Binary_Arithmetic`. Operands must be integer literals or signed `integer` / `integer<32>` (`Unknown` cascades). Result type is signed `integer` (32-bit). Boolean, float, unsigned, and other integer widths → `Type_Mismatch` (`LV00027`).
 
+### Comparison and boolean operators (this slice)
+
+Relational `<` `>` `<=` `>=`, `between`, and `<=>` use `Check_Comparison` / `Check_Between` / `Check_Spaceship` on the integer slice (signed `integer` / `integer<32>` / integer literals). Results: comparisons/`between` → `boolean`; `<=>` → `signed integer<8>`. Float relational ops are deferred.
+
+`=` / `<>` use `Check_Equality`: both boolean, or both integer-slice. Eager `and` / `or` and short-circuit `and then` / `or else` use `Check_Boolean_Binary`. Unary `not` uses `Check_Unary_Not`.
+
 ## Unused analysis (warnings)
 
 Runs after resolve / DA / types on a successful-enough walk. Codes are warnings (`LV00028` / `LV00029` / `LV00032`); see [diagnostics.md](diagnostics.md) for CLI promote/suppress.
@@ -146,8 +152,8 @@ A using is marked **used** when call resolve successfully finds that module in s
 
 ## Out of scope (here)
 
-- Comparison / boolean operators, `if`, loops
-- Float / unsigned / non-32-bit integer arithmetic (later roadmap steps)
+- `if` / loops (and path-sensitive DA for them)
+- Float / unsigned / non-32-bit integer arithmetic and float relational ops (later roadmap steps)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
 - Explicit casts / full numeric cast matrix

@@ -23,6 +23,10 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Assignment_And_Local_Access (The_Test : in out Fixture);
 
+   --  Call actuals: arithmetic, comparison, boolean expressions, and locals lower then Call.
+   --  @param The_Test Unused fixture.
+   procedure Test_Call_Expression_Actuals (The_Test : in out Fixture);
+
    --  Canonical program Hello; begin end. lowers to matching LIR structure and origins.
    --  @param The_Test Unused fixture.
    procedure Test_Canonical_Multiline (The_Test : in out Fixture);

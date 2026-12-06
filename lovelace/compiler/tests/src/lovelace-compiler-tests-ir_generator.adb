@@ -292,6 +292,65 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Assert_Op (20, Lovelace.Lir.Opcodes.End_Short_Circuit, "bool: end after or_else");
    end Test_Boolean_Expressions;
 
+   procedure Test_Call_Expression_Actuals (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      Source_Text : constant String :=
+        "module Calls;"
+        & ASCII.LF
+        & "procedure Sink(V : integer); begin end;"
+        & ASCII.LF
+        & "procedure FlagSink(F : boolean); begin end;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   X := 3;"
+        & ASCII.LF
+        & "   Calls.Sink(1 + 2);"
+        & ASCII.LF
+        & "   Calls.FlagSink(1 < 2);"
+        & ASCII.LF
+        & "   Calls.FlagSink(true and false);"
+        & ASCII.LF
+        & "   Calls.Sink(X);"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Ast_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "call exprs");
+      Lir_Module  : constant Modules.Module := Support.Must_Generate (Ast_Module, "call exprs");
+      Run_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Lir_Module, 3));
+
+      procedure Assert_Op (Index : Positive; Expected : Lovelace.Lir.Opcodes.Opcode; Message : String);
+      --  Assert instruction Index of Run_Body has opcode Expected.
+
+      procedure Assert_Op (Index : Positive; Expected : Lovelace.Lir.Opcodes.Opcode; Message : String) is
+      begin
+         AUnit.Assertions.Assert (Lovelace.Lir.Instructions.Element (Run_Body, Index).Operation = Expected, Message);
+      end Assert_Op;
+   begin
+      --  X := 3 -> const; local.set (1-2)
+      --  Sink(1+2) -> const 1; const 2; add; call (3-6)
+      Assert_Op (5, Lovelace.Lir.Opcodes.Add_I32, "call: add actual");
+      Assert_Op (6, Lovelace.Lir.Opcodes.Call, "call: after add");
+      --  FlagSink(1<2) -> const; const; lt_s; call (7-10)
+      Assert_Op (9, Lovelace.Lir.Opcodes.Lt_S_I32, "call: compare actual");
+      Assert_Op (10, Lovelace.Lir.Opcodes.Call, "call: after compare");
+      --  FlagSink(true and false) -> const; const; and; call (11-14)
+      Assert_Op (13, Lovelace.Lir.Opcodes.And_I32, "call: boolean actual");
+      Assert_Op (14, Lovelace.Lir.Opcodes.Call, "call: after boolean");
+      --  Sink(X) -> local.get; call (15-16)
+      Assert_Op (15, Lovelace.Lir.Opcodes.Local_Get, "call: variable actual");
+      Assert_Op (16, Lovelace.Lir.Opcodes.Call, "call: after variable");
+   end Test_Call_Expression_Actuals;
+
    procedure Test_Canonical_Multiline (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String := "program Hello;" & ASCII.LF & "begin" & ASCII.LF & "end.";

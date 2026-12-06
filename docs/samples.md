@@ -16,7 +16,7 @@ Roadmap [1.002](roadmap/1.002-roadmap-replace-synthesized-print.md) macro step 9
 
 | Path | Feature |
 | --- | --- |
-| [`samples/io/Io.love`](../samples/io/Io.love) | Program + Augusta print: `@version`, emoji local, `:=`, arithmetic (`+` `*` `rem`), digit separators / bases, nested `declare`, qualified call |
+| [`samples/io/Io.love`](../samples/io/Io.love) | Program + Augusta print: `@version`, emoji local, `:=`, arithmetic, comparisons / `between`, boolean ops, digit separators / bases, nested `declare`, qualified call with expression actual |
 | [`samples/module/ModuleDemo.love`](../samples/module/ModuleDemo.love) | Program: `using Lib` / `using pkg.Util`, qualified calls, nested block `using` + declare + Augusta print |
 | [`samples/module/Lib.love`](../samples/module/Lib.love) | Exported `Pass(integer)` forwarding to Augusta print |
 | [`samples/module/pkg/Util.love`](../samples/module/pkg/Util.love) | Dotted module `pkg.Util` with exported `Sink` |

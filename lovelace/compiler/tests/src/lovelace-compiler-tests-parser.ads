@@ -160,6 +160,10 @@ package Lovelace.Compiler.Tests.Parser is
    procedure Test_Wrong_Order_And_Incomplete (The_Test : in out Fixture);
 
    --  Call statements: empty argument list, missing punctuation, bad arguments, end of input.
+   --  Call arguments may be arithmetic, comparison, or boolean expressions.
+   --  @param The_Test Unused fixture.
+   procedure Test_Call_Expression_Actuals (The_Test : in out Fixture);
+
    --  @param The_Test Unused fixture.
    procedure Test_Call_Syntax_Errors (The_Test : in out Fixture);
 

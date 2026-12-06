@@ -193,7 +193,7 @@ Each failure carries a UTF-8 `Detail` string.
 - Browser / core-module-only default format
 - Alexandria doc embedding in artifacts
 - Linking LIR `Dependencies`
-- Operators / control-flow beyond what LIR already lowers (assignment / local get-set are in this slice)
+- Control-flow statements (`if` / loops) beyond LIR short-circuit / spaceship / mod expands already in this slice
 
 ## Tests
 

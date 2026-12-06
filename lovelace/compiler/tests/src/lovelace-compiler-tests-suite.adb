@@ -249,6 +249,9 @@ package body Lovelace.Compiler.Tests.Suite is
         (Parser_Caller.Create ("parser: boolean type", Lovelace.Compiler.Tests.Parser.Test_Boolean_Type'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: call expression actuals", Lovelace.Compiler.Tests.Parser.Test_Call_Expression_Actuals'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: call syntax errors", Lovelace.Compiler.Tests.Parser.Test_Call_Syntax_Errors'Access));
       Result.Add_Test
         (Parser_Caller.Create
@@ -334,6 +337,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Ir_Generator_Caller.Create
            ("ir generator: comparison expressions",
             Lovelace.Compiler.Tests.Ir_Generator.Test_Comparison_Expressions'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
+           ("ir generator: call expression actuals",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_Call_Expression_Actuals'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
            ("ir generator: assignment and local access",
