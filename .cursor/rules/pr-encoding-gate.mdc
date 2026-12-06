@@ -1,0 +1,14 @@
+---
+description: Always run check-encoding.ps1 before opening or updating a PR
+alwaysApply: true
+---
+
+# PR encoding gate
+
+**Before every** `gh pr create` (and before pushing the commit that is meant to green CI on an open PR after Ada comment edits):
+
+1. Run `pwsh scripts/check-encoding.ps1` (or `./scripts/check-encoding.ps1`).
+2. Exit code must be **0**. If it fails, fix mojibake (replace ellipsis / arrows / `≥` in comments with ASCII `...` / `->` / `>=`), then re-run until clean.
+3. Only then open or rely on the PR.
+
+Do **not** skip this because plan step N−1 already ran earlier in the session, or because only docs/samples changed — CI runs encoding on every PR. Prefer ASCII punctuation in Ada comments so gnatformat cannot corrupt them (see ada-standards).
