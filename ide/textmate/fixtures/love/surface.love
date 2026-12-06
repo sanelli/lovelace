@@ -27,11 +27,12 @@ declare
    🚀 : boolean;
 begin
    N := 42;
-   N := 0b1010;
+   N := 1_000 + 0b0110_0011;
    N := 0o755;
    N := 0xFFs32;
-   F := 3.14f32;
-   F := 1e3;
+   F := 1_000.000_001f32;
+   F := 1_000E12;
+   N := (1 + 2) * 3 rem 4;
    🚀 := true;
    Other.Mod.sink(N);
 end;

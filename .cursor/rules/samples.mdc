@@ -1,5 +1,5 @@
 ---
-description: Place .love samples under samples/<feature>/, never directly in samples/
+description: Place .love samples under the four locked sample sets; never directly in samples/
 alwaysApply: true
 ---
 
@@ -10,24 +10,26 @@ alwaysApply: true
 ## Required layout
 
 - **Never** put a `.love` file directly in `samples/` (no `samples/Foo.love`).
-- Always place samples in a **feature subfolder**: `samples/<feature>/…`.
-- `<feature>` is a short kebab-case or single-word name for the main capability (e.g. `program`, `module`).
-- Reuse an existing feature folder when the sample belongs to that feature; create a new folder only for a new feature group.
-- Keep the sample `program` / `module` identifier identical to the `.love` basename (excluding the extension; dots allowed in module names, e.g. `Foo.Bar.love`).
+- Roadmap 1.002 locks **exactly four** sample sets: `io/`, `module/`, `overload/`, `flavor/`. Grow these folders; **do not** add a new one-off `samples/<feature>/` folder per feature.
+- Companion modules are allowed only when required for `using` / resolution / overload.
+- Keep the sample `program` / `module` identifier identical to the `.love` basename (excluding the extension; dots allowed in module names, e.g. `pkg.Util` as `pkg/Util.love`).
 
 ```text
 # BAD
 samples/Hello.love
-samples/Empty.love
+samples/new-feature/Demo.love
 
 # GOOD
-samples/program/Hello.love
-samples/module/Empty.love
-samples/module/Foo.Bar.love
+samples/io/Io.love
+samples/module/ModuleDemo.love
+samples/module/pkg/Util.love
+samples/overload/OverloadCaller.love
+samples/flavor/FlavorSelect.love
 ```
 
 ## When adding samples
 
-- For every new user-facing language or CLI feature that needs a sample, add at least one `.love` under the matching `samples/<feature>/` folder in the same change.
+- For every new user-facing language or CLI feature that needs a sample, extend one of the four sets (same change).
 - Prefer the smallest valid surface that demonstrates the feature.
 - Update [`docs/samples.md`](../../docs/samples.md) and any docs/CLI/integration paths that cite the sample.
+- Do **not** add a sample whose purpose is `@intrinsic` (Augusta / compiler tests).

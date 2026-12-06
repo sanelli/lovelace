@@ -1,0 +1,25 @@
+{ Export vs non-export, typed formals, same-module qualified call. }
+module ExportDemo;
+
+export procedure Print(Value : integer);
+begin
+end;
+
+procedure InternalHelper(X : integer);
+begin
+end;
+
+procedure Sized(
+   a : signed integer<8>;
+   b : unsigned integer<64>;
+   c : float<64>
+);
+begin
+end;
+
+procedure Run();
+begin
+   ExportDemo.Print(42);
+end;
+
+end.

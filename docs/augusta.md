@@ -58,6 +58,6 @@ end.
 Build with Augusta visible, then run:
 
 ```text
-AUGUSTA_HOME=./augusta/lovelace lovelace compile samples/io/HelloPrint.love --force
+AUGUSTA_HOME=./augusta/lovelace lovelace compile samples/io/Io.love --force
 wasmtime run -Sp3 -W component-model-async=y .output/bin/HelloPrint.wasm
 ```

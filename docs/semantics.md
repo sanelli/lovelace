@@ -85,7 +85,7 @@ Same-unit calls do **not** mark usings used. Unqualified calls stay illegal at p
 | Two or more overloads match equally | `Ambiguous_Call` (`LV00033`) |
 | Cross-module: same name exists but none exported | `Not_Exported` (`LV00018`) |
 
-Samples: [`samples/overload/Overload.love`](../samples/overload/Overload.love) (same-module), [`OverloadCaller.love`](../samples/overload/OverloadCaller.love) + [`OverloadLib.love`](../samples/overload/OverloadLib.love) (cross-module).
+Samples: [`samples/overload/`](../samples/overload/) (same-module `Overload.love`; cross-module `OverloadCaller.love` + `OverloadLib.love`).
 
 ## Definite assignment
 

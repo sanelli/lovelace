@@ -32,7 +32,7 @@ flavor_condition      = "$flavor" , "=" , string_literal ;
 - Nesting is allowed.
 - General `#if` expressions, `#pragma`, and OS splits are **not** in this slice.
 
-Example: [`samples/directives/FlavorSelect.love`](../samples/directives/FlavorSelect.love).
+Example: [`samples/flavor/FlavorSelect.love`](../samples/flavor/FlavorSelect.love).
 
 ## Selection rules
 

@@ -1,0 +1,15 @@
+{ Module showcase: using + resolution, dotted module path, nested block using, qualified calls. }
+using Lib;
+using pkg.Util;
+program ModuleDemo;
+begin
+   Lib.Pass(1);
+   pkg.Util.Sink(2);
+   using augusta.std.io;
+   declare
+      X : integer;
+   begin
+      X := 3;
+      augusta.std.io.print(X);
+   end;
+end.

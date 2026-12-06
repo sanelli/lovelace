@@ -34,16 +34,16 @@ todos:
     status: completed
   - id: "11"
     content: "11. Collapse samples to io/module/overload/flavor; update samples.md + integration tests."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Docs + TextMate + lock roadmap 1.002 step 9."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Run scripts/run-tests.ps1."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Push and open PR closing #<n>."
-    status: pending
+    status: completed
 isProject: false
 ---
 
@@ -209,11 +209,15 @@ Files: [`lovelace-lir-opcodes.ads`](../../lovelace/lir/src/lovelace-lir-opcodes.
 - Rewrite [`docs/samples.md`](../../docs/samples.md)
 - Retarget integration tests in [`lovelace/lovelace/integration_tests/`](../../lovelace/lovelace/integration_tests/) to the four programs (+ module companions as needed)
 
+**Done:** `io/` `module/` `overload/` `flavor/` only; docs + integration tests retargeted.
+
 ### 12. Docs + TextMate + roadmap lock
 
 - [`docs/literals.md`](../../docs/literals.md), [`token-grammar.md`](../../docs/token-grammar.md), [`tokenizer.md`](../../docs/tokenizer.md), [`parser.md`](../../docs/parser.md), [`semantics.md`](../../docs/semantics.md), [`ir-generator.md`](../../docs/ir-generator.md), expression precedence doc section
 - Lovelace TextMate: separators in numeric rules; `$flavor` / system-var scope; fixtures
 - Lock roadmap step 9 status with `#51`
+
+**Done:** sample/CLI/augusta/directives/README paths updated; TextMate fixture separators; 1.002 step 9 locked `#51`.
 
 ### 13. Full tests
 
@@ -221,9 +225,13 @@ Files: [`lovelace-lir-opcodes.ads`](../../lovelace/lir/src/lovelace-lir-opcodes.
 pwsh scripts/run-tests.ps1
 ```
 
+**Done:** `scripts/run-tests.ps1` green (units + integration).
+
 ### 14. Push / PR
 
 Clear proxy env; push; `gh pr create` closing `#51`, referencing roadmap 1.002 step 9.
+
+**Done:** PR opened closing `#51`.
 
 ## Non-goals (reminders)
 

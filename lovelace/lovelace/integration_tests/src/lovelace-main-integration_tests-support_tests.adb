@@ -13,41 +13,25 @@ package body Lovelace.Main.Integration_Tests.Support_Tests is
       pragma Unreferenced (The_Test);
       Test_Name       : constant String :=
         "support: locate lovelace and compose paths";
-      Sample_Path     : constant String :=
-        Helpers.Locate_Sample ("program", "Hello.love");
-      Using_Path      : constant String :=
-        Helpers.Locate_Sample ("using", "UsingDecl.love");
-      Using_Lib_Path  : constant String :=
-        Helpers.Locate_Sample ("using", "UsingLib.love");
-      Assignment_Path : constant String :=
-        Helpers.Locate_Sample ("assignment", "Assignment.love");
-      Nested_Call     : constant String :=
-        Helpers.Locate_Sample ("nested-call", "NestedCall.love");
-      Nested_Middle   : constant String :=
-        Helpers.Locate_Sample ("nested-call", "Middle.love");
-      Nested_Using    : constant String :=
-        Helpers.Locate_Sample ("nested-using", "NestedUsing.love");
-      Module_Path     : constant String :=
-        Helpers.Locate_Sample ("module", "Empty.love");
-      Comments_Path   : constant String :=
-        Helpers.Locate_Sample ("comments", "Comments.love");
-      Calls_Path      : constant String :=
-        Helpers.Locate_Sample ("calls", "SameModuleCall.love");
+      Io_Path         : constant String :=
+        Helpers.Locate_Sample ("io", "Io.love");
+      Module_Demo     : constant String :=
+        Helpers.Locate_Sample ("module", "ModuleDemo.love");
+      Module_Lib      : constant String :=
+        Helpers.Locate_Sample ("module", "Lib.love");
+      Module_Util     : constant String :=
+        Helpers.Compose_Under
+          (Helpers.Locate_Sample ("module", "pkg"), "Util.love");
+      Export_Demo     : constant String :=
+        Helpers.Locate_Sample ("module", "ExportDemo.love");
       Overload_Path   : constant String :=
         Helpers.Locate_Sample ("overload", "Overload.love");
       Overload_Lib    : constant String :=
         Helpers.Locate_Sample ("overload", "OverloadLib.love");
       Overload_Caller : constant String :=
         Helpers.Locate_Sample ("overload", "OverloadCaller.love");
-      Resolve_Caller  : constant String :=
-        Helpers.Locate_Sample ("resolve", "Caller.love");
-      Resolve_Lib     : constant String :=
-        Helpers.Locate_Sample ("resolve", "Lib.love");
-      Resolve_Util    : constant String :=
-        Helpers.Compose_Under
-          (Helpers.Locate_Sample ("resolve", "pkg"), "Util.love");
-      Versioned_Path  : constant String :=
-        Helpers.Locate_Sample ("version", "Versioned.love");
+      Flavor_Path     : constant String :=
+        Helpers.Locate_Sample ("flavor", "FlavorSelect.love");
       Output_Root     : constant String := Helpers.Locate_Output_Root;
       Modules_Out     : constant String :=
         Helpers.Locate_Output_Root ("modules");
@@ -55,32 +39,17 @@ package body Lovelace.Main.Integration_Tests.Support_Tests is
         Helpers.Compose_Under (Output_Root, "bin");
    begin
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Sample_Path), "program Hello.love present");
+        (Ada.Directories.Exists (Io_Path), "io Io.love present");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Using_Path), "using UsingDecl.love present");
+        (Ada.Directories.Exists (Module_Demo),
+         "module ModuleDemo.love present");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Using_Lib_Path),
-         "using UsingLib.love present");
+        (Ada.Directories.Exists (Module_Lib), "module Lib.love present");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Assignment_Path),
-         "assignment Assignment.love present");
+        (Ada.Directories.Exists (Module_Util), "module pkg/Util.love present");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Nested_Call),
-         "nested-call NestedCall.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Nested_Middle),
-         "nested-call Middle.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Nested_Using),
-         "nested-using NestedUsing.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Module_Path), "module Empty.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Comments_Path),
-         "comments Comments.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Calls_Path),
-         "calls SameModuleCall.love present");
+        (Ada.Directories.Exists (Export_Demo),
+         "module ExportDemo.love present");
       AUnit.Assertions.Assert
         (Ada.Directories.Exists (Overload_Path),
          "overload Overload.love present");
@@ -91,16 +60,8 @@ package body Lovelace.Main.Integration_Tests.Support_Tests is
         (Ada.Directories.Exists (Overload_Caller),
          "overload OverloadCaller.love present");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Resolve_Caller),
-         "resolve Caller.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Resolve_Lib), "resolve Lib.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Resolve_Util),
-         "resolve pkg/Util.love present");
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Versioned_Path),
-         "version Versioned.love present");
+        (Ada.Directories.Exists (Flavor_Path),
+         "flavor FlavorSelect.love present");
       AUnit.Assertions.Assert
         (Ada.Strings.Fixed.Index (Output_Root, "integration-tests") > 0,
          "output root segment");

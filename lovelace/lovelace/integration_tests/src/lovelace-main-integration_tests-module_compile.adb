@@ -30,10 +30,19 @@ package body Lovelace.Main.Integration_Tests.Module_Compile is
       Validate_Status : Helpers.Tool_Status;
    begin
       Helpers.Compile_Sample
-        (Lovelace_Path => Lovelace_Path, Sample_Path => Sample_Path, Output_Root => Output_Root, Message => Message);
-      Helpers.Assert_Build_Artifacts (Output_Root => Output_Root, Unit_Name => Unit_Name, Message => Message);
+        (Lovelace_Path => Lovelace_Path,
+         Sample_Path   => Sample_Path,
+         Output_Root   => Output_Root,
+         Message       => Message);
+      Helpers.Assert_Build_Artifacts
+        (Output_Root => Output_Root,
+         Unit_Name   => Unit_Name,
+         Message     => Message);
       Helpers.Validate_Unit_Artifacts
-        (Output_Root => Output_Root, Unit_Name => Unit_Name, Message => Message, Status => Validate_Status);
+        (Output_Root => Output_Root,
+         Unit_Name   => Unit_Name,
+         Message     => Message,
+         Status      => Validate_Status);
 
       case Validate_Status is
          when Helpers.Missing   =>
@@ -49,100 +58,57 @@ package body Lovelace.Main.Integration_Tests.Module_Compile is
 
    procedure Test_Build_And_Validate (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Test_Name         : constant String :=
-        "compile: validate modules Empty, Foo.Bar, Procedures, ExportProcedures, SameModuleCall, Overload, emoji";
-      Lovelace_Path     : constant String := Helpers.Locate_Lovelace;
-      Output_Root       : constant String := Helpers.Locate_Output_Root ("modules");
-      Empty_Sample      : constant String := Helpers.Locate_Sample ("module", "Empty.love");
-      Dotted_Sample     : constant String := Helpers.Locate_Sample ("module", "Foo.Bar.love");
-      Procedures_Sample : constant String := Helpers.Locate_Sample ("module", "Procedures.love");
-      Export_Sample     : constant String := Helpers.Locate_Sample ("module", "ExportProcedures.love");
-      Calls_Sample      : constant String := Helpers.Locate_Sample ("calls", "SameModuleCall.love");
-      Overload_Sample   : constant String := Helpers.Locate_Sample ("overload", "Overload.love");
-      --  U+1F6F8 FLYING SAUCER as UTF-8 (emoji module stem; distinct from program 🚀).
-      Saucer            : constant String :=
-        [1 => Character'Val (16#F0#),
-         2 => Character'Val (16#9F#),
-         3 => Character'Val (16#9B#),
-         4 => Character'Val (16#B8#)];
-      Emoji_Sample      : constant String :=
-        Helpers.Locate_Sample ("emoji-module", Saucer & ".love");
-      Aggregate_Status  : Helpers.Tool_Status := Helpers.Succeeded;
-      Outcome           : Helpers.Test_Outcome := Helpers.Ok;
+      Test_Name        : constant String :=
+        "compile: validate modules ExportDemo, Overload, FlavorSelect";
+      Lovelace_Path    : constant String := Helpers.Locate_Lovelace;
+      Output_Root      : constant String :=
+        Helpers.Locate_Output_Root ("modules");
+      Export_Sample    : constant String :=
+        Helpers.Locate_Sample ("module", "ExportDemo.love");
+      Overload_Sample  : constant String :=
+        Helpers.Locate_Sample ("overload", "Overload.love");
+      Flavor_Sample    : constant String :=
+        Helpers.Locate_Sample ("flavor", "FlavorSelect.love");
+      Aggregate_Status : Helpers.Tool_Status := Helpers.Succeeded;
+      Outcome          : Helpers.Test_Outcome := Helpers.Ok;
    begin
-      AUnit.Assertions.Assert (Lovelace_Path'Length > 0, "lovelace executable present");
+      AUnit.Assertions.Assert
+        (Lovelace_Path'Length > 0, "lovelace executable present");
 
       Helpers.Reset_Output_Root (Output_Root);
 
       Compile_Validate_Unit
         (Lovelace_Path => Lovelace_Path,
-         Sample_Path   => Empty_Sample,
-         Output_Root   => Output_Root,
-         Unit_Name     => "Empty",
-         Message       => "Empty",
-         Status        => Aggregate_Status);
-
-      Compile_Validate_Unit
-        (Lovelace_Path => Lovelace_Path,
-         Sample_Path   => Dotted_Sample,
-         Output_Root   => Output_Root,
-         Unit_Name     => "Foo.Bar",
-         Message       => "Foo.Bar",
-         Status        => Aggregate_Status);
-
-      Compile_Validate_Unit
-        (Lovelace_Path => Lovelace_Path,
-         Sample_Path   => Procedures_Sample,
-         Output_Root   => Output_Root,
-         Unit_Name     => "Procedures",
-         Message       => "Procedures",
-         Status        => Aggregate_Status);
-      Helpers.Assert_Wat_Contains
-        (Output_Root => Output_Root,
-         Unit_Name   => "Procedures",
-         Fragment    => "(func $Procedures_2eWhatever (param i32 f32 f32)",
-         Message     => "Procedures");
-      Helpers.Assert_Wat_Contains
-        (Output_Root => Output_Root,
-         Unit_Name   => "Procedures",
-         Fragment    => "(func $Procedures_2eSized (param i32 i64 f64)",
-         Message     => "Procedures sized");
-
-      Compile_Validate_Unit
-        (Lovelace_Path => Lovelace_Path,
          Sample_Path   => Export_Sample,
          Output_Root   => Output_Root,
-         Unit_Name     => "ExportProcedures",
-         Message       => "ExportProcedures",
+         Unit_Name     => "ExportDemo",
+         Message       => "ExportDemo",
          Status        => Aggregate_Status);
       Helpers.Assert_Wat_Contains
         (Output_Root => Output_Root,
-         Unit_Name   => "ExportProcedures",
-         Fragment    => "(func $ExportProcedures_2ePrint (param i32)",
-         Message     => "ExportProcedures Print");
+         Unit_Name   => "ExportDemo",
+         Fragment    => "(func $ExportDemo_2ePrint (param i32)",
+         Message     => "ExportDemo Print");
       Helpers.Assert_Wat_Contains
         (Output_Root => Output_Root,
-         Unit_Name   => "ExportProcedures",
-         Fragment    => "(func $ExportProcedures_2eInternalHelper (param i32)",
-         Message     => "ExportProcedures InternalHelper");
-
-      Compile_Validate_Unit
-        (Lovelace_Path => Lovelace_Path,
-         Sample_Path   => Calls_Sample,
-         Output_Root   => Output_Root,
-         Unit_Name     => "SameModuleCall",
-         Message       => "SameModuleCall",
-         Status        => Aggregate_Status);
+         Unit_Name   => "ExportDemo",
+         Fragment    => "(func $ExportDemo_2eInternalHelper (param i32)",
+         Message     => "ExportDemo InternalHelper");
       Helpers.Assert_Wat_Contains
         (Output_Root => Output_Root,
-         Unit_Name   => "SameModuleCall",
+         Unit_Name   => "ExportDemo",
+         Fragment    => "(func $ExportDemo_2eSized (param i32 i64 f64)",
+         Message     => "ExportDemo Sized");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "ExportDemo",
          Fragment    => "i32.const 42",
-         Message     => "SameModuleCall const");
+         Message     => "ExportDemo const");
       Helpers.Assert_Wat_Contains
         (Output_Root => Output_Root,
-         Unit_Name   => "SameModuleCall",
-         Fragment    => "call $SameModuleCall_2eSink",
-         Message     => "SameModuleCall call");
+         Unit_Name   => "ExportDemo",
+         Fragment    => "call $ExportDemo_2ePrint",
+         Message     => "ExportDemo call Print");
 
       Compile_Validate_Unit
         (Lovelace_Path => Lovelace_Path,
@@ -151,7 +117,6 @@ package body Lovelace.Main.Integration_Tests.Module_Compile is
          Unit_Name     => "Overload",
          Message       => "Overload",
          Status        => Aggregate_Status);
-      --  Shared LIR name "Sink" → WAT $Sink_<1-based index>.
       Helpers.Assert_Wat_Contains
         (Output_Root => Output_Root,
          Unit_Name   => "Overload",
@@ -165,16 +130,16 @@ package body Lovelace.Main.Integration_Tests.Module_Compile is
 
       Compile_Validate_Unit
         (Lovelace_Path => Lovelace_Path,
-         Sample_Path   => Emoji_Sample,
+         Sample_Path   => Flavor_Sample,
          Output_Root   => Output_Root,
-         Unit_Name     => Saucer,
-         Message       => "emoji module",
+         Unit_Name     => "FlavorSelect",
+         Message       => "FlavorSelect",
          Status        => Aggregate_Status);
       Helpers.Assert_Wat_Contains
         (Output_Root => Output_Root,
-         Unit_Name   => Saucer,
-         Fragment    => "(local i32)",
-         Message     => "emoji module local");
+         Unit_Name   => "FlavorSelect",
+         Fragment    => "(func $FlavorSelect_2eWasiOnly",
+         Message     => "FlavorSelect wasi arm");
 
       if Aggregate_Status = Helpers.Missing then
          Outcome := Helpers.Inconclusive;
