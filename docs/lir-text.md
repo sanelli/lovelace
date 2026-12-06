@@ -83,6 +83,14 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(i32.add)` / `(i32.sub)` / `(i32.mul)` | `Add_I32` / `Sub_I32` / `Mul_I32` |
 | `(i32.div_s)` / `(i32.rem_s)` | `Div_S_I32` / `Rem_S_I32` (toward zero) |
 | `(i32.mod)` | `Mod_I32` (Ada `mod`; sign follows divisor) |
+| `(i32.eq)` | `Eq_I32` |
+| `(i32.ne)` | `Ne_I32` |
+| `(i32.lt_s)` | `Lt_S_I32` |
+| `(i32.gt_s)` | `Gt_S_I32` |
+| `(i32.le_s)` | `Le_S_I32` |
+| `(i32.ge_s)` | `Ge_S_I32` |
+| `(i32.spaceship)` | `Spaceship_I32` |
+| `(i32.and)` | `And_I32` |
 
 ## Quoted strings
 

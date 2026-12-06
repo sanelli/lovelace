@@ -10,12 +10,10 @@ with Lovelace.Compiler.Backend.Wit;
 package body Lovelace.Compiler.Backend.Wasm is
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Get_Export
-     (The_Model : Model.Component_Model; Index : Positive) return Model.Lifted_Export
-     renames Model.Get_Export;
-   function Get_Function
-     (The_Model : Model.Component_Model; Index : Positive) return Model.Core_Function
-     renames Model.Get_Function;
+   function Get_Export (The_Model : Model.Component_Model; Index : Positive) return Model.Lifted_Export
+   renames Model.Get_Export;
+   function Get_Function (The_Model : Model.Component_Model; Index : Positive) return Model.Core_Function
+   renames Model.Get_Function;
    function Export_Count (The_Model : Model.Component_Model) return Natural renames Model.Export_Count;
    function Function_Count (The_Model : Model.Component_Model) return Natural renames Model.Function_Count;
 
@@ -52,6 +50,7 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.I32_Mul          => 16#6C#,
       Model.I32_Div_S        => 16#6D#,
       Model.I32_Rem_S        => 16#6F#,
+      Model.I32_And          => 16#71#,
       Model.I32_Eqz          => 16#45#,
       Model.I32_Eq           => 16#46#,
       Model.I32_Ne           => 16#47#,

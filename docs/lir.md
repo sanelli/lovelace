@@ -78,6 +78,14 @@ Opcodes in this slice:
 | `Div_S_I32` | `8` | `(i32.div_s)` | none |
 | `Rem_S_I32` | `9` | `(i32.rem_s)` | none |
 | `Mod_I32` | `10` | `(i32.mod)` | none (backend expands to rem + sign adjust) |
+| `Eq_I32` | `11` | `(i32.eq)` | none (push 1 if equal else 0) |
+| `Ne_I32` | `12` | `(i32.ne)` | none (push 1 if not equal else 0) |
+| `Lt_S_I32` | `13` | `(i32.lt_s)` | none (signed `<`, push 1/0) |
+| `Gt_S_I32` | `14` | `(i32.gt_s)` | none (signed `>`, push 1/0) |
+| `Le_S_I32` | `15` | `(i32.le_s)` | none (signed `<=`, push 1/0) |
+| `Ge_S_I32` | `16` | `(i32.ge_s)` | none (signed `>=`, push 1/0) |
+| `Spaceship_I32` | `17` | `(i32.spaceship)` | none (signed compare, push -1/0/1) |
+| `And_I32` | `18` | `(i32.and)` | none (bitwise and) |
 
 `Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)).
 

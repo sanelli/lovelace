@@ -27,7 +27,15 @@ package body Lovelace.Lir.Opcodes is
             | Mul_I32
             | Div_S_I32
             | Rem_S_I32
-            | Mod_I32 =>
+            | Mod_I32
+            | Eq_I32
+            | Ne_I32
+            | Lt_S_I32
+            | Gt_S_I32
+            | Le_S_I32
+            | Ge_S_I32
+            | Spaceship_I32
+            | And_I32                                     =>
             return 0;
 
          when Constant_I32 | Call | Local_Get | Local_Set =>

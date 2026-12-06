@@ -78,6 +78,9 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Unary `+` | Operand only (noop) |
 | Unary `-` | `Constant_I32 0`, operand, `Sub_I32` |
 | Binary `+` `-` `*` `/` `mod` `rem` | Left, right, then `Add_I32` / `Sub_I32` / `Mul_I32` / `Div_S_I32` / `Mod_I32` / `Rem_S_I32` |
+| Relational `<` `>` `<=` `>=` `=` `<>` | Left, right, then `Lt_S_I32` / `Gt_S_I32` / `Le_S_I32` / `Ge_S_I32` / `Eq_I32` / `Ne_I32` |
+| `<=>` | Left, right, then `Spaceship_I32` (backend expands to -1/0/+1) |
+| `X between Y and Z` | `Y`, `X`, `Le_S_I32`; `X`, `Z`, `Le_S_I32`; `And_I32` |
 | Group `( … )` | Recurse into operand |
 | Same-unit / cross-module `MODULE.SUBROUTINE(…)` | Push args then `Call` (1-based subroutine index); select overload by name + argument types (assignability); **semantics already resolved** |
 | Procedure LIR name | Always `Module.Proc` (root and dependencies). Overloads **share** the name; distinction is the index (see LIR/TLIR `(index)` / binary preamble). Non-root units also set `from-dependency` |

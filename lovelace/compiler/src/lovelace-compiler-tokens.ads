@@ -38,6 +38,8 @@ package Lovelace.Compiler.Tokens is
    --  @enum Using_Keyword using
    --  @enum Mod_Keyword mod
    --  @enum Rem_Keyword rem
+   --  @enum And_Keyword and (also the connector in `between Ã¢ÂÂ¦ and Ã¢ÂÂ¦`)
+   --  @enum Between_Keyword between
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -56,7 +58,9 @@ package Lovelace.Compiler.Tokens is
       Declare_Keyword,
       Using_Keyword,
       Mod_Keyword,
-      Rem_Keyword);
+      Rem_Keyword,
+      And_Keyword,
+      Between_Keyword);
 
    --  Which punctuation token was matched.
    --  @enum Semicolon ;
@@ -66,7 +70,11 @@ package Lovelace.Compiler.Tokens is
    --  @enum Comma ,
    --  @enum Colon_Equals :=
    --  @enum Colon :
+   --  @enum Spaceship <=>
+   --  @enum Less_Equal <=
+   --  @enum Not_Equals <>
    --  @enum Less_Than <
+   --  @enum Greater_Equal >=
    --  @enum Greater_Than >
    --  @enum Equals =
    --  @enum Plus +
@@ -81,7 +89,11 @@ package Lovelace.Compiler.Tokens is
       Comma,
       Colon_Equals,
       Colon,
+      Spaceship,
+      Less_Equal,
+      Not_Equals,
       Less_Than,
+      Greater_Equal,
       Greater_Than,
       Equals,
       Plus,

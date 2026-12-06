@@ -12,17 +12,14 @@ with Lovelace.Compiler.Backend.Wit;
 package body Lovelace.Compiler.Backend.Wat is
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Get_Export
-     (The_Model : Model.Component_Model; Index : Positive) return Model.Lifted_Export
-     renames Model.Get_Export;
-   function Get_Function
-     (The_Model : Model.Component_Model; Index : Positive) return Model.Core_Function
-     renames Model.Get_Function;
+   function Get_Export (The_Model : Model.Component_Model; Index : Positive) return Model.Lifted_Export
+   renames Model.Get_Export;
+   function Get_Function (The_Model : Model.Component_Model; Index : Positive) return Model.Core_Function
+   renames Model.Get_Function;
    function Export_Count (The_Model : Model.Component_Model) return Natural renames Model.Export_Count;
    function Function_Count (The_Model : Model.Component_Model) return Natural renames Model.Function_Count;
-   function Unbounded_Text
-     (Source : Ada.Strings.Unbounded.Unbounded_String) return String
-     renames Ada.Strings.Unbounded.To_String;
+   function Unbounded_Text (Source : Ada.Strings.Unbounded.Unbounded_String) return String
+   renames Ada.Strings.Unbounded.To_String;
 
    function Core_Func_Alias_Index (The_Model : Model.Component_Model; Core_Function_Index : Positive) return Natural;
    --  0-based alias index among Core_Exported functions for Core_Function_Index.
@@ -68,6 +65,7 @@ package body Lovelace.Compiler.Backend.Wat is
       Model.I32_Mul          => M ("i32.mul"),
       Model.I32_Div_S        => M ("i32.div_s"),
       Model.I32_Rem_S        => M ("i32.rem_s"),
+      Model.I32_And          => M ("i32.and"),
       Model.I32_Eqz          => M ("i32.eqz"),
       Model.I32_Eq           => M ("i32.eq"),
       Model.I32_Ne           => M ("i32.ne"),
@@ -677,7 +675,8 @@ package body Lovelace.Compiler.Backend.Wat is
       case Byte is
          when 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '-' =>
             return True;
-         when others =>
+
+         when others                                           =>
             return False;
       end case;
    end Is_Wat_Id_Char;

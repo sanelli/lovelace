@@ -68,10 +68,17 @@ package Lovelace.Compiler.Ast is
    --  @enum Boolean_Literal `true` / `false`.
    --  @enum Name_Reference Identifier (local / parameter).
    --  @enum Unary_Expression Unary `+` / `-`.
-   --  @enum Binary_Expression Binary arithmetic (`+` `-` `*` `/` `mod` `rem`).
+   --  @enum Binary_Expression Binary arithmetic or comparison.
    --  @enum Group_Expression Parenthesized `( expression )`.
+   --  @enum Between_Expression `X between Low and High`.
    type Expression_Kind is
-     (Integer_Literal, Boolean_Literal, Name_Reference, Unary_Expression, Binary_Expression, Group_Expression);
+     (Integer_Literal,
+      Boolean_Literal,
+      Name_Reference,
+      Unary_Expression,
+      Binary_Expression,
+      Group_Expression,
+      Between_Expression);
 
    --  Unary operator for Unary_Expression nodes.
    --  @enum Unary_Plus `+`
@@ -85,7 +92,27 @@ package Lovelace.Compiler.Ast is
    --  @enum Divide `/`
    --  @enum Modulo `mod`
    --  @enum Remainder `rem`
-   type Binary_Operator is (Add, Subtract, Multiply, Divide, Modulo, Remainder);
+   --  @enum Equal `=`
+   --  @enum Not_Equal `<>`
+   --  @enum Less `<`
+   --  @enum Less_Equal `<=`
+   --  @enum Greater `>`
+   --  @enum Greater_Equal `>=`
+   --  @enum Spaceship `<=>`
+   type Binary_Operator is
+     (Add,
+      Subtract,
+      Multiply,
+      Divide,
+      Modulo,
+      Remainder,
+      Equal,
+      Not_Equal,
+      Less,
+      Less_Equal,
+      Greater,
+      Greater_Equal,
+      Spaceship);
 
    --  Heap child of an expression tree node (unary/binary/group).
    type Expression;
@@ -98,9 +125,9 @@ package Lovelace.Compiler.Ast is
    --  @field Filename Optional shared filename from the token.
    --  @field Unary_Op Operator when Kind is Unary_Expression.
    --  @field Binary_Op Operator when Kind is Binary_Expression.
-   --  @field Operand Child for Unary_Expression and Group_Expression.
-   --  @field Left Left child for Binary_Expression.
-   --  @field Right Right child for Binary_Expression.
+   --  @field Operand Child for Unary_Expression and Group_Expression; Low bound for Between_Expression.
+   --  @field Left Left child for Binary_Expression; subject `X` for Between_Expression.
+   --  @field Right Right child for Binary_Expression; High bound for Between_Expression.
    type Expression is record
       Kind      : Expression_Kind := Integer_Literal;
       Lexeme    : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.Null_Unbounded_String;
@@ -163,6 +190,13 @@ package Lovelace.Compiler.Ast is
    --  @return Expression with Kind Group_Expression.
    function Make_Group_Expression
      (Inner : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+
+   --  Build `Value between Low and High` (heaps copies of all three children).
+   --  @param Value Subject expression (`X`).
+   --  @param Low Lower bound (`Y`).
+   --  @param High Upper bound (`Z`).
+   --  @return Expression with Kind Between_Expression (span from Value through High).
+   function Make_Between_Expression (Value : Expression; Low : Expression; High : Expression) return Expression;
 
    --  Ordered list of expressions (call actuals).
    type Expression_Sequence is private;

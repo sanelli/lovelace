@@ -27,6 +27,14 @@ package body Lovelace.Compiler.Semantics is
 
    procedure Analyze_Assignment (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement);
 
+   procedure Analyze_Between_Expression
+     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+   --  Typecheck `X between Y and Z`.
+
+   procedure Analyze_Binary_Expression
+     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+   --  Typecheck a binary arithmetic or comparison expression.
+
    procedure Analyze_Block (The_Context : in out Context; The_Block : Ast.Block);
 
    procedure Analyze_Call (The_Context : in out Context; The_Call : Ast.Call_Statement);
@@ -37,6 +45,18 @@ package body Lovelace.Compiler.Semantics is
    procedure Analyze_Subroutine (The_Context : in out Context; Subroutine_Index : Positive);
 
    procedure Analyze_Unit (The_Context : in out Context; Unit_Index : Positive);
+
+   procedure Apply_Type_Outcome
+     (The_Context : in out Context;
+      Span        : Source.Source_Span;
+      Outcome     : Typecheck.Type_Result;
+      The_Type    : out Lovelace_Types.Lovelace_Type);
+   --  Publish Outcome into The_Type or record Type_Mismatch.
+
+   function Typecheck_Binary_Op
+     (Operator : Ast.Binary_Operator; Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type)
+      return Typecheck.Type_Result;
+   --  Dispatch arithmetic / comparison / spaceship typecheck.
 
    function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
@@ -118,6 +138,35 @@ package body Lovelace.Compiler.Semantics is
          Unused.Note_Store (The_Context.Usage, Target.Value.Variable_Id, The_Assignment.Name_Span);
       end;
    end Analyze_Assignment;
+
+   procedure Analyze_Between_Expression
+     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+   is
+      Value_Type : Lovelace_Types.Lovelace_Type;
+      Low_Type   : Lovelace_Types.Lovelace_Type;
+      High_Type  : Lovelace_Types.Lovelace_Type;
+   begin
+      Analyze_Expression (The_Context, The_Expression.Left.all, Value_Type);
+      Analyze_Expression (The_Context, The_Expression.Operand.all, Low_Type);
+      Analyze_Expression (The_Context, The_Expression.Right.all, High_Type);
+      Apply_Type_Outcome
+        (The_Context, The_Expression.Span, Typecheck.Check_Between (Value_Type, Low_Type, High_Type), The_Type);
+   end Analyze_Between_Expression;
+
+   procedure Analyze_Binary_Expression
+     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+   is
+      Left_Type  : Lovelace_Types.Lovelace_Type;
+      Right_Type : Lovelace_Types.Lovelace_Type;
+   begin
+      Analyze_Expression (The_Context, The_Expression.Left.all, Left_Type);
+      Analyze_Expression (The_Context, The_Expression.Right.all, Right_Type);
+      Apply_Type_Outcome
+        (The_Context,
+         The_Expression.Span,
+         Typecheck_Binary_Op (The_Expression.Binary_Op, Left_Type, Right_Type),
+         The_Type);
+   end Analyze_Binary_Expression;
 
    procedure Analyze_Block (The_Context : in out Context; The_Block : Ast.Block) is
       Block_Usings : constant Ast.Using_Sequence := Ast.Usings (The_Block);
@@ -240,21 +289,7 @@ package body Lovelace.Compiler.Semantics is
 
       case The_Expression.Kind is
          when Ast.Integer_Literal | Ast.Boolean_Literal =>
-            declare
-               Literal_Type : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (The_Expression);
-            begin
-               case Literal_Type.Ok is
-                  when True  =>
-                     The_Type := Literal_Type.The_Type;
-
-                  when False =>
-                     Add_Error
-                       (The_Context,
-                        Type_Mismatch,
-                        The_Expression.Span,
-                        Ada.Strings.Unbounded.To_String (Literal_Type.Detail));
-               end case;
-            end;
+            Apply_Type_Outcome (The_Context, The_Expression.Span, Typecheck.Type_Of_Literal (The_Expression), The_Type);
 
          when Ast.Name_Reference                        =>
             declare
@@ -287,46 +322,17 @@ package body Lovelace.Compiler.Semantics is
          when Ast.Unary_Expression                      =>
             declare
                Operand_Type : Lovelace_Types.Lovelace_Type;
-               Outcome      : Typecheck.Type_Result;
             begin
                Analyze_Expression (The_Context, The_Expression.Operand.all, Operand_Type);
-               Outcome := Typecheck.Check_Unary_Arithmetic (Operand_Type);
-               case Outcome.Ok is
-                  when True  =>
-                     The_Type := Outcome.The_Type;
-
-                  when False =>
-                     Add_Error
-                       (The_Context,
-                        Type_Mismatch,
-                        The_Expression.Span,
-                        Ada.Strings.Unbounded.To_String (Outcome.Detail));
-                     The_Type := Lovelace_Types.Unknown_Type;
-               end case;
+               Apply_Type_Outcome
+                 (The_Context, The_Expression.Span, Typecheck.Check_Unary_Arithmetic (Operand_Type), The_Type);
             end;
 
          when Ast.Binary_Expression                     =>
-            declare
-               Left_Type  : Lovelace_Types.Lovelace_Type;
-               Right_Type : Lovelace_Types.Lovelace_Type;
-               Outcome    : Typecheck.Type_Result;
-            begin
-               Analyze_Expression (The_Context, The_Expression.Left.all, Left_Type);
-               Analyze_Expression (The_Context, The_Expression.Right.all, Right_Type);
-               Outcome := Typecheck.Check_Binary_Arithmetic (Left_Type, Right_Type);
-               case Outcome.Ok is
-                  when True  =>
-                     The_Type := Outcome.The_Type;
+            Analyze_Binary_Expression (The_Context, The_Expression, The_Type);
 
-                  when False =>
-                     Add_Error
-                       (The_Context,
-                        Type_Mismatch,
-                        The_Expression.Span,
-                        Ada.Strings.Unbounded.To_String (Outcome.Detail));
-                     The_Type := Lovelace_Types.Unknown_Type;
-               end case;
-            end;
+         when Ast.Between_Expression                    =>
+            Analyze_Between_Expression (The_Context, The_Expression, The_Type);
       end case;
    end Analyze_Expression;
 
@@ -426,6 +432,22 @@ package body Lovelace.Compiler.Semantics is
       Emit_Unused_Usings (The_Context);
    end Analyze_Unit;
 
+   procedure Apply_Type_Outcome
+     (The_Context : in out Context;
+      Span        : Source.Source_Span;
+      Outcome     : Typecheck.Type_Result;
+      The_Type    : out Lovelace_Types.Lovelace_Type) is
+   begin
+      case Outcome.Ok is
+         when True  =>
+            The_Type := Outcome.The_Type;
+
+         when False =>
+            Add_Error (The_Context, Type_Mismatch, Span, Ada.Strings.Unbounded.To_String (Outcome.Detail));
+            The_Type := Lovelace_Types.Unknown_Type;
+      end case;
+   end Apply_Type_Outcome;
+
    procedure Emit_Unused_Usings (The_Context : in out Context) is
    begin
       for Index in 1 .. Environment.Innermost_Length (The_Context.Scope) loop
@@ -458,6 +480,22 @@ package body Lovelace.Compiler.Semantics is
    begin
       return Result.Errors.Is_Empty;
    end Succeeded;
+
+   function Typecheck_Binary_Op
+     (Operator : Ast.Binary_Operator; Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type)
+      return Typecheck.Type_Result is
+   begin
+      case Operator is
+         when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder         =>
+            return Typecheck.Check_Binary_Arithmetic (Left, Right);
+
+         when Ast.Spaceship                                                                           =>
+            return Typecheck.Check_Spaceship (Left, Right);
+
+         when Ast.Equal | Ast.Not_Equal | Ast.Less | Ast.Less_Equal | Ast.Greater | Ast.Greater_Equal =>
+            return Typecheck.Check_Comparison (Left, Right);
+      end case;
+   end Typecheck_Binary_Op;
 
    function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
    begin

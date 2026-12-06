@@ -36,8 +36,15 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    function Default_Arithmetic_Type return Lovelace_Types.Lovelace_Type;
    --  Signed integer / integer<32> result of arithmetic in this slice.
 
+   function Spaceship_Result_Type return Lovelace_Types.Lovelace_Type;
+   --  Signed integer<8> result of `<=>`.
+
    function Is_Arithmetic_Operand (The_Type : Lovelace_Types.Lovelace_Type) return Boolean;
    --  True for Unknown, integer literals, and signed integer / integer<32>.
+
+   function Check_Integer_Pair
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String) return Type_Result;
+   --  Shared integer-slice pair check; Context names the operator family in failures.
 
    function Type_Of_Integer_Literal (Lexeme : String) return Type_Result;
    --  Typecheck an integer literal lexeme (bare or sized/signedness-suffixed).
@@ -64,23 +71,43 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       end case;
    end Check_Assignable;
 
-   function Check_Binary_Arithmetic
-     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result is
+   function Check_Between
+     (Value : Lovelace_Types.Lovelace_Type; Low : Lovelace_Types.Lovelace_Type; High : Lovelace_Types.Lovelace_Type)
+      return Type_Result
+   is
+      Left_Pair : Type_Result;
    begin
-      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+      if Value.Class = Lovelace_Types.Unknown_Class
+        or else Low.Class = Lovelace_Types.Unknown_Class
+        or else High.Class = Lovelace_Types.Unknown_Class
+      then
          return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
       end if;
 
-      if not Is_Arithmetic_Operand (Left) then
-         return
-           Type_Failure
-             ("arithmetic left operand must be integer or integer<32>, found " & Lovelace_Types.Image (Left));
+      Left_Pair := Check_Integer_Pair (Low, Value, "between");
+      if not Left_Pair.Ok then
+         return Left_Pair;
       end if;
 
-      if not Is_Arithmetic_Operand (Right) then
-         return
-           Type_Failure
-             ("arithmetic right operand must be integer or integer<32>, found " & Lovelace_Types.Image (Right));
+      Left_Pair := Check_Integer_Pair (Value, High, "between");
+      if not Left_Pair.Ok then
+         return Left_Pair;
+      end if;
+
+      return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
+   end Check_Between;
+
+   function Check_Binary_Arithmetic
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result
+   is
+      Pair : constant Type_Result := Check_Integer_Pair (Left, Right, "arithmetic");
+   begin
+      if not Pair.Ok then
+         return Pair;
+      end if;
+
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
       end if;
 
       return (Ok => True, The_Type => Default_Arithmetic_Type);
@@ -95,6 +122,22 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       return Mismatch (Target, Source);
    end Check_Boolean_Target;
 
+   function Check_Comparison
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result
+   is
+      Pair : constant Type_Result := Check_Integer_Pair (Left, Right, "comparison");
+   begin
+      if not Pair.Ok then
+         return Pair;
+      end if;
+
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
+   end Check_Comparison;
+
    function Check_Float_Target
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
    begin
@@ -105,6 +148,28 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       end if;
       return Mismatch (Target, Source);
    end Check_Float_Target;
+
+   function Check_Integer_Pair
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String) return Type_Result is
+   begin
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if not Is_Arithmetic_Operand (Left) then
+         return
+           Type_Failure
+             (Context & " left operand must be integer or integer<32>, found " & Lovelace_Types.Image (Left));
+      end if;
+
+      if not Is_Arithmetic_Operand (Right) then
+         return
+           Type_Failure
+             (Context & " right operand must be integer or integer<32>, found " & Lovelace_Types.Image (Right));
+      end if;
+
+      return (Ok => True, The_Type => Default_Arithmetic_Type);
+   end Check_Integer_Pair;
 
    function Check_Integer_Target
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
@@ -125,6 +190,22 @@ package body Lovelace.Compiler.Semantics.Typecheck is
             return Mismatch (Target, Source);
       end case;
    end Check_Integer_Target;
+
+   function Check_Spaceship
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result
+   is
+      Pair : constant Type_Result := Check_Integer_Pair (Left, Right, "spaceship");
+   begin
+      if not Pair.Ok then
+         return Pair;
+      end if;
+
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      return (Ok => True, The_Type => Spaceship_Result_Type);
+   end Check_Spaceship;
 
    function Check_Unary_Arithmetic (Operand : Lovelace_Types.Lovelace_Type) return Type_Result is
    begin
@@ -224,6 +305,11 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       return Failure ("cannot assign " & Lovelace_Types.Image (Source) & " to " & Lovelace_Types.Image (Target));
    end Mismatch;
 
+   function Spaceship_Result_Type return Lovelace_Types.Lovelace_Type is
+   begin
+      return Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_8));
+   end Spaceship_Result_Type;
+
    function Type_Failure (Detail : String) return Type_Result is
    begin
       return (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String (Detail));
@@ -286,13 +372,17 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       Lexeme : constant String := Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal                                                                      =>
+         when Ast.Boolean_Literal    =>
             return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
 
-         when Ast.Integer_Literal                                                                      =>
+         when Ast.Integer_Literal    =>
             return Type_Of_Integer_Literal (Lexeme);
 
-         when Ast.Name_Reference | Ast.Unary_Expression | Ast.Binary_Expression | Ast.Group_Expression =>
+         when Ast.Name_Reference
+            | Ast.Unary_Expression
+            | Ast.Binary_Expression
+            | Ast.Group_Expression
+            | Ast.Between_Expression =>
             return (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String ("expression is not a literal"));
       end case;
    end Type_Of_Literal;

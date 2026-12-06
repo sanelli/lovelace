@@ -466,6 +466,83 @@ package body Lovelace.Compiler.Tests.Parser is
       AUnit.Assertions.Assert (Ast.Has_Native (Ast.Get_Flags (Native_Sub)), "module comments: native");
    end Test_Comments;
 
+   procedure Test_Comparison_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      procedure Assert_Relational
+        (Operator_Text : String; Expected : Ast.Binary_Operator; Target : String := "F : boolean");
+      --  Parse `1 <op> 2` and assert a Binary_Expression with Expected and integer-literal operands.
+
+      function Assignment_Rhs (Source_Text : String; Message : String) return Ast.Expression;
+      --  Parse Source_Text and return the sole assignment RHS.
+
+      procedure Assert_Relational
+        (Operator_Text : String; Expected : Ast.Binary_Operator; Target : String := "F : boolean")
+      is
+         Name : constant String := "comparison " & Operator_Text;
+         Expr : constant Ast.Expression :=
+           Assignment_Rhs
+             ("program P; declare "
+              & Target
+              & "; begin "
+              & Target (Target'First)
+              & " := 1 "
+              & Operator_Text
+              & " 2; end.",
+              Name);
+      begin
+         AUnit.Assertions.Assert (Expr.Kind = Ast.Binary_Expression, Name & ": binary root");
+         AUnit.Assertions.Assert (Expr.Binary_Op = Expected, Name & ": operator");
+         AUnit.Assertions.Assert (Expr.Left.all.Kind = Ast.Integer_Literal, Name & ": left literal");
+         AUnit.Assertions.Assert (Expr.Right.all.Kind = Ast.Integer_Literal, Name & ": right literal");
+      end Assert_Relational;
+
+      function Assignment_Rhs (Source_Text : String; Message : String) return Ast.Expression is
+         The_Module : constant Ast.Module := Support.Must_Parse (Source_Text, Message);
+         Statements : constant Ast.Statement_Sequence :=
+           Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (The_Module, 1)));
+      begin
+         AUnit.Assertions.Assert (Ast.Length (Statements) = 1, Message & ": one statement");
+         AUnit.Assertions.Assert (Ast.Kind (Ast.Element (Statements, 1)) = Ast.Assignment, Message & ": assignment");
+         return Ast.Assignment_Of (Ast.Element (Statements, 1)).Value;
+      end Assignment_Rhs;
+
+      Between    : constant Ast.Expression :=
+        Assignment_Rhs ("program P; declare F : boolean; X : integer; begin F := X between 1 and 10; end.", "between");
+      Precedence : constant Ast.Expression :=
+        Assignment_Rhs ("program P; declare F : boolean; begin F := 1 + 2 < 3 * 4; end.", "precedence");
+      Chained    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse ("program P; declare F : boolean; begin F := 1 < 2 < 3; end.", "chained");
+      Chained_Eq : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse ("program P; declare F : boolean; begin F := 1 = 2 <> 3; end.", "chained equality");
+   begin
+      Assert_Relational ("<", Ast.Less);
+      Assert_Relational ("<=", Ast.Less_Equal);
+      Assert_Relational (">", Ast.Greater);
+      Assert_Relational (">=", Ast.Greater_Equal);
+      Assert_Relational ("=", Ast.Equal);
+      Assert_Relational ("<>", Ast.Not_Equal);
+      Assert_Relational ("<=>", Ast.Spaceship, "S : integer");
+
+      AUnit.Assertions.Assert (Between.Kind = Ast.Between_Expression, "between: kind");
+      AUnit.Assertions.Assert (Between.Left.all.Kind = Ast.Name_Reference, "between: subject name");
+      AUnit.Assertions.Assert (Between.Operand.all.Kind = Ast.Integer_Literal, "between: low literal");
+      AUnit.Assertions.Assert (Between.Right.all.Kind = Ast.Integer_Literal, "between: high literal");
+
+      AUnit.Assertions.Assert (Precedence.Kind = Ast.Binary_Expression, "precedence: binary root");
+      AUnit.Assertions.Assert (Precedence.Binary_Op = Ast.Less, "precedence: < at root");
+      AUnit.Assertions.Assert (Precedence.Left.all.Kind = Ast.Binary_Expression, "precedence: left binary");
+      AUnit.Assertions.Assert (Precedence.Left.all.Binary_Op = Ast.Add, "precedence: left add");
+      AUnit.Assertions.Assert (Precedence.Right.all.Kind = Ast.Binary_Expression, "precedence: right binary");
+      AUnit.Assertions.Assert (Precedence.Right.all.Binary_Op = Ast.Multiply, "precedence: right multiply");
+
+      Support.Assert_Parser_Error_Count (Chained, 1, "chained");
+      Support.Assert_Parser_Error_Code (Chained, 1, Lovelace.Compiler.Parser.Unexpected_Token, "chained code");
+      Support.Assert_Parser_Error_Count (Chained_Eq, 1, "chained equality");
+      Support.Assert_Parser_Error_Code
+        (Chained_Eq, 1, Lovelace.Compiler.Parser.Unexpected_Token, "chained equality code");
+   end Test_Comparison_Expressions;
+
    procedure Test_Declare_Locals (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Rocket         : constant String := Support.To_Utf_8 (Wide_Wide_Character'Val (16#1F680#));

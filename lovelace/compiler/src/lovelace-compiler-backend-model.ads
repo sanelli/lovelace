@@ -40,6 +40,7 @@ package Lovelace.Compiler.Backend.Model is
       I32_Mul,
       I32_Div_S,
       I32_Rem_S,
+      I32_And,
       I32_Eqz,
       I32_Eq,
       I32_Ne,
@@ -91,6 +92,7 @@ package Lovelace.Compiler.Backend.Model is
             | I32_Mul
             | I32_Div_S
             | I32_Rem_S
+            | I32_And
             | I32_Eqz
             | I32_Eq
             | I32_Ne

@@ -191,6 +191,39 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Support.Assert_String_Literal (In_String, String_List, 1, """{not a comment}""", "string lexeme");
    end Test_Comments;
 
+   procedure Test_Comparison_Punctuation (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Ops         : constant String := "1 < 2 <= 3 > 4 >= 5 = 6 <> 7 <=> 8";
+      Ops_Tokens  : constant Tokens.Token_Sequence := Support.Must_Succeed (Ops, "comparison ops");
+      Glued       : constant String := "a<=>b<=c<>d>=e";
+      Glued_Toks  : constant Tokens.Token_Sequence := Support.Must_Succeed (Glued, "glued comparison");
+      Between_Src : constant String := "x between y and z";
+      Between_Tok : constant Tokens.Token_Sequence := Support.Must_Succeed (Between_Src, "between and");
+      And_Case    : constant Tokens.Token_Sequence := Support.Must_Succeed ("And", "And ident");
+      Between_X   : constant Tokens.Token_Sequence := Support.Must_Succeed ("betweenx", "betweenx");
+   begin
+      Support.Assert_Token_Count (Ops_Tokens, 15, "comparison ops");
+      Support.Assert_Punctuation (Ops_Tokens, 2, Tokens.Less_Than, "<");
+      Support.Assert_Punctuation (Ops_Tokens, 4, Tokens.Less_Equal, "<=");
+      Support.Assert_Punctuation (Ops_Tokens, 6, Tokens.Greater_Than, ">");
+      Support.Assert_Punctuation (Ops_Tokens, 8, Tokens.Greater_Equal, ">=");
+      Support.Assert_Punctuation (Ops_Tokens, 10, Tokens.Equals, "=");
+      Support.Assert_Punctuation (Ops_Tokens, 12, Tokens.Not_Equals, "<>");
+      Support.Assert_Punctuation (Ops_Tokens, 14, Tokens.Spaceship, "<=>");
+
+      Support.Assert_Token_Count (Glued_Toks, 9, "glued comparison");
+      Support.Assert_Punctuation (Glued_Toks, 2, Tokens.Spaceship, "glued <=>");
+      Support.Assert_Punctuation (Glued_Toks, 4, Tokens.Less_Equal, "glued <=");
+      Support.Assert_Punctuation (Glued_Toks, 6, Tokens.Not_Equals, "glued <>");
+      Support.Assert_Punctuation (Glued_Toks, 8, Tokens.Greater_Equal, "glued >=");
+
+      Support.Assert_Token_Count (Between_Tok, 5, "between and");
+      Support.Assert_Keyword (Between_Src, Between_Tok, 2, Tokens.Between_Keyword, "between");
+      Support.Assert_Keyword (Between_Src, Between_Tok, 4, Tokens.And_Keyword, "and");
+      Support.Assert_Identifier ("And", And_Case, 1, "And", "And identifier");
+      Support.Assert_Identifier ("betweenx", Between_X, 1, "betweenx", "betweenx identifier");
+   end Test_Comparison_Punctuation;
+
    procedure Test_Declare_Keyword (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Alone        : constant String := "declare";

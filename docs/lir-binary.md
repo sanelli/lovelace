@@ -137,6 +137,14 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `Div_S_I32` | `0x0008` | 0 | 2 bytes |
 | `Rem_S_I32` | `0x0009` | 0 | 2 bytes |
 | `Mod_I32` | `0x000A` | 0 | 2 bytes |
+| `Eq_I32` | `0x000B` | 0 | 2 bytes |
+| `Ne_I32` | `0x000C` | 0 | 2 bytes |
+| `Lt_S_I32` | `0x000D` | 0 | 2 bytes |
+| `Gt_S_I32` | `0x000E` | 0 | 2 bytes |
+| `Le_S_I32` | `0x000F` | 0 | 2 bytes |
+| `Ge_S_I32` | `0x0010` | 0 | 2 bytes |
+| `Spaceship_I32` | `0x0011` | 0 | 2 bytes |
+| `And_I32` | `0x0012` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 

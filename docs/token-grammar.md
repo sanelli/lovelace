@@ -8,8 +8,9 @@ token         = keyword | identifier | punctuation | integer_literal
               | float_literal | directive | string_literal | system_variable ;
 keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | "using"
               | "procedure" | "integer" | "float" | "signed" | "unsigned"
-              | "boolean" | "true" | "false" | "mod" | "rem" ;
-punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":=" | "<" | ">" | "="
+              | "boolean" | "true" | "false" | "mod" | "rem" | "and" | "between" ;
+punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
+              | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
               | "+" | "-" | "*" | "/" ;
 directive     = "#if" | "#elsif" | "#else" | "#end" ;
 string_literal = '"' , { string_character } , '"' ;
@@ -63,7 +64,7 @@ error         = unrecognized_symbol | invalid_utf_8 | unterminated_string_litera
 
 `identifier_first` / `identifier_continue` are Unicode-scalar predicates documented in [tokenizer.md](tokenizer.md). `_` is allowed; ASCII digits may continue an identifier but must not start one (except after `@`).
 
-Scan order (longest match): float → integer → directive → string → system variable → identifier → punctuation. Exact directive lexemes (`#if`, …) still match; old Ada-style `#BASE#` integer spellings are not tokens (ordinary tokenization failure). Punctuation `:=` is a single token (longest match over `:`). Signed numeric literals (longer match) win over unary `+` / `-` punctuation.
+Scan order (longest match): float → integer → directive → string → system variable → identifier → punctuation. Exact directive lexemes (`#if`, …) still match; old Ada-style `#BASE#` integer spellings are not tokens (ordinary tokenization failure). Punctuation `:=` / `<=>` / `<=` / `<>` / `>=` are single tokens (longer forms before prefixes). Signed numeric literals (longer match) win over unary `+` / `-` punctuation.
 
 Float forms are tried before integer forms so `1.0`, `1e3`, and `7f32` are each one `Float_Literal`. Hex prefixes win over float suffixes (`0xf` / `0xF32` are integers).
 

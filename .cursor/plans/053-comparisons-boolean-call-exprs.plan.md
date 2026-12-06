@@ -13,19 +13,19 @@ todos:
     status: completed
   - id: "4"
     content: "4. Tokens: <= >= <> <=> and between; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "5"
     content: "5. AST: relational/spaceship Binary_Operator + Between_Expression; gnatformat."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. Parser comparison layer + between form; reject chains; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Typecheck comparisons/between/spaceship (integer slice); AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. LIR compare/spaceship opcodes + IR lower + Wasm; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. Tokens: or not then else; and then / or else; AUnit; gnatformat."
     status: pending
