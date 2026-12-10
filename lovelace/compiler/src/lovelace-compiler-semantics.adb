@@ -45,6 +45,10 @@ package body Lovelace.Compiler.Semantics is
    procedure Analyze_If_Condition (The_Context : in out Context; The_Expression : Ast.Expression);
    --  Analyze and require a boolean condition for `if` / `elsif`.
 
+   procedure Analyze_If_Expression
+     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+   --  Type-join value arms and DA-isolate each condition/arm from Pre; restore Pre afterward.
+
    procedure Analyze_If_Statement (The_Context : in out Context; The_Statement : Ast.Statement);
    --  Path-sensitive DA join across then / elsif / else arms.
 
@@ -337,8 +341,7 @@ package body Lovelace.Compiler.Semantics is
             Analyze_Between_Expression (The_Context, The_Expression, The_Type);
 
          when Ast.If_Expression                         =>
-            --  Type join / DA for if-expressions land in roadmap step 14 todos 7-8.
-            The_Type := Lovelace_Types.Unknown_Type;
+            Analyze_If_Expression (The_Context, The_Expression, The_Type);
       end case;
    end Analyze_Expression;
 
@@ -356,6 +359,46 @@ package body Lovelace.Compiler.Semantics is
             "if condition: " & Ada.Strings.Unbounded.To_String (Check.Detail));
       end if;
    end Analyze_If_Condition;
+
+   procedure Analyze_If_Expression
+     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+   is
+      Pre      : Definite_Assignment.Tracker;
+      Join     : Lovelace_Types.Lovelace_Type;
+      Arm_Type : Lovelace_Types.Lovelace_Type;
+      Elsifs   : constant Ast.Elsif_Expression_Sequence := The_Expression.Elsifs;
+
+      procedure Analyze_Value_Arm (Arm : Ast.Expression);
+      --  Restore Pre, analyze Arm, and join into Join.
+
+      procedure Analyze_Value_Arm (Arm : Ast.Expression) is
+      begin
+         Definite_Assignment.Restore (The_Context.Assigned, Pre);
+         Analyze_Expression (The_Context, Arm, Arm_Type);
+         Apply_Type_Outcome
+           (The_Context, The_Expression.Span, Typecheck.Check_Join (Join, Arm_Type), Join);
+      end Analyze_Value_Arm;
+
+   begin
+      The_Type := Lovelace_Types.Unknown_Type;
+      Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
+
+      Analyze_If_Condition (The_Context, The_Expression.Left.all);
+
+      Definite_Assignment.Restore (The_Context.Assigned, Pre);
+      Analyze_Expression (The_Context, The_Expression.Operand.all, Join);
+
+      for Index in 1 .. Ast.Length (Elsifs) loop
+         Definite_Assignment.Restore (The_Context.Assigned, Pre);
+         Analyze_If_Condition (The_Context, Ast.Elsif_Expression_Condition (Elsifs, Index));
+         Analyze_Value_Arm (Ast.Elsif_Expression_Then (Elsifs, Index));
+      end loop;
+
+      Analyze_Value_Arm (The_Expression.Right.all);
+
+      Definite_Assignment.Restore (The_Context.Assigned, Pre);
+      The_Type := Join;
+   end Analyze_If_Expression;
 
    procedure Analyze_If_Statement (The_Context : in out Context; The_Statement : Ast.Statement) is
       Pre    : Definite_Assignment.Tracker;

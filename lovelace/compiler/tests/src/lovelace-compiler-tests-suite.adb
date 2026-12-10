@@ -603,6 +603,13 @@ package body Lovelace.Compiler.Tests.Suite is
            ("semantics: if definite assignment", Lovelace.Compiler.Tests.Semantics.Test_If_Definite_Assignment'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: if-expression definite assignment",
+            Lovelace.Compiler.Tests.Semantics.Test_If_Expression_Definite_Assignment'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: if-expression typing", Lovelace.Compiler.Tests.Semantics.Test_If_Expression_Typing'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: type mismatch", Lovelace.Compiler.Tests.Semantics.Test_Type_Mismatch'Access));
       Result.Add_Test
         (Semantics_Caller.Create

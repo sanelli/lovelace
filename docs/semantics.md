@@ -97,7 +97,8 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 | Locals | Start **unassigned**; `LHS := …` marks that name assigned afterward |
 | Read of unassigned local | `Use_Before_Assignment` (`LV00026`) — RHS, call actual, condition, … |
 | Nested block | Assignments inside remain assigned after the nested `end` (block always executes) |
-| `if` / `elsif` / `else` | Each arm starts from the **same** pre-`if` assigned set (sibling arms do not see each other’s writes). After the `if`, a name is assigned iff it is assigned on **every completing branch** (`then` + each `elsif` + `else` when present). **Missing `else`** = implicit empty branch → assign-only-in-`then`/`elsif` does **not** assign afterward |
+| `if` / `elsif` / `else` **statement** | Each arm starts from the **same** pre-`if` assigned set (sibling arms do not see each other’s writes). After the `if`, a name is assigned iff it is assigned on **every completing branch** (`then` + each `elsif` + `else` when present). **Missing `else`** = implicit empty branch → assign-only-in-`then`/`elsif` does **not** assign afterward |
+| `if` / `then` / `elsif` / `else` **expression** | Each condition and value arm is analyzed from the **same** pre-expression assigned set (sibling arms isolated). After the expression, the assigned set is **unchanged** (arms are expressions only in this slice — they do not assign) |
 | Loops | Not in this slice yet (roadmap step 16); reuse this same tracker API |
 
 ## Types (`Lovelace_Type`)
@@ -155,9 +156,13 @@ A using is marked **used** when call resolve successfully finds that module in s
 
 Statement-form `if` / `then` / `elsif` / `else` (optional `else`; no `end if`) is analyzed here: each condition must be assignable to **`boolean`** (`Type_Mismatch` / `LV00027` otherwise). Path-sensitive DA uses the join rules above. IR lowers nested `If_I32` / `Else_Branch` / `End_If`; the backend emits void Wasm `if` / `else` / `end` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
 
+## `if` expressions
+
+Expression-form `if` / `then` / { `elsif` / `then` } / `else` (**`else` required**; lowest precedence; short-circuit evaluation). Each condition must be assignable to **`boolean`**. Value arms are joined with **`Typecheck.Check_Join`**: Unknown cascades; two `Integer_Literal` arms stay literal class; otherwise mutual `Check_Assignable` (literal range-fit into concrete integer); incompatible arms → `Type_Mismatch` (`LV00027`). DA: each condition/arm from the pre-expression set; assigned set restored afterward. IR lowering of valued if is a later step in this roadmap issue.
+
 ## Out of scope (here)
 
-- `if` **expressions** (roadmap step 14); loop statements / path-sensitive DA for loops (step 16)
+- Loop statements / path-sensitive DA for loops (step 16)
 - Float / unsigned / non-32-bit integer arithmetic and float relational ops (later roadmap steps)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`

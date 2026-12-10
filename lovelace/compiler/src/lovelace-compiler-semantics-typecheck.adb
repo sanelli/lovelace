@@ -223,6 +223,42 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       end case;
    end Check_Integer_Target;
 
+   function Check_Join (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result is
+      Left_Accepts_Right : Assign_Result;
+      Right_Accepts_Left : Assign_Result;
+   begin
+      if Left.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Right);
+      end if;
+
+      if Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Left);
+      end if;
+
+      if Left.Class = Lovelace_Types.Integer_Literal_Class and then Right.Class = Lovelace_Types.Integer_Literal_Class
+      then
+         return (Ok => True, The_Type => Left);
+      end if;
+
+      Left_Accepts_Right := Check_Assignable (Left, Right);
+      Right_Accepts_Left := Check_Assignable (Right, Left);
+
+      if Left_Accepts_Right.Ok then
+         return (Ok => True, The_Type => Left);
+      end if;
+
+      if Right_Accepts_Left.Ok then
+         return (Ok => True, The_Type => Right);
+      end if;
+
+      return
+        Type_Failure
+          ("if-expression arms have incompatible types "
+           & Lovelace_Types.Image (Left)
+           & " and "
+           & Lovelace_Types.Image (Right));
+   end Check_Join;
+
    function Check_Spaceship
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result
    is

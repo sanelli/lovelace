@@ -22,10 +22,10 @@ todos:
     status: completed
   - id: "7"
     content: "7. Typecheck Check_Join + Analyze_Expression for if; AUnit; semantics.md."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. DA per-arm from Pre; post-expr assigned set unchanged; AUnit."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. LIR If_Result_I32/F32/F64 + Else_Result + End_If_Result (27–31); AUnit."
     status: pending
