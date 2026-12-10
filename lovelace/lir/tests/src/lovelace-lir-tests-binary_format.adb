@@ -679,6 +679,10 @@ package body Lovelace.Lir.Tests.Binary_Format is
         (Caller, (Operation => Opcodes.Or_Else_I32));
       Subroutines.Append_Instruction
         (Caller, (Operation => Opcodes.End_Short_Circuit));
+      Subroutines.Append_Instruction (Caller, (Operation => Opcodes.If_I32));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Else_Branch));
+      Subroutines.Append_Instruction (Caller, (Operation => Opcodes.End_If));
       Subroutines.Append_Instruction
         (Caller, (Operation => Opcodes.Call, Target_Index => 1));
       Modules.Append_Subroutine (The_Module, Sink);
@@ -693,7 +697,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
            Subroutines.Get_Instructions (Modules.Get_Subroutine (Decoded, 2));
       begin
          AUnit.Assertions.Assert
-           (Instructions.Length (Body_Instrs) = 24, "body length");
+           (Instructions.Length (Body_Instrs) = 27, "body length");
          AUnit.Assertions.Assert
            (Instructions.Element (Body_Instrs, 1).Operation
             = Opcodes.Constant_I32,
@@ -784,10 +788,20 @@ package body Lovelace.Lir.Tests.Binary_Format is
             = Opcodes.End_Short_Circuit,
             "End_Short_Circuit");
          AUnit.Assertions.Assert
-           (Instructions.Element (Body_Instrs, 24).Operation = Opcodes.Call,
+           (Instructions.Element (Body_Instrs, 24).Operation = Opcodes.If_I32,
+            "If_I32");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 25).Operation
+            = Opcodes.Else_Branch,
+            "Else_Branch");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 26).Operation = Opcodes.End_If,
+            "End_If");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 27).Operation = Opcodes.Call,
             "call opcode");
          AUnit.Assertions.Assert
-           (Instructions.Element (Body_Instrs, 24).Target_Index = 1,
+           (Instructions.Element (Body_Instrs, 27).Target_Index = 1,
             "call target");
       end;
    end Test_Const_And_Call_Encoding;
@@ -1133,7 +1147,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          "local.set past slots");
 
       Expect
-        (With_Instructions (One_Instruction (U16 (24))),
+        (With_Instructions (One_Instruction (U16 (27))),
          Errors.Unknown_Opcode,
          "opcode just past the set");
       Expect

@@ -187,13 +187,6 @@ package body Lovelace.Compiler.Ir_Generator is
       return Generate_Result;
    --  Emit left, right, then the binary arithmetic / comparison / boolean opcode.
 
-   function Lower_Short_Circuit_Binary
-     (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
-      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
-      return Generate_Result;
-   --  Emit left, And_Then_I32/Or_Else_I32, right, End_Short_Circuit.
-
    function Lower_Call
      (The_Call       : Ast.Call_Statement;
       Symbols        : Flat_Symbol_Vectors.Vector;
@@ -201,18 +194,30 @@ package body Lovelace.Compiler.Ir_Generator is
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
 
+   function Lower_Elsif_From
+     (Elsifs         : Ast.Elsif_Sequence;
+      From_Index     : Positive;
+      Has_Else_Arm   : Boolean;
+      Else_Arm       : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Nest elsif From_Index .. Length as if/else-of-if; optional final else.
+
    function Lower_Expression
      (The_Expression : Ast.Expression;
       Locals         : Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
 
-   function Lower_Unary_Expression
-     (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+   function Lower_If_Statement
+     (The_Statement  : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
-   --  Emit unary + (noop) or unary - as 0 - operand.
+   --  Emit condition, If_I32, then arm, optional Else_Branch + elsif nest / else, End_If.
 
    function Lower_Intrinsic_Subroutine
      (Symbol         : Flat_Symbol;
@@ -224,11 +229,26 @@ package body Lovelace.Compiler.Ir_Generator is
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
 
+   function Lower_Short_Circuit_Binary
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Emit left, And_Then_I32/Or_Else_I32, right, End_Short_Circuit.
+
    function Lower_Source_Subroutine
      (Symbol         : Flat_Symbol;
       Symbols        : Flat_Symbol_Vectors.Vector;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
+
+   function Lower_Statement
+     (The_Statement  : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Lower one statement (call, assignment, nested block, or if).
 
    function Lower_Statement_Body
      (The_Body       : Ast.Block;
@@ -236,6 +256,13 @@ package body Lovelace.Compiler.Ir_Generator is
       Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
+
+   function Lower_Unary_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Emit unary + (noop) or unary - as 0 - operand.
 
    function Lower_Symbol
      (Units      : Unit_Graph.Compilation_Set;
@@ -999,6 +1026,66 @@ package body Lovelace.Compiler.Ir_Generator is
       return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
    end Lower_Call;
 
+   function Lower_Elsif_From
+     (Elsifs         : Ast.Elsif_Sequence;
+      From_Index     : Positive;
+      Has_Else_Arm   : Boolean;
+      Else_Arm       : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Cond_Result : constant Generate_Result :=
+        Lower_Expression
+          (Ast.Elsif_Condition (Elsifs, From_Index), Locals, Lir_Subroutine);
+      Body_Result : Generate_Result;
+      Tail_Result : Generate_Result;
+   begin
+      if not Cond_Result.Ok then
+         return Cond_Result;
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.If_I32));
+
+      Body_Result :=
+        Lower_Statement
+          (Ast.Elsif_Body (Elsifs, From_Index),
+           Symbols,
+           Locals,
+           Lir_Subroutine);
+      if not Body_Result.Ok then
+         return Body_Result;
+      end if;
+
+      if From_Index < Ast.Length (Elsifs) or else Has_Else_Arm then
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Else_Branch));
+         if From_Index < Ast.Length (Elsifs) then
+            Tail_Result :=
+              Lower_Elsif_From
+                (Elsifs,
+                 From_Index + 1,
+                 Has_Else_Arm,
+                 Else_Arm,
+                 Symbols,
+                 Locals,
+                 Lir_Subroutine);
+         else
+            Tail_Result :=
+              Lower_Statement (Else_Arm, Symbols, Locals, Lir_Subroutine);
+         end if;
+         if not Tail_Result.Ok then
+            return Tail_Result;
+         end if;
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+   end Lower_Elsif_From;
+
    function Lower_Expression
      (The_Expression : Ast.Expression;
       Locals         : Local_Map;
@@ -1084,6 +1171,81 @@ package body Lovelace.Compiler.Ir_Generator is
                 (The_Expression, Locals, Lir_Subroutine);
       end case;
    end Lower_Expression;
+
+   function Lower_If_Statement
+     (The_Statement  : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Elsifs      : constant Ast.Elsif_Sequence := Ast.Elsifs (The_Statement);
+      Cond_Result : constant Generate_Result :=
+        Lower_Expression
+          (Ast.If_Condition (The_Statement), Locals, Lir_Subroutine);
+      Then_Result : Generate_Result;
+      Tail_Result : Generate_Result;
+   begin
+      if not Cond_Result.Ok then
+         return Cond_Result;
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.If_I32));
+
+      Then_Result :=
+        Lower_Statement
+          (Ast.Then_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
+      if not Then_Result.Ok then
+         return Then_Result;
+      end if;
+
+      if Ast.Length (Elsifs) > 0 or else Ast.Has_Else (The_Statement) then
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Else_Branch));
+         if Ast.Length (Elsifs) > 0 then
+            if Ast.Has_Else (The_Statement) then
+               Tail_Result :=
+                 Lower_Elsif_From
+                   (Elsifs,
+                    1,
+                    True,
+                    Ast.Else_Body (The_Statement),
+                    Symbols,
+                    Locals,
+                    Lir_Subroutine);
+            else
+               declare
+                  No_Else : Ast.Statement;
+               begin
+                  Tail_Result :=
+                    Lower_Elsif_From
+                      (Elsifs,
+                       1,
+                       False,
+                       No_Else,
+                       Symbols,
+                       Locals,
+                       Lir_Subroutine);
+               end;
+            end if;
+         else
+            Tail_Result :=
+              Lower_Statement
+                (Ast.Else_Body (The_Statement),
+                 Symbols,
+                 Locals,
+                 Lir_Subroutine);
+         end if;
+         if not Tail_Result.Ok then
+            return Tail_Result;
+         end if;
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+   end Lower_If_Statement;
 
    function Lower_Intrinsic_Subroutine
      (Symbol         : Flat_Symbol;
@@ -1233,6 +1395,74 @@ package body Lovelace.Compiler.Ir_Generator is
            Lir_Subroutine => Lir_Subroutine);
    end Lower_Source_Subroutine;
 
+   function Lower_Statement
+     (The_Statement  : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result is
+   begin
+      case Ast.Kind (The_Statement) is
+         when Ast.Call         =>
+            return
+              Lower_Call
+                (The_Call       => Ast.Call_Of (The_Statement),
+                 Symbols        => Symbols,
+                 Locals         => Locals,
+                 Lir_Subroutine => Lir_Subroutine);
+
+         when Ast.Assignment   =>
+            declare
+               The_Assignment : constant Ast.Assignment_Statement :=
+                 Ast.Assignment_Of (The_Statement);
+               Target_Name    : constant String :=
+                 Ada.Strings.Unbounded.To_String (The_Assignment.Target_Name);
+               Slot           : Positive;
+               Rhs_Result     : Generate_Result;
+            begin
+               if not Find_Local (Locals, Target_Name, Slot) then
+                  return
+                    Failure
+                      (Internal_Error,
+                       The_Assignment.Name_Span,
+                       "assignment target '"
+                       & Target_Name
+                       & "' was not resolved by semantic analysis");
+               end if;
+
+               Rhs_Result :=
+                 Lower_Expression
+                   (The_Assignment.Value, Locals, Lir_Subroutine);
+               case Rhs_Result.Ok is
+                  when False =>
+                     return Rhs_Result;
+
+                  when True  =>
+                     Lovelace.Lir.Subroutines.Append_Instruction
+                       (Lir_Subroutine,
+                        (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+                         Local_Index => Interfaces.Unsigned_32 (Slot)));
+                     return
+                       (Ok         => True,
+                        The_Module => Lovelace.Lir.Modules.Create (""));
+               end case;
+            end;
+
+         when Ast.Nested_Block =>
+            return
+              Lower_Statement_Body
+                (The_Body       => Ast.Block_Of (The_Statement),
+                 Symbols        => Symbols,
+                 Locals         => Locals,
+                 Lir_Subroutine => Lir_Subroutine);
+
+         when Ast.If_Statement =>
+            return
+              Lower_If_Statement
+                (The_Statement, Symbols, Locals, Lir_Subroutine);
+      end case;
+   end Lower_Statement;
+
    function Lower_Statement_Body
      (The_Body       : Ast.Block;
       Symbols        : Flat_Symbol_Vectors.Vector;
@@ -1267,72 +1497,13 @@ package body Lovelace.Compiler.Ir_Generator is
 
       for Index in 1 .. Ast.Length (Statements) loop
          declare
-            The_Statement : constant Ast.Statement :=
-              Ast.Element (Statements, Index);
-            Nested_Result : Generate_Result;
+            Nested_Result : constant Generate_Result :=
+              Lower_Statement
+                (Ast.Element (Statements, Index),
+                 Symbols,
+                 Locals,
+                 Lir_Subroutine);
          begin
-            case Ast.Kind (The_Statement) is
-               when Ast.Call         =>
-                  Nested_Result :=
-                    Lower_Call
-                      (The_Call       => Ast.Call_Of (The_Statement),
-                       Symbols        => Symbols,
-                       Locals         => Locals,
-                       Lir_Subroutine => Lir_Subroutine);
-
-               when Ast.Assignment   =>
-                  declare
-                     The_Assignment : constant Ast.Assignment_Statement :=
-                       Ast.Assignment_Of (The_Statement);
-                     Target_Name    : constant String :=
-                       Ada.Strings.Unbounded.To_String
-                         (The_Assignment.Target_Name);
-                     Slot           : Positive;
-                     Rhs_Result     : Generate_Result;
-                  begin
-                     if not Find_Local (Locals, Target_Name, Slot) then
-                        Nested_Result :=
-                          Failure
-                            (Internal_Error,
-                             The_Assignment.Name_Span,
-                             "assignment target '"
-                             & Target_Name
-                             & "' was not resolved by semantic analysis");
-                     else
-                        Rhs_Result :=
-                          Lower_Expression
-                            (The_Assignment.Value, Locals, Lir_Subroutine);
-                        case Rhs_Result.Ok is
-                           when False =>
-                              Nested_Result := Rhs_Result;
-
-                           when True  =>
-                              Lovelace.Lir.Subroutines.Append_Instruction
-                                (Lir_Subroutine,
-                                 (Operation   =>
-                                    Lovelace.Lir.Opcodes.Local_Set,
-                                  Local_Index =>
-                                    Interfaces.Unsigned_32 (Slot)));
-                              Nested_Result :=
-                                (Ok         => True,
-                                 The_Module =>
-                                   Lovelace.Lir.Modules.Create (""));
-                        end case;
-                     end if;
-                  end;
-
-               when Ast.Nested_Block =>
-                  Nested_Result :=
-                    Lower_Statement_Body
-                      (The_Body       => Ast.Block_Of (The_Statement),
-                       Symbols        => Symbols,
-                       Locals         => Locals,
-                       Lir_Subroutine => Lir_Subroutine);
-
-               when Ast.If_Statement =>
-                  raise Program_Error with "If_Statement not yet lowered";
-            end case;
-
             case Nested_Result.Ok is
                when False =>
                   Pop_Scope (Locals);

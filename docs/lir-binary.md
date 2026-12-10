@@ -150,6 +150,9 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `And_Then_I32` | `0x0015` | 0 | 2 bytes |
 | `Or_Else_I32` | `0x0016` | 0 | 2 bytes |
 | `End_Short_Circuit` | `0x0017` | 0 | 2 bytes |
+| `If_I32` | `0x0018` | 0 | 2 bytes |
+| `Else_Branch` | `0x0019` | 0 | 2 bytes |
+| `End_If` | `0x001A` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 

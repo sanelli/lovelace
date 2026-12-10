@@ -31,13 +31,13 @@ todos:
     status: completed
   - id: "10"
     content: "10. LIR If_I32/Else/End_If opcodes 24-26; AUnit."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. IR lower if/elsif (nested); docs."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Backend map to Wasm if/else/end; AUnit."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Samples + docs + TextMate."
     status: pending

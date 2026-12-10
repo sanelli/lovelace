@@ -140,6 +140,26 @@ package body Lovelace.Lir.Tests.Type_Codes is
       AUnit.Assertions.Assert
         (Opcodes.To_Word (Opcodes.End_Short_Circuit) = 23,
          "End_Short_Circuit word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.If_I32) = 0, "If_I32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.If_I32) = 2, "If_I32 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.If_I32) = 24, "If_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Else_Branch) = 0,
+         "Else_Branch immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Else_Branch) = 2,
+         "Else_Branch encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Else_Branch) = 25, "Else_Branch word");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.End_If) = 0, "End_If immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.End_If) = 2, "End_If encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.End_If) = 26, "End_If word");
    end Test_Encoded_Length;
 
    procedure Test_Type_Codes (The_Test : in out Fixture) is

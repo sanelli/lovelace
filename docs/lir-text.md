@@ -96,6 +96,9 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(i32.and_then)` | `And_Then_I32` |
 | `(i32.or_else)` | `Or_Else_I32` |
 | `(end_short_circuit)` | `End_Short_Circuit` |
+| `(i32.if)` | `If_I32` |
+| `(else)` | `Else_Branch` |
+| `(end_if)` | `End_If` |
 
 ## Quoted strings
 

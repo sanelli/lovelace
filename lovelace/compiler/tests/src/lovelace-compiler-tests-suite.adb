@@ -606,6 +606,10 @@ package body Lovelace.Compiler.Tests.Suite is
               .Test_Boolean_Expressions'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: if statements",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_If_Statements'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: comparison expressions",
             Lovelace
               .Compiler
@@ -709,6 +713,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create
            ("backend: boolean body",
             Lovelace.Compiler.Tests.Backend.Test_Boolean_Body'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: if body",
+            Lovelace.Compiler.Tests.Backend.Test_If_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: comparison body",
@@ -1064,7 +1072,11 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: if definite assignment",
-            Lovelace.Compiler.Tests.Semantics.Test_If_Definite_Assignment'Access));
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_If_Definite_Assignment'Access));
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: type mismatch",
