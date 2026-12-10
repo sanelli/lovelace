@@ -1,5 +1,14 @@
 package body Lovelace.Compiler.Ast is
 
+   --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
+   function Elsif_Expression_Vector_Element
+     (Container : Elsif_Expression_Vectors.Vector; Index : Positive)
+      return Elsif_Expression_Clause
+     renames Elsif_Expression_Vectors.Element;
+   function Elsif_Vector_Element
+     (Container : Elsif_Vectors.Vector; Index : Positive) return Elsif_Clause
+     renames Elsif_Vectors.Element;
+
    procedure Append (Sequence : in out Parameter_Sequence; The_Parameter : Parameter) is
    begin
       Sequence.Items.Append (The_Parameter);
@@ -134,23 +143,33 @@ package body Lovelace.Compiler.Ast is
    end Else_Body;
 
    function Elsif_Body (Sequence : Elsif_Sequence; Index : Positive) return Statement is
+      Clause : constant Elsif_Clause := Elsif_Vector_Element (Sequence.Items, Index);
    begin
-      return (Data => Sequence.Items.Element (Index).Arm_Body);
+      return (Data => Clause.Arm_Body);
    end Elsif_Body;
 
    function Elsif_Condition (Sequence : Elsif_Sequence; Index : Positive) return Expression is
+      Clause : constant Elsif_Clause := Elsif_Vector_Element (Sequence.Items, Index);
    begin
-      return Sequence.Items.Element (Index).Condition;
+      return Clause.Condition;
    end Elsif_Condition;
 
-   function Elsif_Expression_Condition (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression is
+   function Elsif_Expression_Condition
+     (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression
+   is
+      Clause : constant Elsif_Expression_Clause :=
+        Elsif_Expression_Vector_Element (Sequence.Items, Index);
    begin
-      return Sequence.Items.Element (Index).Condition.all;
+      return Clause.Condition.all;
    end Elsif_Expression_Condition;
 
-   function Elsif_Expression_Then (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression is
+   function Elsif_Expression_Then
+     (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression
+   is
+      Clause : constant Elsif_Expression_Clause :=
+        Elsif_Expression_Vector_Element (Sequence.Items, Index);
    begin
-      return Sequence.Items.Element (Index).Then_Arm.all;
+      return Clause.Then_Arm.all;
    end Elsif_Expression_Then;
 
    function Elsifs (The_Statement : Statement) return Elsif_Sequence is

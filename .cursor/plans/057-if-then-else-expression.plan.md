@@ -42,7 +42,7 @@ todos:
     content: "13. Mark roadmap step 14 Done."
     status: completed
   - id: "14"
-    content: "14. Tests + quality gates: run-tests.ps1; check-encoding.ps1; coverage.ps1; metrics.ps1; crap.ps1."
+    content: "14. Tests + quality gates: run-tests.ps1; check-encoding.ps1; coverage.ps1 (thresholds + zero dotted-name instrument warnings); metrics.ps1; crap.ps1."
     status: completed
   - id: "15"
     content: "15. Push and open PR closing #<n> only if step 14 gates passed."
@@ -225,7 +225,7 @@ flowchart TD
 13. **Mark step 14 Done** in roadmap.
 14. **Tests + quality gates (N−1)** — `scripts/run-tests.ps1` green, then host quality scripts without `-SkipGates` (exit 0 each):
     1. `pwsh scripts/check-encoding.ps1` — mojibake / encoding
-    2. `pwsh scripts/coverage.ps1` — statement ≥ 95%, decision ≥ 93%, fun_call ≥ 95%
+    2. `pwsh scripts/coverage.ps1` — statement ≥ 95%, decision ≥ 93%, fun_call ≥ 95%; **zero** `cannot instrument calls within dotted names` warnings
     3. `pwsh scripts/metrics.ps1` — cyclomatic ≤ 10, essential ≤ 10, nesting ≤ 4
     4. `pwsh scripts/crap.ps1` — CRAP ≤ 30 per joined unit
 15. **Push + PR** — Close `#57` **only if** step 14 passed.

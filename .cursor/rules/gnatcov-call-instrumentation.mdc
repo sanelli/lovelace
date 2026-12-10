@@ -76,3 +76,7 @@ Name := Unbounded_Text (Parameter_At (Params, Index).Name);  -- call-then-select
 - Applies to Ada sources that participate in host coverage (`lovelace_common`, `lovelace_lir`, `lovelace_compiler`, `lovelace`).
 - Package renames for **types / readability** remain fine; only **call expressions** must use a simple callee name.
 - Nested dotted **selected components** for data (`Record.Field`) are fine once the call result is bound to a local; this rule is about **subprogram calls**.
+
+## Quality gate (plan N−1 / PR)
+
+`pwsh scripts/coverage.ps1` **fails** (exit 2) if gnatcov emits `cannot instrument calls within dotted names` during instrumentation. Plan N−1 and pre-PR gates therefore require **zero** of these warnings — fix call sites per this rule before opening a PR. Do not treat the warning as ignorable noise.

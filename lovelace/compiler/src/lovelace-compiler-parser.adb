@@ -3175,7 +3175,11 @@ package body Lovelace.Compiler.Parser is
       --  intrinsic:  [ export ] @intrinsic procedure ... ;
       --  native FFI: [ export ] @native ( string , string ) procedure ... ;
       --  Caller already rejected At_End; record the declaration start span.
-      Header.Decl_First := Peek (The_Cursor).Span.First;
+      declare
+         First_Token : constant Tokens.Token := Peek (The_Cursor);
+      begin
+         Header.Decl_First := First_Token.Span.First;
+      end;
 
       Parse_Export_Prefix (The_Cursor, Source_Text, Header.Flags);
       Step := Parse_Procedure_Markers (The_Cursor, Source_Text, Header);

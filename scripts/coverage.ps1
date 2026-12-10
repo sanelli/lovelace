@@ -226,7 +226,20 @@ foreach ($Crate in $UnitTestCrates) {
             $InstrumentArgs += "--projects=$Project"
         }
         Invoke-Checked "$($Crate.Path) gnatcov instrument" {
-            & alr @InstrumentArgs
+            $InstrumentLines = & alr @InstrumentArgs 2>&1
+            $InstrumentExit = $LASTEXITCODE
+            $InstrumentText = ($InstrumentLines | ForEach-Object { "$_" }) -join [Environment]::NewLine
+            if (-not [string]::IsNullOrWhiteSpace($InstrumentText)) {
+                Write-Host $InstrumentText
+            }
+            if ($InstrumentText -match 'cannot instrument calls within dotted names') {
+                Write-Fail @"
+gnatcov cannot instrument dotted-name / call-then-select call sites in $($Crate.Path).
+Rewrite those calls to simple names (package-level renames + bind results before .Field).
+See .cursor/rules/gnatcov-call-instrumentation.mdc.
+"@ 2
+            }
+            $global:LASTEXITCODE = $InstrumentExit
         }
 
         Invoke-Checked "$($Crate.Path) build (instrumented)" {

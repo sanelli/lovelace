@@ -24,6 +24,10 @@ package body Lovelace.Compiler.Backend.Lowering is
    function Get_Signature
      (The_Subroutine : Subroutines.Subroutine) return Subroutines.Signature
    renames Subroutines.Get_Signature;
+   function Instruction_At
+     (Sequence : Instructions.Instruction_Sequence; Index : Positive)
+      return Instructions.Instruction
+     renames Instructions.Element;
    function Unbounded_Text
      (Source : Ada.Strings.Unbounded.Unbounded_String) return String
    renames Ada.Strings.Unbounded.To_String;
@@ -1073,10 +1077,12 @@ package body Lovelace.Compiler.Backend.Lowering is
    begin
       for Index in 1 .. Instructions.Length (The_Instructions) loop
          declare
-            Op : constant Opcodes.Opcode :=
-              Instructions.Element (The_Instructions, Index).Operation;
+            Item : constant Instructions.Instruction :=
+              Instruction_At (The_Instructions, Index);
          begin
-            if Op = Opcodes.Mod_I32 or else Op = Opcodes.Spaceship_I32 then
+            if Item.Operation = Opcodes.Mod_I32
+              or else Item.Operation = Opcodes.Spaceship_I32
+            then
                return True;
             end if;
          end;
