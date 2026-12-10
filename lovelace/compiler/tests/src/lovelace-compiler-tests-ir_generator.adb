@@ -938,6 +938,456 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Assert_Entrypoint_Lir (At_Lir, "@foo", At_Ast, "@foo name");
    end Test_Identifier_Names;
 
+   procedure Test_If_Expression_Edges (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      package U renames Ada.Strings.Unbounded;
+      Origin : constant Source.Source_Span :=
+        (First => (Byte_Index => 1, Line => 1, Column => 1),
+         Last  => (Byte_Index => 1, Line => 1, Column => 1));
+
+      procedure Append_Local
+        (Locals : in out Ast.Local_Sequence;
+         Name   : String;
+         Typ    : Types.Type_Expression);
+      --  Append a typed local.
+
+      function Assign_If
+        (Target : String; Value : Ast.Expression) return Ast.Statement
+      is (Ast.Make_Assignment_Statement
+            ((Target_Name => U.To_Unbounded_String (Target),
+              Name_Span   => Origin,
+              Filename    => Source.Absent_Filename,
+              Value       => Value)));
+
+      function Bool_Lit (Lexeme : String) return Ast.Expression
+      is (Ast.Make_Boolean_Literal (Lexeme, Origin, Source.Absent_Filename));
+
+      procedure Generate_If_Assign
+        (Locals    : Ast.Local_Sequence;
+         Target    : String;
+         Value     : Ast.Expression;
+         Message   : String;
+         Expect_Ok : Boolean);
+      --  Lower Target := Value; Expect_Ok selects success vs Internal_Error.
+
+      function Int_Lit (Lexeme : String) return Ast.Expression
+      is (Ast.Make_Integer_Literal (Lexeme, Origin, Source.Absent_Filename));
+
+      function Make_Module
+        (Name : String; Subs : Ast.Subroutine_Sequence) return Ast.Module
+      is (Ast.Create_Module
+            (Name        => Name,
+             Name_Span   => Origin,
+             Filename    => Source.Absent_Filename,
+             Span        => Origin,
+             Kind        => Ast.Module_Unit,
+             Usings      => Ast.Empty_Using_Sequence,
+             Subroutines => Subs,
+             Version     => ""));
+
+      function Make_Sub (Run_Block : Ast.Block) return Ast.Subroutine
+      is (Ast.Create_Subroutine
+            (Name        => "Run",
+             Module_Name => "Host",
+             Name_Span   => Origin,
+             Filename    => Source.Absent_Filename,
+             Span        => Origin,
+             Flags       => Ast.Export_Flag,
+             Return_Type => Types.Unit_Type,
+             Parameters  => Ast.Empty_Parameter_Sequence,
+             The_Body    => Run_Block,
+             Native      => (Present => False)));
+
+      function Name_Ref (Lexeme : String) return Ast.Expression
+      is (Ast.Make_Name_Reference (Lexeme, Origin, Source.Absent_Filename));
+
+      procedure Append_Local
+        (Locals : in out Ast.Local_Sequence;
+         Name   : String;
+         Typ    : Types.Type_Expression)
+      is
+      begin
+         Ast.Append
+           (Locals,
+            (Parameter_Name => U.To_Unbounded_String (Name),
+             Name_Span      => Origin,
+             Filename       => Source.Absent_Filename,
+             Parameter_Type => Typ));
+      end Append_Local;
+
+      procedure Generate_If_Assign
+        (Locals    : Ast.Local_Sequence;
+         Target    : String;
+         Value     : Ast.Expression;
+         Message   : String;
+         Expect_Ok : Boolean)
+      is
+         Stmts     : Ast.Statement_Sequence := Ast.Empty_Body;
+         Run_Block : Ast.Block;
+         Subs      : Ast.Subroutine_Sequence := Ast.Empty_Subroutine_Sequence;
+         Modu      : Ast.Module;
+      begin
+         Ast.Append (Stmts, Assign_If (Target, Value));
+         Run_Block :=
+           Ast.Create_Block
+             (Usings     => Ast.Empty_Using_Sequence,
+              Locals     => Locals,
+              Statements => Stmts);
+         Ast.Append (Subs, Make_Sub (Run_Block));
+         Modu := Make_Module ("Host", Subs);
+         case Expect_Ok is
+            when True  =>
+               declare
+                  Lir    : constant Modules.Module :=
+                    Support.Must_Generate (Modu, Message);
+                  Instrs :
+                    constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+                      Subroutines.Get_Instructions
+                        (Modules.Get_Subroutine (Lir, 1));
+                  Found  : Boolean := False;
+               begin
+                  for Index in
+                    1 .. Lovelace.Lir.Instructions.Length (Instrs)
+                  loop
+                     declare
+                        Op : constant Lovelace.Lir.Opcodes.Opcode :=
+                          Lovelace.Lir.Instructions.Element (Instrs, Index)
+                            .Operation;
+                     begin
+                        if Op = Lovelace.Lir.Opcodes.If_Result_F32
+                          or else Op = Lovelace.Lir.Opcodes.If_Result_F64
+                        then
+                           Found := True;
+                        end if;
+                     end;
+                  end loop;
+                  AUnit.Assertions.Assert
+                    (Found, Message & ": float if_result");
+               end;
+
+            when False =>
+               declare
+                  Error : constant Ir_Gen.Ir_Generator_Error :=
+                    Support.Must_Fail_Generate (Modu, Message);
+               begin
+                  AUnit.Assertions.Assert
+                    (Error.Code = Ir_Gen.Internal_Error, Message & ": code");
+               end;
+         end case;
+      end Generate_If_Assign;
+
+      Locals_Bad  : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
+      Locals_F32  : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
+      Locals_F64  : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
+      Locals_Miss : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
+   begin
+      Append_Local (Locals_F32, "F", Types.Boolean_Type);
+      Append_Local (Locals_F32, "A", Types.Float_Type (Types.Bits_32));
+      Append_Local (Locals_F32, "B", Types.Float_Type (Types.Bits_32));
+      Generate_If_Assign
+        (Locals_F32,
+         "A",
+         Ast.Make_If_Expression
+           (Name_Ref ("F"),
+            Name_Ref ("A"),
+            Ast.Empty_Elsif_Expression_Sequence,
+            Name_Ref ("B")),
+         "if-expr f32",
+         True);
+
+      Append_Local (Locals_F64, "F", Types.Boolean_Type);
+      Append_Local (Locals_F64, "A", Types.Float_Type (Types.Bits_64));
+      Append_Local (Locals_F64, "B", Types.Float_Type (Types.Bits_64));
+      Generate_If_Assign
+        (Locals_F64,
+         "A",
+         Ast.Make_If_Expression
+           (Name_Ref ("F"),
+            Name_Ref ("A"),
+            Ast.Empty_Elsif_Expression_Sequence,
+            Name_Ref ("B")),
+         "if-expr f64",
+         True);
+
+      Append_Local
+        (Locals_Bad, "X", Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Generate_If_Assign
+        (Locals_Bad,
+         "X",
+         Ast.Make_If_Expression
+           (Bool_Lit ("true"),
+            Int_Lit ("1"),
+            Ast.Empty_Elsif_Expression_Sequence,
+            Bool_Lit ("false")),
+         "if-expr join fail",
+         False);
+      declare
+         Bad_Elsifs : Ast.Elsif_Expression_Sequence :=
+           Ast.Empty_Elsif_Expression_Sequence;
+      begin
+         Ast.Append (Bad_Elsifs, Bool_Lit ("true"), Bool_Lit ("false"));
+         Generate_If_Assign
+           (Locals_Bad,
+            "X",
+            Ast.Make_If_Expression
+              (Bool_Lit ("true"), Int_Lit ("1"), Bad_Elsifs, Int_Lit ("2")),
+            "if-expr elsif join fail",
+            False);
+      end;
+
+      Append_Local
+        (Locals_Miss, "X", Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Generate_If_Assign
+        (Locals_Miss,
+         "X",
+         Ast.Make_If_Expression
+           (Name_Ref ("Missing"),
+            Int_Lit ("1"),
+            Ast.Empty_Elsif_Expression_Sequence,
+            Int_Lit ("2")),
+         "if-expr missing cond local",
+         False);
+      Generate_If_Assign
+        (Locals_Miss,
+         "X",
+         Ast.Make_If_Expression
+           (Bool_Lit ("true"),
+            Name_Ref ("Missing"),
+            Ast.Empty_Elsif_Expression_Sequence,
+            Int_Lit ("2")),
+         "if-expr missing then local",
+         False);
+      Generate_If_Assign
+        (Locals_Miss,
+         "X",
+         Ast.Make_If_Expression
+           (Bool_Lit ("true"),
+            Int_Lit ("1"),
+            Ast.Empty_Elsif_Expression_Sequence,
+            Name_Ref ("Missing")),
+         "if-expr missing else local",
+         False);
+      declare
+         Miss_Elsifs : Ast.Elsif_Expression_Sequence :=
+           Ast.Empty_Elsif_Expression_Sequence;
+      begin
+         Ast.Append (Miss_Elsifs, Name_Ref ("Missing"), Int_Lit ("2"));
+         Generate_If_Assign
+           (Locals_Miss,
+            "X",
+            Ast.Make_If_Expression
+              (Bool_Lit ("true"), Int_Lit ("1"), Miss_Elsifs, Int_Lit ("3")),
+            "if-expr missing elsif cond",
+            False);
+         Miss_Elsifs := Ast.Empty_Elsif_Expression_Sequence;
+         Ast.Append (Miss_Elsifs, Bool_Lit ("true"), Name_Ref ("Missing"));
+         Generate_If_Assign
+           (Locals_Miss,
+            "X",
+            Ast.Make_If_Expression
+              (Bool_Lit ("true"), Int_Lit ("1"), Miss_Elsifs, Int_Lit ("3")),
+            "if-expr missing elsif then",
+            False);
+         Miss_Elsifs := Ast.Empty_Elsif_Expression_Sequence;
+         Ast.Append (Miss_Elsifs, Bool_Lit ("true"), Int_Lit ("2"));
+         Generate_If_Assign
+           (Locals_Miss,
+            "X",
+            Ast.Make_If_Expression
+              (Bool_Lit ("true"),
+               Int_Lit ("1"),
+               Miss_Elsifs,
+               Name_Ref ("Missing")),
+            "if-expr missing elsif else",
+            False);
+      end;
+   end Test_If_Expression_Edges;
+
+   procedure Test_If_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      Simple_Source : constant String :=
+        "module Simple;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   X := if F then 1 else 2;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Chain_Source  : constant String :=
+        "module Chain;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   X := if F then 1 elsif false then 2 elsif true then 3 else 4;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Bool_Source   : constant String :=
+        "module BoolIf;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   F := if F then true else false;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Simple_Ast    : constant Ast.Module :=
+        Support.Must_Parse (Simple_Source, "if-expr simple");
+      Simple_Lir    : constant Modules.Module :=
+        Support.Must_Generate (Simple_Ast, "if-expr simple");
+      Simple_Body   :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions
+            (Modules.Get_Subroutine (Simple_Lir, 1));
+      Chain_Ast     : constant Ast.Module :=
+        Support.Must_Parse (Chain_Source, "if-expr chain");
+      Chain_Lir     : constant Modules.Module :=
+        Support.Must_Generate (Chain_Ast, "if-expr chain");
+      Chain_Body    :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Chain_Lir, 1));
+      Bool_Ast      : constant Ast.Module :=
+        Support.Must_Parse (Bool_Source, "if-expr bool");
+      Bool_Lir      : constant Modules.Module :=
+        Support.Must_Generate (Bool_Ast, "if-expr bool");
+      Bool_Body     :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Bool_Lir, 1));
+
+      procedure Assert_Bool
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Bool_Body instruction Index has opcode Expected.
+
+      procedure Assert_Chain
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Chain_Body instruction Index has opcode Expected.
+
+      procedure Assert_Simple
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Simple_Body instruction Index has opcode Expected.
+
+      procedure Assert_Bool
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Bool_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Bool;
+
+      procedure Assert_Chain
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Chain_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Chain;
+
+      procedure Assert_Simple
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Simple_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Simple;
+
+   begin
+      --  F := true; X := if F then 1 else 2
+      Assert_Simple (3, Lovelace.Lir.Opcodes.Local_Get, "simple: get F");
+      Assert_Simple
+        (4, Lovelace.Lir.Opcodes.If_Result_I32, "simple: if_result");
+      Assert_Simple (5, Lovelace.Lir.Opcodes.Constant_I32, "simple: then 1");
+      Assert_Simple
+        (6, Lovelace.Lir.Opcodes.Else_Result, "simple: else_result");
+      Assert_Simple (7, Lovelace.Lir.Opcodes.Constant_I32, "simple: else 2");
+      Assert_Simple (8, Lovelace.Lir.Opcodes.End_If_Result, "simple: end");
+      Assert_Simple (9, Lovelace.Lir.Opcodes.Local_Set, "simple: set X");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Simple_Body) = 9,
+         "simple: nine instructions");
+
+      --  X := if F then 1 elsif false then 2 elsif true then 3 else 4
+      Assert_Chain (3, Lovelace.Lir.Opcodes.Local_Get, "chain: get F");
+      Assert_Chain (4, Lovelace.Lir.Opcodes.If_Result_I32, "chain: outer if");
+      Assert_Chain (5, Lovelace.Lir.Opcodes.Constant_I32, "chain: then 1");
+      Assert_Chain (6, Lovelace.Lir.Opcodes.Else_Result, "chain: outer else");
+      Assert_Chain (7, Lovelace.Lir.Opcodes.Constant_I32, "chain: elsif1 cond");
+      Assert_Chain (8, Lovelace.Lir.Opcodes.If_Result_I32, "chain: mid if");
+      Assert_Chain (9, Lovelace.Lir.Opcodes.Constant_I32, "chain: elsif1 then");
+      Assert_Chain (10, Lovelace.Lir.Opcodes.Else_Result, "chain: mid else");
+      Assert_Chain (11, Lovelace.Lir.Opcodes.Constant_I32, "chain: elsif2 cond");
+      Assert_Chain (12, Lovelace.Lir.Opcodes.If_Result_I32, "chain: inner if");
+      Assert_Chain (13, Lovelace.Lir.Opcodes.Constant_I32, "chain: elsif2 then");
+      Assert_Chain (14, Lovelace.Lir.Opcodes.Else_Result, "chain: inner else");
+      Assert_Chain (15, Lovelace.Lir.Opcodes.Constant_I32, "chain: final else");
+      Assert_Chain (16, Lovelace.Lir.Opcodes.End_If_Result, "chain: inner end");
+      Assert_Chain (17, Lovelace.Lir.Opcodes.End_If_Result, "chain: mid end");
+      Assert_Chain (18, Lovelace.Lir.Opcodes.End_If_Result, "chain: outer end");
+      Assert_Chain (19, Lovelace.Lir.Opcodes.Local_Set, "chain: set X");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Chain_Body) = 19,
+         "chain: nineteen instructions");
+
+      --  boolean arms still select If_Result_I32
+      Assert_Bool (3, Lovelace.Lir.Opcodes.Local_Get, "bool: get F");
+      Assert_Bool (4, Lovelace.Lir.Opcodes.If_Result_I32, "bool: if_result");
+      Assert_Bool (5, Lovelace.Lir.Opcodes.Constant_I32, "bool: then true");
+      Assert_Bool (6, Lovelace.Lir.Opcodes.Else_Result, "bool: else_result");
+      Assert_Bool (7, Lovelace.Lir.Opcodes.Constant_I32, "bool: else false");
+      Assert_Bool (8, Lovelace.Lir.Opcodes.End_If_Result, "bool: end");
+      Assert_Bool (9, Lovelace.Lir.Opcodes.Local_Set, "bool: set F");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Bool_Body) = 9,
+         "bool: nine instructions");
+   end Test_If_Expressions;
+
    procedure Test_If_Statements (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
 

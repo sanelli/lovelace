@@ -356,6 +356,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Parser.Test_If_Statements'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: if expressions",
+            Lovelace.Compiler.Tests.Parser.Test_If_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: arithmetic expressions",
             Lovelace
               .Compiler
@@ -610,6 +614,14 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Ir_Generator.Test_If_Statements'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: if expressions",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_If_Expressions'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
+           ("ir generator: if expression edges",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_If_Expression_Edges'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: comparison expressions",
             Lovelace
               .Compiler
@@ -717,6 +729,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create
            ("backend: if body",
             Lovelace.Compiler.Tests.Backend.Test_If_Body'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: if result body",
+            Lovelace.Compiler.Tests.Backend.Test_If_Result_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: comparison body",
@@ -1079,6 +1095,22 @@ package body Lovelace.Compiler.Tests.Suite is
               .Test_If_Definite_Assignment'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: if-expression definite assignment",
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_If_Expression_Definite_Assignment'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: if-expression typing",
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_If_Expression_Typing'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: type mismatch",
             Lovelace.Compiler.Tests.Semantics.Test_Type_Mismatch'Access));
       Result.Add_Test
@@ -1142,6 +1174,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Ast_Caller.Create
            ("ast: if statement accessors",
             Lovelace.Compiler.Tests.Ast.Test_If_Statement_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: if expression accessors",
+            Lovelace.Compiler.Tests.Ast.Test_If_Expression_Accessors'Access));
 
       Result.Add_Test
         (Intrinsics_Caller.Create

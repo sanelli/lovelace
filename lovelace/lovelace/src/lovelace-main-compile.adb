@@ -50,6 +50,20 @@ package body Lovelace.Main.Compile is
    package Lir_Text renames Lovelace.Lir.Text;
    package Modules renames Lovelace.Lir.Modules;
 
+   --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
+   function Loaded_Unit_At
+     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit
+     renames Unit_Graph.Loaded_Unit_Vectors.Element;
+   function Unbounded_Text
+     (Source : Ada.Strings.Unbounded.Unbounded_String) return String
+     renames Ada.Strings.Unbounded.To_String;
+   function Write_Binary_Lir
+     (The_Module : Modules.Module; Path : String) return Lir_Binary.Write_Result
+     renames Lir_Binary.Write;
+   function Write_Text_Lir
+     (The_Module : Modules.Module; Path : String) return Lir_Text.Write_Result
+     renames Lir_Text.Write;
+
    type Compile_Options is record
       Source_Path    : Ada.Strings.Unbounded.Unbounded_String;
       Output_Root    : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.To_Unbounded_String (".output");
@@ -489,7 +503,11 @@ package body Lovelace.Main.Compile is
    begin
       for Unit_Index in 1 .. Natural (Units.Length) loop
          exit when Result;
-         Result := Is_Stale (Lir_Path, Ada.Strings.Unbounded.To_String (Units.Element (Unit_Index).Source_Path));
+         declare
+            Unit : constant Unit_Graph.Loaded_Unit := Loaded_Unit_At (Units, Unit_Index);
+         begin
+            Result := Is_Stale (Lir_Path, Unbounded_Text (Unit.Source_Path));
+         end;
       end loop;
       return Result;
    end Frontend_Is_Stale;
@@ -511,7 +529,12 @@ package body Lovelace.Main.Compile is
          if Generate_Result.Ok then
             The_Module := Generate_Result.The_Module;
             Terminal.Put_Info ("Writing " & Lir_Path);
-            Result := Lir_Binary.Write (The_Module, Lir_Path).Ok;
+            declare
+               Write_Outcome : constant Lir_Binary.Write_Result :=
+                 Write_Binary_Lir (The_Module, Lir_Path);
+            begin
+               Result := Write_Outcome.Ok;
+            end;
             if not Result then
                Report_Cli_Error ("failed to write LIR file " & Lir_Path);
             end if;
@@ -719,7 +742,11 @@ package body Lovelace.Main.Compile is
    procedure Report_Loaded_Units (Units : Unit_Graph.Compilation_Set) is
    begin
       for Unit_Index in 2 .. Natural (Units.Length) loop
-         Terminal.Put_Info ("Loaded " & Ada.Strings.Unbounded.To_String (Units.Element (Unit_Index).Source_Path));
+         declare
+            Unit : constant Unit_Graph.Loaded_Unit := Loaded_Unit_At (Units, Unit_Index);
+         begin
+            Terminal.Put_Info ("Loaded " & Unbounded_Text (Unit.Source_Path));
+         end;
       end loop;
    end Report_Loaded_Units;
 
@@ -1194,7 +1221,12 @@ package body Lovelace.Main.Compile is
       Result : Boolean;
    begin
       Terminal.Put_Info ("Writing " & Tlir_Path);
-      Result := Lir_Text.Write (The_Module, Tlir_Path).Ok;
+      declare
+         Write_Outcome : constant Lir_Text.Write_Result :=
+           Write_Text_Lir (The_Module, Tlir_Path);
+      begin
+         Result := Write_Outcome.Ok;
+      end;
       if not Result then
          Report_Cli_Error ("failed to write textual LIR file " & Tlir_Path);
       end if;

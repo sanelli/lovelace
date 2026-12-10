@@ -44,7 +44,12 @@ package body Lovelace.Lir.Opcodes is
             | End_Short_Circuit
             | If_I32
             | Else_Branch
-            | End_If                                      =>
+            | End_If
+            | If_Result_I32
+            | If_Result_F32
+            | If_Result_F64
+            | Else_Result
+            | End_If_Result                               =>
             return 0;
 
          when Constant_I32 | Call | Local_Get | Local_Set =>

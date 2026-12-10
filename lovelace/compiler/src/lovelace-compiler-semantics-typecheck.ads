@@ -72,6 +72,14 @@ package Lovelace.Compiler.Semantics.Typecheck is
    function Check_Equality
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
 
+   --  Join type of two if-expression value arms (mutual assignability + literal range-fit).
+   --  Unknown cascades; two Integer_Literal arms stay Integer_Literal; otherwise the arm that can
+   --  accept the other (Check_Assignable) wins; incompatible arms fail with Type_Mismatch detail.
+   --  @param Left Type of one value arm.
+   --  @param Right Type of the other value arm.
+   --  @return Joined type, or failure when the arms are incompatible.
+   function Check_Join (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
+
    --  Result type of eager/short-circuit `and` / `or` when both operands are boolean -> `boolean`.
    --  @param Left Type of the left operand.
    --  @param Right Type of the right operand.

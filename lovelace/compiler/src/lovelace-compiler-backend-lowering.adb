@@ -24,6 +24,10 @@ package body Lovelace.Compiler.Backend.Lowering is
    function Get_Signature
      (The_Subroutine : Subroutines.Subroutine) return Subroutines.Signature
    renames Subroutines.Get_Signature;
+   function Instruction_At
+     (Sequence : Instructions.Instruction_Sequence; Index : Positive)
+      return Instructions.Instruction
+     renames Instructions.Element;
    function Unbounded_Text
      (Source : Ada.Strings.Unbounded.Unbounded_String) return String
    renames Ada.Strings.Unbounded.To_String;
@@ -131,6 +135,13 @@ package body Lovelace.Compiler.Backend.Lowering is
       Left_Local  : Natural;
       Right_Local : Natural);
    --  Lower Eq/Ne/Lt/Gt/Le/Ge/Logical_And and Spaceship_I32 expand.
+
+   procedure Lower_Result_If
+     (Operation : Opcodes.Opcode;
+      Body_Out  : in out Model.Instruction_Sequence;
+      If_Depth  : in out Natural;
+      Balanced  : in out Boolean);
+   --  Lower If_Result_* / Else_Result / End_If_Result to valued Wasm `if` / `else` / `end`.
 
    procedure Lower_Structured_If
      (Operation : Opcodes.Opcode;
@@ -484,6 +495,14 @@ package body Lovelace.Compiler.Backend.Lowering is
                   Lower_Structured_If
                     (Item.Operation, Body_Out, If_Depth, If_Balanced);
 
+               when Opcodes.If_Result_I32
+                  | Opcodes.If_Result_F32
+                  | Opcodes.If_Result_F64
+                  | Opcodes.Else_Result
+                  | Opcodes.End_If_Result                                 =>
+                  Lower_Result_If
+                    (Item.Operation, Body_Out, If_Depth, If_Balanced);
+
                when others                                                =>
                   Lower_One_Instruction
                     (Item, Body_Out, Divisor_Local, Rem_Local);
@@ -613,10 +632,56 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.End_Short_Circuit                             =>
             null; --  Lowered by Lower_Short_Circuit (needs the pending-block stack).
 
-         when Opcodes.If_I32 | Opcodes.Else_Branch | Opcodes.End_If =>
-            null; --  Lowered by Lower_Structured_If (needs if-depth).
+         when Opcodes.If_I32
+            | Opcodes.Else_Branch
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result                             =>
+            null; --  Lowered by Lower_Structured_If / Lower_Result_If (needs if-depth).
       end case;
    end Lower_One_Instruction;
+
+   procedure Lower_Result_If
+     (Operation : Opcodes.Opcode;
+      Body_Out  : in out Model.Instruction_Sequence;
+      If_Depth  : in out Natural;
+      Balanced  : in out Boolean) is
+   begin
+      case Operation is
+         when Opcodes.If_Result_I32 =>
+            Model.Append (Body_Out, (Kind => Model.If_I32));
+            If_Depth := If_Depth + 1;
+
+         when Opcodes.If_Result_F32 =>
+            Model.Append (Body_Out, (Kind => Model.If_F32));
+            If_Depth := If_Depth + 1;
+
+         when Opcodes.If_Result_F64 =>
+            Model.Append (Body_Out, (Kind => Model.If_F64));
+            If_Depth := If_Depth + 1;
+
+         when Opcodes.Else_Result   =>
+            if If_Depth = 0 then
+               Balanced := False;
+            else
+               Model.Append (Body_Out, (Kind => Model.Else_Op));
+            end if;
+
+         when Opcodes.End_If_Result =>
+            if If_Depth = 0 then
+               Balanced := False;
+            else
+               Model.Append (Body_Out, (Kind => Model.End_Op));
+               If_Depth := If_Depth - 1;
+            end if;
+
+         when others                =>
+            null;
+      end case;
+   end Lower_Result_If;
 
    procedure Lower_Short_Circuit
      (Operation : Opcodes.Opcode;
@@ -1012,10 +1077,12 @@ package body Lovelace.Compiler.Backend.Lowering is
    begin
       for Index in 1 .. Instructions.Length (The_Instructions) loop
          declare
-            Op : constant Opcodes.Opcode :=
-              Instructions.Element (The_Instructions, Index).Operation;
+            Item : constant Instructions.Instruction :=
+              Instruction_At (The_Instructions, Index);
          begin
-            if Op = Opcodes.Mod_I32 or else Op = Opcodes.Spaceship_I32 then
+            if Item.Operation = Opcodes.Mod_I32
+              or else Item.Operation = Opcodes.Spaceship_I32
+            then
                return True;
             end if;
          end;

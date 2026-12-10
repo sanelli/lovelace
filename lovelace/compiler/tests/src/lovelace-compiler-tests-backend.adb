@@ -867,6 +867,155 @@ package body Lovelace.Compiler.Tests.Backend is
       end;
    end Test_If_Body;
 
+   procedure Test_If_Result_Body (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module : Modules.Module := Modules.Create ("IfResult");
+      The_Sub    : Subroutines.Subroutine :=
+        Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      Emitted    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction);
+      --  Append Item to The_Sub.
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction) is
+      begin
+         Subroutines.Append_Instruction (The_Sub, Item);
+      end Append_Op;
+   begin
+      Subroutines.Append_Local (The_Sub, "X", Types.I32);
+      Subroutines.Append_Local (The_Sub, "A", Types.F32);
+      Subroutines.Append_Local (The_Sub, "B", Types.F32);
+      Subroutines.Append_Local (The_Sub, "C", Types.F64);
+      Subroutines.Append_Local (The_Sub, "D", Types.F64);
+      --  X := if 1 then 2 else 3
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.If_Result_I32));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 2));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Else_Result));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 3));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.End_If_Result));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      --  A := if 1 then A else B  (f32 valued if)
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.If_Result_F32));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 2));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Else_Result));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 3));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.End_If_Result));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 2));
+      --  C := if 0 then C else D  (f64 valued if)
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 0));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.If_Result_F64));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 4));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Else_Result));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 5));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.End_If_Result));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 4));
+      Modules.Append_Subroutine (The_Module, The_Sub);
+      Emitted := Must_Emit_Wat (The_Module, "if result body");
+
+      declare
+         Wat_Text : constant String :=
+           Ada.Strings.Unbounded.To_String (Emitted.Wat_Text);
+      begin
+         Assert_Contains (Wat_Text, "if (result i32)", "i32 result if");
+         Assert_Contains (Wat_Text, "if (result f32)", "f32 result if");
+         Assert_Contains (Wat_Text, "if (result f64)", "f64 result if");
+         Assert_Contains (Wat_Text, "else", "else");
+         Assert_Contains (Wat_Text, "end", "end");
+         Assert_Contains (Wat_Text, "i32.const 2", "then arm");
+         Assert_Contains (Wat_Text, "i32.const 3", "else arm");
+      end;
+
+      declare
+         Wasm_Emitted : constant Lovelace.Compiler.Backend.Wasm_Emit_Result :=
+           Must_Emit_Wasm (The_Module, "if result body");
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Compiler.Backend.Length (Wasm_Emitted.Wasm_Bytes) > 0,
+            "if result wasm: non-empty");
+      end;
+
+      --  A stray End_If_Result is rejected.
+      declare
+         Bad_Module : Modules.Module := Modules.Create ("BadResultIf");
+         Bad_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Bad_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Bad_Sub, (Operation => Lovelace.Lir.Opcodes.End_If_Result));
+         Modules.Append_Subroutine (Bad_Module, Bad_Sub);
+         Bad_Wat := Wat_Backend.Emit_Wat (Bad_Module);
+         case Bad_Wat.Ok is
+            when True  =>
+               AUnit.Assertions.Assert
+                 (False, "unbalanced end_if_result: expected failure");
+
+            when False =>
+               Assert_Contains
+                 (Ada.Strings.Unbounded.To_String (Bad_Wat.Error.Detail),
+                  "unbalanced if",
+                  "unbalanced end_if_result");
+         end case;
+      end;
+
+      --  An unclosed If_Result_I32 is rejected too.
+      declare
+         Open_Module : Modules.Module := Modules.Create ("OpenResultIf");
+         Open_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Open_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Open_Sub,
+            (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
+             Immediate_I32 => 1));
+         Subroutines.Append_Instruction
+           (Open_Sub, (Operation => Lovelace.Lir.Opcodes.If_Result_I32));
+         Modules.Append_Subroutine (Open_Module, Open_Sub);
+         Open_Wat := Wat_Backend.Emit_Wat (Open_Module);
+         AUnit.Assertions.Assert
+           (not Open_Wat.Ok, "unclosed if_result: expected failure");
+      end;
+
+      --  A stray Else_Result is rejected.
+      declare
+         Else_Module : Modules.Module := Modules.Create ("StrayElseResult");
+         Else_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Else_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Else_Sub, (Operation => Lovelace.Lir.Opcodes.Else_Result));
+         Modules.Append_Subroutine (Else_Module, Else_Sub);
+         Else_Wat := Wat_Backend.Emit_Wat (Else_Module);
+         case Else_Wat.Ok is
+            when True  =>
+               AUnit.Assertions.Assert
+                 (False, "stray else_result: expected failure");
+
+            when False =>
+               Assert_Contains
+                 (Ada.Strings.Unbounded.To_String (Else_Wat.Error.Detail),
+                  "unbalanced if",
+                  "stray else_result");
+         end case;
+      end;
+   end Test_If_Result_Body;
+
    procedure Test_Intrinsic_Table_Miss (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       The_Module : Modules.Module := Modules.Create ("Lib");

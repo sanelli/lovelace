@@ -60,6 +60,11 @@ package body Lovelace.Main.Integration_Tests.Hello_Compile is
          Unit_Name   => "Io",
          Fragment    => "i32.rem_s",
          Message     => "Io rem");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "Io",
+         Fragment    => "if (result i32)",
+         Message     => "Io valued if");
 
       Helpers.Validate_Unit_Artifacts
         (Output_Root => Output_Root,

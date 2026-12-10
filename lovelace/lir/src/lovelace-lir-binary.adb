@@ -257,7 +257,12 @@ package body Lovelace.Lir.Binary is
             | Opcodes.End_Short_Circuit
             | Opcodes.If_I32
             | Opcodes.Else_Branch
-            | Opcodes.End_If                        =>
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result                        =>
             null;
 
          when Opcodes.Constant_I32                  =>
@@ -500,7 +505,12 @@ package body Lovelace.Lir.Binary is
             | Opcodes.End_Short_Circuit
             | Opcodes.If_I32
             | Opcodes.Else_Branch
-            | Opcodes.End_If       =>
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result       =>
             return Build_Nullary_Instruction (Operation);
 
          when Opcodes.Constant_I32 =>
@@ -545,7 +555,12 @@ package body Lovelace.Lir.Binary is
             | Opcodes.End_Short_Circuit
             | Opcodes.If_I32
             | Opcodes.Else_Branch
-            | Opcodes.End_If =>
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result =>
             declare
                Result : Instructions.Instruction (Operation);
             begin

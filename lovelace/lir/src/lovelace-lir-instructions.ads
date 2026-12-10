@@ -38,6 +38,11 @@ package Lovelace.Lir.Instructions is
             | Opcodes.If_I32
             | Opcodes.Else_Branch
             | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result
          =>
             null;
 

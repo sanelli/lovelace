@@ -63,6 +63,14 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Identifier_Names (The_Test : in out Fixture);
 
+   --  Hand-built if-expression edges: float If_Result_*, join failure, missing locals.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Expression_Edges (The_Test : in out Fixture);
+
+   --  if-expression lowers to If_Result_I32 / Else_Result / End_If_Result; elsif nests as else-of-if.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Expressions (The_Test : in out Fixture);
+
    --  if / elsif / else nest as If_I32 / Else_Branch / End_If; optional else omits Else_Branch.
    --  @param The_Test Unused fixture.
    procedure Test_If_Statements (The_Test : in out Fixture);

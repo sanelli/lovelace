@@ -37,7 +37,12 @@ if_statement          = "if" , expression , "then" , statement ,
 callee_name           = identifier , "." , identifier , { "." , identifier } ;
 argument_list         = argument , { "," , argument } ;
 argument              = expression ;
-expression            = disjunction_expression ;
+expression            = if_expression | disjunction_expression ;
+if_expression         = "if" , expression , "then" , expression ,
+                        { "elsif" , expression , "then" , expression } ,
+                        "else" , expression ;
+(* if-expression has lowest precedence (below or / or else); else is required;
+   only the taken arm is evaluated (short-circuit); statement if stays separate *)
 disjunction_expression = conjunction_expression ,
                          { ( "or" | "or" , "else" ) , conjunction_expression } ;
 conjunction_expression = comparison_expression ,

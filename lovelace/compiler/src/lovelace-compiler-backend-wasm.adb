@@ -67,6 +67,8 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.Unreachable      => 16#00#,
       Model.If_Empty         => 16#04#,
       Model.If_I32           => 16#04#,
+      Model.If_F32           => 16#04#,
+      Model.If_F64           => 16#04#,
       Model.Else_Op          => 16#05#,
       Model.End_Op           => 16#0B#,
       Model.Loop_Empty       => 16#03#,
@@ -399,6 +401,12 @@ package body Lovelace.Compiler.Backend.Wasm is
 
          when Model.If_I32                         =>
             Append (Sequence, 16#7F#); -- blocktype: single i32 result
+
+         when Model.If_F32                         =>
+            Append (Sequence, 16#7D#); -- blocktype: single f32 result
+
+         when Model.If_F64                         =>
+            Append (Sequence, 16#7C#); -- blocktype: single f64 result
 
          when others                               =>
             null;

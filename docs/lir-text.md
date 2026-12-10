@@ -99,6 +99,11 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(i32.if)` | `If_I32` |
 | `(else)` | `Else_Branch` |
 | `(end_if)` | `End_If` |
+| `(i32.if_result)` | `If_Result_I32` |
+| `(f32.if_result)` | `If_Result_F32` |
+| `(f64.if_result)` | `If_Result_F64` |
+| `(else_result)` | `Else_Result` |
+| `(end_if_result)` | `End_If_Result` |
 
 ## Quoted strings
 
