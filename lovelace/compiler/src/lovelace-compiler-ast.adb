@@ -1,48 +1,42 @@
 package body Lovelace.Compiler.Ast is
 
-   procedure Append
-     (Sequence : in out Parameter_Sequence; The_Parameter : Parameter) is
+   procedure Append (Sequence : in out Parameter_Sequence; The_Parameter : Parameter) is
    begin
       Sequence.Items.Append (The_Parameter);
    end Append;
 
-   procedure Append
-     (Sequence : in out Expression_Sequence; The_Expression : Expression) is
+   procedure Append (Sequence : in out Expression_Sequence; The_Expression : Expression) is
    begin
       Sequence.Items.Append (The_Expression);
    end Append;
 
-   procedure Append
-     (Sequence : in out Statement_Sequence; The_Statement : Statement) is
+   procedure Append (Sequence : in out Statement_Sequence; The_Statement : Statement) is
    begin
       Sequence.Items.Append (The_Statement);
    end Append;
 
-   procedure Append
-     (Sequence  : in out Elsif_Sequence;
-      Condition : Expression;
-      Arm_Body  : Statement) is
+   procedure Append (Sequence : in out Elsif_Sequence; Condition : Expression; Arm_Body : Statement) is
    begin
-      Sequence.Items.Append
-        (Elsif_Clause'
-           (Condition => Condition,
-            Arm_Body  => new Statement_Node'(Arm_Body.Data.all)));
+      Sequence.Items.Append (Elsif_Clause'(Condition => Condition, Arm_Body => new Statement_Node'(Arm_Body.Data.all)));
    end Append;
 
-   procedure Append
-     (Sequence : in out Subroutine_Sequence; The_Subroutine : Subroutine) is
+   procedure Append (Sequence : in out Elsif_Expression_Sequence; Condition : Expression; Then_Arm : Expression) is
+   begin
+      Sequence.Items.Append
+        (Elsif_Expression_Clause'(Condition => new Expression'(Condition), Then_Arm => new Expression'(Then_Arm)));
+   end Append;
+
+   procedure Append (Sequence : in out Subroutine_Sequence; The_Subroutine : Subroutine) is
    begin
       Sequence.Items.Append (The_Subroutine);
    end Append;
 
-   procedure Append
-     (Sequence : in out Using_Sequence; The_Using : Using_Declaration) is
+   procedure Append (Sequence : in out Using_Sequence; The_Using : Using_Declaration) is
    begin
       Sequence.Items.Append (The_Using);
    end Append;
 
-   function Assignment_Of
-     (The_Statement : Statement) return Assignment_Statement is
+   function Assignment_Of (The_Statement : Statement) return Assignment_Statement is
    begin
       return The_Statement.Data.The_Assignment;
    end Assignment_Of;
@@ -58,15 +52,9 @@ package body Lovelace.Compiler.Ast is
    end Call_Of;
 
    function Create_Block
-     (Usings     : Using_Sequence;
-      Locals     : Local_Sequence;
-      Statements : Statement_Sequence) return Block is
+     (Usings : Using_Sequence; Locals : Local_Sequence; Statements : Statement_Sequence) return Block is
    begin
-      return
-        new Block_Data'
-          (Usings_Value     => Usings,
-           Locals_Value     => Locals,
-           Statements_Value => Statements);
+      return new Block_Data'(Usings_Value => Usings, Locals_Value => Locals, Statements_Value => Statements);
    end Create_Block;
 
    function Create_Module
@@ -80,16 +68,14 @@ package body Lovelace.Compiler.Ast is
       Version     : String := "") return Module is
    begin
       return
-        (Module_Name             =>
-           Ada.Strings.Unbounded.To_Unbounded_String (Name),
+        (Module_Name             => Ada.Strings.Unbounded.To_Unbounded_String (Name),
          Name_Span_Value         => Name_Span,
          Filename_Value          => Filename,
          Span_Value              => Span,
          Kind_Value              => Kind,
          Usings                  => Usings,
          Subroutines             => Subroutines,
-         Version_Attribute_Value =>
-           Ada.Strings.Unbounded.To_Unbounded_String (Version));
+         Version_Attribute_Value => Ada.Strings.Unbounded.To_Unbounded_String (Version));
    end Create_Module;
 
    function Create_Subroutine
@@ -106,9 +92,7 @@ package body Lovelace.Compiler.Ast is
    begin
       return
         (Subroutine_Name   => Ada.Strings.Unbounded.To_Unbounded_String (Name),
-         Full_Name_Value   =>
-           Ada.Strings.Unbounded.To_Unbounded_String
-             (Module_Name & "." & Name),
+         Full_Name_Value   => Ada.Strings.Unbounded.To_Unbounded_String (Module_Name & "." & Name),
          Name_Span_Value   => Name_Span,
          Filename_Value    => Filename,
          Span_Value        => Span,
@@ -119,32 +103,27 @@ package body Lovelace.Compiler.Ast is
          Native_Value      => Native);
    end Create_Subroutine;
 
-   function Element
-     (Sequence : Parameter_Sequence; Index : Positive) return Parameter is
+   function Element (Sequence : Parameter_Sequence; Index : Positive) return Parameter is
    begin
       return Sequence.Items.Element (Index);
    end Element;
 
-   function Element
-     (Sequence : Expression_Sequence; Index : Positive) return Expression is
+   function Element (Sequence : Expression_Sequence; Index : Positive) return Expression is
    begin
       return Sequence.Items.Element (Index);
    end Element;
 
-   function Element
-     (The_Body : Statement_Sequence; Index : Positive) return Statement is
+   function Element (The_Body : Statement_Sequence; Index : Positive) return Statement is
    begin
       return The_Body.Items.Element (Index);
    end Element;
 
-   function Element
-     (Sequence : Subroutine_Sequence; Index : Positive) return Subroutine is
+   function Element (Sequence : Subroutine_Sequence; Index : Positive) return Subroutine is
    begin
       return Sequence.Items.Element (Index);
    end Element;
 
-   function Element
-     (Sequence : Using_Sequence; Index : Positive) return Using_Declaration is
+   function Element (Sequence : Using_Sequence; Index : Positive) return Using_Declaration is
    begin
       return Sequence.Items.Element (Index);
    end Element;
@@ -154,17 +133,25 @@ package body Lovelace.Compiler.Ast is
       return (Data => The_Statement.Data.The_Else_Body);
    end Else_Body;
 
-   function Elsif_Body
-     (Sequence : Elsif_Sequence; Index : Positive) return Statement is
+   function Elsif_Body (Sequence : Elsif_Sequence; Index : Positive) return Statement is
    begin
       return (Data => Sequence.Items.Element (Index).Arm_Body);
    end Elsif_Body;
 
-   function Elsif_Condition
-     (Sequence : Elsif_Sequence; Index : Positive) return Expression is
+   function Elsif_Condition (Sequence : Elsif_Sequence; Index : Positive) return Expression is
    begin
       return Sequence.Items.Element (Index).Condition;
    end Elsif_Condition;
+
+   function Elsif_Expression_Condition (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression is
+   begin
+      return Sequence.Items.Element (Index).Condition.all;
+   end Elsif_Expression_Condition;
+
+   function Elsif_Expression_Then (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression is
+   begin
+      return Sequence.Items.Element (Index).Then_Arm.all;
+   end Elsif_Expression_Then;
 
    function Elsifs (The_Statement : Statement) return Elsif_Sequence is
    begin
@@ -173,14 +160,18 @@ package body Lovelace.Compiler.Ast is
 
    function Empty_Block return Block is
    begin
-      return
-        Create_Block (Empty_Using_Sequence, Empty_Local_Sequence, Empty_Body);
+      return Create_Block (Empty_Using_Sequence, Empty_Local_Sequence, Empty_Body);
    end Empty_Block;
 
    function Empty_Body return Statement_Sequence is
    begin
       return (Items => Statement_Vectors.Empty_Vector);
    end Empty_Body;
+
+   function Empty_Elsif_Expression_Sequence return Elsif_Expression_Sequence is
+   begin
+      return (Items => Elsif_Expression_Vectors.Empty_Vector);
+   end Empty_Elsif_Expression_Sequence;
 
    function Empty_Elsif_Sequence return Elsif_Sequence is
    begin
@@ -217,8 +208,7 @@ package body Lovelace.Compiler.Ast is
       return The_Module.Filename_Value;
    end Filename;
 
-   function Filename
-     (The_Subroutine : Subroutine) return Source.Filename_Option is
+   function Filename (The_Subroutine : Subroutine) return Source.Filename_Option is
    begin
       return The_Subroutine.Filename_Value;
    end Filename;
@@ -238,14 +228,12 @@ package body Lovelace.Compiler.Ast is
       return The_Subroutine.Flags_Value;
    end Get_Flags;
 
-   function Get_Subroutine
-     (The_Module : Module; Index : Positive) return Subroutine is
+   function Get_Subroutine (The_Module : Module; Index : Positive) return Subroutine is
    begin
       return Element (The_Module.Subroutines, Index);
    end Get_Subroutine;
 
-   function Get_Using
-     (The_Module : Module; Index : Positive) return Using_Declaration is
+   function Get_Using (The_Module : Module; Index : Positive) return Using_Declaration is
    begin
       return Element (The_Module.Usings, Index);
    end Get_Using;
@@ -277,8 +265,7 @@ package body Lovelace.Compiler.Ast is
 
    function Has_Version_Attribute (The_Module : Module) return Boolean is
    begin
-      return
-        Ada.Strings.Unbounded.Length (The_Module.Version_Attribute_Value) > 0;
+      return Ada.Strings.Unbounded.Length (The_Module.Version_Attribute_Value) > 0;
    end Has_Version_Attribute;
 
    function If_Condition (The_Statement : Statement) return Expression is
@@ -302,6 +289,11 @@ package body Lovelace.Compiler.Ast is
    end Length;
 
    function Length (Sequence : Elsif_Sequence) return Natural is
+   begin
+      return Natural (Sequence.Items.Length);
+   end Length;
+
+   function Length (Sequence : Elsif_Expression_Sequence) return Natural is
    begin
       return Natural (Sequence.Items.Length);
    end Length;
@@ -334,18 +326,12 @@ package body Lovelace.Compiler.Ast is
       return The_Block.Locals_Value;
    end Locals;
 
-   function Make_Assignment_Statement
-     (The_Assignment : Assignment_Statement) return Statement is
+   function Make_Assignment_Statement (The_Assignment : Assignment_Statement) return Statement is
    begin
-      return
-        (Data =>
-           new Statement_Node'
-             (Kind_Value => Assignment, The_Assignment => The_Assignment));
+      return (Data => new Statement_Node'(Kind_Value => Assignment, The_Assignment => The_Assignment));
    end Make_Assignment_Statement;
 
-   function Make_Between_Expression
-     (Value : Expression; Low : Expression; High : Expression)
-      return Expression is
+   function Make_Between_Expression (Value : Expression; Low : Expression; High : Expression) return Expression is
    begin
       return
         (Kind     => Between_Expression,
@@ -357,9 +343,8 @@ package body Lovelace.Compiler.Ast is
          others   => <>);
    end Make_Between_Expression;
 
-   function Make_Binary_Expression
-     (Operator : Binary_Operator; Left : Expression; Right : Expression)
-      return Expression is
+   function Make_Binary_Expression (Operator : Binary_Operator; Left : Expression; Right : Expression) return Expression
+   is
    begin
       return
         (Kind      => Binary_Expression,
@@ -372,9 +357,7 @@ package body Lovelace.Compiler.Ast is
    end Make_Binary_Expression;
 
    function Make_Boolean_Literal
-     (Lexeme   : String;
-      Span     : Source.Source_Span;
-      Filename : Source.Filename_Option) return Expression is
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
    begin
       return
         (Kind     => Boolean_Literal,
@@ -386,27 +369,33 @@ package body Lovelace.Compiler.Ast is
 
    function Make_Call_Statement (The_Call : Call_Statement) return Statement is
    begin
-      return
-        (Data =>
-           new Statement_Node'(Kind_Value => Call, The_Call => The_Call));
+      return (Data => new Statement_Node'(Kind_Value => Call, The_Call => The_Call));
    end Make_Call_Statement;
 
    function Make_Group_Expression
-     (Inner    : Expression;
-      Span     : Source.Source_Span;
-      Filename : Source.Filename_Option) return Expression is
+     (Inner : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
    begin
       return
-        (Kind     => Group_Expression,
-         Operand  => new Expression'(Inner),
-         Span     => Span,
-         Filename => Filename,
-         others   => <>);
+        (Kind => Group_Expression, Operand => new Expression'(Inner), Span => Span, Filename => Filename, others => <>);
    end Make_Group_Expression;
 
-   function Make_If_Statement
-     (Condition : Expression; Then_Body : Statement; Elsifs : Elsif_Sequence)
-      return Statement is
+   function Make_If_Expression
+     (Condition : Expression; Then_Arm : Expression; Elsifs : Elsif_Expression_Sequence; Else_Arm : Expression)
+      return Expression is
+   begin
+      return
+        (Kind     => If_Expression,
+         Left     => new Expression'(Condition),
+         Operand  => new Expression'(Then_Arm),
+         Right    => new Expression'(Else_Arm),
+         Elsifs   => Elsifs,
+         Span     => (First => Condition.Span.First, Last => Else_Arm.Span.Last),
+         Filename => Condition.Filename,
+         others   => <>);
+   end Make_If_Expression;
+
+   function Make_If_Statement (Condition : Expression; Then_Body : Statement; Elsifs : Elsif_Sequence) return Statement
+   is
    begin
       return
         (Data =>
@@ -419,10 +408,7 @@ package body Lovelace.Compiler.Ast is
    end Make_If_Statement;
 
    function Make_If_Statement
-     (Condition : Expression;
-      Then_Body : Statement;
-      Elsifs    : Elsif_Sequence;
-      Else_Body : Statement) return Statement is
+     (Condition : Expression; Then_Body : Statement; Elsifs : Elsif_Sequence; Else_Body : Statement) return Statement is
    begin
       return
         (Data =>
@@ -435,9 +421,7 @@ package body Lovelace.Compiler.Ast is
    end Make_If_Statement;
 
    function Make_Integer_Literal
-     (Lexeme   : String;
-      Span     : Source.Source_Span;
-      Filename : Source.Filename_Option) return Expression is
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
    begin
       return
         (Kind     => Integer_Literal,
@@ -448,9 +432,7 @@ package body Lovelace.Compiler.Ast is
    end Make_Integer_Literal;
 
    function Make_Name_Reference
-     (Lexeme   : String;
-      Span     : Source.Source_Span;
-      Filename : Source.Filename_Option) return Expression is
+     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
    begin
       return
         (Kind     => Name_Reference,
@@ -462,17 +444,12 @@ package body Lovelace.Compiler.Ast is
 
    function Make_Nested_Block_Statement (The_Block : Block) return Statement is
    begin
-      return
-        (Data =>
-           new Statement_Node'
-             (Kind_Value => Nested_Block, The_Block => The_Block));
+      return (Data => new Statement_Node'(Kind_Value => Nested_Block, The_Block => The_Block));
    end Make_Nested_Block_Statement;
 
    function Make_Unary_Expression
-     (Operator : Unary_Operator;
-      Operand  : Expression;
-      Span     : Source.Source_Span;
-      Filename : Source.Filename_Option) return Expression is
+     (Operator : Unary_Operator; Operand : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option)
+      return Expression is
    begin
       return
         (Kind     => Unary_Expression,
@@ -498,26 +475,22 @@ package body Lovelace.Compiler.Ast is
       return The_Module.Name_Span_Value;
    end Name_Span;
 
-   function Name_Span (The_Subroutine : Subroutine) return Source.Source_Span
-   is
+   function Name_Span (The_Subroutine : Subroutine) return Source.Source_Span is
    begin
       return The_Subroutine.Name_Span_Value;
    end Name_Span;
 
-   function Native (The_Subroutine : Subroutine) return Native_Binding_Option
-   is
+   function Native (The_Subroutine : Subroutine) return Native_Binding_Option is
    begin
       return The_Subroutine.Native_Value;
    end Native;
 
-   function Parameters (The_Subroutine : Subroutine) return Parameter_Sequence
-   is
+   function Parameters (The_Subroutine : Subroutine) return Parameter_Sequence is
    begin
       return The_Subroutine.Parameters_Value;
    end Parameters;
 
-   function Return_Type
-     (The_Subroutine : Subroutine) return Types.Type_Expression is
+   function Return_Type (The_Subroutine : Subroutine) return Types.Type_Expression is
    begin
       return The_Subroutine.Return_Type_Value;
    end Return_Type;
@@ -565,8 +538,7 @@ package body Lovelace.Compiler.Ast is
 
    function Version_Attribute (The_Module : Module) return String is
    begin
-      return
-        Ada.Strings.Unbounded.To_String (The_Module.Version_Attribute_Value);
+      return Ada.Strings.Unbounded.To_String (The_Module.Version_Attribute_Value);
    end Version_Attribute;
 
 end Lovelace.Compiler.Ast;

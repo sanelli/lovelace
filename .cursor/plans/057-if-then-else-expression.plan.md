@@ -16,10 +16,10 @@ todos:
     status: completed
   - id: "5"
     content: "5. AST: If_Expression + elsif expr list + required else; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. Parser: expression = if_expression | disjunction; required else; AUnit; grammar docs."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Typecheck Check_Join + Analyze_Expression for if; AUnit; semantics.md."
     status: pending
