@@ -135,6 +135,8 @@ In the component type section, bare `(result)` is a separate `defvaltype`; the `
 | `Mod_I32` | Ada `mod`: `i32.rem_s` plus sign adjust (two scratch i32 locals appended when needed) |
 | `Intrinsic_Flag` + `Print_Integer_Stdout` | Synthesized decimal format + WASI 0.3 stdout write (locals, stores, stream/future builtins) |
 | `Native_Flag` (`@native`) | Empty noop core body (FFI not wired yet) |
+| `If_I32` / `Else_Branch` / `End_If` | Void Wasm `if` / `else` / `end` (`If_Empty`); unbalanced delimiters → `Invalid_Module` |
+| `And_Then_I32` / `Or_Else_I32` / `End_Short_Circuit` | `if (result i32)` blocks (`If_I32`); unbalanced delimiters → `Invalid_Module` |
 
 ## Companion WIT
 
@@ -193,7 +195,7 @@ Each failure carries a UTF-8 `Detail` string.
 - Browser / core-module-only default format
 - Alexandria doc embedding in artifacts
 - Linking LIR `Dependencies`
-- Control-flow statements (`if` / loops) beyond LIR short-circuit / spaceship / mod expands already in this slice
+- Loop statements (roadmap step 16); `if` statements are lowered in this slice
 
 ## Tests
 

@@ -63,6 +63,10 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Identifier_Names (The_Test : in out Fixture);
 
+   --  if / elsif / else nest as If_I32 / Else_Branch / End_If; optional else omits Else_Branch.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Statements (The_Test : in out Fixture);
+
    --  Leading and nested usings lower to unique LIR Dependencies; empty stay zero.
    --  @param The_Test Unused fixture.
    procedure Test_Import_Dependencies (The_Test : in out Fixture);

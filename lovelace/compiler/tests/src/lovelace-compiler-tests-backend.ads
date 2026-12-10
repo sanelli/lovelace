@@ -56,6 +56,10 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Export_With_Parameters (The_Test : in out Fixture);
 
+   --  If_I32 / Else_Branch / End_If lower to void Wasm `if` / `else` / `end`; unbalanced delimiters fail.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Body (The_Test : in out Fixture);
+
    --  @intrinsic with no table match yields Internal_Error.
    --  @param The_Test Unused fixture.
    procedure Test_Intrinsic_Table_Miss (The_Test : in out Fixture);

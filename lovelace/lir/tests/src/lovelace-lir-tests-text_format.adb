@@ -345,6 +345,12 @@ package body Lovelace.Lir.Tests.Text_Format is
          Subroutines.Append_Instruction
            (Caller, (Operation => Opcodes.End_Short_Circuit));
          Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.If_I32));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.Else_Branch));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.End_If));
+         Subroutines.Append_Instruction
            (Caller, (Operation => Opcodes.Call, Target_Index => 1));
          Modules.Append_Subroutine (Call_Module, Sink);
          Modules.Append_Subroutine (Call_Module, Caller);
@@ -415,6 +421,12 @@ package body Lovelace.Lir.Tests.Text_Format is
            (Ada.Strings.Unbounded.To_String (Call_Text),
             "(end_short_circuit)",
             "end_short_circuit");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text), "(i32.if)", "i32.if");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text), "(else)", "else");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text), "(end_if)", "end_if");
          Support.Assert_Contains
            (Ada.Strings.Unbounded.To_String (Call_Text),
             "(call 1)",

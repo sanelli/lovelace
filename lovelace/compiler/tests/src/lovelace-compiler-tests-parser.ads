@@ -135,6 +135,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Native_Procedure (The_Test : in out Fixture);
 
+   --  `if` / `then` / `elsif` / `else` statements: optional else, nesting binds innermost, errors.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Statements (The_Test : in out Fixture);
+
    --  Trailing dot in a qualified name is Unexpected_Token or end of input.
    --  @param The_Test Unused fixture.
    procedure Test_Module_Trailing_Dot (The_Test : in out Fixture);

@@ -33,20 +33,28 @@ package body Lovelace.Compiler.Tests.Semantics is
    use type Interfaces.Integer_32;
 
    Origin : constant Source.Source_Span :=
-     (First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1));
+     (First => (Byte_Index => 1, Line => 1, Column => 1),
+      Last  => (Byte_Index => 1, Line => 1, Column => 1));
 
    --  Exported callee used by most matrices.
-   Sink_Module : constant String := "module M; export procedure Sink(V : integer); begin end; ";
+   Sink_Module : constant String :=
+     "module M; export procedure Sink(V : integer); begin end; ";
 
    function Analyze_Pair
-     (Caller_Text : String; Library_Text : String; Message : String) return Compiler_Semantics.Analysis_Result;
+     (Caller_Text : String; Library_Text : String; Message : String)
+      return Compiler_Semantics.Analysis_Result;
 
-   function Analyze_Text (Source_Text : String; Message : String) return Compiler_Semantics.Analysis_Result;
+   function Analyze_Text
+     (Source_Text : String; Message : String)
+      return Compiler_Semantics.Analysis_Result;
 
-   procedure Assert_Clean (Result : Compiler_Semantics.Analysis_Result; Message : String);
+   procedure Assert_Clean
+     (Result : Compiler_Semantics.Analysis_Result; Message : String);
 
    procedure Assert_Only_Error
-     (Result : Compiler_Semantics.Analysis_Result; Code : Compiler_Semantics.Semantics_Error_Code; Message : String);
+     (Result  : Compiler_Semantics.Analysis_Result;
+      Code    : Compiler_Semantics.Semantics_Error_Code;
+      Message : String);
 
    procedure Assert_Warnings
      (Result            : Compiler_Semantics.Analysis_Result;
@@ -55,52 +63,75 @@ package body Lovelace.Compiler.Tests.Semantics is
       Message           : String);
 
    function Count_Code
-     (Items : Compiler_Semantics.Diagnostic_Sequence; Code : Compiler_Semantics.Semantics_Error_Code) return Natural;
+     (Items : Compiler_Semantics.Diagnostic_Sequence;
+      Code  : Compiler_Semantics.Semantics_Error_Code) return Natural;
 
    function Make_Entity
-     (Kind : Environment.Entity_Kind; Name : String; Variable_Id : Natural) return Environment.Entity;
+     (Kind : Environment.Entity_Kind; Name : String; Variable_Id : Natural)
+      return Environment.Entity;
 
    function Analyze_Pair
-     (Caller_Text : String; Library_Text : String; Message : String) return Compiler_Semantics.Analysis_Result
+     (Caller_Text : String; Library_Text : String; Message : String)
+      return Compiler_Semantics.Analysis_Result
    is
       Units : Unit_Graph.Compilation_Set;
    begin
       Units.Append
         (Unit_Graph.Loaded_Unit'
-           (The_Module  => Support.Must_Parse (Caller_Text, Message & ": caller"),
-            Source_Path => Ada.Strings.Unbounded.To_Unbounded_String ("Caller.love"),
-            Source_Text => Ada.Strings.Unbounded.To_Unbounded_String (Caller_Text),
-            Version     => Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
+           (The_Module  =>
+              Support.Must_Parse (Caller_Text, Message & ": caller"),
+            Source_Path =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("Caller.love"),
+            Source_Text =>
+              Ada.Strings.Unbounded.To_Unbounded_String (Caller_Text),
+            Version     =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
       Units.Append
         (Unit_Graph.Loaded_Unit'
-           (The_Module  => Support.Must_Parse (Library_Text, Message & ": library"),
-            Source_Path => Ada.Strings.Unbounded.To_Unbounded_String ("Lib.love"),
-            Source_Text => Ada.Strings.Unbounded.To_Unbounded_String (Library_Text),
-            Version     => Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
+           (The_Module  =>
+              Support.Must_Parse (Library_Text, Message & ": library"),
+            Source_Path =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("Lib.love"),
+            Source_Text =>
+              Ada.Strings.Unbounded.To_Unbounded_String (Library_Text),
+            Version     =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
       return Compiler_Semantics.Analyze (Units);
    end Analyze_Pair;
 
-   function Analyze_Text (Source_Text : String; Message : String) return Compiler_Semantics.Analysis_Result is
+   function Analyze_Text
+     (Source_Text : String; Message : String)
+      return Compiler_Semantics.Analysis_Result is
    begin
-      return Compiler_Semantics.Analyze (Support.Must_Parse (Source_Text, Message));
+      return
+        Compiler_Semantics.Analyze (Support.Must_Parse (Source_Text, Message));
    end Analyze_Text;
 
-   procedure Assert_Clean (Result : Compiler_Semantics.Analysis_Result; Message : String) is
+   procedure Assert_Clean
+     (Result : Compiler_Semantics.Analysis_Result; Message : String) is
    begin
       AUnit.Assertions.Assert
         (Compiler_Semantics.Succeeded (Result),
-         Message & ": expected no errors, found " & Natural'Image (Natural (Result.Errors.Length)));
+         Message
+         & ": expected no errors, found "
+         & Natural'Image (Natural (Result.Errors.Length)));
    end Assert_Clean;
 
    procedure Assert_Only_Error
-     (Result : Compiler_Semantics.Analysis_Result; Code : Compiler_Semantics.Semantics_Error_Code; Message : String) is
+     (Result  : Compiler_Semantics.Analysis_Result;
+      Code    : Compiler_Semantics.Semantics_Error_Code;
+      Message : String) is
    begin
       AUnit.Assertions.Assert
         (Natural (Result.Errors.Length) = 1,
-         Message & ": expected exactly one error, found " & Natural'Image (Natural (Result.Errors.Length)));
-      AUnit.Assertions.Assert (Result.Errors.Element (1).Code = Code, Message & ": error code");
+         Message
+         & ": expected exactly one error, found "
+         & Natural'Image (Natural (Result.Errors.Length)));
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.Length (Result.Errors.Element (1).Detail) > 0, Message & ": error detail present");
+        (Result.Errors.Element (1).Code = Code, Message & ": error code");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.Length (Result.Errors.Element (1).Detail) > 0,
+         Message & ": error detail present");
    end Assert_Only_Error;
 
    procedure Assert_Warnings
@@ -109,19 +140,25 @@ package body Lovelace.Compiler.Tests.Semantics is
       Unused_Assignment : Natural;
       Message           : String) is
    begin
-      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Result), Message & ": no errors");
       AUnit.Assertions.Assert
-        (Count_Code (Result.Warnings, Compiler_Semantics.Unused_Variable) = Unused_Variables,
+        (Compiler_Semantics.Succeeded (Result), Message & ": no errors");
+      AUnit.Assertions.Assert
+        (Count_Code (Result.Warnings, Compiler_Semantics.Unused_Variable)
+         = Unused_Variables,
          Message & ": Unused_Variable count");
       AUnit.Assertions.Assert
-        (Count_Code (Result.Warnings, Compiler_Semantics.Unused_Assignment) = Unused_Assignment,
+        (Count_Code (Result.Warnings, Compiler_Semantics.Unused_Assignment)
+         = Unused_Assignment,
          Message & ": Unused_Assignment count");
       AUnit.Assertions.Assert
-        (Natural (Result.Warnings.Length) = Unused_Variables + Unused_Assignment, Message & ": no other warnings");
+        (Natural (Result.Warnings.Length)
+         = Unused_Variables + Unused_Assignment,
+         Message & ": no other warnings");
    end Assert_Warnings;
 
    function Count_Code
-     (Items : Compiler_Semantics.Diagnostic_Sequence; Code : Compiler_Semantics.Semantics_Error_Code) return Natural
+     (Items : Compiler_Semantics.Diagnostic_Sequence;
+      Code  : Compiler_Semantics.Semantics_Error_Code) return Natural
    is
       Total : Natural := 0;
    begin
@@ -133,8 +170,9 @@ package body Lovelace.Compiler.Tests.Semantics is
       return Total;
    end Count_Code;
 
-   function Make_Entity (Kind : Environment.Entity_Kind; Name : String; Variable_Id : Natural) return Environment.Entity
-   is
+   function Make_Entity
+     (Kind : Environment.Entity_Kind; Name : String; Variable_Id : Natural)
+      return Environment.Entity is
    begin
       return
         (Kind             => Kind,
@@ -162,24 +200,42 @@ package body Lovelace.Compiler.Tests.Semantics is
           ("program P; declare X : integer; U : unsigned integer; begin U := 1; X := U + 1; end.",
            "unsigned arithmetic operand");
       Unassigned  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, A : integer; begin X := A + 1; end.", "unassigned operand read");
+        Analyze_Text
+          ("program P; declare X, A : integer; begin X := A + 1; end.",
+           "unassigned operand read");
       Unary_Bool  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; F : boolean; begin F := false; X := -F; end.", "unary boolean operand");
+          ("program P; declare X : integer; F : boolean; begin F := false; X := -F; end.",
+           "unary boolean operand");
    begin
       Assert_Clean (Ok_Ops, "well-typed arithmetic");
-      Assert_Only_Error (Bool_Op, Compiler_Semantics.Type_Mismatch, "boolean arithmetic operand");
-      Assert_Only_Error (Unsigned_Op, Compiler_Semantics.Type_Mismatch, "unsigned arithmetic operand");
-      Assert_Only_Error (Unassigned, Compiler_Semantics.Use_Before_Assignment, "unassigned operand read");
-      Assert_Only_Error (Unary_Bool, Compiler_Semantics.Type_Mismatch, "unary boolean operand");
+      Assert_Only_Error
+        (Bool_Op,
+         Compiler_Semantics.Type_Mismatch,
+         "boolean arithmetic operand");
+      Assert_Only_Error
+        (Unsigned_Op,
+         Compiler_Semantics.Type_Mismatch,
+         "unsigned arithmetic operand");
+      Assert_Only_Error
+        (Unassigned,
+         Compiler_Semantics.Use_Before_Assignment,
+         "unassigned operand read");
+      Assert_Only_Error
+        (Unary_Bool,
+         Compiler_Semantics.Type_Mismatch,
+         "unary boolean operand");
    end Test_Arithmetic_Typing;
 
    procedure Test_Boolean_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Flag    : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;
+      Flag    : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Boolean_Type;
       Int_32  : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
-      Unknown : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Unknown : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Unknown_Type;
 
       Eager    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
@@ -190,27 +246,42 @@ package body Lovelace.Compiler.Tests.Semantics is
           ("program P; declare F : boolean; begin F := true and then false; F := false or else true; end.",
            "short-circuit boolean");
       Equality : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true = false; F := true <> false; end.", "bool =");
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := true = false; F := true <> false; end.",
+           "bool =");
       Mixed    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true and 1; end.", "bool and int");
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := true and 1; end.",
+           "bool and int");
       Not_Int  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := not 1; end.", "not int");
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := not 1; end.",
+           "not int");
 
-      And_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Flag);
-      And_Bad : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Int_32);
-      Not_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Flag);
-      Not_Bad : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Int_32);
-      Eq_Ok   : constant Typecheck.Type_Result := Typecheck.Check_Equality (Flag, Flag);
-      Eq_Unk  : constant Typecheck.Type_Result := Typecheck.Check_Equality (Unknown, Flag);
+      And_Ok  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Boolean_Binary (Flag, Flag);
+      And_Bad : constant Typecheck.Type_Result :=
+        Typecheck.Check_Boolean_Binary (Flag, Int_32);
+      Not_Ok  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Unary_Not (Flag);
+      Not_Bad : constant Typecheck.Type_Result :=
+        Typecheck.Check_Unary_Not (Int_32);
+      Eq_Ok   : constant Typecheck.Type_Result :=
+        Typecheck.Check_Equality (Flag, Flag);
+      Eq_Unk  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Equality (Unknown, Flag);
    begin
       Assert_Clean (Eager, "eager boolean");
       Assert_Clean (Short, "short-circuit boolean");
       Assert_Clean (Equality, "bool =");
-      Assert_Only_Error (Mixed, Compiler_Semantics.Type_Mismatch, "bool and int");
+      Assert_Only_Error
+        (Mixed, Compiler_Semantics.Type_Mismatch, "bool and int");
       Assert_Only_Error (Not_Int, Compiler_Semantics.Type_Mismatch, "not int");
 
       AUnit.Assertions.Assert (And_Ok.Ok, "Check_Boolean_Binary ok");
-      AUnit.Assertions.Assert (And_Ok.The_Type.Class = Lovelace_Types.Boolean_Class, "Check_Boolean_Binary type");
+      AUnit.Assertions.Assert
+        (And_Ok.The_Type.Class = Lovelace_Types.Boolean_Class,
+         "Check_Boolean_Binary type");
       AUnit.Assertions.Assert (not And_Bad.Ok, "Check_Boolean_Binary bad");
       AUnit.Assertions.Assert (Not_Ok.Ok, "Check_Unary_Not ok");
       AUnit.Assertions.Assert (not Not_Bad.Ok, "Check_Unary_Not bad");
@@ -221,12 +292,17 @@ package body Lovelace.Compiler.Tests.Semantics is
    procedure Test_Comparison_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Int_32  : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_32));
       Int_8   : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_8));
-      Flag    : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;
-      Unknown : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
-      Lit     : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Integer_Literal_Type (1);
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_8));
+      Flag    : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Boolean_Type;
+      Unknown : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Unknown_Type;
+      Lit     : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Integer_Literal_Type (1);
 
       Relational   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
@@ -238,55 +314,97 @@ package body Lovelace.Compiler.Tests.Semantics is
           ("program P; declare F : boolean; X : integer; begin X := 5; F := X between 1 and 10; end.",
            "well-typed between");
       Spaceship_Ok : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare S : integer<8>; begin S := 1 <=> 2; end.", "well-typed spaceship");
+        Analyze_Text
+          ("program P; declare S : integer<8>; begin S := 1 <=> 2; end.",
+           "well-typed spaceship");
       Spaceship_32 : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare S : integer; begin S := 1 <=> 2; end.", "spaceship into integer");
+        Analyze_Text
+          ("program P; declare S : integer; begin S := 1 <=> 2; end.",
+           "spaceship into integer");
       Bool_Compare : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true < false; end.", "boolean comparison");
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := true < false; end.",
+           "boolean comparison");
       Bool_Equal   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true = false; end.", "boolean equality");
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := true = false; end.",
+           "boolean equality");
       Bool_Between : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; begin F := true between 1 and 2; end.", "boolean between subject");
+          ("program P; declare F : boolean; begin F := true between 1 and 2; end.",
+           "boolean between subject");
       Int_Target   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := 1 < 2; end.", "boolean into integer");
+        Analyze_Text
+          ("program P; declare X : integer; begin X := 1 < 2; end.",
+           "boolean into integer");
       Unassigned   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; X : integer; begin F := X < 1; end.", "unassigned comparison operand");
+          ("program P; declare F : boolean; X : integer; begin F := X < 1; end.",
+           "unassigned comparison operand");
 
-      Cmp_Ok      : constant Typecheck.Type_Result := Typecheck.Check_Comparison (Int_32, Lit);
-      Cmp_Bad     : constant Typecheck.Type_Result := Typecheck.Check_Comparison (Flag, Int_32);
-      Cmp_Narrow  : constant Typecheck.Type_Result := Typecheck.Check_Comparison (Int_8, Int_32);
-      Cmp_Unknown : constant Typecheck.Type_Result := Typecheck.Check_Comparison (Unknown, Flag);
-      Btw_Ok      : constant Typecheck.Type_Result := Typecheck.Check_Between (Int_32, Lit, Lit);
-      Btw_Bad     : constant Typecheck.Type_Result := Typecheck.Check_Between (Int_32, Flag, Lit);
-      Btw_Unknown : constant Typecheck.Type_Result := Typecheck.Check_Between (Unknown, Lit, Lit);
-      Ship_Ok     : constant Typecheck.Type_Result := Typecheck.Check_Spaceship (Int_32, Lit);
-      Ship_Bad    : constant Typecheck.Type_Result := Typecheck.Check_Spaceship (Int_32, Flag);
-      Ship_Unk    : constant Typecheck.Type_Result := Typecheck.Check_Spaceship (Lit, Unknown);
+      Cmp_Ok      : constant Typecheck.Type_Result :=
+        Typecheck.Check_Comparison (Int_32, Lit);
+      Cmp_Bad     : constant Typecheck.Type_Result :=
+        Typecheck.Check_Comparison (Flag, Int_32);
+      Cmp_Narrow  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Comparison (Int_8, Int_32);
+      Cmp_Unknown : constant Typecheck.Type_Result :=
+        Typecheck.Check_Comparison (Unknown, Flag);
+      Btw_Ok      : constant Typecheck.Type_Result :=
+        Typecheck.Check_Between (Int_32, Lit, Lit);
+      Btw_Bad     : constant Typecheck.Type_Result :=
+        Typecheck.Check_Between (Int_32, Flag, Lit);
+      Btw_Unknown : constant Typecheck.Type_Result :=
+        Typecheck.Check_Between (Unknown, Lit, Lit);
+      Ship_Ok     : constant Typecheck.Type_Result :=
+        Typecheck.Check_Spaceship (Int_32, Lit);
+      Ship_Bad    : constant Typecheck.Type_Result :=
+        Typecheck.Check_Spaceship (Int_32, Flag);
+      Ship_Unk    : constant Typecheck.Type_Result :=
+        Typecheck.Check_Spaceship (Lit, Unknown);
    begin
       Assert_Clean (Relational, "well-typed relational");
       Assert_Clean (Between_Ok, "well-typed between");
       Assert_Clean (Spaceship_Ok, "well-typed spaceship");
-      Assert_Only_Error (Spaceship_32, Compiler_Semantics.Type_Mismatch, "spaceship into integer");
-      Assert_Only_Error (Bool_Compare, Compiler_Semantics.Type_Mismatch, "boolean comparison");
+      Assert_Only_Error
+        (Spaceship_32,
+         Compiler_Semantics.Type_Mismatch,
+         "spaceship into integer");
+      Assert_Only_Error
+        (Bool_Compare, Compiler_Semantics.Type_Mismatch, "boolean comparison");
       Assert_Clean (Bool_Equal, "boolean equality");
-      Assert_Only_Error (Bool_Between, Compiler_Semantics.Type_Mismatch, "boolean between subject");
-      Assert_Only_Error (Int_Target, Compiler_Semantics.Type_Mismatch, "boolean into integer");
-      Assert_Only_Error (Unassigned, Compiler_Semantics.Use_Before_Assignment, "unassigned comparison operand");
+      Assert_Only_Error
+        (Bool_Between,
+         Compiler_Semantics.Type_Mismatch,
+         "boolean between subject");
+      Assert_Only_Error
+        (Int_Target, Compiler_Semantics.Type_Mismatch, "boolean into integer");
+      Assert_Only_Error
+        (Unassigned,
+         Compiler_Semantics.Use_Before_Assignment,
+         "unassigned comparison operand");
 
       AUnit.Assertions.Assert
-        (Cmp_Ok.Ok and then Cmp_Ok.The_Type.Class = Lovelace_Types.Boolean_Class, "comparison yields boolean");
-      AUnit.Assertions.Assert (not Cmp_Bad.Ok, "comparison rejects boolean operand");
-      AUnit.Assertions.Assert (not Cmp_Narrow.Ok, "comparison rejects integer<8> operand");
+        (Cmp_Ok.Ok
+         and then Cmp_Ok.The_Type.Class = Lovelace_Types.Boolean_Class,
+         "comparison yields boolean");
       AUnit.Assertions.Assert
-        (Cmp_Unknown.Ok and then Cmp_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class,
+        (not Cmp_Bad.Ok, "comparison rejects boolean operand");
+      AUnit.Assertions.Assert
+        (not Cmp_Narrow.Ok, "comparison rejects integer<8> operand");
+      AUnit.Assertions.Assert
+        (Cmp_Unknown.Ok
+         and then Cmp_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class,
          "comparison propagates unknown");
       AUnit.Assertions.Assert
-        (Btw_Ok.Ok and then Btw_Ok.The_Type.Class = Lovelace_Types.Boolean_Class, "between yields boolean");
-      AUnit.Assertions.Assert (not Btw_Bad.Ok, "between rejects boolean bound");
+        (Btw_Ok.Ok
+         and then Btw_Ok.The_Type.Class = Lovelace_Types.Boolean_Class,
+         "between yields boolean");
       AUnit.Assertions.Assert
-        (Btw_Unknown.Ok and then Btw_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class,
+        (not Btw_Bad.Ok, "between rejects boolean bound");
+      AUnit.Assertions.Assert
+        (Btw_Unknown.Ok
+         and then Btw_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class,
          "between propagates unknown");
       AUnit.Assertions.Assert
         (Ship_Ok.Ok
@@ -294,26 +412,37 @@ package body Lovelace.Compiler.Tests.Semantics is
          and then Typecheck.Is_Assignable (Int_8, Ship_Ok.The_Type)
          and then not Typecheck.Is_Assignable (Int_32, Ship_Ok.The_Type),
          "spaceship yields signed integer<8>");
-      AUnit.Assertions.Assert (not Ship_Bad.Ok, "spaceship rejects boolean operand");
       AUnit.Assertions.Assert
-        (Ship_Unk.Ok and then Ship_Unk.The_Type.Class = Lovelace_Types.Unknown_Class, "spaceship propagates unknown");
+        (not Ship_Bad.Ok, "spaceship rejects boolean operand");
+      AUnit.Assertions.Assert
+        (Ship_Unk.Ok
+         and then Ship_Unk.The_Type.Class = Lovelace_Types.Unknown_Class,
+         "spaceship propagates unknown");
    end Test_Comparison_Typing;
 
    procedure Test_Definite_Assignment (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Before_Assign         : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, Y : integer; begin Y := X; end.", "read unassigned");
+        Analyze_Text
+          ("program P; declare X, Y : integer; begin Y := X; end.",
+           "read unassigned");
       Assigned_Read         : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, Y : integer; begin X := 1; Y := X; end.", "read assigned");
+        Analyze_Text
+          ("program P; declare X, Y : integer; begin X := 1; Y := X; end.",
+           "read assigned");
       Parameter_Read        : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module M; procedure Run(A : integer); declare B : integer; begin B := A; end; end.", "read parameter");
+          ("module M; procedure Run(A : integer); declare B : integer; begin B := A; end; end.",
+           "read parameter");
       Call_Argument         : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          (Sink_Module & "procedure Run(); declare X : integer; begin M.Sink(X); end; end.", "unassigned call actual");
+          (Sink_Module
+           & "procedure Run(); declare X : integer; begin M.Sink(X); end; end.",
+           "unassigned call actual");
       Nested_Outer_Ok       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X, Y : integer; begin X := 1; " & "declare Z : integer; begin Z := X; Y := Z; end; end.",
+          ("program P; declare X, Y : integer; begin X := 1; "
+           & "declare Z : integer; begin Z := X; Y := Z; end; end.",
            "nested read of assigned outer");
       Nested_Outer_Bad      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
@@ -328,110 +457,264 @@ package body Lovelace.Compiler.Tests.Semantics is
           ("program P; declare X, Y : integer; begin declare Z : integer; begin Z := 1; X := Z; end; Y := X; end.",
            "assignment in nested block reaches outer read");
       Unknown_Rhs           : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := Y; end.", "unknown rhs name");
+        Analyze_Text
+          ("program P; declare X : integer; begin X := Y; end.",
+           "unknown rhs name");
       Unknown_Lhs           : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text ("program P; begin Q := 1; end.", "unknown lhs name");
    begin
-      Assert_Only_Error (Before_Assign, Compiler_Semantics.Use_Before_Assignment, "read unassigned");
-      AUnit.Assertions.Assert (Before_Assign.Errors.Element (1).Span.First.Line = 1, "read unassigned: span line");
+      Assert_Only_Error
+        (Before_Assign,
+         Compiler_Semantics.Use_Before_Assignment,
+         "read unassigned");
+      AUnit.Assertions.Assert
+        (Before_Assign.Errors.Element (1).Span.First.Line = 1,
+         "read unassigned: span line");
       AUnit.Assertions.Assert
         (Before_Assign.Errors.Element (1).Span.First.Byte_Index
-         = Ada.Strings.Fixed.Index ("program P; declare X, Y : integer; begin Y := X; end.", "X; end"),
+         = Ada.Strings.Fixed.Index
+             ("program P; declare X, Y : integer; begin Y := X; end.",
+              "X; end"),
          "read unassigned: span points at the read");
       Assert_Clean (Assigned_Read, "read assigned");
       Assert_Clean (Parameter_Read, "read parameter");
-      Assert_Only_Error (Call_Argument, Compiler_Semantics.Use_Before_Assignment, "unassigned call actual");
+      Assert_Only_Error
+        (Call_Argument,
+         Compiler_Semantics.Use_Before_Assignment,
+         "unassigned call actual");
       Assert_Clean (Nested_Outer_Ok, "nested read of assigned outer");
-      Assert_Only_Error (Nested_Outer_Bad, Compiler_Semantics.Use_Before_Assignment, "nested read of unassigned outer");
-      Assert_Only_Error (Nested_Inner_Bad, Compiler_Semantics.Use_Before_Assignment, "nested read of unassigned inner");
-      Assert_Clean (Nested_Assign_Visible, "assignment in nested block reaches outer read");
-      Assert_Only_Error (Unknown_Rhs, Compiler_Semantics.Unresolved_Name, "unknown rhs name");
-      Assert_Only_Error (Unknown_Lhs, Compiler_Semantics.Unresolved_Name, "unknown lhs name");
+      Assert_Only_Error
+        (Nested_Outer_Bad,
+         Compiler_Semantics.Use_Before_Assignment,
+         "nested read of unassigned outer");
+      Assert_Only_Error
+        (Nested_Inner_Bad,
+         Compiler_Semantics.Use_Before_Assignment,
+         "nested read of unassigned inner");
+      Assert_Clean
+        (Nested_Assign_Visible,
+         "assignment in nested block reaches outer read");
+      Assert_Only_Error
+        (Unknown_Rhs, Compiler_Semantics.Unresolved_Name, "unknown rhs name");
+      Assert_Only_Error
+        (Unknown_Lhs, Compiler_Semantics.Unresolved_Name, "unknown lhs name");
    end Test_Definite_Assignment;
 
    procedure Test_Environment_Scopes (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       The_Stack : Environment.Scope_Stack;
    begin
-      AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 0, "empty depth");
-      AUnit.Assertions.Assert (not Environment.Lookup_Variable (The_Stack, "X").Found, "empty lookup");
-      AUnit.Assertions.Assert (Environment.Innermost_Length (The_Stack) = 0, "empty innermost length");
+      AUnit.Assertions.Assert
+        (Environment.Depth (The_Stack) = 0, "empty depth");
+      AUnit.Assertions.Assert
+        (not Environment.Lookup_Variable (The_Stack, "X").Found,
+         "empty lookup");
+      AUnit.Assertions.Assert
+        (Environment.Innermost_Length (The_Stack) = 0,
+         "empty innermost length");
       Environment.Pop_Scope (The_Stack);
-      AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 0, "pop on empty is a no-op");
-      Environment.Declare_Entity (The_Stack, Make_Entity (Environment.Local_Entity, "Auto", 1));
-      AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 1, "declare on empty pushes a scope");
-      AUnit.Assertions.Assert (Environment.Innermost_Length (The_Stack) = 1, "auto-pushed length");
+      AUnit.Assertions.Assert
+        (Environment.Depth (The_Stack) = 0, "pop on empty is a no-op");
+      Environment.Declare_Entity
+        (The_Stack, Make_Entity (Environment.Local_Entity, "Auto", 1));
+      AUnit.Assertions.Assert
+        (Environment.Depth (The_Stack) = 1, "declare on empty pushes a scope");
+      AUnit.Assertions.Assert
+        (Environment.Innermost_Length (The_Stack) = 1, "auto-pushed length");
       Environment.Pop_Scope (The_Stack);
-      AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 0, "cleared after auto-push pop");
+      AUnit.Assertions.Assert
+        (Environment.Depth (The_Stack) = 0, "cleared after auto-push pop");
 
       Environment.Push_Scope (The_Stack);
-      Environment.Declare_Entity (The_Stack, Make_Entity (Environment.Local_Entity, "X", 1));
-      Environment.Declare_Entity (The_Stack, Make_Entity (Environment.Module_Entity, "Lib", 0));
-      Environment.Declare_Entity (The_Stack, Make_Entity (Environment.Subroutine_Entity, "Run", 0));
+      Environment.Declare_Entity
+        (The_Stack, Make_Entity (Environment.Local_Entity, "X", 1));
+      Environment.Declare_Entity
+        (The_Stack, Make_Entity (Environment.Module_Entity, "Lib", 0));
+      Environment.Declare_Entity
+        (The_Stack, Make_Entity (Environment.Subroutine_Entity, "Run", 0));
 
       Environment.Push_Scope (The_Stack);
-      Environment.Declare_Entity (The_Stack, Make_Entity (Environment.Parameter_Entity, "X", 2));
+      Environment.Declare_Entity
+        (The_Stack, Make_Entity (Environment.Parameter_Entity, "X", 2));
 
-      AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 2, "two scopes");
+      AUnit.Assertions.Assert
+        (Environment.Depth (The_Stack) = 2, "two scopes");
       AUnit.Assertions.Assert
         (Environment.Lookup_Variable (The_Stack, "X").Found
-         and then Environment.Lookup_Variable (The_Stack, "X").Value.Variable_Id = 2,
+         and then Environment.Lookup_Variable (The_Stack, "X")
+                    .Value
+                    .Variable_Id
+                  = 2,
          "innermost wins");
-      AUnit.Assertions.Assert (Environment.Lookup_Module (The_Stack, "Lib").Found, "outer module visible inside");
-      AUnit.Assertions.Assert (not Environment.Lookup_Variable (The_Stack, "Lib").Found, "module is not a variable");
-      AUnit.Assertions.Assert (not Environment.Lookup_Module (The_Stack, "X").Found, "variable is not a module");
-      AUnit.Assertions.Assert (Environment.Lookup_Subroutine (The_Stack, "Run").Found, "subroutine found");
       AUnit.Assertions.Assert
-        (not Environment.Lookup_Subroutine (The_Stack, "X").Found, "variable is not a subroutine");
+        (Environment.Lookup_Module (The_Stack, "Lib").Found,
+         "outer module visible inside");
+      AUnit.Assertions.Assert
+        (not Environment.Lookup_Variable (The_Stack, "Lib").Found,
+         "module is not a variable");
+      AUnit.Assertions.Assert
+        (not Environment.Lookup_Module (The_Stack, "X").Found,
+         "variable is not a module");
+      AUnit.Assertions.Assert
+        (Environment.Lookup_Subroutine (The_Stack, "Run").Found,
+         "subroutine found");
+      AUnit.Assertions.Assert
+        (not Environment.Lookup_Subroutine (The_Stack, "X").Found,
+         "variable is not a subroutine");
 
       Environment.Pop_Scope (The_Stack);
-      AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 1, "one scope after pop");
       AUnit.Assertions.Assert
-        (Environment.Lookup_Variable (The_Stack, "X").Value.Variable_Id = 1, "outer binding restored after pop");
+        (Environment.Depth (The_Stack) = 1, "one scope after pop");
+      AUnit.Assertions.Assert
+        (Environment.Lookup_Variable (The_Stack, "X").Value.Variable_Id = 1,
+         "outer binding restored after pop");
       Environment.Pop_Scope (The_Stack);
-      AUnit.Assertions.Assert (not Environment.Lookup_Module (The_Stack, "Lib").Found, "nothing visible after pops");
+      AUnit.Assertions.Assert
+        (not Environment.Lookup_Module (The_Stack, "Lib").Found,
+         "nothing visible after pops");
    end Test_Environment_Scopes;
 
-   procedure Test_Missing_And_Not_Exported_Callees (The_Test : in out Fixture) is
+   procedure Test_If_Definite_Assignment (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Lib_Text      : constant String := "module Lib; export procedure Sink(Value : integer); begin end; end.";
-      Hidden_Text   : constant String := "module Lib; procedure Sink(Value : integer); begin end; end.";
+      Both_Arms     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y : integer; begin A := true; "
+           & "if A then X := 1; else X := 2; Y := X; end.",
+           "assign both arms");
+      Then_Only     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y : integer; begin A := true; "
+           & "if A then X := 1; Y := X; end.",
+           "assign then only");
+      Then_And_Else : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y, Z : integer; begin A := true; "
+           & "if A then X := 1; else Y := 2; Z := X; end.",
+           "assign then not else");
+      All_Branches  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
+           & "if A then X := 1; elsif B then X := 2; else X := 3; Y := X; end.",
+           "assign then elsif else");
+      Sibling_Use   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y : integer; begin A := true; "
+           & "if A then X := 1; else Y := X; end.",
+           "use in else without prior assign");
+      Bad_Condition : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; begin X := 1; if X then X := 2; end.",
+           "non-boolean if condition");
+      Nested_Inner  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
+           & "if A then if B then X := 1; else X := 2; else X := 3; Y := X; end.",
+           "nested if else binds inner; outer join");
+   begin
+      Assert_Clean (Both_Arms, "assign both arms");
+      Assert_Only_Error
+        (Then_Only,
+         Compiler_Semantics.Use_Before_Assignment,
+         "assign then only");
+      Assert_Only_Error
+        (Then_And_Else,
+         Compiler_Semantics.Use_Before_Assignment,
+         "assign then not else");
+      Assert_Clean (All_Branches, "assign then elsif else");
+      Assert_Only_Error
+        (Sibling_Use,
+         Compiler_Semantics.Use_Before_Assignment,
+         "use in else without prior assign");
+      Assert_Only_Error
+        (Bad_Condition,
+         Compiler_Semantics.Type_Mismatch,
+         "non-boolean if condition");
+      Assert_Clean (Nested_Inner, "nested if else binds inner; outer join");
+   end Test_If_Definite_Assignment;
+
+   procedure Test_Missing_And_Not_Exported_Callees (The_Test : in out Fixture)
+   is
+      pragma Unreferenced (The_Test);
+      Lib_Text      : constant String :=
+        "module Lib; export procedure Sink(Value : integer); begin end; end.";
+      Hidden_Text   : constant String :=
+        "module Lib; procedure Sink(Value : integer); begin end; end.";
       Same_Missing  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("module Calls; procedure Run(); begin Calls.Missing(42); end; end.", "same-unit missing");
+        Analyze_Text
+          ("module Calls; procedure Run(); begin Calls.Missing(42); end; end.",
+           "same-unit missing");
       Used_Missing  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Nope(1); end.", Lib_Text, "used module, missing procedure");
+        Analyze_Pair
+          ("using Lib; program Caller; begin Lib.Nope(1); end.",
+           Lib_Text,
+           "used module, missing procedure");
       Used_Absent   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("using Lib; program Caller; begin Lib.Sink(1); end.", "used module not loaded");
+        Analyze_Text
+          ("using Lib; program Caller; begin Lib.Sink(1); end.",
+           "used module not loaded");
       Not_Exported  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(7); end.", Hidden_Text, "not exported");
+        Analyze_Pair
+          ("using Lib; program Caller; begin Lib.Sink(7); end.",
+           Hidden_Text,
+           "not exported");
       No_Using      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("program Caller; begin Lib.Sink(7); end.", Lib_Text, "no using, module loaded");
+        Analyze_Pair
+          ("program Caller; begin Lib.Sink(7); end.",
+           Lib_Text,
+           "no using, module loaded");
       No_Using_Gone : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("module Calls; procedure Run(); begin Other.Sink(42); end; end.", "no using, module absent");
+        Analyze_Text
+          ("module Calls; procedure Run(); begin Other.Sink(42); end; end.",
+           "no using, module absent");
       Same_Hidden   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("module Calls; procedure Sink(Value : integer); begin end; "
            & "procedure Run(); begin Calls.Sink(1); end; end.",
            "same-unit non-exported is fine");
       Cross_Ok      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(7); end.", Lib_Text, "exported cross-module call");
+        Analyze_Pair
+          ("using Lib; program Caller; begin Lib.Sink(7); end.",
+           Lib_Text,
+           "exported cross-module call");
       Cascade       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; begin Nope.Missing(X); end.", "unresolved call still analyses actuals");
+          ("program P; declare X : integer; begin Nope.Missing(X); end.",
+           "unresolved call still analyses actuals");
    begin
-      Assert_Only_Error (Same_Missing, Compiler_Semantics.Unresolved_Call, "same-unit missing");
-      Assert_Only_Error (Used_Missing, Compiler_Semantics.Unresolved_Call, "used module, missing procedure");
-      Assert_Only_Error (Used_Absent, Compiler_Semantics.Unresolved_Call, "used module not loaded");
-      Assert_Only_Error (Not_Exported, Compiler_Semantics.Not_Exported, "not exported");
-      Assert_Only_Error (No_Using, Compiler_Semantics.Call_Without_Using, "no using, module loaded");
-      Assert_Only_Error (No_Using_Gone, Compiler_Semantics.Call_Without_Using, "no using, module absent");
+      Assert_Only_Error
+        (Same_Missing,
+         Compiler_Semantics.Unresolved_Call,
+         "same-unit missing");
+      Assert_Only_Error
+        (Used_Missing,
+         Compiler_Semantics.Unresolved_Call,
+         "used module, missing procedure");
+      Assert_Only_Error
+        (Used_Absent,
+         Compiler_Semantics.Unresolved_Call,
+         "used module not loaded");
+      Assert_Only_Error
+        (Not_Exported, Compiler_Semantics.Not_Exported, "not exported");
+      Assert_Only_Error
+        (No_Using,
+         Compiler_Semantics.Call_Without_Using,
+         "no using, module loaded");
+      Assert_Only_Error
+        (No_Using_Gone,
+         Compiler_Semantics.Call_Without_Using,
+         "no using, module absent");
       Assert_Clean (Same_Hidden, "same-unit non-exported is fine");
       Assert_Clean (Cross_Ok, "exported cross-module call");
-      AUnit.Assertions.Assert (Natural (Cascade.Errors.Length) = 2, "cascade: two errors");
       AUnit.Assertions.Assert
-        (Count_Code (Cascade.Errors, Compiler_Semantics.Call_Without_Using) = 1, "cascade: call without using");
+        (Natural (Cascade.Errors.Length) = 2, "cascade: two errors");
       AUnit.Assertions.Assert
-        (Count_Code (Cascade.Errors, Compiler_Semantics.Use_Before_Assignment) = 1, "cascade: actual still checked");
+        (Count_Code (Cascade.Errors, Compiler_Semantics.Call_Without_Using)
+         = 1,
+         "cascade: call without using");
+      AUnit.Assertions.Assert
+        (Count_Code (Cascade.Errors, Compiler_Semantics.Use_Before_Assignment)
+         = 1,
+         "cascade: actual still checked");
    end Test_Missing_And_Not_Exported_Callees;
 
    procedure Test_Overload_Resolve (The_Test : in out Fixture) is
@@ -440,83 +723,162 @@ package body Lovelace.Compiler.Tests.Semantics is
         "module M; export procedure Sink(V : integer); begin end; "
         & "export procedure Sink(V : boolean); begin end; end.";
       Pick_Bool       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using M; program Caller; begin M.Sink(true); end.", Overloads, "pick boolean");
+        Analyze_Pair
+          ("using M; program Caller; begin M.Sink(true); end.",
+           Overloads,
+           "pick boolean");
       Pick_Int        : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using M; program Caller; begin M.Sink(1); end.", Overloads, "pick integer");
+        Analyze_Pair
+          ("using M; program Caller; begin M.Sink(1); end.",
+           Overloads,
+           "pick integer");
       Wrong_Arity     : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using M; program Caller; begin M.Sink(1, true); end.", Overloads, "wrong arity");
+        Analyze_Pair
+          ("using M; program Caller; begin M.Sink(1, true); end.",
+           Overloads,
+           "wrong arity");
       Width_Overloads : constant String :=
-        "module Calls; procedure Sink(V : integer); begin end; " & "procedure Sink(V : integer<8>); begin end; ";
+        "module Calls; procedure Sink(V : integer); begin end; "
+        & "procedure Sink(V : integer<8>); begin end; ";
       Ambiguous       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1); end; end.", "ambiguous literal");
+        Analyze_Text
+          (Width_Overloads & "procedure Run(); begin Calls.Sink(1); end; end.",
+           "ambiguous literal");
       Suffix_I8       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1s8); end; end.", "suffix picks i8");
+        Analyze_Text
+          (Width_Overloads
+           & "procedure Run(); begin Calls.Sink(1s8); end; end.",
+           "suffix picks i8");
       Suffix_I32      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1s32); end; end.", "suffix picks i32");
+        Analyze_Text
+          (Width_Overloads
+           & "procedure Run(); begin Calls.Sink(1s32); end; end.",
+           "suffix picks i32");
       Suffix_Bad      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(300s8); end; end.", "suffix out of range");
+        Analyze_Text
+          (Width_Overloads
+           & "procedure Run(); begin Calls.Sink(300s8); end; end.",
+           "suffix out of range");
       Export_Mix      : constant String :=
-        "module Lib; export procedure Sink(V : boolean); begin end; " & "procedure Sink(V : integer); begin end; end.";
+        "module Lib; export procedure Sink(V : boolean); begin end; "
+        & "procedure Sink(V : integer); begin end; end.";
       Export_Ok       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(true); end.", Export_Mix, "exported overload");
+        Analyze_Pair
+          ("using Lib; program Caller; begin Lib.Sink(true); end.",
+           Export_Mix,
+           "exported overload");
       Export_Hidden   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(1); end.", Export_Mix, "non-exported overload");
-      Same_Sig        : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse
-          ("module M; procedure Sink(V : integer); begin end; " & "procedure Sink(V : integer); begin end; end.",
-           "identical signature");
+        Analyze_Pair
+          ("using Lib; program Caller; begin Lib.Sink(1); end.",
+           Export_Mix,
+           "non-exported overload");
+      Same_Sig        :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("module M; procedure Sink(V : integer); begin end; "
+             & "procedure Sink(V : integer); begin end; end.",
+             "identical signature");
    begin
       Assert_Clean (Pick_Bool, "pick boolean");
       Assert_Clean (Pick_Int, "pick integer");
-      Assert_Only_Error (Wrong_Arity, Compiler_Semantics.Unresolved_Call, "wrong arity");
-      Assert_Only_Error (Ambiguous, Compiler_Semantics.Ambiguous_Call, "ambiguous literal");
+      Assert_Only_Error
+        (Wrong_Arity, Compiler_Semantics.Unresolved_Call, "wrong arity");
+      Assert_Only_Error
+        (Ambiguous, Compiler_Semantics.Ambiguous_Call, "ambiguous literal");
       Assert_Clean (Suffix_I8, "suffix picks i8");
       Assert_Clean (Suffix_I32, "suffix picks i32");
-      Assert_Only_Error (Suffix_Bad, Compiler_Semantics.Type_Mismatch, "suffix out of range");
+      Assert_Only_Error
+        (Suffix_Bad, Compiler_Semantics.Type_Mismatch, "suffix out of range");
       Assert_Clean (Export_Ok, "exported overload");
-      Assert_Only_Error (Export_Hidden, Compiler_Semantics.Unresolved_Call, "non-exported overload");
-      Support.Assert_Parser_Error_Code (Same_Sig, 1, Lovelace.Compiler.Parser.Name_Clash, "identical signature");
+      Assert_Only_Error
+        (Export_Hidden,
+         Compiler_Semantics.Unresolved_Call,
+         "non-exported overload");
+      Support.Assert_Parser_Error_Code
+        (Same_Sig,
+         1,
+         Lovelace.Compiler.Parser.Name_Clash,
+         "identical signature");
    end Test_Overload_Resolve;
 
    procedure Test_Reporting_Mapping (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
    begin
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Unresolved_Call)) = "LV00014", "LV00014");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Unresolved_Call))
+         = "LV00014",
+         "LV00014");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Invalid_Arguments)) = "LV00015", "LV00015");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Invalid_Arguments))
+         = "LV00015",
+         "LV00015");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Call_Without_Using)) = "LV00017", "LV00017");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Call_Without_Using))
+         = "LV00017",
+         "LV00017");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Not_Exported)) = "LV00018", "LV00018");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Not_Exported))
+         = "LV00018",
+         "LV00018");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Use_Before_Assignment)) = "LV00026", "LV00026");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Use_Before_Assignment))
+         = "LV00026",
+         "LV00026");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Type_Mismatch)) = "LV00027", "LV00027");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Type_Mismatch))
+         = "LV00027",
+         "LV00027");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Unused_Variable)) = "LV00028", "LV00028");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Unused_Variable))
+         = "LV00028",
+         "LV00028");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Unused_Assignment)) = "LV00029", "LV00029");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Unused_Assignment))
+         = "LV00029",
+         "LV00029");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Unresolved_Name)) = "LV00031", "LV00031");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Unresolved_Name))
+         = "LV00031",
+         "LV00031");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Unused_Using)) = "LV00032", "LV00032");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Unused_Using))
+         = "LV00032",
+         "LV00032");
       AUnit.Assertions.Assert
-        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Ambiguous_Call)) = "LV00033", "LV00033");
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Ambiguous_Call))
+         = "LV00033",
+         "LV00033");
       AUnit.Assertions.Assert
-        (Reporting.To_Error_Code (Compiler_Semantics.Internal_Error) = Error_Codes.Internal_Error, "internal error");
+        (Reporting.To_Error_Code (Compiler_Semantics.Internal_Error)
+         = Error_Codes.Internal_Error,
+         "internal error");
       AUnit.Assertions.Assert
-        (Compiler_Semantics.Is_Warning (Compiler_Semantics.Unused_Using), "Unused_Using is warning");
+        (Compiler_Semantics.Is_Warning (Compiler_Semantics.Unused_Using),
+         "Unused_Using is warning");
       AUnit.Assertions.Assert
-        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Ambiguous_Call), "Ambiguous_Call is error");
+        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Ambiguous_Call),
+         "Ambiguous_Call is error");
 
       for Code in Compiler_Semantics.Semantics_Error_Code loop
          declare
             Message : constant String :=
-              "severity agrees with Is_Warning for " & Compiler_Semantics.Semantics_Error_Code'Image (Code);
+              "severity agrees with Is_Warning for "
+              & Compiler_Semantics.Semantics_Error_Code'Image (Code);
          begin
             AUnit.Assertions.Assert
-              ((Error_Codes.Default_Severity (Reporting.To_Error_Code (Code)) = Error_Codes.Warning)
+              ((Error_Codes.Default_Severity (Reporting.To_Error_Code (Code))
+                = Error_Codes.Warning)
                = Compiler_Semantics.Is_Warning (Code),
                Message);
          end;
@@ -530,37 +892,53 @@ package body Lovelace.Compiler.Tests.Semantics is
       Actuals : Resolve.Actual_Type_Sequence;
       Result  : Resolve.Resolve_Result;
       Module  : constant Ast.Module :=
-        Support.Must_Parse ("module Host; procedure Run(); begin end; end.", "resolve host");
+        Support.Must_Parse
+          ("module Host; procedure Run(); begin end; end.", "resolve host");
    begin
       Units.Append
         (Unit_Graph.Loaded_Unit'
            (The_Module  => Module,
-            Source_Path => Ada.Strings.Unbounded.To_Unbounded_String ("Host.love"),
-            Source_Text => Ada.Strings.Unbounded.To_Unbounded_String ("module Host; procedure Run(); begin end; end."),
-            Version     => Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
+            Source_Path =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("Host.love"),
+            Source_Text =>
+              Ada.Strings.Unbounded.To_Unbounded_String
+                ("module Host; procedure Run(); begin end; end."),
+            Version     =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
 
       Result := Resolve.Resolve_Call (Units, 1, Scope, "NoDot", Actuals);
       AUnit.Assertions.Assert (not Result.Ok, "undotted fails");
-      AUnit.Assertions.Assert (Result.Code = Compiler_Semantics.Unresolved_Call, "undotted code");
+      AUnit.Assertions.Assert
+        (Result.Code = Compiler_Semantics.Unresolved_Call, "undotted code");
 
       Result := Resolve.Resolve_Call (Units, 1, Scope, ".Run", Actuals);
       AUnit.Assertions.Assert (not Result.Ok, "leading dot fails");
-      AUnit.Assertions.Assert (Result.Code = Compiler_Semantics.Unresolved_Call, "leading dot code");
+      AUnit.Assertions.Assert
+        (Result.Code = Compiler_Semantics.Unresolved_Call, "leading dot code");
 
       Result := Resolve.Resolve_Call (Units, 1, Scope, "Host.", Actuals);
       AUnit.Assertions.Assert (not Result.Ok, "trailing dot fails");
-      AUnit.Assertions.Assert (Result.Code = Compiler_Semantics.Unresolved_Call, "trailing dot code");
+      AUnit.Assertions.Assert
+        (Result.Code = Compiler_Semantics.Unresolved_Call,
+         "trailing dot code");
    end Test_Resolve_Bad_Callee_Names;
 
    procedure Test_Scoped_Using_Visibility (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Lib_Text    : constant String := "module Lib; export procedure Sink(Value : integer); begin end; end.";
-      Dotted_Text : constant String := "module Aug.Io; export procedure Print(Value : integer); begin end; end.";
+      Lib_Text    : constant String :=
+        "module Lib; export procedure Sink(Value : integer); begin end; end.";
+      Dotted_Text : constant String :=
+        "module Aug.Io; export procedure Print(Value : integer); begin end; end.";
       In_Block    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("program Caller; begin using Lib; begin Lib.Sink(1); end; end.", Lib_Text, "call inside block");
+        Analyze_Pair
+          ("program Caller; begin using Lib; begin Lib.Sink(1); end; end.",
+           Lib_Text,
+           "call inside block");
       After_Block : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("program Caller; begin using Lib; begin Lib.Sink(1); end; Lib.Sink(2); end.", Lib_Text, "call after block");
+          ("program Caller; begin using Lib; begin Lib.Sink(1); end; Lib.Sink(2); end.",
+           Lib_Text,
+           "call after block");
       Siblings    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
           ("program Caller; begin using Lib; begin Lib.Sink(1); end; using Lib; begin Lib.Sink(2); end; end.",
@@ -584,34 +962,59 @@ package body Lovelace.Compiler.Tests.Semantics is
            "dotted module using scope");
    begin
       Assert_Clean (In_Block, "call inside block");
-      Assert_Only_Error (After_Block, Compiler_Semantics.Call_Without_Using, "call after block");
+      Assert_Only_Error
+        (After_Block,
+         Compiler_Semantics.Call_Without_Using,
+         "call after block");
       Assert_Clean (Siblings, "sibling blocks");
       Assert_Clean (Unit_Level, "unit-level using reaches nested blocks");
-      Assert_Only_Error (Per_Routine, Compiler_Semantics.Call_Without_Using, "procedure-level using");
+      Assert_Only_Error
+        (Per_Routine,
+         Compiler_Semantics.Call_Without_Using,
+         "procedure-level using");
       AUnit.Assertions.Assert
-        (Ada.Strings.Fixed.Index (Ada.Strings.Unbounded.To_String (Per_Routine.Errors.Element (1).Detail), "Lib") > 0,
+        (Ada.Strings.Fixed.Index
+           (Ada.Strings.Unbounded.To_String
+              (Per_Routine.Errors.Element (1).Detail),
+            "Lib")
+         > 0,
          "procedure-level using: detail names the module");
-      Assert_Only_Error (Dotted, Compiler_Semantics.Call_Without_Using, "dotted module using scope");
+      Assert_Only_Error
+        (Dotted,
+         Compiler_Semantics.Call_Without_Using,
+         "dotted module using scope");
    end Test_Scoped_Using_Visibility;
 
    procedure Test_Type_Mismatch (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Int_Bool       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := true; end.", "assign boolean to integer");
+        Analyze_Text
+          ("program P; declare X : integer; begin X := true; end.",
+           "assign boolean to integer");
       Bool_Int       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := 1; end.", "assign literal to boolean");
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := 1; end.",
+           "assign literal to boolean");
       Bool_From_Var  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; X : integer; begin X := 1; F := X; end.", "assign integer var to boolean");
+          ("program P; declare F : boolean; X : integer; begin X := 1; F := X; end.",
+           "assign integer var to boolean");
       Unsigned_Neg   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare U : unsigned integer; begin U := -1; end.", "negative into unsigned");
+        Analyze_Text
+          ("program P; declare U : unsigned integer; begin U := -1; end.",
+           "negative into unsigned");
       Narrow_Literal : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare B : integer<8>; begin B := 300; end.", "literal out of range");
+        Analyze_Text
+          ("program P; declare B : integer<8>; begin B := 300; end.",
+           "literal out of range");
       Wide_Literal   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare L : integer<64>; begin L := 1; end.", "literal into 64-bit");
+        Analyze_Text
+          ("program P; declare L : integer<64>; begin L := 1; end.",
+           "literal into 64-bit");
       Narrowing      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : integer; B : integer<8>; begin A := 1; B := A; end.", "no implicit narrowing");
+          ("program P; declare A : integer; B : integer<8>; begin A := 1; B := A; end.",
+           "no implicit narrowing");
       Assign_Ok      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P; declare A, B : integer; F, G : boolean; U : unsigned integer<8>; begin "
@@ -667,43 +1070,93 @@ package body Lovelace.Compiler.Tests.Semantics is
            & "procedure Run(); begin Calls.Sink(1 < 2); end; end.",
            "boolean expression to integer formal");
    begin
-      Assert_Only_Error (Int_Bool, Compiler_Semantics.Type_Mismatch, "assign boolean to integer");
-      Assert_Only_Error (Bool_Int, Compiler_Semantics.Type_Mismatch, "assign literal to boolean");
-      Assert_Only_Error (Bool_From_Var, Compiler_Semantics.Type_Mismatch, "assign integer var to boolean");
-      Assert_Only_Error (Unsigned_Neg, Compiler_Semantics.Type_Mismatch, "negative into unsigned");
-      Assert_Only_Error (Narrow_Literal, Compiler_Semantics.Type_Mismatch, "literal out of range");
-      Assert_Only_Error (Wide_Literal, Compiler_Semantics.Type_Mismatch, "literal into 64-bit");
-      Assert_Only_Error (Narrowing, Compiler_Semantics.Type_Mismatch, "no implicit narrowing");
+      Assert_Only_Error
+        (Int_Bool,
+         Compiler_Semantics.Type_Mismatch,
+         "assign boolean to integer");
+      Assert_Only_Error
+        (Bool_Int,
+         Compiler_Semantics.Type_Mismatch,
+         "assign literal to boolean");
+      Assert_Only_Error
+        (Bool_From_Var,
+         Compiler_Semantics.Type_Mismatch,
+         "assign integer var to boolean");
+      Assert_Only_Error
+        (Unsigned_Neg,
+         Compiler_Semantics.Type_Mismatch,
+         "negative into unsigned");
+      Assert_Only_Error
+        (Narrow_Literal,
+         Compiler_Semantics.Type_Mismatch,
+         "literal out of range");
+      Assert_Only_Error
+        (Wide_Literal,
+         Compiler_Semantics.Type_Mismatch,
+         "literal into 64-bit");
+      Assert_Only_Error
+        (Narrowing, Compiler_Semantics.Type_Mismatch, "no implicit narrowing");
       Assert_Clean (Assign_Ok, "well-typed assignments");
-      Assert_Only_Error (Call_Int_Bool, Compiler_Semantics.Unresolved_Call, "boolean literal to integer formal");
-      Assert_Only_Error (Call_Bool_Int, Compiler_Semantics.Unresolved_Call, "integer literal to boolean formal");
-      Assert_Only_Error (Call_Unsigned, Compiler_Semantics.Unresolved_Call, "negative literal to unsigned formal");
-      Assert_Only_Error (Call_Wide, Compiler_Semantics.Unresolved_Call, "literal to 64-bit formal");
-      Assert_Only_Error (Call_Var, Compiler_Semantics.Unresolved_Call, "integer variable to boolean formal");
-      Assert_Only_Error (Call_Arity, Compiler_Semantics.Unresolved_Call, "arity mismatch");
-      Assert_Only_Error (Call_Two_Wrong, Compiler_Semantics.Unresolved_Call, "two wrong actuals");
-      Assert_Only_Error (Call_Expr_Bad, Compiler_Semantics.Unresolved_Call, "boolean expression to integer formal");
+      Assert_Only_Error
+        (Call_Int_Bool,
+         Compiler_Semantics.Unresolved_Call,
+         "boolean literal to integer formal");
+      Assert_Only_Error
+        (Call_Bool_Int,
+         Compiler_Semantics.Unresolved_Call,
+         "integer literal to boolean formal");
+      Assert_Only_Error
+        (Call_Unsigned,
+         Compiler_Semantics.Unresolved_Call,
+         "negative literal to unsigned formal");
+      Assert_Only_Error
+        (Call_Wide,
+         Compiler_Semantics.Unresolved_Call,
+         "literal to 64-bit formal");
+      Assert_Only_Error
+        (Call_Var,
+         Compiler_Semantics.Unresolved_Call,
+         "integer variable to boolean formal");
+      Assert_Only_Error
+        (Call_Arity, Compiler_Semantics.Unresolved_Call, "arity mismatch");
+      Assert_Only_Error
+        (Call_Two_Wrong,
+         Compiler_Semantics.Unresolved_Call,
+         "two wrong actuals");
+      Assert_Only_Error
+        (Call_Expr_Bad,
+         Compiler_Semantics.Unresolved_Call,
+         "boolean expression to integer formal");
       Assert_Clean (Call_Ok, "well-typed calls");
    end Test_Type_Mismatch;
 
    procedure Test_Typecheck_Api (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Int_32  : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_32));
       Int_8   : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_8));
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_8));
       Uint_8  : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Unsigned, Types.Bits_8));
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Unsigned, Types.Bits_8));
       Int_64  : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_64));
-      Flag    : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;
-      Nothing : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.From_Expression (Types.Unit_Type);
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_64));
+      Flag    : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Boolean_Type;
+      Nothing : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Unit_Type);
       Real    : constant Lovelace_Types.Lovelace_Type :=
         Lovelace_Types.From_Expression (Types.Float_Type (Types.Bits_32));
-      Unknown : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
-      Failure : constant Typecheck.Assign_Result := Typecheck.Check_Assignable (Int_32, Flag);
+      Unknown : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Unknown_Type;
+      Failure : constant Typecheck.Assign_Result :=
+        Typecheck.Check_Assignable (Int_32, Flag);
 
-      function Literal (Value : Interfaces.Integer_32) return Lovelace_Types.Lovelace_Type
+      function Literal
+        (Value : Interfaces.Integer_32) return Lovelace_Types.Lovelace_Type
       is (Lovelace_Types.Integer_Literal_Type (Value));
 
       Valid_Literal   : constant Ast.Expression :=
@@ -742,68 +1195,167 @@ package body Lovelace.Compiler.Tests.Semantics is
          Span     => Origin,
          Filename => Source.Absent_Filename,
          others   => <>);
-      Valid_Result    : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Valid_Literal);
-      Suffixed_I8_Res : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Suffixed_I8);
-      Suffixed_U8_Res : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Suffixed_U8);
-      Sign_Only_Res   : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Sign_Only);
-      Invalid_Result  : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Invalid_Literal);
-      Boolean_Result  : constant Typecheck.Type_Result := Typecheck.Type_Of_Literal (Boolean_Literal);
+      Valid_Result    : constant Typecheck.Type_Result :=
+        Typecheck.Type_Of_Literal (Valid_Literal);
+      Suffixed_I8_Res : constant Typecheck.Type_Result :=
+        Typecheck.Type_Of_Literal (Suffixed_I8);
+      Suffixed_U8_Res : constant Typecheck.Type_Result :=
+        Typecheck.Type_Of_Literal (Suffixed_U8);
+      Sign_Only_Res   : constant Typecheck.Type_Result :=
+        Typecheck.Type_Of_Literal (Sign_Only);
+      Invalid_Result  : constant Typecheck.Type_Result :=
+        Typecheck.Type_Of_Literal (Invalid_Literal);
+      Boolean_Result  : constant Typecheck.Type_Result :=
+        Typecheck.Type_Of_Literal (Boolean_Literal);
    begin
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Int_32, Literal (5)), "literal into integer");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Int_8, Literal (127)), "127 into i8");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_8, Literal (128)), "128 not into i8");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Int_8, Literal (-128)), "-128 into i8");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_8, Literal (-129)), "-129 not into i8");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Uint_8, Literal (255)), "255 into u8");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Uint_8, Literal (256)), "256 not into u8");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Uint_8, Literal (-1)), "-1 not into u8");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_64, Literal (5)), "literal not into i64 in this slice");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Flag, Literal (1)), "literal not into boolean");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Flag, Flag), "boolean into boolean");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_32, Flag), "boolean not into integer");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Int_32, Int_32), "same integer");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_32, Int_8), "different widths");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_8, Uint_8), "different signedness");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Real, Real), "same float");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Real, Literal (1)), "literal not into float");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Nothing, Flag), "nothing takes no value");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Unknown, Flag), "unknown target avoids cascade");
-      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Int_32, Unknown), "unknown source avoids cascade");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Int_32, Literal (5)),
+         "literal into integer");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Int_8, Literal (127)), "127 into i8");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_8, Literal (128)),
+         "128 not into i8");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Int_8, Literal (-128)), "-128 into i8");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_8, Literal (-129)),
+         "-129 not into i8");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Uint_8, Literal (255)), "255 into u8");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Uint_8, Literal (256)),
+         "256 not into u8");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Uint_8, Literal (-1)), "-1 not into u8");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_64, Literal (5)),
+         "literal not into i64 in this slice");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Flag, Literal (1)),
+         "literal not into boolean");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Flag, Flag), "boolean into boolean");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_32, Flag),
+         "boolean not into integer");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Int_32, Int_32), "same integer");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_32, Int_8), "different widths");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_8, Uint_8), "different signedness");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Real, Real), "same float");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Real, Literal (1)),
+         "literal not into float");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Nothing, Flag),
+         "nothing takes no value");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Unknown, Flag),
+         "unknown target avoids cascade");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Int_32, Unknown),
+         "unknown source avoids cascade");
 
       declare
-         Unary_Ok   : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Literal (3));
-         Unary_Bad  : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Flag);
-         Binary_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Int_32, Literal (1));
-         Binary_Bad : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Flag, Int_32);
+         Unary_Ok       : constant Typecheck.Type_Result :=
+           Typecheck.Check_Unary_Arithmetic (Literal (3));
+         Unary_Bad      : constant Typecheck.Type_Result :=
+           Typecheck.Check_Unary_Arithmetic (Flag);
+         Unary_Unknown  : constant Typecheck.Type_Result :=
+           Typecheck.Check_Unary_Arithmetic (Unknown);
+         Not_Unknown    : constant Typecheck.Type_Result :=
+           Typecheck.Check_Unary_Not (Unknown);
+         Bool_Unknown   : constant Typecheck.Type_Result :=
+           Typecheck.Check_Boolean_Binary (Unknown, Flag);
+         Binary_Ok      : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Int_32, Literal (1));
+         Binary_Bad     : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Flag, Int_32);
+         Binary_Unknown : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Unknown, Int_32);
+         Ship_Unknown   : constant Typecheck.Type_Result :=
+           Typecheck.Check_Spaceship (Unknown, Int_32);
+         Between_Second : constant Typecheck.Type_Result :=
+           Typecheck.Check_Between (Int_32, Int_32, Flag);
+         Float_64       : constant Lovelace_Types.Lovelace_Type :=
+           Lovelace_Types.From_Expression (Types.Float_Type (Types.Bits_64));
       begin
          AUnit.Assertions.Assert
-           (Unary_Ok.Ok and then Unary_Ok.The_Type.Class = Lovelace_Types.Integer_Class, "unary arithmetic ok");
+           (Unary_Ok.Ok
+            and then Unary_Ok.The_Type.Class = Lovelace_Types.Integer_Class,
+            "unary arithmetic ok");
          AUnit.Assertions.Assert (not Unary_Bad.Ok, "unary boolean rejected");
          AUnit.Assertions.Assert
-           (Binary_Ok.Ok and then Binary_Ok.The_Type.Class = Lovelace_Types.Integer_Class, "binary arithmetic ok");
-         AUnit.Assertions.Assert (not Binary_Bad.Ok, "binary boolean rejected");
+           (Unary_Unknown.Ok
+            and then Unary_Unknown.The_Type.Class
+                     = Lovelace_Types.Unknown_Class,
+            "unary unknown");
+         AUnit.Assertions.Assert
+           (Not_Unknown.Ok
+            and then Not_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class,
+            "not unknown");
+         AUnit.Assertions.Assert
+           (Bool_Unknown.Ok
+            and then Bool_Unknown.The_Type.Class
+                     = Lovelace_Types.Unknown_Class,
+            "boolean unknown");
+         AUnit.Assertions.Assert
+           (Binary_Ok.Ok
+            and then Binary_Ok.The_Type.Class = Lovelace_Types.Integer_Class,
+            "binary arithmetic ok");
+         AUnit.Assertions.Assert
+           (not Binary_Bad.Ok, "binary boolean rejected");
+         AUnit.Assertions.Assert
+           (Binary_Unknown.Ok
+            and then Binary_Unknown.The_Type.Class
+                     = Lovelace_Types.Unknown_Class,
+            "binary unknown");
+         AUnit.Assertions.Assert
+           (Ship_Unknown.Ok
+            and then Ship_Unknown.The_Type.Class
+                     = Lovelace_Types.Unknown_Class,
+            "spaceship unknown");
+         AUnit.Assertions.Assert
+           (not Between_Second.Ok, "between high not integer");
+         AUnit.Assertions.Assert
+           (Lovelace_Types.Image (Float_64) = "float<64>", "image float<64>");
       end;
 
       AUnit.Assertions.Assert (not Failure.Ok, "check reports failure");
-      AUnit.Assertions.Assert (Ada.Strings.Unbounded.Length (Failure.Detail) > 0, "failure carries detail");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.Length (Failure.Detail) > 0,
+         "failure carries detail");
 
-      AUnit.Assertions.Assert (Lovelace_Types.Image (Int_32) = "integer", "image integer");
-      AUnit.Assertions.Assert (Lovelace_Types.Image (Uint_8) = "unsigned integer<8>", "image unsigned integer<8>");
-      AUnit.Assertions.Assert (Lovelace_Types.Image (Flag) = "boolean", "image boolean");
-      AUnit.Assertions.Assert (Lovelace_Types.Is_Integral (Literal (3)), "literal is integral");
-      AUnit.Assertions.Assert (Lovelace_Types.Is_Numeric (Real), "float is numeric");
-      AUnit.Assertions.Assert (not Lovelace_Types.Is_Numeric (Flag), "boolean is not numeric");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image (Int_32) = "integer", "image integer");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image (Uint_8) = "unsigned integer<8>",
+         "image unsigned integer<8>");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image (Flag) = "boolean", "image boolean");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Is_Integral (Literal (3)), "literal is integral");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Is_Numeric (Real), "float is numeric");
+      AUnit.Assertions.Assert
+        (not Lovelace_Types.Is_Numeric (Flag), "boolean is not numeric");
 
       AUnit.Assertions.Assert
         (Valid_Result.Ok
-         and then Valid_Result.The_Type.Class = Lovelace_Types.Integer_Literal_Class
+         and then Valid_Result.The_Type.Class
+                  = Lovelace_Types.Integer_Literal_Class
          and then Valid_Result.The_Type.Literal_Value = 42,
          "literal 42 typed");
       AUnit.Assertions.Assert
         (Suffixed_I8_Res.Ok
          and then Suffixed_I8_Res.The_Type.Class = Lovelace_Types.Integer_Class
          and then Typecheck.Is_Assignable (Int_8, Suffixed_I8_Res.The_Type)
-         and then not Typecheck.Is_Assignable (Int_32, Suffixed_I8_Res.The_Type),
+         and then not Typecheck.Is_Assignable
+                        (Int_32, Suffixed_I8_Res.The_Type),
          "1s8 is concrete integer<8>");
       AUnit.Assertions.Assert
         (Suffixed_U8_Res.Ok
@@ -812,47 +1364,74 @@ package body Lovelace.Compiler.Tests.Semantics is
          "255u8 is concrete unsigned integer<8>");
       declare
          Uint_32 : constant Lovelace_Types.Lovelace_Type :=
-           Lovelace_Types.From_Expression (Types.Integer_Type (Types.Unsigned, Types.Bits_32));
+           Lovelace_Types.From_Expression
+             (Types.Integer_Type (Types.Unsigned, Types.Bits_32));
       begin
          AUnit.Assertions.Assert
            (Sign_Only_Res.Ok
-            and then Sign_Only_Res.The_Type.Class = Lovelace_Types.Integer_Class
+            and then Sign_Only_Res.The_Type.Class
+                     = Lovelace_Types.Integer_Class
             and then Typecheck.Is_Assignable (Uint_32, Sign_Only_Res.The_Type),
             "8u defaults size to Bits_32");
       end;
-      AUnit.Assertions.Assert (not Invalid_Result.Ok, "out-of-range literal rejected");
       AUnit.Assertions.Assert
-        (Boolean_Result.Ok and then Boolean_Result.The_Type.Class = Lovelace_Types.Boolean_Class, "true is boolean");
+        (not Invalid_Result.Ok, "out-of-range literal rejected");
+      AUnit.Assertions.Assert
+        (Boolean_Result.Ok
+         and then Boolean_Result.The_Type.Class = Lovelace_Types.Boolean_Class,
+         "true is boolean");
    end Test_Typecheck_Api;
 
    procedure Test_Unused_Priority (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Run_Open            : constant String := "procedure Run(); declare X : integer; begin ";
+      Run_Open            : constant String :=
+        "procedure Run(); declare X : integer; begin ";
       Run_Done            : constant String := " end; end.";
       Never_Read          : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Sink_Module & Run_Open & "X := 1;" & Run_Done, "assigned but never read");
+        Analyze_Text
+          (Sink_Module & Run_Open & "X := 1;" & Run_Done,
+           "assigned but never read");
       Never_Touched       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Sink_Module & Run_Open & Run_Done, "declared but never touched");
+        Analyze_Text
+          (Sink_Module & Run_Open & Run_Done, "declared but never touched");
       Many_Stores         : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Sink_Module & Run_Open & "X := 1; X := 2;" & Run_Done, "stores without any read");
-      Dead_Then_Read_Text : constant String := Sink_Module & Run_Open & "X := 1; X := 2; M.Sink(X);" & Run_Done;
+        Analyze_Text
+          (Sink_Module & Run_Open & "X := 1; X := 2;" & Run_Done,
+           "stores without any read");
+      Dead_Then_Read_Text : constant String :=
+        Sink_Module & Run_Open & "X := 1; X := 2; M.Sink(X);" & Run_Done;
       Dead_Then_Read      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text (Dead_Then_Read_Text, "overwritten store, later read");
       Read_Then_Store     : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Sink_Module & Run_Open & "X := 1; M.Sink(X); X := 2;" & Run_Done, "final store never read");
+        Analyze_Text
+          (Sink_Module & Run_Open & "X := 1; M.Sink(X); X := 2;" & Run_Done,
+           "final store never read");
       All_Used            : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Sink_Module & Run_Open & "X := 1; M.Sink(X); X := 2; M.Sink(X);" & Run_Done, "every store read");
+        Analyze_Text
+          (Sink_Module
+           & Run_Open
+           & "X := 1; M.Sink(X); X := 2; M.Sink(X);"
+           & Run_Done,
+           "every store read");
       Self_Assign         : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Sink_Module & Run_Open & "X := 1; X := X;" & Run_Done, "self assignment");
+        Analyze_Text
+          (Sink_Module & Run_Open & "X := 1; X := X;" & Run_Done,
+           "self assignment");
       Param_Unread        : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("module M; procedure Run(A : integer); begin end; end.", "parameter never read");
+        Analyze_Text
+          ("module M; procedure Run(A : integer); begin end; end.",
+           "parameter never read");
       Param_Dead          : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          (Sink_Module & "procedure Run(A : integer); begin A := 1; A := 2; M.Sink(A); end; end.",
+          (Sink_Module
+           & "procedure Run(A : integer); begin A := 1; A := 2; M.Sink(A); end; end.",
            "parameter dead store");
       Nested_Unread       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          (Sink_Module & Run_Open & "declare Y : integer; begin Y := 1; X := 1; M.Sink(X); end;" & Run_Done,
+          (Sink_Module
+           & Run_Open
+           & "declare Y : integer; begin Y := 1; X := 1; M.Sink(X); end;"
+           & Run_Done,
            "nested local never read");
       Nested_Dead         : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
@@ -861,19 +1440,24 @@ package body Lovelace.Compiler.Tests.Semantics is
            & "X := 1; M.Sink(X); declare Y : integer; begin Y := 1; M.Sink(Y); Y := 2; end;"
            & Run_Done,
            "store dead at nested block end");
-      First_Store         : constant Natural := Ada.Strings.Fixed.Index (Dead_Then_Read_Text, "X := 1");
+      First_Store         : constant Natural :=
+        Ada.Strings.Fixed.Index (Dead_Then_Read_Text, "X := 1");
    begin
       Assert_Warnings (Never_Read, 1, 0, "assigned but never read");
       Assert_Warnings (Never_Touched, 1, 0, "declared but never touched");
-      Assert_Warnings (Many_Stores, 1, 0, "stores without any read: only Unused_Variable");
+      Assert_Warnings
+        (Many_Stores, 1, 0, "stores without any read: only Unused_Variable");
       Assert_Warnings (Dead_Then_Read, 0, 1, "overwritten store, later read");
       AUnit.Assertions.Assert
-        (Dead_Then_Read.Warnings.Element (1).Span.First.Byte_Index = First_Store,
+        (Dead_Then_Read.Warnings.Element (1).Span.First.Byte_Index
+         = First_Store,
          "dead store is reported at the overwritten assignment");
       Assert_Warnings (Read_Then_Store, 0, 1, "final store never read");
       Assert_Warnings (All_Used, 0, 0, "every store read");
-      Assert_Warnings (Self_Assign, 0, 1, "self assignment: trailing store is dead");
-      Assert_Warnings (Param_Unread, 0, 0, "parameters never get Unused_Variable");
+      Assert_Warnings
+        (Self_Assign, 0, 1, "self assignment: trailing store is dead");
+      Assert_Warnings
+        (Param_Unread, 0, 0, "parameters never get Unused_Variable");
       Assert_Warnings (Param_Dead, 0, 1, "parameter dead store");
       Assert_Warnings (Nested_Unread, 1, 0, "nested local never read");
       Assert_Warnings (Nested_Dead, 0, 1, "store dead at nested block end");
@@ -881,13 +1465,23 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Unused_Using (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Lib_Text       : constant String := "module Lib; export procedure Sink(Value : integer); begin end; end.";
+      Lib_Text       : constant String :=
+        "module Lib; export procedure Sink(Value : integer); begin end; end.";
       Unit_Unused    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin end.", Lib_Text, "unit using unused");
+        Analyze_Pair
+          ("using Lib; program Caller; begin end.",
+           Lib_Text,
+           "unit using unused");
       Unit_Used      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(1); end.", Lib_Text, "unit using used");
+        Analyze_Pair
+          ("using Lib; program Caller; begin Lib.Sink(1); end.",
+           Lib_Text,
+           "unit using used");
       Block_Unused   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("program Caller; begin using Lib; begin end; end.", Lib_Text, "block using unused");
+        Analyze_Pair
+          ("program Caller; begin using Lib; begin end; end.",
+           Lib_Text,
+           "block using unused");
       Sibling_Blocks : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
           ("program Caller; begin using Lib; begin Lib.Sink(1); end; using Lib; begin end; end.",
@@ -904,24 +1498,41 @@ package body Lovelace.Compiler.Tests.Semantics is
            & "procedure Run(); begin Calls.Sink(1); end; end.",
            "same-unit call does not use using");
    begin
-      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Unit_Unused), "unit unused: no errors");
       AUnit.Assertions.Assert
-        (Count_Code (Unit_Unused.Warnings, Compiler_Semantics.Unused_Using) = 1, "unit unused: one Unused_Using");
+        (Compiler_Semantics.Succeeded (Unit_Unused), "unit unused: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code (Unit_Unused.Warnings, Compiler_Semantics.Unused_Using)
+         = 1,
+         "unit unused: one Unused_Using");
       Assert_Clean (Unit_Used, "unit using used");
-      AUnit.Assertions.Assert (Unit_Used.Warnings.Is_Empty, "unit using used: no warnings");
-      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Block_Unused), "block unused: no errors");
       AUnit.Assertions.Assert
-        (Count_Code (Block_Unused.Warnings, Compiler_Semantics.Unused_Using) = 1, "block unused: one Unused_Using");
-      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Sibling_Blocks), "siblings: no errors");
+        (Unit_Used.Warnings.Is_Empty, "unit using used: no warnings");
       AUnit.Assertions.Assert
-        (Count_Code (Sibling_Blocks.Warnings, Compiler_Semantics.Unused_Using) = 1,
+        (Compiler_Semantics.Succeeded (Block_Unused),
+         "block unused: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code (Block_Unused.Warnings, Compiler_Semantics.Unused_Using)
+         = 1,
+         "block unused: one Unused_Using");
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Succeeded (Sibling_Blocks), "siblings: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code (Sibling_Blocks.Warnings, Compiler_Semantics.Unused_Using)
+         = 1,
          "siblings: only the unused block using");
-      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (With_Variable), "combined: no errors");
       AUnit.Assertions.Assert
-        (Count_Code (With_Variable.Warnings, Compiler_Semantics.Unused_Using) = 1, "combined: Unused_Using");
+        (Compiler_Semantics.Succeeded (With_Variable), "combined: no errors");
       AUnit.Assertions.Assert
-        (Count_Code (With_Variable.Warnings, Compiler_Semantics.Unused_Variable) = 1, "combined: Unused_Variable");
-      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Same_Unit), "same-unit: no errors");
+        (Count_Code (With_Variable.Warnings, Compiler_Semantics.Unused_Using)
+         = 1,
+         "combined: Unused_Using");
+      AUnit.Assertions.Assert
+        (Count_Code
+           (With_Variable.Warnings, Compiler_Semantics.Unused_Variable)
+         = 1,
+         "combined: Unused_Variable");
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Succeeded (Same_Unit), "same-unit: no errors");
       AUnit.Assertions.Assert
         (Count_Code (Same_Unit.Warnings, Compiler_Semantics.Unused_Using) = 1,
          "same-unit call does not mark using used");
@@ -930,26 +1541,43 @@ package body Lovelace.Compiler.Tests.Semantics is
    procedure Test_Warnings_Do_Not_Fail (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Warn_Only   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := 1; end.", "warning only");
+        Analyze_Text
+          ("program P; declare X : integer; begin X := 1; end.",
+           "warning only");
       Error_Quiet : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, Y : integer; begin X := true; end.", "errors suppress unused warnings");
+        Analyze_Text
+          ("program P; declare X, Y : integer; begin X := true; end.",
+           "errors suppress unused warnings");
       Dependency  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
           ("using Lib; program Caller; begin Lib.Sink(1); end.",
            "module Lib; export procedure Sink(Value : integer); declare X : boolean; begin X := 1; end; end.",
            "error in dependency");
    begin
-      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Warn_Only), "warnings alone succeed");
-      AUnit.Assertions.Assert (Natural (Warn_Only.Warnings.Length) = 1, "one warning");
       AUnit.Assertions.Assert
-        (Warn_Only.Warnings.Element (1).Code = Compiler_Semantics.Unused_Variable, "warning code");
-      AUnit.Assertions.Assert (Compiler_Semantics.Is_Warning (Warn_Only.Warnings.Element (1).Code), "is warning");
+        (Compiler_Semantics.Succeeded (Warn_Only), "warnings alone succeed");
+      AUnit.Assertions.Assert
+        (Natural (Warn_Only.Warnings.Length) = 1, "one warning");
+      AUnit.Assertions.Assert
+        (Warn_Only.Warnings.Element (1).Code
+         = Compiler_Semantics.Unused_Variable,
+         "warning code");
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Is_Warning (Warn_Only.Warnings.Element (1).Code),
+         "is warning");
 
-      Assert_Only_Error (Error_Quiet, Compiler_Semantics.Type_Mismatch, "errors suppress unused warnings");
-      AUnit.Assertions.Assert (Error_Quiet.Warnings.Is_Empty, "no unused warnings next to errors");
+      Assert_Only_Error
+        (Error_Quiet,
+         Compiler_Semantics.Type_Mismatch,
+         "errors suppress unused warnings");
+      AUnit.Assertions.Assert
+        (Error_Quiet.Warnings.Is_Empty, "no unused warnings next to errors");
 
-      Assert_Only_Error (Dependency, Compiler_Semantics.Type_Mismatch, "error in dependency");
-      AUnit.Assertions.Assert (Dependency.Errors.Element (1).Unit_Index = 2, "dependency error carries unit index");
+      Assert_Only_Error
+        (Dependency, Compiler_Semantics.Type_Mismatch, "error in dependency");
+      AUnit.Assertions.Assert
+        (Dependency.Errors.Element (1).Unit_Index = 2,
+         "dependency error carries unit index");
    end Test_Warnings_Do_Not_Fail;
 
 end Lovelace.Compiler.Tests.Semantics;

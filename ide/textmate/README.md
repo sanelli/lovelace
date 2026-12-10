@@ -40,7 +40,7 @@ When you add or change surface syntax, update the matching grammar in the same P
 | New TLIR structural head, instruction opcode, type token, or flag name | closed lists in [`TLIR.tmLanguage.json`](TLIR.tmbundle/Syntaxes/TLIR.tmLanguage.json) (and [lir-text.md](../../docs/lir-text.md)) |
 | New TLIR string escape | `string` escape pattern in [`TLIR.tmLanguage.json`](TLIR.tmbundle/Syntaxes/TLIR.tmLanguage.json) |
 
-Do **not** keyword-color future language words (`if` / `mod` / `and` / …) until the compiler tokenizer accepts them.
+Do **not** keyword-color future language words until the compiler tokenizer accepts them. Statement `if` / `elsif` are control keywords; `#if` / `#elsif` stay under the directive rule.
 
 ## Fixtures
 

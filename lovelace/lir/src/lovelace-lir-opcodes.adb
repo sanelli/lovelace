@@ -7,7 +7,8 @@ package body Lovelace.Lir.Opcodes is
       return 2 + Immediate_Length (Operation);
    end Encoded_Length;
 
-   function From_Word (Word : Interfaces.Unsigned_16) return Opcode_Options.Option is
+   function From_Word
+     (Word : Interfaces.Unsigned_16) return Opcode_Options.Option is
    begin
       for Candidate in Opcode loop
          if To_Word (Candidate) = Word then
@@ -40,7 +41,10 @@ package body Lovelace.Lir.Opcodes is
             | Eqz_I32
             | And_Then_I32
             | Or_Else_I32
-            | End_Short_Circuit                           =>
+            | End_Short_Circuit
+            | If_I32
+            | Else_Branch
+            | End_If                                      =>
             return 0;
 
          when Constant_I32 | Call | Local_Get | Local_Set =>

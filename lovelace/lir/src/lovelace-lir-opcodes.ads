@@ -31,6 +31,9 @@ package Lovelace.Lir.Opcodes is
    --  @enum And_Then_I32 Short-circuit and: left on stack; following instructions up to End_Short_Circuit are the RHS.
    --  @enum Or_Else_I32 Short-circuit or: left on stack; following instructions up to End_Short_Circuit are the RHS.
    --  @enum End_Short_Circuit End of the RHS delimited by And_Then_I32 or Or_Else_I32.
+   --  @enum If_I32 Statement if: condition on stack; then body until Else_Branch or End_If.
+   --  @enum Else_Branch Starts the else body of the innermost open If_I32 (`Else` reserved).
+   --  @enum End_If Closes the structured if opened by If_I32.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -55,7 +58,10 @@ package Lovelace.Lir.Opcodes is
       Eqz_I32,
       And_Then_I32,
       Or_Else_I32,
-      End_Short_Circuit);
+      End_Short_Circuit,
+      If_I32,
+      Else_Branch,
+      End_If);
    for Opcode use
      (No_Operation      => 0,
       Constant_I32      => 1,
@@ -80,11 +86,15 @@ package Lovelace.Lir.Opcodes is
       Eqz_I32           => 20,
       And_Then_I32      => 21,
       Or_Else_I32       => 22,
-      End_Short_Circuit => 23);
+      End_Short_Circuit => 23,
+      If_I32            => 24,
+      Else_Branch       => 25,
+      End_If            => 26);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.
-   package Opcode_Options is new Lovelace.Common.Option (Element_Type => Opcode);
+   package Opcode_Options is new
+     Lovelace.Common.Option (Element_Type => Opcode);
 
    --  Little-endian stream word for Operation.
    --  @param Operation Opcode to encode.
@@ -94,7 +104,8 @@ package Lovelace.Lir.Opcodes is
    --  Opcode for Word, or absent when Word is not a known opcode.
    --  @param Word Encoded opcode word from the stream.
    --  @return Present option with the opcode, or None.
-   function From_Word (Word : Interfaces.Unsigned_16) return Opcode_Options.Option;
+   function From_Word
+     (Word : Interfaces.Unsigned_16) return Opcode_Options.Option;
 
    --  Number of immediate bytes after the opcode word.
    --  @param Operation Opcode whose immediates are counted.

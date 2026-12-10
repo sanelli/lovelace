@@ -27,6 +27,10 @@ package Lovelace.Compiler.Tests.Semantics is
    --  @param The_Test Unused fixture.
    procedure Test_Environment_Scopes (The_Test : in out Fixture);
 
+   --  `if` / `elsif` / `else`: boolean conditions, path-sensitive DA join, sibling-arm isolation.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Definite_Assignment (The_Test : in out Fixture);
+
    --  Missing callees (LV00014), non-exported callees (LV00018), and missing using (LV00017).
    --  @param The_Test Unused fixture.
    procedure Test_Missing_And_Not_Exported_Callees (The_Test : in out Fixture);

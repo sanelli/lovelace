@@ -25,10 +25,15 @@ native_clause         = "@native" , "(" , string_literal , "," , string_literal 
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;
 declare_part          = "declare" , variable_declaration , { variable_declaration } ;
 variable_declaration  = identifier , { "," , identifier } , ":" , type_name , ";" ;
-statement             = call_statement | assignment_statement | block_statement ;
+statement             = call_statement | assignment_statement | block_statement | if_statement ;
 block_statement       = block , ";" ;
 assignment_statement  = identifier , ":=" , expression , ";" ;
 call_statement        = callee_name , "(" , [ argument_list ] , ")" , ";" ;
+if_statement          = "if" , expression , "then" , statement ,
+                        { "elsif" , expression , "then" , statement } ,
+                        [ "else" , statement ] ;
+(* each arm body is a full statement and ends with ";" — including before elsif/else; no end if;
+   else/elsif bind to the closest open if/elsif *)
 callee_name           = identifier , "." , identifier , { "." , identifier } ;
 argument_list         = argument , { "," , argument } ;
 argument              = expression ;

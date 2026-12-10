@@ -18,7 +18,14 @@ package Lovelace.Compiler.Tokens is
    --  @enum String_Literal Double-quoted UTF-8 string lexeme (including quotes).
    --  @enum System_Variable `$` + name (directive / host configuration; not a user identifier).
    type Token_Kind is
-     (Keyword, Identifier, Punctuation, Integer_Literal, Float_Literal, Directive, String_Literal, System_Variable);
+     (Keyword,
+      Identifier,
+      Punctuation,
+      Integer_Literal,
+      Float_Literal,
+      Directive,
+      String_Literal,
+      System_Variable);
 
    --  Which keyword was matched (case-sensitive).
    --  @enum Program_Keyword program
@@ -42,8 +49,10 @@ package Lovelace.Compiler.Tokens is
    --  @enum Between_Keyword between
    --  @enum Or_Keyword or
    --  @enum Not_Keyword not
-   --  @enum Then_Keyword then (second word of `and then`)
-   --  @enum Else_Keyword else (second word of `or else`; distinct from directive `#else`)
+   --  @enum If_Keyword if (statement form; distinct from directive `#if`)
+   --  @enum Elsif_Keyword elsif (statement form; distinct from directive `#elsif`)
+   --  @enum Then_Keyword then (`if` ... `then`, and second word of `and then`)
+   --  @enum Else_Keyword else (`if` ... `else`, and second word of `or else`; distinct from directive `#else`)
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -67,6 +76,8 @@ package Lovelace.Compiler.Tokens is
       Between_Keyword,
       Or_Keyword,
       Not_Keyword,
+      If_Keyword,
+      Elsif_Keyword,
       Then_Keyword,
       Else_Keyword);
 
@@ -114,7 +125,8 @@ package Lovelace.Compiler.Tokens is
    --  @enum Elsif_Directive #elsif
    --  @enum Else_Directive #else
    --  @enum End_Directive #end
-   type Directive_Subtype is (If_Directive, Elsif_Directive, Else_Directive, End_Directive);
+   type Directive_Subtype is
+     (If_Directive, Elsif_Directive, Else_Directive, End_Directive);
 
    --  One lexical token with kind-specific subtype fields.
    --  @disc Kind Selects which variant field is present.
@@ -136,7 +148,12 @@ package Lovelace.Compiler.Tokens is
          when Directive =>
             Directive_Value : Directive_Subtype;
 
-         when Identifier | Integer_Literal | Float_Literal | String_Literal | System_Variable =>
+         when Identifier
+            | Integer_Literal
+            | Float_Literal
+            | String_Literal
+            | System_Variable
+         =>
             null;
       end case;
    end record;
@@ -172,7 +189,10 @@ package Lovelace.Compiler.Tokens is
 
 private
 
-   package Token_Vectors is new Ada.Containers.Indefinite_Vectors (Index_Type => Positive, Element_Type => Token);
+   package Token_Vectors is new
+     Ada.Containers.Indefinite_Vectors
+       (Index_Type   => Positive,
+        Element_Type => Token);
 
    type Token_Sequence is record
       Items : Token_Vectors.Vector;

@@ -7,6 +7,10 @@ package Lovelace.Compiler.Tests.Ast is
    --  Fixture for AST accessor edge cases.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  Make_If_Statement stores condition, then/elsif/else bodies; Has_Else reflects optional else.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Statement_Accessors (The_Test : in out Fixture);
+
    --  Locals / Statements / Usings on a default (null) Block return empty sequences.
    --  @param The_Test Unused fixture.
    procedure Test_Null_Block_Accessors (The_Test : in out Fixture);

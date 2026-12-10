@@ -24,12 +24,24 @@ Every plan (CreatePlan body **and** TODOs) uses this numbered list. **TODOs are 
 
 Then the implementation steps, continuing the same numbering (4, 5, …).
 
-**Always last two steps (N−1 and N):**
+**Always last two steps (N−1 and N) — write these explicitly in every plan body and TODO list:**
 
-- **N−1.** Run all tests that exist (nested AUnit crates, etc.). If there are none, record that and continue. Then run the **host quality scripts without `-SkipGates`**, in order: `pwsh scripts/check-encoding.ps1`, `pwsh scripts/coverage.ps1`, `pwsh scripts/metrics.ps1`, `pwsh scripts/crap.ps1` (and optionally `pwsh scripts/quality-report.ps1` for the sticky Markdown). If a script is missing from the tree yet, skip only that script and note it.
+- **N−1. Tests + quality gates (mandatory named step).** Run all tests that exist (nested AUnit crates, etc.). If there are none, record that and continue. Then run the **host quality scripts without `-SkipGates`**, in order, and require **exit 0** for each:
+  1. `pwsh scripts/check-encoding.ps1` — **mojibake / encoding gate** (UTF-8 corrupted by Latin-1/gnatformat). Prefer **ASCII** in Ada comments (`...`, `->`, `>=`); never leave `…` / fancy dashes in `.ads`/`.adb`.
+  2. `pwsh scripts/coverage.ps1` — statement ≥ **95%**, decision ≥ **93%**, fun_call ≥ **95%**
+  3. `pwsh scripts/metrics.ps1` — cyclomatic ≤ **10**, essential ≤ **10**, nesting ≤ **4**
+  4. `pwsh scripts/crap.ps1` — every joined unit CRAP ≤ **30**
+  5. Optionally `pwsh scripts/quality-report.ps1` for the sticky Markdown.
+
+  Plan TODO content for this step must name encoding + coverage/metrics/CRAP (not just `run-tests.ps1`). If a script is missing from the tree yet, skip only that script and note it.
+
 - **N.** Push and open a PR with `gh pr create` **only if** step N−1 succeeded (tests passed or none exist, **and** every quality script that ran exited 0).
 
-**Do not create a PR when quality gates fail.** If encoding, coverage, metrics, or CRAP fails, stop: fix the Ada/tests/comments (or complete the in-progress quality work) and re-run N−1. Do **not** `gh pr create`, and do **not** treat “open a draft PR anyway” as acceptable unless the user explicitly overrides this rule in the request. `-SkipGates` is for local diagnosis only — never use it to greenlight a PR.
+**Do not create a PR when quality gates fail.** If encoding (mojibake), coverage, metrics, or CRAP fails, stop: fix Ada comments / split high-CC routines / add tests for uncovered decisions, then re-run N−1. Do **not** `gh pr create`, and do **not** treat “open a draft PR anyway” as acceptable unless the user explicitly overrides this rule in the request. `-SkipGates` is for local diagnosis only — never use it to greenlight a PR.
+
+### When writing a plan (CreatePlan)
+
+The numbered envelope **must** include N−1 as a real step whose text mentions **`check-encoding.ps1` (mojibake)** and the **coverage / metrics / CRAP** scripts with their thresholds (or “host quality gates per `pr-encoding-gate`”). A step that only says `run-tests.ps1` is **not** enough for N−1. Implementation steps that touch Ada comments must prefer ASCII punctuation so encoding stays green after `gnatformat`.
 
 ### Before every `gh pr create` (even outside a plan)
 
