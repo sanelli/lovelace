@@ -153,7 +153,7 @@ A using is marked **used** when call resolve successfully finds that module in s
 
 ## `if` statements
 
-Statement-form `if` / `then` / `elsif` / `else` (optional `else`; no `end if`) is analyzed here: each condition must be assignable to **`boolean`** (`Type_Mismatch` / `LV00027` otherwise). Path-sensitive DA uses the join rules above. Lowering to LIR/Wasm is a later slice of the same roadmap step.
+Statement-form `if` / `then` / `elsif` / `else` (optional `else`; no `end if`) is analyzed here: each condition must be assignable to **`boolean`** (`Type_Mismatch` / `LV00027` otherwise). Path-sensitive DA uses the join rules above. IR lowers nested `If_I32` / `Else_Branch` / `End_If`; the backend emits void Wasm `if` / `else` / `end` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
 
 ## Out of scope (here)
 

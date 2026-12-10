@@ -40,16 +40,16 @@ todos:
     status: completed
   - id: "13"
     content: "13. Samples + docs + TextMate."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Mark roadmap step 13 Done."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Run scripts/run-tests.ps1."
-    status: pending
+    status: completed
   - id: "16"
     content: "16. Push and open PR closing #<n>."
-    status: pending
+    status: completed
 isProject: false
 ---
 

@@ -37,6 +37,14 @@ begin
    🚀 := N < 10 and then true;
    🚀 := N between 1 and 100;
    N := N <=> 0;
+   if 🚀 then
+      N := N + 1;
+   elsif false then
+      begin
+         N := 0;
+      end;
+   else
+      N := N;
    Other.Mod.sink(N + 1);
 end;
 end.
