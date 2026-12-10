@@ -45,10 +45,10 @@ todos:
     content: "14. Mark roadmap step 13 Done."
     status: completed
   - id: "15"
-    content: "15. Run scripts/run-tests.ps1."
+    content: "15. Tests + quality gates: run-tests.ps1; check-encoding.ps1 (mojibake); coverage.ps1 (stmt>=95% decision>=93% fun_call>=95%); metrics.ps1 (CC<=10); crap.ps1 (CRAP<=30)."
     status: completed
   - id: "16"
-    content: "16. Push and open PR closing #<n>."
+    content: "16. Push and open PR closing #<n> only if step 15 gates passed."
     status: completed
 isProject: false
 ---
@@ -222,5 +222,9 @@ flowchart TD
 
 13. **Samples + docs + TextMate** — io (or locked set) smoke; TextMate Love; remaining docs.
 14. **Mark step 13 Done** in roadmap (step 16 body wording already locked; step 16 status stays Not started).
-15. **`scripts/run-tests.ps1`** — Full suite green.
-16. **Push + PR** — Close `#<n>`.
+15. **Tests + quality gates (N−1)** — `scripts/run-tests.ps1` green, then host quality scripts without `-SkipGates` (exit 0 each):
+    1. `pwsh scripts/check-encoding.ps1` — **mojibake / encoding** (ASCII Ada comments: `...`, `->`, `>=`)
+    2. `pwsh scripts/coverage.ps1` — statement ≥ 95%, decision ≥ 93%, fun_call ≥ 95%
+    3. `pwsh scripts/metrics.ps1` — cyclomatic ≤ 10, essential ≤ 10, nesting ≤ 4
+    4. `pwsh scripts/crap.ps1` — CRAP ≤ 30 per joined unit
+16. **Push + PR** — Close `#<n>` **only if** step 15 passed.

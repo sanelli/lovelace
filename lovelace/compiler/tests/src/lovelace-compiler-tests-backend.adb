@@ -842,6 +842,29 @@ package body Lovelace.Compiler.Tests.Backend is
          AUnit.Assertions.Assert
            (not Open_Wat.Ok, "unclosed if: expected failure");
       end;
+
+      --  A stray Else_Branch is rejected.
+      declare
+         Else_Module : Modules.Module := Modules.Create ("StrayElse");
+         Else_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Else_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Else_Sub, (Operation => Lovelace.Lir.Opcodes.Else_Branch));
+         Modules.Append_Subroutine (Else_Module, Else_Sub);
+         Else_Wat := Wat_Backend.Emit_Wat (Else_Module);
+         case Else_Wat.Ok is
+            when True  =>
+               AUnit.Assertions.Assert (False, "stray else: expected failure");
+
+            when False =>
+               Assert_Contains
+                 (Ada.Strings.Unbounded.To_String (Else_Wat.Error.Detail),
+                  "unbalanced if",
+                  "stray else");
+         end case;
+      end;
    end Test_If_Body;
 
    procedure Test_Intrinsic_Table_Miss (The_Test : in out Fixture) is

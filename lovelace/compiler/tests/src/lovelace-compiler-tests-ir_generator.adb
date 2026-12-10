@@ -993,6 +993,62 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & "end;"
         & ASCII.LF
         & "end.";
+      Else_Source  : constant String :=
+        "module ElseOnly;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   if F then"
+        & ASCII.LF
+        & "      X := 1;"
+        & ASCII.LF
+        & "   else"
+        & ASCII.LF
+        & "      X := 2;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Elsif_Source : constant String :=
+        "module ElsifOnly;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   if F then"
+        & ASCII.LF
+        & "      X := 1;"
+        & ASCII.LF
+        & "   elsif false then"
+        & ASCII.LF
+        & "      X := 2;"
+        & ASCII.LF
+        & "   elsif true then"
+        & ASCII.LF
+        & "      X := 3;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
       Chain_Ast    : constant Ast.Module :=
         Support.Must_Parse (Chain_Source, "if chain");
       Chain_Lir    : constant Modules.Module :=
@@ -1005,12 +1061,36 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         Support.Must_Generate (Solo_Ast, "if solo");
       Solo_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
         Subroutines.Get_Instructions (Modules.Get_Subroutine (Solo_Lir, 1));
+      Else_Ast     : constant Ast.Module :=
+        Support.Must_Parse (Else_Source, "if else only");
+      Else_Lir     : constant Modules.Module :=
+        Support.Must_Generate (Else_Ast, "if else only");
+      Else_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Else_Lir, 1));
+      Elsif_Ast    : constant Ast.Module :=
+        Support.Must_Parse (Elsif_Source, "if elsif only");
+      Elsif_Lir    : constant Modules.Module :=
+        Support.Must_Generate (Elsif_Ast, "if elsif only");
+      Elsif_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Elsif_Lir, 1));
 
       procedure Assert_Chain
         (Index    : Positive;
          Expected : Lovelace.Lir.Opcodes.Opcode;
          Message  : String);
       --  Assert Chain_Body instruction Index has opcode Expected.
+
+      procedure Assert_Else
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Else_Body instruction Index has opcode Expected.
+
+      procedure Assert_Elsif
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Elsif_Body instruction Index has opcode Expected.
 
       procedure Assert_Solo
         (Index    : Positive;
@@ -1029,6 +1109,27 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
             Message);
       end Assert_Chain;
 
+      procedure Assert_Else
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Else_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Else;
+
+      procedure Assert_Elsif
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Elsif_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Elsif;
       procedure Assert_Solo
         (Index    : Positive;
          Expected : Lovelace.Lir.Opcodes.Opcode;
@@ -1039,6 +1140,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
             = Expected,
             Message);
       end Assert_Solo;
+
    begin
       --  F := true; then if F then X:=1 elsif false then X:=2 else X:=3
       Assert_Chain (3, Lovelace.Lir.Opcodes.Local_Get, "chain: get F");
@@ -1061,6 +1163,29 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Length (Solo_Body) = 7,
          "solo: seven instructions");
+
+      --  if/else only (no elsif): else arm is a direct statement, not a nested if
+      Assert_Else (4, Lovelace.Lir.Opcodes.If_I32, "else-only: if");
+      Assert_Else (7, Lovelace.Lir.Opcodes.Else_Branch, "else-only: else");
+      Assert_Else (10, Lovelace.Lir.Opcodes.End_If, "else-only: end");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Else_Body) = 10,
+         "else-only: ten instructions");
+
+      --  if/elsif/elsif without else: last elsif has no Else_Branch
+      Assert_Elsif (4, Lovelace.Lir.Opcodes.If_I32, "elsif-only: outer if");
+      Assert_Elsif
+        (7, Lovelace.Lir.Opcodes.Else_Branch, "elsif-only: outer else");
+      Assert_Elsif (9, Lovelace.Lir.Opcodes.If_I32, "elsif-only: mid if");
+      Assert_Elsif
+        (12, Lovelace.Lir.Opcodes.Else_Branch, "elsif-only: mid else");
+      Assert_Elsif (14, Lovelace.Lir.Opcodes.If_I32, "elsif-only: last if");
+      Assert_Elsif (17, Lovelace.Lir.Opcodes.End_If, "elsif-only: last end");
+      Assert_Elsif (18, Lovelace.Lir.Opcodes.End_If, "elsif-only: mid end");
+      Assert_Elsif (19, Lovelace.Lir.Opcodes.End_If, "elsif-only: outer end");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Elsif_Body) = 19,
+         "elsif-only: nineteen instructions");
    end Test_If_Statements;
 
    procedure Test_Import_Dependencies (The_Test : in out Fixture) is
@@ -1081,13 +1206,29 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Nested_Source  : constant String :=
         "program NestedUsing;"
         & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
         & "begin"
         & ASCII.LF
-        & "   using Nested.Only;"
+        & "   F := true;"
         & ASCII.LF
-        & "   begin"
+        & "   if F then"
         & ASCII.LF
-        & "   end;"
+        & "      using Then.Arm;"
+        & ASCII.LF
+        & "      begin"
+        & ASCII.LF
+        & "      end;"
+        & ASCII.LF
+        & "   else"
+        & ASCII.LF
+        & "      using Else.Arm;"
+        & ASCII.LF
+        & "      begin"
+        & ASCII.LF
+        & "      end;"
         & ASCII.LF
         & "end.";
       Program_Ast    : constant Ast.Module :=
@@ -1131,10 +1272,13 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         (Modules.Dependency_Count (Empty_Lir) = 0, "empty imports: count");
 
       AUnit.Assertions.Assert
-        (Modules.Dependency_Count (Nested_Lir) = 1, "nested using: count");
+        (Modules.Dependency_Count (Nested_Lir) = 2, "if-arm using: count");
       AUnit.Assertions.Assert
-        (Modules.Dependency_Name (Nested_Lir, 1) = "Nested.Only",
-         "nested using: name");
+        (Modules.Dependency_Name (Nested_Lir, 1) = "Then.Arm",
+         "if-arm using: then");
+      AUnit.Assertions.Assert
+        (Modules.Dependency_Name (Nested_Lir, 2) = "Else.Arm",
+         "if-arm using: else");
    end Test_Import_Dependencies;
 
    procedure Test_Internal_Edges (The_Test : in out Fixture) is
