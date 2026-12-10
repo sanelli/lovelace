@@ -432,7 +432,7 @@ package Lovelace.Compiler.Ast is
      (Condition : Expression; Then_Body : Statement; Elsifs : Elsif_Sequence)
       return Statement;
 
-   --  Build `if Condition then Then_Body ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ¦ else Else_Body` (heaps Then_Body and Else_Body).
+   --  Build `if Condition then Then_Body ... else Else_Body` (heaps Then_Body and Else_Body).
    --  @param Condition Boolean condition.
    --  @param Then_Body Then-arm statement.
    --  @param Elsifs Ordered elsif arms (may be empty).

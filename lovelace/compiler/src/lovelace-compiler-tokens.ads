@@ -51,8 +51,8 @@ package Lovelace.Compiler.Tokens is
    --  @enum Not_Keyword not
    --  @enum If_Keyword if (statement form; distinct from directive `#if`)
    --  @enum Elsif_Keyword elsif (statement form; distinct from directive `#elsif`)
-   --  @enum Then_Keyword then (`if` Ã¢ÂÂ¦ `then`, and second word of `and then`)
-   --  @enum Else_Keyword else (`if` Ã¢ÂÂ¦ `else`, and second word of `or else`; distinct from directive `#else`)
+   --  @enum Then_Keyword then (`if` ... `then`, and second word of `and then`)
+   --  @enum Else_Keyword else (`if` ... `else`, and second word of `or else`; distinct from directive `#else`)
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
