@@ -28,13 +28,13 @@ todos:
     status: completed
   - id: "9"
     content: "9. LIR If_Result_I32/F32/F64 + Else_Result + End_If_Result (27–31); AUnit."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. IR lower if-expr (nest elsif); short-circuit valued if; docs."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Backend map to Wasm if (result T)/else/end; AUnit."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Samples + docs + TextMate."
     status: pending
@@ -60,7 +60,7 @@ Plan file: [`.cursor/plans/057-if-then-else-expression.plan.md`](057-if-then-els
 
 Roadmap: [docs/roadmap/1.002-roadmap-replace-synthesized-print.md](../../docs/roadmap/1.002-roadmap-replace-synthesized-print.md) § Macro step 14.
 
-**Done:** issue #57, linked branch `feature/57-if-then-else-expression`, this plan file, roadmap step 14 wording lock-in (In progress).
+**Done:** issue #57, linked branch `feature/57-if-then-else-expression`, this plan file, roadmap step 14 wording lock-in (In progress); steps 5–11 (AST through backend valued if).
 
 **How to execute:** one numbered step per invocation (or an explicit consecutive range). Do not skip the envelope (2–3 already done for plan/issue; still do branch checkout) or the closing tests/PR. After each Ada edit: `alr exec -- gnatformat` on touched files; build/run the relevant test crate before moving on.
 

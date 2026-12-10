@@ -60,6 +60,10 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_If_Body (The_Test : in out Fixture);
 
+   --  If_Result_* / Else_Result / End_If_Result lower to valued Wasm `if (result T)`; unbalanced fail.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Result_Body (The_Test : in out Fixture);
+
    --  @intrinsic with no table match yields Internal_Error.
    --  @param The_Test Unused fixture.
    procedure Test_Intrinsic_Table_Miss (The_Test : in out Fixture);

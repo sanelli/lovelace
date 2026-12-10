@@ -351,6 +351,16 @@ package body Lovelace.Lir.Tests.Text_Format is
          Subroutines.Append_Instruction
            (Caller, (Operation => Opcodes.End_If));
          Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.If_Result_I32));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.If_Result_F32));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.If_Result_F64));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.Else_Result));
+         Subroutines.Append_Instruction
+           (Caller, (Operation => Opcodes.End_If_Result));
+         Subroutines.Append_Instruction
            (Caller, (Operation => Opcodes.Call, Target_Index => 1));
          Modules.Append_Subroutine (Call_Module, Sink);
          Modules.Append_Subroutine (Call_Module, Caller);
@@ -427,6 +437,26 @@ package body Lovelace.Lir.Tests.Text_Format is
            (Ada.Strings.Unbounded.To_String (Call_Text), "(else)", "else");
          Support.Assert_Contains
            (Ada.Strings.Unbounded.To_String (Call_Text), "(end_if)", "end_if");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(i32.if_result)",
+            "i32.if_result");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(f32.if_result)",
+            "f32.if_result");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(f64.if_result)",
+            "f64.if_result");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(else_result)",
+            "else_result");
+         Support.Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Call_Text),
+            "(end_if_result)",
+            "end_if_result");
          Support.Assert_Contains
            (Ada.Strings.Unbounded.To_String (Call_Text),
             "(call 1)",

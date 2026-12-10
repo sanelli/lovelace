@@ -274,7 +274,12 @@ package body Lovelace.Lir.Modules is
             | Opcodes.End_Short_Circuit
             | Opcodes.If_I32
             | Opcodes.Else_Branch
-            | Opcodes.End_If                        =>
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result                        =>
             null;
 
          when Opcodes.Call                          =>

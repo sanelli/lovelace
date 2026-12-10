@@ -34,6 +34,11 @@ package Lovelace.Lir.Opcodes is
    --  @enum If_I32 Statement if: condition on stack; then body until Else_Branch or End_If.
    --  @enum Else_Branch Starts the else body of the innermost open If_I32 (`Else` reserved).
    --  @enum End_If Closes the structured if opened by If_I32.
+   --  @enum If_Result_I32 Value-producing if: condition on stack; arms leave an i32 result.
+   --  @enum If_Result_F32 Value-producing if with f32 result.
+   --  @enum If_Result_F64 Value-producing if with f64 result.
+   --  @enum Else_Result Starts the else arm of the innermost open If_Result_*.
+   --  @enum End_If_Result Closes the structured if opened by If_Result_*.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -61,7 +66,12 @@ package Lovelace.Lir.Opcodes is
       End_Short_Circuit,
       If_I32,
       Else_Branch,
-      End_If);
+      End_If,
+      If_Result_I32,
+      If_Result_F32,
+      If_Result_F64,
+      Else_Result,
+      End_If_Result);
    for Opcode use
      (No_Operation      => 0,
       Constant_I32      => 1,
@@ -89,7 +99,12 @@ package Lovelace.Lir.Opcodes is
       End_Short_Circuit => 23,
       If_I32            => 24,
       Else_Branch       => 25,
-      End_If            => 26);
+      End_If            => 26,
+      If_Result_I32     => 27,
+      If_Result_F32     => 28,
+      If_Result_F64     => 29,
+      Else_Result       => 30,
+      End_If_Result     => 31);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.

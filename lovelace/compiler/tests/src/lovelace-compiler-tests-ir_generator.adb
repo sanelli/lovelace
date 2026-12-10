@@ -938,6 +938,190 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Assert_Entrypoint_Lir (At_Lir, "@foo", At_Ast, "@foo name");
    end Test_Identifier_Names;
 
+   procedure Test_If_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      Simple_Source : constant String :=
+        "module Simple;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   X := if F then 1 else 2;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Chain_Source  : constant String :=
+        "module Chain;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   X := if F then 1 elsif false then 2 else 3;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Bool_Source   : constant String :=
+        "module BoolIf;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   F := if F then true else false;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Simple_Ast    : constant Ast.Module :=
+        Support.Must_Parse (Simple_Source, "if-expr simple");
+      Simple_Lir    : constant Modules.Module :=
+        Support.Must_Generate (Simple_Ast, "if-expr simple");
+      Simple_Body   :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions
+            (Modules.Get_Subroutine (Simple_Lir, 1));
+      Chain_Ast     : constant Ast.Module :=
+        Support.Must_Parse (Chain_Source, "if-expr chain");
+      Chain_Lir     : constant Modules.Module :=
+        Support.Must_Generate (Chain_Ast, "if-expr chain");
+      Chain_Body    :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Chain_Lir, 1));
+      Bool_Ast      : constant Ast.Module :=
+        Support.Must_Parse (Bool_Source, "if-expr bool");
+      Bool_Lir      : constant Modules.Module :=
+        Support.Must_Generate (Bool_Ast, "if-expr bool");
+      Bool_Body     :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Bool_Lir, 1));
+
+      procedure Assert_Bool
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Bool_Body instruction Index has opcode Expected.
+
+      procedure Assert_Chain
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Chain_Body instruction Index has opcode Expected.
+
+      procedure Assert_Simple
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert Simple_Body instruction Index has opcode Expected.
+
+      procedure Assert_Bool
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Bool_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Bool;
+
+      procedure Assert_Chain
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Chain_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Chain;
+
+      procedure Assert_Simple
+        (Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String) is
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Simple_Body, Index).Operation
+            = Expected,
+            Message);
+      end Assert_Simple;
+
+   begin
+      --  F := true; X := if F then 1 else 2
+      Assert_Simple (3, Lovelace.Lir.Opcodes.Local_Get, "simple: get F");
+      Assert_Simple
+        (4, Lovelace.Lir.Opcodes.If_Result_I32, "simple: if_result");
+      Assert_Simple (5, Lovelace.Lir.Opcodes.Constant_I32, "simple: then 1");
+      Assert_Simple
+        (6, Lovelace.Lir.Opcodes.Else_Result, "simple: else_result");
+      Assert_Simple (7, Lovelace.Lir.Opcodes.Constant_I32, "simple: else 2");
+      Assert_Simple (8, Lovelace.Lir.Opcodes.End_If_Result, "simple: end");
+      Assert_Simple (9, Lovelace.Lir.Opcodes.Local_Set, "simple: set X");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Simple_Body) = 9,
+         "simple: nine instructions");
+
+      --  X := if F then 1 elsif false then 2 else 3
+      Assert_Chain (3, Lovelace.Lir.Opcodes.Local_Get, "chain: get F");
+      Assert_Chain (4, Lovelace.Lir.Opcodes.If_Result_I32, "chain: outer if");
+      Assert_Chain (5, Lovelace.Lir.Opcodes.Constant_I32, "chain: then 1");
+      Assert_Chain (6, Lovelace.Lir.Opcodes.Else_Result, "chain: outer else");
+      Assert_Chain (7, Lovelace.Lir.Opcodes.Constant_I32, "chain: elsif cond");
+      Assert_Chain (8, Lovelace.Lir.Opcodes.If_Result_I32, "chain: nested if");
+      Assert_Chain (9, Lovelace.Lir.Opcodes.Constant_I32, "chain: elsif then");
+      Assert_Chain
+        (10, Lovelace.Lir.Opcodes.Else_Result, "chain: nested else");
+      Assert_Chain
+        (11, Lovelace.Lir.Opcodes.Constant_I32, "chain: final else");
+      Assert_Chain
+        (12, Lovelace.Lir.Opcodes.End_If_Result, "chain: nested end");
+      Assert_Chain
+        (13, Lovelace.Lir.Opcodes.End_If_Result, "chain: outer end");
+      Assert_Chain (14, Lovelace.Lir.Opcodes.Local_Set, "chain: set X");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Chain_Body) = 14,
+         "chain: fourteen instructions");
+
+      --  boolean arms still select If_Result_I32
+      Assert_Bool (3, Lovelace.Lir.Opcodes.Local_Get, "bool: get F");
+      Assert_Bool (4, Lovelace.Lir.Opcodes.If_Result_I32, "bool: if_result");
+      Assert_Bool (5, Lovelace.Lir.Opcodes.Constant_I32, "bool: then true");
+      Assert_Bool (6, Lovelace.Lir.Opcodes.Else_Result, "bool: else_result");
+      Assert_Bool (7, Lovelace.Lir.Opcodes.Constant_I32, "bool: else false");
+      Assert_Bool (8, Lovelace.Lir.Opcodes.End_If_Result, "bool: end");
+      Assert_Bool (9, Lovelace.Lir.Opcodes.Local_Set, "bool: set F");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Bool_Body) = 9,
+         "bool: nine instructions");
+   end Test_If_Expressions;
+
    procedure Test_If_Statements (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
 

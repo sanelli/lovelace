@@ -94,6 +94,11 @@ Opcodes in this slice:
 | `If_I32` | `24` | `(i32.if)` | none (statement `if`: condition on stack; then body until `Else_Branch` / `End_If`) |
 | `Else_Branch` | `25` | `(else)` | none (starts the else body of the innermost open `If_I32`) |
 | `End_If` | `26` | `(end_if)` | none (closes the structured `if` opened by `If_I32`) |
+| `If_Result_I32` | `27` | `(i32.if_result)` | none (value-producing `if`: condition on stack; arms leave an **i32** result) |
+| `If_Result_F32` | `28` | `(f32.if_result)` | none (same with **f32** result) |
+| `If_Result_F64` | `29` | `(f64.if_result)` | none (same with **f64** result) |
+| `Else_Result` | `30` | `(else_result)` | none (starts the else arm of the innermost open `If_Result_*`) |
+| `End_If_Result` | `31` | `(end_if_result)` | none (closes the structured if opened by `If_Result_*`) |
 
 `Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)).
 

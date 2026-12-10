@@ -153,6 +153,11 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `If_I32` | `0x0018` | 0 | 2 bytes |
 | `Else_Branch` | `0x0019` | 0 | 2 bytes |
 | `End_If` | `0x001A` | 0 | 2 bytes |
+| `If_Result_I32` | `0x001B` | 0 | 2 bytes |
+| `If_Result_F32` | `0x001C` | 0 | 2 bytes |
+| `If_Result_F64` | `0x001D` | 0 | 2 bytes |
+| `Else_Result` | `0x001E` | 0 | 2 bytes |
+| `End_If_Result` | `0x001F` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 

@@ -57,6 +57,8 @@ package Lovelace.Compiler.Backend.Model is
       Unreachable,
       If_Empty,
       If_I32,
+      If_F32,
+      If_F64,
       Else_Op,
       End_Op,
       Loop_Empty,
@@ -111,6 +113,8 @@ package Lovelace.Compiler.Backend.Model is
             | Unreachable
             | If_Empty
             | If_I32
+            | If_F32
+            | If_F64
             | Else_Op
             | End_Op
             | Loop_Empty

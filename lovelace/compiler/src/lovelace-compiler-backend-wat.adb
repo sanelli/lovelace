@@ -82,6 +82,8 @@ package body Lovelace.Compiler.Backend.Wat is
       Model.Unreachable      => M ("unreachable"),
       Model.If_Empty         => M ("if"),
       Model.If_I32           => M ("if (result i32)"),
+      Model.If_F32           => M ("if (result f32)"),
+      Model.If_F64           => M ("if (result f64)"),
       Model.Else_Op          => M ("else"),
       Model.End_Op           => M ("end"),
       Model.Loop_Empty       => M ("loop"),

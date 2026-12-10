@@ -85,6 +85,7 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Eager `and` / `or` | Left, right, then `And_I32` / `Or_I32` |
 | Short-circuit `and then` / `or else` | Left; `And_Then_I32` / `Or_Else_I32`; right; `End_Short_Circuit` (backend expands to Wasm `if`) |
 | `if` / `elsif` / `else` statement | Condition; `If_I32`; then statement; optional `Else_Branch` + elsif nest / else; `End_If`. Each `elsif` becomes a nested `if` in the else arm |
+| `if` / `elsif` / `else` expression | Condition; `If_Result_*` from joined arm type (boolean / integer → `If_Result_I32`; float width → `F32` / `F64`); then expression; `Else_Result` + elsif nest / else; `End_If_Result`. Each `elsif` nests as else-of-if. Unsupported join width → `Internal_Error` |
 | Group `( … )` | Recurse into operand |
 | Same-unit / cross-module `MODULE.SUBROUTINE(…)` | Lower each actual expression, then `Call` (1-based subroutine index); overload already selected by semantics |
 | Procedure LIR name | Always `Module.Proc` (root and dependencies). Overloads **share** the name; distinction is the index (see LIR/TLIR `(index)` / binary preamble). Non-root units also set `from-dependency` |

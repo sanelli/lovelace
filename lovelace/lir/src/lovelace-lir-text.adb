@@ -563,7 +563,12 @@ package body Lovelace.Lir.Text is
             | Opcodes.End_Short_Circuit
             | Opcodes.If_I32
             | Opcodes.Else_Branch
-            | Opcodes.End_If       =>
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result =>
             return Stack_Boolean_Token (Item.Operation);
       end case;
    end Instruction_Token;
@@ -634,6 +639,21 @@ package body Lovelace.Lir.Text is
 
          when Opcodes.End_If            =>
             return "(end_if)";
+
+         when Opcodes.If_Result_I32     =>
+            return "(i32.if_result)";
+
+         when Opcodes.If_Result_F32     =>
+            return "(f32.if_result)";
+
+         when Opcodes.If_Result_F64     =>
+            return "(f64.if_result)";
+
+         when Opcodes.Else_Result       =>
+            return "(else_result)";
+
+         when Opcodes.End_If_Result     =>
+            return "(end_if_result)";
 
          when others                    =>
             return "(noop)";
