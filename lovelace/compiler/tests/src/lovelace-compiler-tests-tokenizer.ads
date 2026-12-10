@@ -59,6 +59,10 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Export_Keyword (The_Test : in out Fixture);
 
+   --  Statement keywords `if` / `elsif` (distinct from `#if` / `#elsif`); case and longer ids stay identifiers.
+   --  @param The_Test Unused fixture.
+   procedure Test_If_Elsif_Keywords (The_Test : in out Fixture);
+
    --  `import` is an ordinary identifier (not a keyword); Import / importer too.
    --  @param The_Test Unused fixture.
    procedure Test_Import_Identifier (The_Test : in out Fixture);
@@ -93,7 +97,8 @@ package Lovelace.Compiler.Tests.Tokenizer is
 
    --  $ % ^ ~ ' ? alone are Unrecognized_Symbol ($name is System_Variable).
    --  @param The_Test Unused fixture.
-   procedure Test_Unrecognized_Identifier_Characters (The_Test : in out Fixture);
+   procedure Test_Unrecognized_Identifier_Characters
+     (The_Test : in out Fixture);
 
    --  Newline updates Line and Column.
    --  @param The_Test Unused fixture.

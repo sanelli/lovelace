@@ -62,7 +62,7 @@ See [compilation-unit-grammar.md](compilation-unit-grammar.md) for the full EBNF
 - Programs: `program` name `;` block `.` (no procedures, no `#if`).
 - Modules: `module` qualified name `;` zero or more `module_declaration`s, then `end` `.`.
 - **Block:** `{ using …; }` `[ declare … ] begin { statement } end`. Usings (if any) come before `declare` before `begin`. When `declare` is present, at least one variable declaration is required.
-- Statements: qualified call, assignment (`id := expr;`), or nested `block` + `;` (nested terminator is `end;`).
+- Statements: qualified call, assignment (`id := expr;`), nested `block` + `;` (nested terminator is `end;`), or `if` / `then` / `elsif` / `else` (optional `else`; no `end if`; each arm is a statement ending in `;`; `else`/`elsif` bind to the closest open `if`/`elsif`).
 - Expressions (this slice): layered precedence — disjunction (`or` / `or else`) → conjunction (`and` / `and then`) → comparison / `between` / `<=>` (non-associative) → additive (`+` `-`) → multiplicative (`*` `/` `mod` `rem`) → unary (`+` `-` `not`) → primary (integer literal | `true` | `false` | identifier | `( expression )`). Arithmetic and boolean binary ops are left-associative. Call arguments are general expressions.
 - `module_declaration`: `procedure` (ordinary, `@intrinsic`, or `@native`) **or** flavor conditional (`#if $flavor = "…" … `#end`).
 - Flavor conditional: parse **all** arms; keep only the active arm’s declarations; discard the rest (no AST for inactive arms). Conditions are only `$flavor = "wasi"|"native"|"web"`. See [directives.md](directives.md).
@@ -100,7 +100,9 @@ Keywords are case-sensitive. The unit terminator after a unit-level `end` is onl
 
 **Expression tree:** leaves (`Integer_Literal`, `Boolean_Literal`, `Name_Reference`); `Unary_Expression` / `Binary_Expression` with operator enums; `Group_Expression` for parentheses. Children are heap `Expression_Access` values.
 
-**Block / locals / usings:** each block holds ordered using list, local list (name + type + span), and statements (`Call`, `Assignment`, or `Nested_Block`). Nested structure is AST-only; IR flattens locals later ([ir-generator.md](ir-generator.md)). Unit graph collects **all** usings (unit-leading and nested).
+**If statement:** condition expression; then-arm statement; ordered `elsif` arms (condition + body); optional else-arm statement. No `end if`. Nested `if` is a normal statement body; `else`/`elsif` bind to the closest open `if`/`elsif`.
+
+**Block / locals / usings:** each block holds ordered using list, local list (name + type + span), and statements (`Call`, `Assignment`, `Nested_Block`, or `If_Statement`). Nested structure is AST-only; IR flattens locals later ([ir-generator.md](ir-generator.md)). Unit graph collects **all** usings (unit-leading and nested, including usings inside `if` arms).
 
 ### Name rules
 

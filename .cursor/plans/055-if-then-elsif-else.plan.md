@@ -16,13 +16,13 @@ todos:
     status: completed
   - id: "5"
     content: "5. Tokens: if + elsif keywords; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. AST: If_Statement + elsif list + optional else; gnatformat."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Parser if/elsif/else chain; nesting; AUnit; grammar docs."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. DA Snapshot/Restore/Intersect API."
     status: pending
