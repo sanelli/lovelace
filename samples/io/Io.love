@@ -1,4 +1,4 @@
-{ IO showcase: @version, emoji, :=, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else, Augusta print. }
+{ IO showcase: @version, emoji, :=, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else statements + expressions, Augusta print. }
 using augusta.std.io;
 @version("1.0.0")
 program Io;
@@ -17,9 +17,12 @@ begin
    end;
    Flag := Value > 0 and Value between 1 and 2_000;
    Flag := Flag or else not (Value < 0);
+   Flag := Flag or (if Value > 0 then false else true);
+   Value := if Flag then Value elsif Value < 0 then 0 else 0;
+   Value := if Flag then (if Value > 1_000 then Value else 0) else 0;
    if Flag then
       if Value > 1_000 then
-         augusta.std.io.print(Value + 0);
+         augusta.std.io.print(if Flag then Value else 0);
       else
          augusta.std.io.print(0);
    elsif Value < 0 then

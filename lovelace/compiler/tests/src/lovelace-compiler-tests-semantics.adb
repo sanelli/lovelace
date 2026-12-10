@@ -882,9 +882,10 @@ package body Lovelace.Compiler.Tests.Semantics is
          Join_Bools   : constant Typecheck.Type_Result := Typecheck.Check_Join (Flag, Flag);
          Join_Lit_Int : constant Typecheck.Type_Result := Typecheck.Check_Join (Literal (1), Int_32);
          Join_Lits    : constant Typecheck.Type_Result := Typecheck.Check_Join (Literal (1), Literal (2));
-         Join_Unknown : constant Typecheck.Type_Result := Typecheck.Check_Join (Unknown, Flag);
-         Join_Bad     : constant Typecheck.Type_Result := Typecheck.Check_Join (Flag, Int_32);
-         Join_Widths  : constant Typecheck.Type_Result := Typecheck.Check_Join (Int_32, Int_8);
+         Join_Unknown      : constant Typecheck.Type_Result := Typecheck.Check_Join (Unknown, Flag);
+         Join_Unknown_Right : constant Typecheck.Type_Result := Typecheck.Check_Join (Flag, Unknown);
+         Join_Bad          : constant Typecheck.Type_Result := Typecheck.Check_Join (Flag, Int_32);
+         Join_Widths       : constant Typecheck.Type_Result := Typecheck.Check_Join (Int_32, Int_8);
       begin
          AUnit.Assertions.Assert
            (Join_Bools.Ok and then Join_Bools.The_Type.Class = Lovelace_Types.Boolean_Class, "join boolean");
@@ -895,6 +896,9 @@ package body Lovelace.Compiler.Tests.Semantics is
            (Join_Lits.Ok and then Join_Lits.The_Type.Class = Lovelace_Types.Integer_Literal_Class, "join two literals");
          AUnit.Assertions.Assert
            (Join_Unknown.Ok and then Join_Unknown.The_Type.Class = Lovelace_Types.Boolean_Class, "join unknown");
+         AUnit.Assertions.Assert
+           (Join_Unknown_Right.Ok and then Join_Unknown_Right.The_Type.Class = Lovelace_Types.Boolean_Class,
+            "join unknown right");
          AUnit.Assertions.Assert (not Join_Bad.Ok, "join bool/int rejected");
          AUnit.Assertions.Assert (not Join_Widths.Ok, "join distinct widths rejected");
       end;
@@ -905,6 +909,8 @@ package body Lovelace.Compiler.Tests.Semantics is
          Unary_Unknown  : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Unknown);
          Not_Unknown    : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Unknown);
          Bool_Unknown   : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Unknown, Flag);
+         Bool_Left_Bad  : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Int_32, Flag);
+         Bool_Right_Bad : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Int_32);
          Binary_Ok      : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Int_32, Literal (1));
          Binary_Bad     : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Flag, Int_32);
          Binary_Unknown : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Unknown, Int_32);
@@ -922,6 +928,8 @@ package body Lovelace.Compiler.Tests.Semantics is
            (Not_Unknown.Ok and then Not_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class, "not unknown");
          AUnit.Assertions.Assert
            (Bool_Unknown.Ok and then Bool_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class, "boolean unknown");
+         AUnit.Assertions.Assert (not Bool_Left_Bad.Ok, "boolean left not boolean");
+         AUnit.Assertions.Assert (not Bool_Right_Bad.Ok, "boolean right not boolean");
          AUnit.Assertions.Assert
            (Binary_Ok.Ok and then Binary_Ok.The_Type.Class = Lovelace_Types.Integer_Class, "binary arithmetic ok");
          AUnit.Assertions.Assert (not Binary_Bad.Ok, "binary boolean rejected");

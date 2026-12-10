@@ -75,6 +75,8 @@ package body Lovelace.Lir.Text is
    function Stack_Arithmetic_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Compare_Token (Operation : Opcodes.Opcode) return String;
+   --  Text token for void / valued structured-if opcodes.
+   function Stack_Structured_If_Token (Operation : Opcodes.Opcode) return String;
    --  Text form for Add/Sub/Mul/Div_S/Rem_S/Mod nullary opcodes.
    function Type_Token (The_Type : Types.Value_Type) return String;
    function Unsigned_Image (Value : Interfaces.Unsigned_32) return String;
@@ -631,29 +633,15 @@ package body Lovelace.Lir.Text is
          when Opcodes.End_Short_Circuit =>
             return "(end_short_circuit)";
 
-         when Opcodes.If_I32            =>
-            return "(i32.if)";
-
-         when Opcodes.Else_Branch       =>
-            return "(else)";
-
-         when Opcodes.End_If            =>
-            return "(end_if)";
-
-         when Opcodes.If_Result_I32     =>
-            return "(i32.if_result)";
-
-         when Opcodes.If_Result_F32     =>
-            return "(f32.if_result)";
-
-         when Opcodes.If_Result_F64     =>
-            return "(f64.if_result)";
-
-         when Opcodes.Else_Result       =>
-            return "(else_result)";
-
-         when Opcodes.End_If_Result     =>
-            return "(end_if_result)";
+         when Opcodes.If_I32
+            | Opcodes.Else_Branch
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
+            | Opcodes.If_Result_F32
+            | Opcodes.If_Result_F64
+            | Opcodes.Else_Result
+            | Opcodes.End_If_Result     =>
+            return Stack_Structured_If_Token (Operation);
 
          when others                    =>
             return "(noop)";
@@ -691,6 +679,38 @@ package body Lovelace.Lir.Text is
             return "(noop)";
       end case;
    end Stack_Compare_Token;
+
+   function Stack_Structured_If_Token (Operation : Opcodes.Opcode) return String is
+   begin
+      case Operation is
+         when Opcodes.If_I32        =>
+            return "(i32.if)";
+
+         when Opcodes.Else_Branch   =>
+            return "(else)";
+
+         when Opcodes.End_If        =>
+            return "(end_if)";
+
+         when Opcodes.If_Result_I32 =>
+            return "(i32.if_result)";
+
+         when Opcodes.If_Result_F32 =>
+            return "(f32.if_result)";
+
+         when Opcodes.If_Result_F64 =>
+            return "(f64.if_result)";
+
+         when Opcodes.Else_Result   =>
+            return "(else_result)";
+
+         when Opcodes.End_If_Result =>
+            return "(end_if_result)";
+
+         when others                =>
+            return "(noop)";
+      end case;
+   end Stack_Structured_If_Token;
 
    function To_Text (The_Module : Modules.Module) return To_Text_Result is
       Validation : constant Errors.Validation_Results.Result :=

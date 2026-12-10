@@ -628,15 +628,15 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.End_Short_Circuit                             =>
             null; --  Lowered by Lower_Short_Circuit (needs the pending-block stack).
 
-         when Opcodes.If_I32 | Opcodes.Else_Branch | Opcodes.End_If =>
-            null; --  Lowered by Lower_Structured_If (needs if-depth).
-
-         when Opcodes.If_Result_I32
+         when Opcodes.If_I32
+            | Opcodes.Else_Branch
+            | Opcodes.End_If
+            | Opcodes.If_Result_I32
             | Opcodes.If_Result_F32
             | Opcodes.If_Result_F64
             | Opcodes.Else_Result
             | Opcodes.End_If_Result                             =>
-            null; --  Lowered by Lower_Result_If (needs if-depth).
+            null; --  Lowered by Lower_Structured_If / Lower_Result_If (needs if-depth).
       end case;
    end Lower_One_Instruction;
 

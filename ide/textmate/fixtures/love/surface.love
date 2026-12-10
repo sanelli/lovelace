@@ -45,6 +45,8 @@ begin
       end;
    else
       N := N;
-   Other.Mod.sink(N + 1);
+   N := if 🚀 then N elsif false then 0 else N;
+   🚀 := 🚀 or (if N > 0 then false else true);
+   Other.Mod.sink(if 🚀 then N + 1 else 0);
 end;
 end.

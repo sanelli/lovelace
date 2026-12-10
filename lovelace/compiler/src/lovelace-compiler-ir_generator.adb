@@ -181,6 +181,11 @@ package body Lovelace.Compiler.Ir_Generator is
      (The_Subroutine : Ast.Subroutine;
       Actual_Types   : Actual_Type_Vectors.Vector) return Boolean;
 
+   function If_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type;
+   --  Join then / elsif / else arm types for an If_Expression.
+
    function Lower_Between_Expression
      (The_Expression : Ast.Expression;
       Locals         : Local_Map;
@@ -253,6 +258,12 @@ package body Lovelace.Compiler.Ir_Generator is
      (Symbol         : Flat_Symbol;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
+
+   function Lower_Literal_Expression
+     (The_Expression : Ast.Expression;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Emit Constant_I32 for Boolean_Literal / Integer_Literal.
 
    function Lower_Native_Subroutine
      (Symbol         : Flat_Symbol;
@@ -749,32 +760,7 @@ package body Lovelace.Compiler.Ir_Generator is
             return Lovelace_Types.Boolean_Type;
 
          when Ast.If_Expression                         =>
-            declare
-               Join    : Lovelace_Types.Lovelace_Type :=
-                 Expression_Type (The_Expression.Operand.all, Locals);
-               Arm     : Lovelace_Types.Lovelace_Type;
-               Outcome : Typecheck.Type_Result;
-               Elsifs  : constant Ast.Elsif_Expression_Sequence :=
-                 The_Expression.Elsifs;
-            begin
-               for Index in 1 .. Ast.Length (Elsifs) loop
-                  Arm :=
-                    Expression_Type
-                      (Ast.Elsif_Expression_Then (Elsifs, Index), Locals);
-                  Outcome := Typecheck.Check_Join (Join, Arm);
-                  if not Outcome.Ok then
-                     return Lovelace_Types.Unknown_Type;
-                  end if;
-                  Join := Outcome.The_Type;
-               end loop;
-
-               Arm := Expression_Type (The_Expression.Right.all, Locals);
-               Outcome := Typecheck.Check_Join (Join, Arm);
-               if not Outcome.Ok then
-                  return Lovelace_Types.Unknown_Type;
-               end if;
-               return Outcome.The_Type;
-            end;
+            return If_Expression_Type (The_Expression, Locals);
       end case;
    end Expression_Type;
 
@@ -960,6 +946,35 @@ package body Lovelace.Compiler.Ir_Generator is
 
       return Validate_Module (Lir_Module, Root_Unit);
    end Generate;
+
+   function If_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type
+   is
+      Join    : Lovelace_Types.Lovelace_Type :=
+        Expression_Type (The_Expression.Operand.all, Locals);
+      Arm     : Lovelace_Types.Lovelace_Type;
+      Outcome : Typecheck.Type_Result;
+      Elsifs  : constant Ast.Elsif_Expression_Sequence :=
+        The_Expression.Elsifs;
+   begin
+      for Index in 1 .. Ast.Length (Elsifs) loop
+         Arm :=
+           Expression_Type (Ast.Elsif_Expression_Then (Elsifs, Index), Locals);
+         Outcome := Typecheck.Check_Join (Join, Arm);
+         if not Outcome.Ok then
+            return Lovelace_Types.Unknown_Type;
+         end if;
+         Join := Outcome.The_Type;
+      end loop;
+
+      Arm := Expression_Type (The_Expression.Right.all, Locals);
+      Outcome := Typecheck.Check_Join (Join, Arm);
+      if not Outcome.Ok then
+         return Lovelace_Types.Unknown_Type;
+      end if;
+      return Outcome.The_Type;
+   end If_Expression_Type;
 
    function Lower_Between_Expression
      (The_Expression : Ast.Expression;
@@ -1235,39 +1250,8 @@ package body Lovelace.Compiler.Ir_Generator is
         Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal    =>
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine,
-               (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
-                Immediate_I32 => (if Lexeme = "true" then 1 else 0)));
-            return
-              (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
-
-         when Ast.Integer_Literal    =>
-            declare
-               Evaluated : constant Literals.Integer_32_Results.Result :=
-                 Literals.To_Integer_32 (Lexeme);
-            begin
-               case Evaluated.Ok is
-                  when False =>
-                     return
-                       Failure
-                         (Internal_Error,
-                          The_Expression.Span,
-                          "integer literal rejected by semantic analysis: "
-                          & Ada.Strings.Unbounded.To_String
-                              (Evaluated.Error.Detail));
-
-                  when True  =>
-                     Lovelace.Lir.Subroutines.Append_Instruction
-                       (Lir_Subroutine,
-                        (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
-                         Immediate_I32 => Evaluated.Value));
-                     return
-                       (Ok         => True,
-                        The_Module => Lovelace.Lir.Modules.Create (""));
-               end case;
-            end;
+         when Ast.Boolean_Literal | Ast.Integer_Literal =>
+            return Lower_Literal_Expression (The_Expression, Lir_Subroutine);
 
          when Ast.Name_Reference     =>
             declare
@@ -1485,6 +1469,58 @@ package body Lovelace.Compiler.Ir_Generator is
       Lovelace.Lir.Subroutines.Set_Intrinsic (Lir_Subroutine);
       return Success;
    end Lower_Intrinsic_Subroutine;
+
+   function Lower_Literal_Expression
+     (The_Expression : Ast.Expression;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Lexeme : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+   begin
+      case The_Expression.Kind is
+         when Ast.Boolean_Literal =>
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
+                Immediate_I32 => (if Lexeme = "true" then 1 else 0)));
+            return
+              (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+
+         when Ast.Integer_Literal =>
+            declare
+               Evaluated : constant Literals.Integer_32_Results.Result :=
+                 Literals.To_Integer_32 (Lexeme);
+            begin
+               case Evaluated.Ok is
+                  when False =>
+                     return
+                       Failure
+                         (Internal_Error,
+                          The_Expression.Span,
+                          "integer literal rejected by semantic analysis: "
+                          & Ada.Strings.Unbounded.To_String
+                              (Evaluated.Error.Detail));
+
+                  when True  =>
+                     Lovelace.Lir.Subroutines.Append_Instruction
+                       (Lir_Subroutine,
+                        (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
+                         Immediate_I32 => Evaluated.Value));
+                     return
+                       (Ok         => True,
+                        The_Module => Lovelace.Lir.Modules.Create (""));
+               end case;
+            end;
+
+         when others              =>
+            return
+              Failure
+                (Internal_Error,
+                 The_Expression.Span,
+                 "Lower_Literal_Expression expects a boolean or integer literal");
+      end case;
+   end Lower_Literal_Expression;
 
    function Lower_Native_Subroutine
      (Symbol         : Flat_Symbol;

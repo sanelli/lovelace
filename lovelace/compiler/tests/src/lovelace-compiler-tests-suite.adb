@@ -618,6 +618,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Ir_Generator.Test_If_Expressions'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: if expression edges",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_If_Expression_Edges'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: comparison expressions",
             Lovelace
               .Compiler

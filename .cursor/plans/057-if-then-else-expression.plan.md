@@ -37,16 +37,16 @@ todos:
     status: completed
   - id: "12"
     content: "12. Samples + docs + TextMate."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Mark roadmap step 14 Done."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Tests + quality gates: run-tests.ps1; check-encoding.ps1; coverage.ps1; metrics.ps1; crap.ps1."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Push and open PR closing #<n> only if step 14 gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 
@@ -60,7 +60,7 @@ Plan file: [`.cursor/plans/057-if-then-else-expression.plan.md`](057-if-then-els
 
 Roadmap: [docs/roadmap/1.002-roadmap-replace-synthesized-print.md](../../docs/roadmap/1.002-roadmap-replace-synthesized-print.md) § Macro step 14.
 
-**Done:** issue #57, linked branch `feature/57-if-then-else-expression`, this plan file, roadmap step 14 wording lock-in (In progress); steps 5–11 (AST through backend valued if).
+**Done:** issue #57, linked branch `feature/57-if-then-else-expression`, this plan file; steps 5–15 complete (roadmap step 14 Done; quality gates passed).
 
 **How to execute:** one numbered step per invocation (or an explicit consecutive range). Do not skip the envelope (2–3 already done for plan/issue; still do branch checkout) or the closing tests/PR. After each Ada edit: `alr exec -- gnatformat` on touched files; build/run the relevant test crate before moving on.
 

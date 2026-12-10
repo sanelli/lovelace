@@ -609,6 +609,19 @@ package body Lovelace.Compiler.Tests.Parser is
       AUnit.Assertions.Assert (Between.Operand.all.Kind = Ast.Integer_Literal, "between: low literal");
       AUnit.Assertions.Assert (Between.Right.all.Kind = Ast.Integer_Literal, "between: high literal");
 
+      Assert_Parse_Error
+        ("program P; declare F : boolean; X : integer; begin F := X between; end.",
+         Compiler_Parser.Unexpected_Token,
+         "between missing low");
+      Assert_Parse_Error
+        ("program P; declare F : boolean; X : integer; begin F := X between 1; end.",
+         Compiler_Parser.Unexpected_Token,
+         "between missing and");
+      Assert_Parse_Error
+        ("program P; declare F : boolean; X : integer; begin F := X between 1 and; end.",
+         Compiler_Parser.Unexpected_Token,
+         "between missing high");
+
       AUnit.Assertions.Assert (Precedence.Kind = Ast.Binary_Expression, "precedence: binary root");
       AUnit.Assertions.Assert (Precedence.Binary_Op = Ast.Less, "precedence: < at root");
       AUnit.Assertions.Assert (Precedence.Left.all.Kind = Ast.Binary_Expression, "precedence: left binary");
@@ -1240,6 +1253,35 @@ package body Lovelace.Compiler.Tests.Parser is
       Support.Assert_Parser_Error_Count (Missing_Else, 1, "if-expr missing else");
       Support.Assert_Parser_Error_Code
         (Missing_Else, 1, Lovelace.Compiler.Parser.Unexpected_Token, "if-expr missing else code");
+
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := if ; end.",
+         Compiler_Parser.Unexpected_Token,
+         "if-expr missing condition");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := if true; end.",
+         Compiler_Parser.Unexpected_Token,
+         "if-expr missing then");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := if true then; end.",
+         Compiler_Parser.Unexpected_Token,
+         "if-expr missing then arm");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := if true then 1 else; end.",
+         Compiler_Parser.Unexpected_Token,
+         "if-expr missing else arm");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := if true then 1 elsif; end.",
+         Compiler_Parser.Unexpected_Token,
+         "if-expr missing elsif condition");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := if true then 1 elsif false; end.",
+         Compiler_Parser.Unexpected_Token,
+         "if-expr missing elsif then");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := if true then 1 elsif false then; end.",
+         Compiler_Parser.Unexpected_Token,
+         "if-expr missing elsif then arm");
    end Test_If_Expressions;
 
    procedure Test_If_Statements (The_Test : in out Fixture) is
