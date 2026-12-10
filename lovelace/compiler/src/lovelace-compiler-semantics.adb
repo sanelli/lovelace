@@ -55,6 +55,17 @@ package body Lovelace.Compiler.Semantics is
       The_Expression : Ast.Expression;
       The_Type       : out Lovelace_Types.Lovelace_Type);
 
+   procedure Analyze_If_Condition
+     (The_Context : in out Context; The_Expression : Ast.Expression);
+   --  Analyze and require a boolean condition for `if` / `elsif`.
+
+   procedure Analyze_If_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement);
+   --  Path-sensitive DA join across then / elsif / else arms.
+
+   procedure Analyze_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement);
+
    procedure Analyze_Subroutine
      (The_Context : in out Context; Subroutine_Index : Positive);
 
@@ -270,25 +281,7 @@ package body Lovelace.Compiler.Semantics is
       end loop;
 
       for Index in 1 .. Ast.Length (Body_Items) loop
-         declare
-            The_Statement : constant Ast.Statement :=
-              Ast.Element (Body_Items, Index);
-         begin
-            case Ast.Kind (The_Statement) is
-               when Ast.Call         =>
-                  Analyze_Call (The_Context, Ast.Call_Of (The_Statement));
-
-               when Ast.Assignment   =>
-                  Analyze_Assignment
-                    (The_Context, Ast.Assignment_Of (The_Statement));
-
-               when Ast.Nested_Block =>
-                  Analyze_Block (The_Context, Ast.Block_Of (The_Statement));
-
-               when Ast.If_Statement =>
-                  raise Program_Error with "If_Statement not yet analyzed";
-            end case;
-         end;
+         Analyze_Statement (The_Context, Ast.Element (Body_Items, Index));
       end loop;
 
       for Index in 1 .. Natural (Local_Ids.Length) loop
@@ -430,6 +423,78 @@ package body Lovelace.Compiler.Semantics is
             Analyze_Between_Expression (The_Context, The_Expression, The_Type);
       end case;
    end Analyze_Expression;
+
+   procedure Analyze_If_Condition
+     (The_Context : in out Context; The_Expression : Ast.Expression)
+   is
+      Cond_Type : Lovelace_Types.Lovelace_Type;
+      Check     : Typecheck.Assign_Result;
+   begin
+      Analyze_Expression (The_Context, The_Expression, Cond_Type);
+      Check :=
+        Typecheck.Check_Assignable (Lovelace_Types.Boolean_Type, Cond_Type);
+      if not Check.Ok then
+         Add_Error
+           (The_Context,
+            Type_Mismatch,
+            The_Expression.Span,
+            "if condition: " & Ada.Strings.Unbounded.To_String (Check.Detail));
+      end if;
+   end Analyze_If_Condition;
+
+   procedure Analyze_If_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement)
+   is
+      Pre    : Definite_Assignment.Tracker;
+      Join   : Definite_Assignment.Tracker;
+      Post   : Definite_Assignment.Tracker;
+      Elsifs : constant Ast.Elsif_Sequence := Ast.Elsifs (The_Statement);
+   begin
+      Analyze_If_Condition (The_Context, Ast.If_Condition (The_Statement));
+
+      Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
+      Analyze_Statement (The_Context, Ast.Then_Body (The_Statement));
+      Join := Definite_Assignment.Snapshot (The_Context.Assigned);
+
+      for Index in 1 .. Ast.Length (Elsifs) loop
+         Definite_Assignment.Restore (The_Context.Assigned, Pre);
+         Analyze_If_Condition
+           (The_Context, Ast.Elsif_Condition (Elsifs, Index));
+         Analyze_Statement (The_Context, Ast.Elsif_Body (Elsifs, Index));
+         Post := Definite_Assignment.Snapshot (The_Context.Assigned);
+         Definite_Assignment.Intersect (Join, Post);
+      end loop;
+
+      if Ast.Has_Else (The_Statement) then
+         Definite_Assignment.Restore (The_Context.Assigned, Pre);
+         Analyze_Statement (The_Context, Ast.Else_Body (The_Statement));
+         Post := Definite_Assignment.Snapshot (The_Context.Assigned);
+         Definite_Assignment.Intersect (Join, Post);
+      else
+         Definite_Assignment.Intersect (Join, Pre);
+      end if;
+
+      Definite_Assignment.Restore (The_Context.Assigned, Join);
+   end Analyze_If_Statement;
+
+   procedure Analyze_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement) is
+   begin
+      case Ast.Kind (The_Statement) is
+         when Ast.Call         =>
+            Analyze_Call (The_Context, Ast.Call_Of (The_Statement));
+
+         when Ast.Assignment   =>
+            Analyze_Assignment
+              (The_Context, Ast.Assignment_Of (The_Statement));
+
+         when Ast.Nested_Block =>
+            Analyze_Block (The_Context, Ast.Block_Of (The_Statement));
+
+         when Ast.If_Statement =>
+            Analyze_If_Statement (The_Context, The_Statement);
+      end case;
+   end Analyze_Statement;
 
    procedure Analyze_Subroutine
      (The_Context : in out Context; Subroutine_Index : Positive)

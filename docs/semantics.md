@@ -13,7 +13,7 @@ Public Ada APIs stay on the package specs (GNATdoc); see [gnatdoc.md](gnatdoc.md
 | `Lovelace.Compiler.Semantics` | `Analyze` entry; error vs warning partition |
 | `…Semantics.Environment` | Scope stack: locals, parameters, modules via `using`, unit subroutines |
 | `…Semantics.Resolve` | Call-target resolve (`MODULE.SUBROUTINE`) |
-| `…Semantics.Definite_Assignment` | Assigned-bit tracker per variable slot |
+| `…Semantics.Definite_Assignment` | Assigned-bit tracker; `Snapshot` / `Restore` / `Intersect` for `if` joins |
 | `…Semantics.Lovelace_Types` | Semantic type model (`Lovelace_Type`) |
 | `…Semantics.Typecheck` | Assignability / implicit-cast queries |
 | `…Semantics.Unused` | Unused_Variable / Unused_Assignment |
@@ -89,15 +89,16 @@ Samples: [`samples/overload/`](../samples/overload/) (same-module `Overload.love
 
 ## Definite assignment
 
-Straight-line + nested blocks (a nested `begin`…`end;` always runs). One assigned bit per variable slot.
+One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-line code and nested blocks that always run update the bit in place. Branching uses `Snapshot` / `Restore` / `Intersect`.
 
 | Rule | Decision |
 | --- | --- |
 | Parameters | **Assigned** at procedure entry |
 | Locals | Start **unassigned**; `LHS := …` marks that name assigned afterward |
-| Read of unassigned local | `Use_Before_Assignment` (`LV00026`) — RHS, call actual, … |
+| Read of unassigned local | `Use_Before_Assignment` (`LV00026`) — RHS, call actual, condition, … |
 | Nested block | Assignments inside remain assigned after the nested `end` (block always executes) |
-| Path-sensitive `if` / loops | Not in this slice; analysis is structured so those constructs plug in later (see roadmap step 6) |
+| `if` / `elsif` / `else` | Each arm starts from the **same** pre-`if` assigned set (sibling arms do not see each other’s writes). After the `if`, a name is assigned iff it is assigned on **every completing branch** (`then` + each `elsif` + `else` when present). **Missing `else`** = implicit empty branch → assign-only-in-`then`/`elsif` does **not** assign afterward |
+| Loops | Not in this slice yet (roadmap step 16); reuse this same tracker API |
 
 ## Types (`Lovelace_Type`)
 
@@ -150,9 +151,13 @@ A using is marked **used** when call resolve successfully finds that module in s
 
 **Priority:** never-read local → only `Unused_Variable` (do not also emit Unused_Assignment for that name). Parameters never get `Unused_Variable`. Unused_Using is independent of Unused_Variable.
 
+## `if` statements
+
+Statement-form `if` / `then` / `elsif` / `else` (optional `else`; no `end if`) is analyzed here: each condition must be assignable to **`boolean`** (`Type_Mismatch` / `LV00027` otherwise). Path-sensitive DA uses the join rules above. Lowering to LIR/Wasm is a later slice of the same roadmap step.
+
 ## Out of scope (here)
 
-- `if` / loops (and path-sensitive DA for them)
+- `if` **expressions** (roadmap step 14); loop statements / path-sensitive DA for loops (step 16)
 - Float / unsigned / non-32-bit integer arithmetic and float relational ops (later roadmap steps)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`

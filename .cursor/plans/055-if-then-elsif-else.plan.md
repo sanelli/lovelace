@@ -25,10 +25,10 @@ todos:
     status: completed
   - id: "8"
     content: "8. DA Snapshot/Restore/Intersect API."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. Semantics: boolean cond + path-sensitive DA join; AUnit; semantics.md."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. LIR If_I32/Else/End_If opcodes 24-26; AUnit."
     status: pending

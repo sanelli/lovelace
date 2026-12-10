@@ -1063,6 +1063,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Semantics.Test_Environment_Scopes'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: if definite assignment",
+            Lovelace.Compiler.Tests.Semantics.Test_If_Definite_Assignment'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: type mismatch",
             Lovelace.Compiler.Tests.Semantics.Test_Type_Mismatch'Access));
       Result.Add_Test

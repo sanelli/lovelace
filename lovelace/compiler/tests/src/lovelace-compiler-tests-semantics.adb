@@ -392,6 +392,52 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert (not Environment.Lookup_Module (The_Stack, "Lib").Found, "nothing visible after pops");
    end Test_Environment_Scopes;
 
+   procedure Test_If_Definite_Assignment (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Both_Arms      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y : integer; begin A := true; "
+           & "if A then X := 1; else X := 2; Y := X; end.",
+           "assign both arms");
+      Then_Only      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y : integer; begin A := true; "
+           & "if A then X := 1; Y := X; end.",
+           "assign then only");
+      Then_And_Else  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y, Z : integer; begin A := true; "
+           & "if A then X := 1; else Y := 2; Z := X; end.",
+           "assign then not else");
+      All_Branches   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
+           & "if A then X := 1; elsif B then X := 2; else X := 3; Y := X; end.",
+           "assign then elsif else");
+      Sibling_Use    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A : boolean; X, Y : integer; begin A := true; "
+           & "if A then X := 1; else Y := X; end.",
+           "use in else without prior assign");
+      Bad_Condition  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; begin X := 1; if X then X := 2; end.",
+           "non-boolean if condition");
+      Nested_Inner   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
+           & "if A then if B then X := 1; else X := 2; else X := 3; Y := X; end.",
+           "nested if else binds inner; outer join");
+   begin
+      Assert_Clean (Both_Arms, "assign both arms");
+      Assert_Only_Error (Then_Only, Compiler_Semantics.Use_Before_Assignment, "assign then only");
+      Assert_Only_Error (Then_And_Else, Compiler_Semantics.Use_Before_Assignment, "assign then not else");
+      Assert_Clean (All_Branches, "assign then elsif else");
+      Assert_Only_Error (Sibling_Use, Compiler_Semantics.Use_Before_Assignment, "use in else without prior assign");
+      Assert_Only_Error (Bad_Condition, Compiler_Semantics.Type_Mismatch, "non-boolean if condition");
+      Assert_Clean (Nested_Inner, "nested if else binds inner; outer join");
+   end Test_If_Definite_Assignment;
+
    procedure Test_Missing_And_Not_Exported_Callees (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Lib_Text      : constant String := "module Lib; export procedure Sink(Value : integer); begin end; end.";
