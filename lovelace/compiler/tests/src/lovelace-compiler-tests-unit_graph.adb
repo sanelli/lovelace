@@ -97,7 +97,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
         & Module_Name
         & ";"
         & ASCII.LF
-        & "program Host;"
+        & "program Host is"
         & ASCII.LF
         & "begin end.";
       Host : constant Ast.Module := Support.Must_Parse (Src, "parse host");
@@ -227,7 +227,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       Caller_Src : constant String :=
         "using Lib;"
         & ASCII.LF
-        & "program Caller;"
+        & "program Caller is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
@@ -237,7 +237,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       Roots      : Paths.Path_Sequence;
       Result     : Graph.Load_Result;
    begin
-      Write_Text_File (Lib_Path, "module Lib;" & ASCII.LF & "end.");
+      Write_Text_File (Lib_Path, "module Lib is" & ASCII.LF & "end.");
       Roots.Append (Root_Dir);
       Result :=
         Graph.Load
@@ -267,7 +267,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
 
       Write_Text_File
         (Paths.Join_Root (Dir, "Wrong.love"),
-         "module Other;" & ASCII.LF & "end.");
+         "module Other is" & ASCII.LF & "end.");
       Assert_Failed
         (Load_Using (Dir, Roots, "Wrong"),
          Graph.Unit_Name_Mismatch,
@@ -276,7 +276,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
 
       Write_Text_File
         (Paths.Join_Root (Dir, "TokBad.love"),
-         "module TokBad;" & ASCII.LF & "x := ""open" & ASCII.LF);
+         "module TokBad is" & ASCII.LF & "x := ""open" & ASCII.LF);
       Assert_Failed
         (Load_Using (Dir, Roots, "TokBad"),
          Graph.Frontend_Error,
@@ -285,7 +285,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
 
       Write_Text_File
         (Paths.Join_Root (Dir, "ParseBad.love"),
-         "module ParseBad;" & ASCII.LF & "end");
+         "module ParseBad is" & ASCII.LF & "end");
       declare
          Result : constant Graph.Load_Result :=
            Load_Using (Dir, Roots, "ParseBad");
@@ -304,7 +304,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
 
       Write_Text_File
         (Paths.Join_Root (Dir, "Mid.love"),
-         "using Gone;" & ASCII.LF & "module Mid;" & ASCII.LF & "end.");
+         "using Gone;" & ASCII.LF & "module Mid is" & ASCII.LF & "end.");
       Assert_Failed
         (Load_Using (Dir, Roots, "Mid"),
          Graph.Unknown_Module,
@@ -313,7 +313,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
 
       Write_Text_File
         (Paths.Join_Root (Dir, "Hidden.love"),
-         "module Hidden;" & ASCII.LF & "end.");
+         "module Hidden is" & ASCII.LF & "end.");
       GNAT.OS_Lib.Set_Non_Readable (Paths.Join_Root (Dir, "Hidden.love"));
       if not GNAT.OS_Lib.Is_Readable_File
                (Paths.Join_Root (Dir, "Hidden.love"))
@@ -338,7 +338,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
          Src    : constant String :=
            "using Missing;"
            & ASCII.LF
-           & "program P;"
+           & "program P is"
            & ASCII.LF
            & "begin end.";
          Root   : constant Ast.Module :=
@@ -369,14 +369,14 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
          Src    : constant String :=
            "using pkg.Util;"
            & ASCII.LF
-           & "program Amb;"
+           & "program Amb is"
            & ASCII.LF
            & "begin end.";
          Root   : constant Ast.Module := Support.Must_Parse (Src, "parse amb");
          Result : Graph.Load_Result;
       begin
-         Write_Text_File (Slash, "module pkg.Util;" & ASCII.LF & "end.");
-         Write_Text_File (Dot, "module pkg.Util;" & ASCII.LF & "end.");
+         Write_Text_File (Slash, "module pkg.Util is" & ASCII.LF & "end.");
+         Write_Text_File (Dot, "module pkg.Util is" & ASCII.LF & "end.");
          Result :=
            Graph.Load
              (Root,
@@ -400,7 +400,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
          Src    : constant String :=
            "using CycleA;"
            & ASCII.LF
-           & "program CycleRoot;"
+           & "program CycleRoot is"
            & ASCII.LF
            & "begin end.";
          Root   : constant Ast.Module :=
@@ -409,10 +409,10 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       begin
          Write_Text_File
            (A_Path,
-            "using CycleB;" & ASCII.LF & "module CycleA;" & ASCII.LF & "end.");
+            "using CycleB;" & ASCII.LF & "module CycleA is" & ASCII.LF & "end.");
          Write_Text_File
            (B_Path,
-            "using CycleA;" & ASCII.LF & "module CycleB;" & ASCII.LF & "end.");
+            "using CycleA;" & ASCII.LF & "module CycleB is" & ASCII.LF & "end.");
          Result :=
            Graph.Load
              (Root,
@@ -436,7 +436,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
          Src       : constant String :=
            "using NotMod;"
            & ASCII.LF
-           & "program ProgImp;"
+           & "program ProgImp is"
            & ASCII.LF
            & "begin end.";
          Root      : constant Ast.Module :=
@@ -444,7 +444,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
          Result    : Graph.Load_Result;
       begin
          Write_Text_File
-           (Prog_Path, "program NotMod;" & ASCII.LF & "begin end.");
+           (Prog_Path, "program NotMod is" & ASCII.LF & "begin end.");
          Result :=
            Graph.Load
              (Root,
@@ -465,7 +465,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
 
    procedure Test_Load_Invalid_Root_Path (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Src    : constant String := "program Odd;" & ASCII.LF & "begin end.";
+      Src    : constant String := "program Odd is" & ASCII.LF & "begin end.";
       Odd    : constant Ast.Module := Support.Must_Parse (Src, "parse odd");
       Roots  : Paths.Path_Sequence;
       Path   : constant String := "odd" & ASCII.NUL & ".love";
@@ -498,7 +498,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       Roots.Append (Dir);
       Write_Text_File
         (Paths.Join_Root (Dir, "Big.love"),
-         "module Big;" & ASCII.LF & Padding & ASCII.LF & "end.");
+         "module Big is" & ASCII.LF & Padding & ASCII.LF & "end.");
       Result := Load_Using (Dir, Roots, "Big");
       AUnit.Assertions.Assert (Result.Ok, "large dependency loads");
       if Result.Ok then
@@ -517,7 +517,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       Lib_Path   : constant String :=
         Paths.Join_Root (Root_Dir, "SomeMod.love");
       Caller_Src : constant String :=
-        "program Caller;"
+        "program Caller is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
@@ -533,7 +533,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       Roots      : Paths.Path_Sequence;
       Result     : Graph.Load_Result;
    begin
-      Write_Text_File (Lib_Path, "module SomeMod;" & ASCII.LF & "end.");
+      Write_Text_File (Lib_Path, "module SomeMod is" & ASCII.LF & "end.");
       Roots.Append (Root_Dir);
       Result :=
         Graph.Load
@@ -563,9 +563,9 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       Src    : constant String :=
         "using A;"
         & ASCII.LF
-        & "module Host;"
+        & "module Host is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "using B;"
         & ASCII.LF
@@ -593,16 +593,16 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
    begin
       Write_Text_File
         (Paths.Join_Root (Dir, "A.love"),
-         "using Shared;" & ASCII.LF & "module A;" & ASCII.LF & "end.");
+         "using Shared;" & ASCII.LF & "module A is" & ASCII.LF & "end.");
       Write_Text_File
         (Paths.Join_Root (Dir, "B.love"),
-         "using Shared;" & ASCII.LF & "module B;" & ASCII.LF & "end.");
+         "using Shared;" & ASCII.LF & "module B is" & ASCII.LF & "end.");
       Write_Text_File
         (Paths.Join_Root (Dir, "C.love"),
-         "using Shared;" & ASCII.LF & "module C;" & ASCII.LF & "end.");
+         "using Shared;" & ASCII.LF & "module C is" & ASCII.LF & "end.");
       Write_Text_File
         (Paths.Join_Root (Dir, "Shared.love"),
-         "module Shared;" & ASCII.LF & "end.");
+         "module Shared is" & ASCII.LF & "end.");
       Roots.Append (Dir);
 
       Result :=
@@ -643,7 +643,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       Roots.Append (Dep_Dir);
       Write_Text_File
         (Paths.Join_Root (Dep_Dir, "Lib.love"),
-         "module Lib;" & ASCII.LF & "end.");
+         "module Lib is" & ASCII.LF & "end.");
 
       Write_Text_File (Love_Path, "@version(""1.0"")");
       Assert_Failed
@@ -663,7 +663,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
          --  The root unit hits the same failure when it lives under that library root.
          declare
             Src       : constant String :=
-              "program Solo;" & ASCII.LF & "begin end.";
+              "program Solo is" & ASCII.LF & "begin end.";
             Solo      : constant Ast.Module :=
               Support.Must_Parse (Src, "parse solo");
             Dep_Roots : Paths.Path_Sequence;
@@ -695,7 +695,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
         & ASCII.LF
         & "using Pinned;"
         & ASCII.LF
-        & "program Caller;"
+        & "program Caller is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
@@ -714,12 +714,12 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
          "@version(""2.0.0"")");
       Write_Text_File
         (Paths.Join_Root (Lib_Dir, "Lib.love"),
-         "module Lib;" & ASCII.LF & "end.");
+         "module Lib is" & ASCII.LF & "end.");
       Write_Text_File
         (Paths.Join_Root (Lib_Dir, "Pinned.love"),
          "@version(""3.1.4-beta.2"")"
          & ASCII.LF
-         & "module Pinned;"
+         & "module Pinned is"
          & ASCII.LF
          & "end.");
       Roots.Append (Lib_Dir);
@@ -766,7 +766,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       --  No attribute and no .loveversion: CLI value, else the default.
       declare
          Plain_Src : constant String :=
-           "program Plain;" & ASCII.LF & "begin" & ASCII.LF & "end.";
+           "program Plain is" & ASCII.LF & "begin" & ASCII.LF & "end.";
          Plain     : constant Ast.Module :=
            Support.Must_Parse (Plain_Src, "parse versions plain");
          Cli_Roots : Paths.Path_Sequence;
@@ -805,7 +805,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       --  Invalid .loveversion fails with LV00034.
       declare
          Bad_Src   : constant String :=
-           "program Bad;" & ASCII.LF & "begin" & ASCII.LF & "end.";
+           "program Bad is" & ASCII.LF & "begin" & ASCII.LF & "end.";
          Bad       : constant Ast.Module :=
            Support.Must_Parse (Bad_Src, "parse versions bad");
          Bad_Roots : Paths.Path_Sequence;

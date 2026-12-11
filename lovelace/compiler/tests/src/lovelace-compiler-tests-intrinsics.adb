@@ -38,7 +38,7 @@ package body Lovelace.Compiler.Tests.Intrinsics is
            Flags       => Ast.Intrinsic_Flag,
            Return_Type => Types.Unit_Type,
            Parameters  => Formals,
-           The_Body    => Ast.Empty_Block,
+           The_Body    => Ast.Empty_Body_Statement,
            Native      => (Present => False));
       Matched := Intrinsics.Match_Intrinsic ("augusta.std.io", Sub);
       AUnit.Assertions.Assert (not Matched.Present, "unsigned formal is not default integer");

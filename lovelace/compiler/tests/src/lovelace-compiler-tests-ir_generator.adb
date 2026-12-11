@@ -125,11 +125,11 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Arithmetic_Expressions (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module Arith;"
+        "module Arith is"
         & ASCII.LF
-        & "procedure Sink(Value : integer); begin end;"
+        & "procedure Sink(Value : integer) is begin end;"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -220,11 +220,11 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Assignment_And_Local_Access (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Assign_Source : constant String :=
-        "module Demo;"
+        "module Demo is"
         & ASCII.LF
-        & "procedure Sink(Value : integer); begin end;"
+        & "procedure Sink(Value : integer) is begin end;"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -240,9 +240,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "end.";
       Nested_Source : constant String :=
-        "module Nested;"
+        "module Nested is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -341,9 +341,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
 
       Source_Text : constant String :=
-        "module Bool;"
+        "module Bool is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -412,13 +412,13 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
 
       Source_Text : constant String :=
-        "module Calls;"
+        "module Calls is"
         & ASCII.LF
-        & "procedure Sink(V : integer); begin end;"
+        & "procedure Sink(V : integer) is begin end;"
         & ASCII.LF
-        & "procedure FlagSink(F : boolean); begin end;"
+        & "procedure FlagSink(F : boolean) is begin end;"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -481,7 +481,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Canonical_Multiline (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "program Hello;" & ASCII.LF & "begin" & ASCII.LF & "end.";
+        "program Hello is" & ASCII.LF & "begin" & ASCII.LF & "end.";
       Ast_Module  : constant Ast.Module :=
         Support.Must_Parse (Source_Text, "canonical");
       Lir_Module  : constant Modules.Module :=
@@ -494,9 +494,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
 
       Source_Text : constant String :=
-        "module Cmp;"
+        "module Cmp is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -586,11 +586,11 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
       Lib_Ast    : constant Ast.Module :=
         Support.Must_Parse
-          ("module Lib; export procedure Sink(Value : integer); begin end; end.",
+          ("module Lib is export procedure Sink(Value : integer) is begin end; end.",
            "lib");
       Caller_Ast : constant Ast.Module :=
         Support.Must_Parse
-          ("using Lib; program Caller; begin Lib.Sink(7); end.", "caller");
+          ("using Lib; program Caller is begin Lib.Sink(7); end.", "caller");
       Units      : Unit_Graph.Compilation_Set;
       Ok_Result  : Ir_Gen.Generate_Result;
    begin
@@ -663,7 +663,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
 
    procedure Test_Dotted_Module_Name (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text   : constant String := "module Foo.Bar; end.";
+      Source_Text   : constant String := "module Foo.Bar is end.";
       Ast_Module    : constant Ast.Module :=
         Support.Must_Parse (Source_Text, "dotted module");
       Lir_Module    : constant Modules.Module :=
@@ -692,7 +692,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
 
    procedure Test_Empty_Module (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text   : constant String := "module Empty; end.";
+      Source_Text   : constant String := "module Empty is end.";
       Ast_Module    : constant Ast.Module :=
         Support.Must_Parse (Source_Text, "empty module");
       Lir_Module    : constant Modules.Module :=
@@ -734,7 +734,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
            Flags       => Ast.Export_Flag,
            Return_Type => Types.Unit_Type,
            Parameters  => Ast.Empty_Parameter_Sequence,
-           The_Body    => Ast.Empty_Block,
+           The_Body    => Ast.Empty_Body_Statement,
            Native      => (Present => False));
       Ast_Subroutines : Ast.Subroutine_Sequence :=
         Ast.Empty_Subroutine_Sequence;
@@ -770,7 +770,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Export_Procedure_Parameters (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text    : constant String :=
-        "module Lib; export procedure Print(Value : integer); begin end; end.";
+        "module Lib is export procedure Print(Value : integer) is begin end; end.";
       Ast_Module     : constant Ast.Module :=
         Support.Must_Parse (Source_Text, "export procedure params");
       Lir_Module     : constant Modules.Module :=
@@ -810,7 +810,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
 
    procedure Test_Filename_Shared (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text   : constant String := "program Hello; begin end.";
+      Source_Text   : constant String := "program Hello is begin end.";
       Ast_Module    : constant Ast.Module :=
         Support.Must_Parse (Source_Text, "unit.love", "filename shared");
       Lir_Module    : constant Modules.Module :=
@@ -850,7 +850,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Flattened_Locals (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "program Demo;"
+        "program Demo is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -924,9 +924,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
       package Op renames Lovelace.Lir.Opcodes;
       Source_Text : constant String :=
-        "module Num;"
+        "module Num is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1113,8 +1113,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
       Cafe_Name   : constant String :=
         "caf" & Support.To_Utf_8 (Wide_Wide_Character'Val (16#00E9#));
-      Cafe_Source : constant String := "program " & Cafe_Name & "; begin end.";
-      At_Source   : constant String := "program @foo; begin end.";
+      Cafe_Source : constant String := "program " & Cafe_Name & " is begin end.";
+      At_Source   : constant String := "program @foo is begin end.";
       Cafe_Ast    : constant Ast.Module :=
         Support.Must_Parse (Cafe_Source, "unicode name");
       At_Ast      : constant Ast.Module :=
@@ -1185,7 +1185,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Flags       => Ast.Export_Flag,
              Return_Type => Types.Unit_Type,
              Parameters  => Ast.Empty_Parameter_Sequence,
-             The_Body    => Run_Block,
+             The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
              Native      => (Present => False)));
 
       function Name_Ref (Lexeme : String) return Ast.Expression
@@ -1397,9 +1397,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
 
       Simple_Source : constant String :=
-        "module Simple;"
+        "module Simple is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1417,9 +1417,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "end.";
       Chain_Source  : constant String :=
-        "module Chain;"
+        "module Chain is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1437,9 +1437,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "end.";
       Bool_Source   : constant String :=
-        "module BoolIf;"
+        "module BoolIf is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1582,9 +1582,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
 
       Chain_Source : constant String :=
-        "module Ifs;"
+        "module Ifs is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1612,9 +1612,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "end.";
       Solo_Source  : constant String :=
-        "module Solo;"
+        "module Solo is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1634,9 +1634,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "end.";
       Else_Source  : constant String :=
-        "module ElseOnly;"
+        "module ElseOnly is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1660,9 +1660,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "end.";
       Elsif_Source : constant String :=
-        "module ElsifOnly;"
+        "module ElsifOnly is"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1835,16 +1835,16 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "using Other;"
         & ASCII.LF
-        & "program Hello;"
+        & "program Hello is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
         & "end.";
       Module_Source  : constant String :=
-        "using Lib.A;" & ASCII.LF & "module Host; end.";
-      Empty_Source   : constant String := "program EmptyImports; begin end.";
+        "using Lib.A;" & ASCII.LF & "module Host is end.";
+      Empty_Source   : constant String := "program EmptyImports is begin end.";
       Nested_Source  : constant String :=
-        "program NestedUsing;"
+        "program NestedUsing is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -1982,7 +1982,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
               Flags       => Flags,
               Return_Type => Types.Unit_Type,
               Parameters  => Parameters,
-              The_Body    => Sub_Body,
+              The_Body    => Ast.Make_Nested_Block_Statement (Sub_Body),
               Native      => Native);
       end Make_Sub;
    begin
@@ -2001,7 +2001,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       declare
          Versioned : constant Ast.Module :=
            Support.Must_Parse
-             ("@version(""1.2.3"") module V; end.", "versioned");
+             ("@version(""1.2.3"") module V is end.", "versioned");
          Lir       : constant Modules.Module :=
            Support.Must_Generate (Versioned, "versioned");
       begin
@@ -2299,7 +2299,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Module_Procedure_Parameters (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text    : constant String :=
-        "module MyModule; procedure Whatever(x : integer; y, z : float<32>); begin end; end.";
+        "module MyModule is procedure Whatever(x : integer; y, z : float<32>) is begin end; end.";
       Ast_Module     : constant Ast.Module :=
         Support.Must_Parse (Source_Text, "module procedure params");
       Lir_Module     : constant Modules.Module :=
@@ -2368,11 +2368,11 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       pragma Unreferenced (The_Test);
       package U renames Ada.Strings.Unbounded;
       Native_Source     : constant String :=
-        "module Lib; export @native(""libx"", ""print_fn"") procedure print(value : integer); end.";
+        "module Lib is export @native(""libx"", ""print_fn"") procedure print(value : integer); end.";
       Intrinsic_Ok_Src  : constant String :=
-        "module augusta.std.io; export @intrinsic procedure print(value : integer); end.";
+        "module augusta.std.io is export @intrinsic procedure print(value : integer); end.";
       Intrinsic_Bad_Src : constant String :=
-        "module Lib; export @intrinsic procedure print(value : integer); end.";
+        "module Lib is export @intrinsic procedure print(value : integer); end.";
       Native_Module     : constant Ast.Module :=
         Support.Must_Parse (Native_Source, "native ok");
       Lir_Native        : constant Modules.Module :=
@@ -2428,13 +2428,13 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Overload_Calls (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module Calls;"
+        "module Calls is"
         & ASCII.LF
-        & "procedure Sink(Value : integer); begin end;"
+        & "procedure Sink(Value : integer) is begin end;"
         & ASCII.LF
-        & "procedure Sink(Flag : boolean); begin end;"
+        & "procedure Sink(Flag : boolean) is begin end;"
         & ASCII.LF
-        & "procedure Run(); begin Calls.Sink(1); Calls.Sink(true); end;"
+        & "procedure Run() is begin Calls.Sink(1); Calls.Sink(true); end;"
         & ASCII.LF
         & "end.";
       The_Ast     : constant Ast.Module :=
@@ -2471,7 +2471,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Parameter_Type_Mapping (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text   : constant String :=
-        "module Types; procedure Map("
+        "module Types is procedure Map("
         & "i8 : signed integer<8>; "
         & "i16 : signed integer<16>; "
         & "i32 : integer; "
@@ -2483,7 +2483,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & "f32 : float; "
         & "f64 : float<64>; "
         & "flag : boolean"
-        & "); begin end; end.";
+        & ") is begin end; end.";
       Ast_Module    : constant Ast.Module :=
         Support.Must_Parse (Source_Text, "param type mapping");
       Lir_Module    : constant Modules.Module :=
@@ -2535,11 +2535,11 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Same_Unit_Calls (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Success_Source : constant String :=
-        "module Calls;"
+        "module Calls is"
         & ASCII.LF
-        & "procedure Sink(Value : integer); begin end;"
+        & "procedure Sink(Value : integer) is begin end;"
         & ASCII.LF
-        & "procedure Run(); begin Calls.Sink(42); end;"
+        & "procedure Run() is begin Calls.Sink(42); end;"
         & ASCII.LF
         & "end.";
       Ast_Ok         : constant Ast.Module :=
@@ -2550,15 +2550,15 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         constant Lovelace.Lir.Instructions.Instruction_Sequence :=
           Subroutines.Get_Instructions (Modules.Get_Subroutine (Lir_Ok, 2));
       Bool_Source    : constant String :=
-        "module Calls;"
+        "module Calls is"
         & ASCII.LF
-        & "procedure Sink(Flag : boolean); begin end;"
+        & "procedure Sink(Flag : boolean) is begin end;"
         & ASCII.LF
-        & "procedure Run(); begin Calls.Sink(true); Calls.Sink(false); end;"
+        & "procedure Run() is begin Calls.Sink(true); Calls.Sink(false); end;"
         & ASCII.LF
         & "end.";
       Unknown_Source : constant String :=
-        "module Calls; procedure Run(); begin Calls.Missing(42); end; end.";
+        "module Calls is procedure Run() is begin Calls.Missing(42); end; end.";
       Unknown_Error  : constant Ir_Gen.Ir_Generator_Error :=
         Support.Must_Fail_Generate
           (Support.Must_Parse (Unknown_Source, "unknown"), "unknown");

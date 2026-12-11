@@ -720,6 +720,29 @@ package body Lovelace.Compiler.Tests.Tokenizer is
          "percent after invalid");
    end Test_Invalid_Utf_8;
 
+   procedure Test_Is_Function_Returns_Keywords (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Phrase   : constant String := "is function returns";
+      Tokens_P : constant Tokens.Token_Sequence := Support.Must_Succeed (Phrase, "is function returns");
+      Is_Case  : constant Tokens.Token_Sequence := Support.Must_Succeed ("Is", "Is ident");
+      Fun_Case : constant Tokens.Token_Sequence := Support.Must_Succeed ("Function", "Function ident");
+      Ret_Case : constant Tokens.Token_Sequence := Support.Must_Succeed ("Returns", "Returns ident");
+      Isx      : constant Tokens.Token_Sequence := Support.Must_Succeed ("isx", "isx");
+      Funx     : constant Tokens.Token_Sequence := Support.Must_Succeed ("functionx", "functionx");
+      Retx     : constant Tokens.Token_Sequence := Support.Must_Succeed ("returnsx", "returnsx");
+   begin
+      Support.Assert_Token_Count (Tokens_P, 3, "is function returns");
+      Support.Assert_Keyword (Phrase, Tokens_P, 1, Tokens.Is_Keyword, "is");
+      Support.Assert_Keyword (Phrase, Tokens_P, 2, Tokens.Function_Keyword, "function");
+      Support.Assert_Keyword (Phrase, Tokens_P, 3, Tokens.Returns_Keyword, "returns");
+      Support.Assert_Identifier ("Is", Is_Case, 1, "Is", "Is identifier");
+      Support.Assert_Identifier ("Function", Fun_Case, 1, "Function", "Function identifier");
+      Support.Assert_Identifier ("Returns", Ret_Case, 1, "Returns", "Returns identifier");
+      Support.Assert_Identifier ("isx", Isx, 1, "isx", "isx identifier");
+      Support.Assert_Identifier ("functionx", Funx, 1, "functionx", "functionx identifier");
+      Support.Assert_Identifier ("returnsx", Retx, 1, "returnsx", "returnsx identifier");
+   end Test_Is_Function_Returns_Keywords;
+
    procedure Test_Keyword_Case (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Program_Ident  : constant String := "Program";

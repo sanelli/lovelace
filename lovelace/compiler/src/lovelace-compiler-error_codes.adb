@@ -36,7 +36,8 @@ package body Lovelace.Compiler.Error_Codes is
       Unused_Using                   => "LV00032",
       Ambiguous_Call                 => "LV00033",
       Invalid_Module_Version         => "LV00034",
-      Redundant_Cast                 => "LV00035"];
+      Redundant_Cast                 => "LV00035",
+      Export_On_Program_Local        => "LV00036"];
 
    function Default_Severity (Code : Error_Code) return Severity is
    begin

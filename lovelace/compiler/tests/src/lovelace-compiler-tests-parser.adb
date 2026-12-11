@@ -124,21 +124,21 @@ package body Lovelace.Compiler.Tests.Parser is
       end Assignment_Rhs;
 
       Precedence : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare X : integer; begin X := 1+2*3; end.", "precedence");
+        Assignment_Rhs ("program P is declare X : integer; begin X := 1+2*3; end.", "precedence");
       Parens     : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare X : integer; begin X := (1+2)*3; end.", "parens");
+        Assignment_Rhs ("program P is declare X : integer; begin X := (1+2)*3; end.", "parens");
       Unary_Name : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare X, Y : integer; begin X := -Y; end.", "unary");
+        Assignment_Rhs ("program P is declare X, Y : integer; begin X := -Y; end.", "unary");
       Mod_Expr   : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare X, A, B : integer; begin X := A mod B; end.", "mod");
+        Assignment_Rhs ("program P is declare X, A, B : integer; begin X := A mod B; end.", "mod");
       Rem_Expr   : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare X, A, B : integer; begin X := A rem B; end.", "rem");
+        Assignment_Rhs ("program P is declare X, A, B : integer; begin X := A rem B; end.", "rem");
       Chain      : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare X : integer; begin X := 1-2-3; end.", "left assoc");
+        Assignment_Rhs ("program P is declare X : integer; begin X := 1-2-3; end.", "left assoc");
       Missing_Op : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare X : integer; begin X := 1+; end.", "missing operand");
+        Support.Must_Fail_Parse ("program P is declare X : integer; begin X := 1+; end.", "missing operand");
       Open_Paren : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare X : integer; begin X := (1+2; end.", "unclosed paren");
+        Support.Must_Fail_Parse ("program P is declare X : integer; begin X := (1+2; end.", "unclosed paren");
    begin
       AUnit.Assertions.Assert (Precedence.Kind = Ast.Binary_Expression, "precedence: binary root");
       AUnit.Assertions.Assert (Precedence.Binary_Op = Ast.Add, "precedence: + at root");
@@ -177,12 +177,14 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Assignment_Statements (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text  : constant String :=
-        "program P; declare X, Y : integer; F : boolean; begin X := 42; F := true; Y := X; Lib.Put(X, 7, false); end.";
+        "program P is declare X, Y : integer; F : boolean; begin X := 42; F :="
+           & " true; Y := X; Lib.Put(X, 7, false); end.";
       The_Module   : constant Ast.Module := Support.Must_Parse (Source_Text, "assignments");
       Missing_Rhs  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare X : integer; begin X := ; end.", "assignment missing rhs");
+        Support.Must_Fail_Parse ("program P is declare X : integer; begin X := ; end.", "assignment missing rhs");
       Missing_Semi : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare X : integer; begin X := 1 end.", "assignment missing semicolon");
+        Support.Must_Fail_Parse ("program P is declare X : integer; begin X := 1 end.",
+           "assignment missing semicolon");
    begin
       declare
          Statements : constant Ast.Statement_Sequence :=
@@ -220,9 +222,9 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Bad_Type_Size (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Float_16 : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure P(x : float<16>); begin end; end.", "float 16");
+        Support.Must_Fail_Parse ("module M is procedure P(x : float<16>) is begin end; end.", "float 16");
       Int_128  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure P(x : integer<128>); begin end; end.", "integer 128");
+        Support.Must_Fail_Parse ("module M is procedure P(x : integer<128>) is begin end; end.", "integer 128");
    begin
       Support.Assert_Parser_Error_Count (Float_16, 1, "float 16");
       Support.Assert_Parser_Error_Code (Float_16, 1, Lovelace.Compiler.Parser.Unexpected_Token, "float 16 code");
@@ -235,7 +237,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Nested_Source   : constant String :=
         "using A;"
         & ASCII.LF
-        & "program P;"
+        & "program P is"
         & ASCII.LF
         & "using B;"
         & ASCII.LF
@@ -248,26 +250,28 @@ package body Lovelace.Compiler.Tests.Parser is
         & "   end;"
         & ASCII.LF
         & "end.";
-      Sibling_Source  : constant String := "program P; begin using Lib; begin end; using Lib; begin end; end.";
+      Sibling_Source  : constant String := "program P is begin using Lib; begin end; using Lib; begin end; end.";
       Proc_Source     : constant String :=
-        "using A; module M; procedure Run(); using B; begin using C; begin end; end; end.";
+        "using A; module M is procedure Run() is using B; begin using C; begin end; end; end.";
       Nested_Module   : constant Ast.Module := Support.Must_Parse (Nested_Source, "nested using + declare");
       Sibling_Module  : constant Ast.Module := Support.Must_Parse (Sibling_Source, "sibling blocks");
       Proc_Module     : constant Ast.Module := Support.Must_Parse (Proc_Source, "procedure block usings");
       Nested_Visible  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("program P; using Lib; begin using Lib; begin end; end.", "nested using of visible module");
+          ("program P is using Lib; begin using Lib; begin end; end.", "nested using of visible module");
       Unit_Visible    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("using Lib; program P; using Lib; begin end.", "block using of unit using");
+        Support.Must_Fail_Parse ("using Lib; program P is using Lib; begin end.", "block using of unit using");
       Proc_Visible    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("using Lib; module M; procedure Run(); using Lib; begin end; end.", "procedure block using of unit using");
+          ("using Lib; module M is procedure Run() is using Lib;"
+             & " begin end; end.", "procedure block using of unit using");
       Duplicate_Block : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; using Lib; using Lib; begin end.", "duplicate block using");
+        Support.Must_Fail_Parse ("program P is using Lib; using Lib; begin end.", "duplicate block using");
       Self_Block      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; using P; begin end.", "self block using");
+        Support.Must_Fail_Parse ("program P is using P; begin end.", "self block using");
       Local_Clash     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; using Lib; declare Lib : integer; begin end.", "local named like using");
+        Support.Must_Fail_Parse ("program P is using Lib; declare Lib : integer; begin end.",
+           "local named like using");
    begin
       declare
          Prog_Block : constant Ast.Block := Ast.Get_Body (Ast.Get_Subroutine (Nested_Module, 1));
@@ -337,18 +341,18 @@ package body Lovelace.Compiler.Tests.Parser is
       end Assignment_Rhs;
 
       And_Expr   : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare F : boolean; begin F := true and false; end.", "and");
+        Assignment_Rhs ("program P is declare F : boolean; begin F := true and false; end.", "and");
       Or_Expr    : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare F : boolean; begin F := true or false; end.", "or");
+        Assignment_Rhs ("program P is declare F : boolean; begin F := true or false; end.", "or");
       And_Then   : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare F : boolean; begin F := true and then false; end.", "and then");
+        Assignment_Rhs ("program P is declare F : boolean; begin F := true and then false; end.", "and then");
       Or_Else    : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare F : boolean; begin F := false or else true; end.", "or else");
+        Assignment_Rhs ("program P is declare F : boolean; begin F := false or else true; end.", "or else");
       Not_Expr   : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare F : boolean; begin F := not true; end.", "not");
+        Assignment_Rhs ("program P is declare F : boolean; begin F := not true; end.", "not");
       Precedence : constant Ast.Expression :=
         Assignment_Rhs
-          ("program P; declare F : boolean; begin F := true or false and not true; end.", "boolean precedence");
+          ("program P is declare F : boolean; begin F := true or false and not true; end.", "boolean precedence");
    begin
       AUnit.Assertions.Assert (And_Expr.Kind = Ast.Binary_Expression, "and: binary");
       AUnit.Assertions.Assert (And_Expr.Binary_Op = Ast.Logical_And, "and: op");
@@ -369,11 +373,11 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Boolean_Type (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module Bools;"
+        "module Bools is"
         & ASCII.LF
-        & "procedure Sink(Flag : boolean); begin end;"
+        & "procedure Sink(Flag : boolean) is begin end;"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
@@ -386,9 +390,9 @@ package body Lovelace.Compiler.Tests.Parser is
         & "end.";
       The_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "boolean type");
       Signed_Bool : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure P(x : signed boolean); begin end; end.", "signed boolean");
+        Support.Must_Fail_Parse ("module M is procedure P(x : signed boolean) is begin end; end.", "signed boolean");
       Sized_Bool  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure P(x : boolean<32>); begin end; end.", "boolean size");
+        Support.Must_Fail_Parse ("module M is procedure P(x : boolean<32>) is begin end; end.", "boolean size");
    begin
       AUnit.Assertions.Assert (Ast.Subroutine_Count (The_Module) = 2, "two procedures");
       declare
@@ -420,13 +424,13 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Call_Expression_Actuals (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module Calls;"
+        "module Calls is"
         & ASCII.LF
-        & "procedure Sink(V : integer); begin end;"
+        & "procedure Sink(V : integer) is begin end;"
         & ASCII.LF
-        & "procedure FlagSink(F : boolean); begin end;"
+        & "procedure FlagSink(F : boolean) is begin end;"
         & ASCII.LF
-        & "procedure Run(); begin"
+        & "procedure Run() is begin"
         & ASCII.LF
         & "   Calls.Sink(1 + 2);"
         & ASCII.LF
@@ -454,7 +458,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Call_Syntax_Errors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Empty_Call : constant Ast.Module :=
-        Support.Must_Parse ("program P; begin Lib.Put(); end.", "empty argument list");
+        Support.Must_Parse ("program P is begin Lib.Put(); end.", "empty argument list");
    begin
       declare
          Statements : constant Ast.Statement_Sequence :=
@@ -466,38 +470,38 @@ package body Lovelace.Compiler.Tests.Parser is
       end;
 
       Assert_Parse_Error
-        ("program P; begin Lib.Put 5; end.", Compiler_Parser.Unexpected_Token, "call missing open parenthesis");
+        ("program P is begin Lib.Put 5; end.", Compiler_Parser.Unexpected_Token, "call missing open parenthesis");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1 2); end.", Compiler_Parser.Unexpected_Token, "call missing close parenthesis");
+        ("program P is begin Lib.Put(1 2); end.", Compiler_Parser.Unexpected_Token, "call missing close parenthesis");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(;); end.", Compiler_Parser.Unexpected_Token, "call bad first argument");
+        ("program P is begin Lib.Put(;); end.", Compiler_Parser.Unexpected_Token, "call bad first argument");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1, ;); end.", Compiler_Parser.Unexpected_Token, "call bad later argument");
+        ("program P is begin Lib.Put(1, ;); end.", Compiler_Parser.Unexpected_Token, "call bad later argument");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1.5); end.", Compiler_Parser.Unexpected_Token, "call float argument in program");
+        ("program P is begin Lib.Put(1.5); end.", Compiler_Parser.Unexpected_Token, "call float argument in program");
       Assert_Parse_Error
-        ("program P; begin Sink(1); end.", Compiler_Parser.Unexpected_Token, "call target without module");
+        ("program P is begin Sink(1); end.", Compiler_Parser.Unexpected_Token, "call target without module");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1); Sink(); end.", Compiler_Parser.Unexpected_Token, "second call without module");
+        ("program P is begin Lib.Put(1); Sink(); end.", Compiler_Parser.Unexpected_Token, "second call without module");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1) end.", Compiler_Parser.Unexpected_Token, "call missing semicolon in program");
+        ("program P is begin Lib.Put(1) end.", Compiler_Parser.Unexpected_Token, "call missing semicolon in program");
       Assert_Parse_Error
-        ("program P; begin Lib.", Compiler_Parser.Unexpected_End_Of_Input, "call segment missing at end");
+        ("program P is begin Lib.", Compiler_Parser.Unexpected_End_Of_Input, "call segment missing at end");
       Assert_Parse_Error
-        ("program P; begin Lib.Put", Compiler_Parser.Unexpected_End_Of_Input, "call open parenthesis at end");
+        ("program P is begin Lib.Put", Compiler_Parser.Unexpected_End_Of_Input, "call open parenthesis at end");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(", Compiler_Parser.Unexpected_End_Of_Input, "call argument list at end");
+        ("program P is begin Lib.Put(", Compiler_Parser.Unexpected_End_Of_Input, "call argument list at end");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1", Compiler_Parser.Unexpected_End_Of_Input, "call close parenthesis at end");
+        ("program P is begin Lib.Put(1", Compiler_Parser.Unexpected_End_Of_Input, "call close parenthesis at end");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1,", Compiler_Parser.Unexpected_End_Of_Input, "call argument after comma at end");
+        ("program P is begin Lib.Put(1,", Compiler_Parser.Unexpected_End_Of_Input, "call argument after comma at end");
       Assert_Parse_Error
-        ("program P; begin Lib.Put(1)", Compiler_Parser.Unexpected_End_Of_Input, "call semicolon at end");
+        ("program P is begin Lib.Put(1)", Compiler_Parser.Unexpected_End_Of_Input, "call semicolon at end");
    end Test_Call_Syntax_Errors;
 
    procedure Test_Canonical_Module (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text : constant String := "module Empty;" & ASCII.LF & "end.";
+      Source_Text : constant String := "module Empty is" & ASCII.LF & "end.";
       The_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "canonical module");
    begin
       Assert_Empty_Module (The_Module, "Empty", "canonical module");
@@ -505,7 +509,7 @@ package body Lovelace.Compiler.Tests.Parser is
 
    procedure Test_Canonical_Multiline (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text : constant String := "program Hello;" & ASCII.LF & "begin" & ASCII.LF & "end.";
+      Source_Text : constant String := "program Hello is" & ASCII.LF & "begin" & ASCII.LF & "end.";
       The_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "canonical");
    begin
       Assert_Entrypoint_Module (The_Module, "Hello", "canonical");
@@ -514,13 +518,13 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Cast_Expressions (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Mul_Source    : constant String :=
-        "program P; declare X : integer; begin X := cast<unsigned integer<8>>(10) * 2; end.";
+        "program P is declare X : integer; begin X := cast<unsigned integer<8>>(10) * 2; end.";
       Neg_Source    : constant String :=
-        "program P; declare X : integer; begin X := -cast<integer>(10); end.";
+        "program P is declare X : integer; begin X := -cast<integer>(10); end.";
       Inner_Source  : constant String :=
-        "program P; declare X, Y : integer; begin Y := cast<integer>(-X); end.";
+        "program P is declare X, Y : integer; begin Y := cast<integer>(-X); end.";
       Nested_Source : constant String :=
-        "program P; declare X : integer; begin X := cast<integer>(cast<unsigned integer<8>>(1)); end.";
+        "program P is declare X : integer; begin X := cast<integer>(cast<unsigned integer<8>>(1)); end.";
       Mul_Module    : constant Ast.Module := Support.Must_Parse (Mul_Source, "cast *");
       Neg_Module    : constant Ast.Module := Support.Must_Parse (Neg_Source, "unary - cast");
       Inner_Module  : constant Ast.Module := Support.Must_Parse (Inner_Source, "cast unary -");
@@ -566,23 +570,23 @@ package body Lovelace.Compiler.Tests.Parser is
       end;
 
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := cast; end.",
+        ("program P is declare X : integer; begin X := cast; end.",
          Compiler_Parser.Unexpected_Token,
          "cast missing <");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := cast<integer; end.",
+        ("program P is declare X : integer; begin X := cast<integer; end.",
          Compiler_Parser.Unexpected_Token,
          "cast missing >");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := cast<integer>; end.",
+        ("program P is declare X : integer; begin X := cast<integer>; end.",
          Compiler_Parser.Unexpected_Token,
          "cast missing (");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := cast<integer>(; end.",
+        ("program P is declare X : integer; begin X := cast<integer>(; end.",
          Compiler_Parser.Unexpected_Token,
          "cast missing operand");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := cast<integer>(1; end.",
+        ("program P is declare X : integer; begin X := cast<integer>(1; end.",
          Compiler_Parser.Unexpected_Token,
          "cast missing )");
    end Test_Cast_Expressions;
@@ -592,7 +596,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Program_Source : constant String :=
         "{ leading }"
         & ASCII.LF
-        & "program Comments;"
+        & "program Comments is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
@@ -600,14 +604,14 @@ package body Lovelace.Compiler.Tests.Parser is
         & ASCII.LF
         & "end.";
       Module_Source  : constant String :=
-        "module Lib;"
+        "module Lib is"
         & ASCII.LF
         & "{ TEMPORARY note }"
         & ASCII.LF
         & "export @native(""wasi"", ""native-print-integer"") procedure print(value : integer);"
         & ASCII.LF
         & "end.";
-      Glued_Source   : constant String := "program{c}Hello;begin{}end.";
+      Glued_Source   : constant String := "program{c}Hello is begin{}end.";
       The_Program    : constant Ast.Module := Support.Must_Parse (Program_Source, "program comments");
       The_Module     : constant Ast.Module := Support.Must_Parse (Module_Source, "module comments");
       Glued_Program  : constant Ast.Module := Support.Must_Parse (Glued_Source, "glued comments");
@@ -638,7 +642,7 @@ package body Lovelace.Compiler.Tests.Parser is
          Name : constant String := "comparison " & Operator_Text;
          Expr : constant Ast.Expression :=
            Assignment_Rhs
-             ("program P; declare "
+             ("program P is declare "
               & Target
               & "; begin "
               & Target (Target'First)
@@ -664,13 +668,14 @@ package body Lovelace.Compiler.Tests.Parser is
       end Assignment_Rhs;
 
       Between    : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare F : boolean; X : integer; begin F := X between 1 and 10; end.", "between");
+        Assignment_Rhs ("program P is declare F : boolean; X : integer; begin F := X"
+           & " between 1 and 10; end.", "between");
       Precedence : constant Ast.Expression :=
-        Assignment_Rhs ("program P; declare F : boolean; begin F := 1 + 2 < 3 * 4; end.", "precedence");
+        Assignment_Rhs ("program P is declare F : boolean; begin F := 1 + 2 < 3 * 4; end.", "precedence");
       Chained    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare F : boolean; begin F := 1 < 2 < 3; end.", "chained");
+        Support.Must_Fail_Parse ("program P is declare F : boolean; begin F := 1 < 2 < 3; end.", "chained");
       Chained_Eq : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare F : boolean; begin F := 1 = 2 <> 3; end.", "chained equality");
+        Support.Must_Fail_Parse ("program P is declare F : boolean; begin F := 1 = 2 <> 3; end.", "chained equality");
    begin
       Assert_Relational ("<", Ast.Less);
       Assert_Relational ("<=", Ast.Less_Equal);
@@ -686,15 +691,15 @@ package body Lovelace.Compiler.Tests.Parser is
       AUnit.Assertions.Assert (Between.Right.all.Kind = Ast.Integer_Literal, "between: high literal");
 
       Assert_Parse_Error
-        ("program P; declare F : boolean; X : integer; begin F := X between; end.",
+        ("program P is declare F : boolean; X : integer; begin F := X between; end.",
          Compiler_Parser.Unexpected_Token,
          "between missing low");
       Assert_Parse_Error
-        ("program P; declare F : boolean; X : integer; begin F := X between 1; end.",
+        ("program P is declare F : boolean; X : integer; begin F := X between 1; end.",
          Compiler_Parser.Unexpected_Token,
          "between missing and");
       Assert_Parse_Error
-        ("program P; declare F : boolean; X : integer; begin F := X between 1 and; end.",
+        ("program P is declare F : boolean; X : integer; begin F := X between 1 and; end.",
          Compiler_Parser.Unexpected_Token,
          "between missing high");
 
@@ -716,7 +721,7 @@ package body Lovelace.Compiler.Tests.Parser is
       pragma Unreferenced (The_Test);
       Rocket         : constant String := Support.To_Utf_8 (Wide_Wide_Character'Val (16#1F680#));
       Program_Source : constant String :=
-        "program Demo;"
+        "program Demo is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -740,9 +745,9 @@ package body Lovelace.Compiler.Tests.Parser is
         & ASCII.LF
         & "end.";
       Module_Source  : constant String :=
-        "module Lib;"
+        "module Lib is"
         & ASCII.LF
-        & "procedure Run(Value : integer);"
+        & "procedure Run(Value : integer) is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -756,7 +761,7 @@ package body Lovelace.Compiler.Tests.Parser is
       Emoji_Program  : constant String :=
         "program "
         & Rocket
-        & ";"
+        & " is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -770,11 +775,11 @@ package body Lovelace.Compiler.Tests.Parser is
       Emoji_Module   : constant String :=
         "module "
         & Rocket
-        & ";"
+        & " is"
         & ASCII.LF
         & "procedure "
         & Rocket
-        & "Go();"
+        & "Go() is"
         & ASCII.LF
         & "declare"
         & ASCII.LF
@@ -792,17 +797,18 @@ package body Lovelace.Compiler.Tests.Parser is
       Emoji_Prog     : constant Ast.Module := Support.Must_Parse (Emoji_Program, "emoji program");
       Emoji_Mod      : constant Ast.Module := Support.Must_Parse (Emoji_Module, "emoji module");
       Empty_Decl     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare begin end.", "empty declare");
+        Support.Must_Fail_Parse ("program P is declare begin end.", "empty declare");
       Shadow         : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("program P; declare X : integer; begin declare X : boolean; begin end; end.", "shadow");
+          ("program P is declare X : integer; begin declare X : boolean; begin end; end.", "shadow");
       Unit_Clash     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program Demo; declare Demo : integer; begin end.", "unit clash");
+        Support.Must_Fail_Parse ("program Demo is declare Demo : integer; begin end.", "unit clash");
       Proc_Clash     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure Run(); declare Run : integer; begin end; end.", "proc clash");
+        Support.Must_Fail_Parse ("module M is procedure Run() is declare Run : integer; begin end; end.", "proc clash");
       Sibling_Ok     : constant Ast.Module :=
         Support.Must_Parse
-          ("program P; begin declare X : integer; begin end; declare X : boolean; begin end; end.", "sibling locals");
+          ("program P is begin declare X : integer; begin end; declare X : boolean; begin "
+             & "end; end.", "sibling locals");
    begin
       declare
          Prog_Block : constant Ast.Block := Ast.Get_Body (Ast.Get_Subroutine (The_Program, 1));
@@ -852,36 +858,38 @@ package body Lovelace.Compiler.Tests.Parser is
       pragma Unreferenced (The_Test);
    begin
       Assert_Parse_Error
-        ("program P; declare", Compiler_Parser.Unexpected_End_Of_Input, "declare without declarations at end");
+        ("program P is declare", Compiler_Parser.Unexpected_End_Of_Input, "declare without declarations at end");
       Assert_Parse_Error
-        ("program P; declare 5 : integer; begin end.", Compiler_Parser.Unexpected_Token, "declare bad first name");
+        ("program P is declare 5 : integer; begin end.", Compiler_Parser.Unexpected_Token, "declare bad first name");
       Assert_Parse_Error
-        ("program P; declare X, 5 : integer; begin end.", Compiler_Parser.Unexpected_Token, "declare bad later name");
+        ("program P is declare X, 5 : integer; begin end.", Compiler_Parser.Unexpected_Token,
+           "declare bad later name");
       Assert_Parse_Error
-        ("program P; declare X", Compiler_Parser.Unexpected_End_Of_Input, "declare name then end of input");
+        ("program P is declare X", Compiler_Parser.Unexpected_End_Of_Input, "declare name then end of input");
       Assert_Parse_Error
-        ("program P; declare X,", Compiler_Parser.Unexpected_End_Of_Input, "declare comma then end of input");
+        ("program P is declare X,", Compiler_Parser.Unexpected_End_Of_Input, "declare comma then end of input");
       Assert_Parse_Error
-        ("program P; declare X integer; begin end.", Compiler_Parser.Unexpected_Token, "declare missing colon");
+        ("program P is declare X integer is begin end.", Compiler_Parser.Unexpected_Token, "declare missing colon");
       Assert_Parse_Error
-        ("program P; declare X :", Compiler_Parser.Unexpected_End_Of_Input, "declare colon then end of input");
+        ("program P is declare X :", Compiler_Parser.Unexpected_End_Of_Input, "declare colon then end of input");
       Assert_Parse_Error
-        ("program P; declare X : ; begin end.", Compiler_Parser.Unexpected_Token, "declare missing type");
+        ("program P is declare X :  is begin end.", Compiler_Parser.Unexpected_Token, "declare missing type");
       Assert_Parse_Error
-        ("program P; declare X : integer begin end.", Compiler_Parser.Unexpected_Token, "declare missing semicolon");
+        ("program P is declare X : integer begin end.", Compiler_Parser.Unexpected_Token, "declare missing semicolon");
       Assert_Parse_Error
-        ("program P; declare X : integer", Compiler_Parser.Unexpected_End_Of_Input, "declare semicolon at end");
+        ("program P is declare X : integer", Compiler_Parser.Unexpected_End_Of_Input, "declare semicolon at end");
       Assert_Parse_Error
-        ("program P; declare X : integer; Y integer; begin end.",
+        ("program P is declare X : integer; Y integer is begin end.",
          Compiler_Parser.Unexpected_Token,
          "declare second declaration missing colon");
       Assert_Parse_Error
-        ("program P; begin begin end end.", Compiler_Parser.Unexpected_Token, "nested block missing semicolon");
+        ("program P is begin begin end end.", Compiler_Parser.Unexpected_Token, "nested block missing semicolon");
       Assert_Parse_Error
-        ("program P; begin begin end", Compiler_Parser.Unexpected_End_Of_Input, "nested block semicolon at end");
-      Assert_Parse_Error ("program P; begin using", Compiler_Parser.Unexpected_End_Of_Input, "block using name at end");
+        ("program P is begin begin end", Compiler_Parser.Unexpected_End_Of_Input, "nested block semicolon at end");
+      Assert_Parse_Error ("program P is begin using", Compiler_Parser.Unexpected_End_Of_Input,
+         "block using name at end");
       Assert_Parse_Error
-        ("program P; begin using Lib begin end; end.",
+        ("program P is begin using Lib begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "block using missing semicolon");
    end Test_Declare_Syntax_Errors;
@@ -891,12 +899,12 @@ package body Lovelace.Compiler.Tests.Parser is
       Expected : constant String := "expected identifier, found ";
    begin
       Assert_Parse_Detail
-        ("program 5; begin end.",
+        ("program 5 is begin end.",
          Compiler_Parser.Unexpected_Token,
          Expected & "integer literal ""5""",
          "describe integer literal");
       Assert_Parse_Detail
-        ("program 1.5; begin end.",
+        ("program 1.5 is begin end.",
          Compiler_Parser.Unexpected_Token,
          Expected & "float literal ""1.5""",
          "describe float literal");
@@ -909,7 +917,7 @@ package body Lovelace.Compiler.Tests.Parser is
 
    procedure Test_Dotted_Module_Name (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text : constant String := "module Foo.Bar; end.";
+      Source_Text : constant String := "module Foo.Bar is end.";
       The_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "dotted module");
    begin
       Assert_Empty_Module (The_Module, "Foo.Bar", "dotted module");
@@ -920,7 +928,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Duplicate_Parameter (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Errors : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure P(x : integer; x : float); begin end; end.", "dup param");
+        Support.Must_Fail_Parse ("module M is procedure P(x : integer; x : float) is begin end; end.", "dup param");
    begin
       Support.Assert_Parser_Error_Count (Errors, 1, "dup param");
       Support.Assert_Parser_Error_Code (Errors, 1, Lovelace.Compiler.Parser.Name_Clash, "dup param code");
@@ -946,7 +954,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_End_Semicolon (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Errors : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program Hello; begin end;", "end semicolon");
+        Support.Must_Fail_Parse ("program Hello is begin end;", "end semicolon");
    begin
       Support.Assert_Parser_Error_Count (Errors, 1, "end semicolon");
       Support.Assert_Parser_Error_Code (Errors, 1, Lovelace.Compiler.Parser.Unexpected_Token, "end semicolon code");
@@ -954,24 +962,24 @@ package body Lovelace.Compiler.Tests.Parser is
 
    procedure Test_Export_Procedure (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Nullary_Source : constant String := "module Lib; export procedure Helper(); begin end; end.";
-      Params_Source  : constant String := "module Lib; export procedure Print(Value : integer); begin end; end.";
+      Nullary_Source : constant String := "module Lib is export procedure Helper() is begin end; end.";
+      Params_Source  : constant String := "module Lib is export procedure Print(Value : integer) is begin end; end.";
       Flavor_Source  : constant String :=
-        "module Lib;"
+        "module Lib is"
         & ASCII.LF
         & "#if $flavor = ""wasi"""
         & ASCII.LF
-        & "export procedure WasiPrint(Value : integer); begin end;"
+        & "export procedure WasiPrint(Value : integer) is begin end;"
         & ASCII.LF
         & "#elsif $flavor = ""native"""
         & ASCII.LF
-        & "procedure NativeOnly(); begin end;"
+        & "procedure NativeOnly() is begin end;"
         & ASCII.LF
         & "#end"
         & ASCII.LF
         & "end.";
       Lone_Export    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module Lib; export begin end; end.", "lone export");
+        Support.Must_Fail_Parse ("module Lib is export begin end; end.", "lone export");
       Nullary_Module : constant Ast.Module := Support.Must_Parse (Nullary_Source, "export nullary");
       Params_Module  : constant Ast.Module := Support.Must_Parse (Params_Source, "export params");
       Wasi_Module    : constant Ast.Module := Support.Must_Parse (Flavor_Source, "export flavor", Flavor.Wasi);
@@ -997,13 +1005,13 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Active_Clash (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module M;"
+        "module M is"
         & ASCII.LF
         & "#if $flavor = ""wasi"""
         & ASCII.LF
-        & "procedure Dup(); begin end;"
+        & "procedure Dup() is begin end;"
         & ASCII.LF
-        & "procedure Dup(); begin end;"
+        & "procedure Dup() is begin end;"
         & ASCII.LF
         & "#end"
         & ASCII.LF
@@ -1018,15 +1026,15 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Exclusive_Names (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module M;"
+        "module M is"
         & ASCII.LF
         & "#if $flavor = ""wasi"""
         & ASCII.LF
-        & "procedure Same(); begin end;"
+        & "procedure Same() is begin end;"
         & ASCII.LF
         & "#else"
         & ASCII.LF
-        & "procedure Same(); begin end;"
+        & "procedure Same() is begin end;"
         & ASCII.LF
         & "#end"
         & ASCII.LF
@@ -1040,11 +1048,11 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Inactive_Syntax_Error (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module M;"
+        "module M is"
         & ASCII.LF
         & "#if $flavor = ""wasi"""
         & ASCII.LF
-        & "procedure Ok(); begin end;"
+        & "procedure Ok() is begin end;"
         & ASCII.LF
         & "#else"
         & ASCII.LF
@@ -1063,11 +1071,11 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Invalid_Condition (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module M;"
+        "module M is"
         & ASCII.LF
         & "#if $flavor = ""nope"""
         & ASCII.LF
-        & "procedure P(); begin end;"
+        & "procedure P() is begin end;"
         & ASCII.LF
         & "#end"
         & ASCII.LF
@@ -1083,17 +1091,17 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Nested (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module M;"
+        "module M is"
         & ASCII.LF
         & "#if $flavor = ""wasi"""
         & ASCII.LF
         & "#if $flavor = ""wasi"""
         & ASCII.LF
-        & "procedure Inner(); begin end;"
+        & "procedure Inner() is begin end;"
         & ASCII.LF
         & "#else"
         & ASCII.LF
-        & "procedure Other(); begin end;"
+        & "procedure Other() is begin end;"
         & ASCII.LF
         & "#end"
         & ASCII.LF
@@ -1109,9 +1117,9 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Placement_In_Procedure (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module M;"
+        "module M is"
         & ASCII.LF
-        & "procedure P();"
+        & "procedure P() is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
@@ -1132,7 +1140,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Placement_In_Program (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "program Hello;" & ASCII.LF & "#if $flavor = ""wasi""" & ASCII.LF & "#end" & ASCII.LF & "begin end.";
+        "program Hello is" & ASCII.LF & "#if $flavor = ""wasi""" & ASCII.LF & "#end" & ASCII.LF & "begin end.";
       Errors      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse (Source_Text, "if in program", Flavor.Wasi);
    begin
@@ -1143,19 +1151,19 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Selection (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text   : constant String :=
-        "module FlavorSelect;"
+        "module FlavorSelect is"
         & ASCII.LF
         & "#if $flavor = ""wasi"""
         & ASCII.LF
-        & "procedure WasiOnly(); begin end;"
+        & "procedure WasiOnly() is begin end;"
         & ASCII.LF
         & "#elsif $flavor = ""native"""
         & ASCII.LF
-        & "procedure NativeOnly(); begin end;"
+        & "procedure NativeOnly() is begin end;"
         & ASCII.LF
         & "#else"
         & ASCII.LF
-        & "procedure WebOnly(); begin end;"
+        & "procedure WebOnly() is begin end;"
         & ASCII.LF
         & "#end"
         & ASCII.LF
@@ -1175,7 +1183,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Syntax_Errors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Inactive_Source : constant String :=
-        "module M;"
+        "module M is"
         & ASCII.LF
         & "#if $flavor = ""native"""
         & ASCII.LF
@@ -1183,7 +1191,7 @@ package body Lovelace.Compiler.Tests.Parser is
         & ASCII.LF
         & "@native(""lib"", ""fn"") procedure B(x : integer);"
         & ASCII.LF
-        & "procedure C(y : float<64>); begin end;"
+        & "procedure C(y : float<64>) is begin end;"
         & ASCII.LF
         & "#end"
         & ASCII.LF
@@ -1192,53 +1200,53 @@ package body Lovelace.Compiler.Tests.Parser is
    begin
       AUnit.Assertions.Assert (Ast.Subroutine_Count (Inactive_Wasi) = 0, "inactive arm: nothing kept");
       Assert_Parse_Error
-        ("module M; #if $flavor = ""wasi"" procedure P(); begin end;",
+        ("module M is #if $flavor = ""wasi"" procedure P() is begin end;",
          Compiler_Parser.Unexpected_End_Of_Input,
          "conditional missing #end at end",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if $flavor = ""wasi"" #else #else #end end.",
+        ("module M is #if $flavor = ""wasi"" #else #else #end end.",
          Compiler_Parser.Unexpected_Token,
          "conditional second else",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if $flavor = ""wasi"" #else #elsif $flavor = ""native"" #end end.",
+        ("module M is #if $flavor = ""wasi"" #else #elsif $flavor = ""native"" #end end.",
          Compiler_Parser.Unexpected_Token,
          "conditional elsif after else",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if $flavor = ""wasi"" #elsif $flavor = ""nope"" #end end.",
+        ("module M is #if $flavor = ""wasi"" #elsif $flavor = ""nope"" #end end.",
          Compiler_Parser.Invalid_Flavor_Condition,
          "conditional invalid elsif",
          Flavor.Wasi);
       Assert_Parse_Error
-        ("module M; #if $flavor = ""wasi"" end.",
+        ("module M is #if $flavor = ""wasi"" end.",
          Compiler_Parser.Unexpected_Token,
          "conditional arm stops at end keyword",
          Flavor.Wasi);
-      Assert_Parse_Error ("module M; #if", Compiler_Parser.Unexpected_End_Of_Input, "conditional name at end");
+      Assert_Parse_Error ("module M is #if", Compiler_Parser.Unexpected_End_Of_Input, "conditional name at end");
       Assert_Parse_Error
-        ("module M; #if ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional missing flavor name");
+        ("module M is #if ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional missing flavor name");
       Assert_Parse_Error
-        ("module M; #if mode = ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional wrong name");
+        ("module M is #if mode = ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional wrong name");
       Assert_Parse_Error
-        ("module M; #if flavor = ""wasi"" #end end.",
+        ("module M is #if flavor = ""wasi"" #end end.",
          Compiler_Parser.Unexpected_Token,
          "conditional bare flavor identifier");
       Assert_Parse_Error
-        ("module M; #if $other = ""wasi"" #end end.",
+        ("module M is #if $other = ""wasi"" #end end.",
          Compiler_Parser.Unexpected_Token,
          "conditional unknown system var");
       Assert_Parse_Error
-        ("module M; #if $flavor ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional missing equals");
+        ("module M is #if $flavor ""wasi"" #end end.", Compiler_Parser.Unexpected_Token, "conditional missing equals");
       Assert_Parse_Error
-        ("module M; #if $flavor", Compiler_Parser.Unexpected_End_Of_Input, "conditional equals at end");
+        ("module M is #if $flavor", Compiler_Parser.Unexpected_End_Of_Input, "conditional equals at end");
       Assert_Parse_Error
-        ("module M; #if $flavor =", Compiler_Parser.Unexpected_End_Of_Input, "conditional string at end");
+        ("module M is #if $flavor =", Compiler_Parser.Unexpected_End_Of_Input, "conditional string at end");
       Assert_Parse_Error
-        ("module M; #if $flavor = wasi #end end.", Compiler_Parser.Unexpected_Token, "conditional unquoted flavor");
-      Assert_Parse_Error ("module M; #end end.", Compiler_Parser.Unexpected_Token, "stray #end");
-      Assert_Parse_Error ("module M; #else end.", Compiler_Parser.Unexpected_Token, "stray #else");
+        ("module M is #if $flavor = wasi #end end.", Compiler_Parser.Unexpected_Token, "conditional unquoted flavor");
+      Assert_Parse_Error ("module M is #end end.", Compiler_Parser.Unexpected_Token, "stray #end");
+      Assert_Parse_Error ("module M is #else end.", Compiler_Parser.Unexpected_Token, "stray #else");
 
       declare
          Inactive_Native : constant Ast.Module := Support.Must_Parse (Inactive_Source, "native arm", Flavor.Native);
@@ -1256,8 +1264,8 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Identifier_Names (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Cafe_Name   : constant String := "caf" & Support.To_Utf_8 (Wide_Wide_Character'Val (16#00E9#));
-      Cafe_Source : constant String := "program " & Cafe_Name & "; begin end.";
-      At_Foo      : constant String := "program @foo; begin end.";
+      Cafe_Source : constant String := "program " & Cafe_Name & " is begin end.";
+      At_Foo      : constant String := "program @foo is begin end.";
       Cafe_Module : constant Ast.Module := Support.Must_Parse (Cafe_Source, "unicode name");
       At_Module   : constant Ast.Module := Support.Must_Parse (At_Foo, "@foo name");
    begin
@@ -1268,16 +1276,17 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_If_Expressions (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Simple_Source : constant String :=
-        "program P; declare Flag : boolean; X : integer; begin " & "X := if Flag then 1 else 2; end.";
+        "program P is declare Flag : boolean; X : integer; begin " & "X := if Flag then 1 else 2; end.";
       Elsif_Source  : constant String :=
-        "program P; declare A, B : boolean; X : integer; begin " & "X := if A then 1 elsif B then 2 else 3; end.";
+        "program P is declare A, B : boolean; X : integer; begin " & "X := if A then 1 elsif B then 2 else 3; end.";
       Nested_Source : constant String :=
-        "program P; declare A, B : boolean; X : integer; begin " & "X := if A then 1 else if B then 2 else 3; end.";
+        "program P is declare A, B : boolean; X : integer; begin " & "X := if A then 1 else if B then 2 else 3; end.";
       Paren_Source  : constant String :=
-        "program P; declare Flag, Ready : boolean; begin " & "Flag := Flag or (if Ready then true else false); end.";
+        "program P is declare Flag, Ready : boolean; begin " & "Flag := Flag or (if Ready then"
+           & " true else false); end.";
       Missing_Else  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("program P; declare Flag : boolean; X : integer; begin " & "X := if Flag then 1; end.",
+          ("program P is declare Flag : boolean; X : integer; begin " & "X := if Flag then 1; end.",
            "if-expr missing else");
       Simple_Module : constant Ast.Module := Support.Must_Parse (Simple_Source, "if-expr simple");
       Elsif_Module  : constant Ast.Module := Support.Must_Parse (Elsif_Source, "if-expr elsif");
@@ -1331,31 +1340,31 @@ package body Lovelace.Compiler.Tests.Parser is
         (Missing_Else, 1, Lovelace.Compiler.Parser.Unexpected_Token, "if-expr missing else code");
 
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := if ; end.",
+        ("program P is declare X : integer; begin X := if ; end.",
          Compiler_Parser.Unexpected_Token,
          "if-expr missing condition");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := if true; end.",
+        ("program P is declare X : integer; begin X := if true; end.",
          Compiler_Parser.Unexpected_Token,
          "if-expr missing then");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := if true then; end.",
+        ("program P is declare X : integer; begin X := if true then; end.",
          Compiler_Parser.Unexpected_Token,
          "if-expr missing then arm");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := if true then 1 else; end.",
+        ("program P is declare X : integer; begin X := if true then 1 else; end.",
          Compiler_Parser.Unexpected_Token,
          "if-expr missing else arm");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := if true then 1 elsif; end.",
+        ("program P is declare X : integer; begin X := if true then 1 elsif; end.",
          Compiler_Parser.Unexpected_Token,
          "if-expr missing elsif condition");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := if true then 1 elsif false; end.",
+        ("program P is declare X : integer; begin X := if true then 1 elsif false; end.",
          Compiler_Parser.Unexpected_Token,
          "if-expr missing elsif then");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin X := if true then 1 elsif false then; end.",
+        ("program P is declare X : integer; begin X := if true then 1 elsif false then; end.",
          Compiler_Parser.Unexpected_Token,
          "if-expr missing elsif then arm");
    end Test_If_Expressions;
@@ -1363,16 +1372,17 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_If_Statements (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Full_Source   : constant String :=
-        "program P; declare A, B, X, Y, Z : boolean; begin "
+        "program P is declare A, B, X, Y, Z : boolean; begin "
         & "if A then X := true; elsif B then begin Y := true; end; else Z := true; end.";
       Nested_Source : constant String :=
-        "program P; declare A, B, X : boolean; begin if A then if B then X := true; else X := false; end.";
-      Then_Only     : constant String := "program P; declare A, X : boolean; begin if A then X := true; end.";
+        "program P is declare A, B, X : boolean; begin if A then if B then X := true; else X := false; end.";
+      Then_Only     : constant String := "program P is declare A, X : boolean; begin if A then X := true; end.";
       Missing_Then  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; declare A, X : boolean; begin if A X := true; end.", "if missing then");
+        Support.Must_Fail_Parse
+          ("program P is declare A, X : boolean; begin if A X := true; end.", "if missing then");
       Missing_Semi  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("program P; declare A, X : boolean; begin if A then X := true elsif A then X := false; end.",
+          ("program P is declare A, X : boolean; begin if A then X := true elsif A then X := false; end.",
            "if missing semi before elsif");
       Full_Module   : constant Ast.Module := Support.Must_Parse (Full_Source, "if full");
       Nested_Module : constant Ast.Module := Support.Must_Parse (Nested_Source, "if nested");
@@ -1428,41 +1438,45 @@ package body Lovelace.Compiler.Tests.Parser is
    begin
       Assert_Parse_Error ("program", Compiler_Parser.Unexpected_End_Of_Input, "program name at end");
       Assert_Parse_Error ("program P", Compiler_Parser.Unexpected_End_Of_Input, "program semicolon at end");
-      Assert_Parse_Error ("program P;", Compiler_Parser.Unexpected_End_Of_Input, "program block at end");
-      Assert_Parse_Error ("program P; begin", Compiler_Parser.Unexpected_End_Of_Input, "program end at end");
-      Assert_Parse_Error ("program P; begin end", Compiler_Parser.Unexpected_End_Of_Input, "program full stop at end");
+      Assert_Parse_Error ("program P is", Compiler_Parser.Unexpected_End_Of_Input, "program block at end");
+      Assert_Parse_Error ("program P is begin", Compiler_Parser.Unexpected_End_Of_Input, "program end at end");
+      Assert_Parse_Error ("program P is begin end", Compiler_Parser.Unexpected_End_Of_Input,
+         "program full stop at end");
       Assert_Parse_Error ("module", Compiler_Parser.Unexpected_End_Of_Input, "module name at end");
       Assert_Parse_Error ("module Foo", Compiler_Parser.Unexpected_End_Of_Input, "module semicolon at end");
       Assert_Parse_Error ("module Foo.", Compiler_Parser.Unexpected_End_Of_Input, "module name segment at end");
-      Assert_Parse_Error ("module M;", Compiler_Parser.Unexpected_End_Of_Input, "module end at end");
-      Assert_Parse_Error ("module M; end", Compiler_Parser.Unexpected_End_Of_Input, "module full stop at end");
+      Assert_Parse_Error ("module M is", Compiler_Parser.Unexpected_End_Of_Input, "module end at end");
+      Assert_Parse_Error ("module M is end", Compiler_Parser.Unexpected_End_Of_Input, "module full stop at end");
       Assert_Parse_Error ("using", Compiler_Parser.Unexpected_End_Of_Input, "using name at end");
       Assert_Parse_Error ("using Foo", Compiler_Parser.Unexpected_End_Of_Input, "using semicolon at end");
       Assert_Parse_Error ("using Foo;", Compiler_Parser.Unexpected_End_Of_Input, "unit keyword at end");
       Assert_Parse_Error ("using Foo; 5", Compiler_Parser.Unexpected_Token, "unit keyword missing");
-      Assert_Parse_Error ("module M; procedure", Compiler_Parser.Unexpected_End_Of_Input, "procedure name at end");
-      Assert_Parse_Error ("module M; procedure P", Compiler_Parser.Unexpected_End_Of_Input, "parameters at end");
-      Assert_Parse_Error ("module M; procedure P(", Compiler_Parser.Unexpected_End_Of_Input, "parameter list at end");
-      Assert_Parse_Error ("module M; procedure P(x", Compiler_Parser.Unexpected_End_Of_Input, "parameter colon at end");
-      Assert_Parse_Error ("module M; procedure P(x,", Compiler_Parser.Unexpected_End_Of_Input, "parameter name at end");
+      Assert_Parse_Error ("module M is procedure", Compiler_Parser.Unexpected_End_Of_Input, "procedure name at end");
+      Assert_Parse_Error ("module M is procedure P", Compiler_Parser.Unexpected_End_Of_Input, "parameters at end");
+      Assert_Parse_Error ("module M is procedure P(", Compiler_Parser.Unexpected_End_Of_Input, "parameter list at end");
+      Assert_Parse_Error ("module M is procedure P(x", Compiler_Parser.Unexpected_End_Of_Input,
+         "parameter colon at end");
+      Assert_Parse_Error ("module M is procedure P(x,", Compiler_Parser.Unexpected_End_Of_Input,
+         "parameter name at end");
       Assert_Parse_Error
-        ("module M; procedure P(x :", Compiler_Parser.Unexpected_End_Of_Input, "parameter type at end");
+        ("module M is procedure P(x :", Compiler_Parser.Unexpected_End_Of_Input, "parameter type at end");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer", Compiler_Parser.Unexpected_End_Of_Input, "parameter close at end");
+        ("module M is procedure P(x : integer", Compiler_Parser.Unexpected_End_Of_Input, "parameter close at end");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer;", Compiler_Parser.Unexpected_End_Of_Input, "next parameter at end");
+        ("module M is procedure P(x : integer;", Compiler_Parser.Unexpected_End_Of_Input, "next parameter at end");
       Assert_Parse_Error
-        ("module M; procedure P()", Compiler_Parser.Unexpected_End_Of_Input, "procedure semicolon at end");
+        ("module M is procedure P()", Compiler_Parser.Unexpected_End_Of_Input, "procedure semicolon at end");
       Assert_Parse_Error
-        ("module M; procedure P();", Compiler_Parser.Unexpected_End_Of_Input, "procedure block at end");
+        ("module M is procedure P()", Compiler_Parser.Unexpected_End_Of_Input, "procedure is at end");
       Assert_Parse_Error
-        ("module M; procedure P(); begin", Compiler_Parser.Unexpected_End_Of_Input, "procedure end at end");
+        ("module M is procedure P() is begin", Compiler_Parser.Unexpected_End_Of_Input, "procedure end at end");
       Assert_Parse_Error
-        ("module M; procedure P(); begin end", Compiler_Parser.Unexpected_End_Of_Input, "procedure semicolon at end");
-      Assert_Parse_Error ("module M; export", Compiler_Parser.Unexpected_End_Of_Input, "export procedure at end");
+        ("module M is procedure P() is begin end", Compiler_Parser.Unexpected_End_Of_Input,
+           "procedure semicolon at end");
+      Assert_Parse_Error ("module M is export", Compiler_Parser.Unexpected_End_Of_Input, "export procedure at end");
       Assert_Parse_Error
-        ("module M; @intrinsic", Compiler_Parser.Unexpected_End_Of_Input, "intrinsic procedure at end");
-      Assert_Parse_Error ("module M; @native", Compiler_Parser.Unexpected_End_Of_Input, "native binding at end");
+        ("module M is @intrinsic", Compiler_Parser.Unexpected_End_Of_Input, "intrinsic procedure at end");
+      Assert_Parse_Error ("module M is @native", Compiler_Parser.Unexpected_End_Of_Input, "native binding at end");
       Assert_Parse_Error ("@version", Compiler_Parser.Unexpected_End_Of_Input, "version open parenthesis at end");
       Assert_Parse_Error ("@version(", Compiler_Parser.Unexpected_End_Of_Input, "version string at end");
       Assert_Parse_Error
@@ -1470,10 +1484,73 @@ package body Lovelace.Compiler.Tests.Parser is
       Assert_Parse_Error ("@version(""1.0.0"")", Compiler_Parser.Unexpected_End_Of_Input, "version unit at end");
    end Test_Incomplete_Input;
 
+   procedure Test_Is_Structure (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Local_Ok      : constant Ast.Module :=
+        Support.Must_Parse
+          ("program Host is procedure Helper() is begin end; begin Host.Helper(); end.",
+           "program-local procedure");
+      Fun_Ok        : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is function Double(X : integer) returns integer is X * 2; end.",
+           "ordinary function");
+      Intr_Fun      : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is export @intrinsic function Id(X : integer) returns integer; end.",
+           "intrinsic function");
+      Old_Program   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse ("program P; begin end.", "old program semicolon");
+      Old_Module    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse ("module M; end.", "old module semicolon");
+      Old_Proc      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure P(); begin end; end.", "old procedure without is");
+      Export_Local  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("program Host is export procedure Helper() is begin end; begin end.",
+           "export on program-local");
+      Intr_Is       : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is @intrinsic procedure P() is begin end; end.", "intrinsic with is body");
+      Nested_Shadow : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("program P is procedure Helper() is declare X : integer; begin "
+           & "declare X : boolean; begin end; end; begin end.",
+           "program-local nested shadow");
+      Fun_Sub       : constant Ast.Subroutine := Ast.Get_Subroutine (Fun_Ok, 1);
+   begin
+      AUnit.Assertions.Assert (Ast.Subroutine_Count (Local_Ok) = 2, "program-local: helper + entry");
+      AUnit.Assertions.Assert
+        (Ast.Has_Entrypoint (Ast.Get_Flags (Ast.Get_Subroutine (Local_Ok, 1))), "program-local: entrypoint");
+      AUnit.Assertions.Assert (Ast.Name (Ast.Get_Subroutine (Local_Ok, 2)) = "Helper", "program-local: helper");
+      AUnit.Assertions.Assert (Ast.Has_Expression_Body (Fun_Sub), "function: has expression body");
+      AUnit.Assertions.Assert (Ast.Return_Type (Fun_Sub).Kind = Types.Integer_Kind, "function: return type");
+      AUnit.Assertions.Assert
+        (Ast.Has_Intrinsic (Ast.Get_Flags (Ast.Get_Subroutine (Intr_Fun, 1))), "intrinsic function flag");
+      Support.Assert_Parser_Error_Count (Old_Program, 1, "old program semicolon");
+      Support.Assert_Parser_Error_Code
+        (Old_Program, 1, Lovelace.Compiler.Parser.Unexpected_Token, "old program semicolon code");
+      Support.Assert_Parser_Error_Count (Old_Module, 1, "old module semicolon");
+      Support.Assert_Parser_Error_Code
+        (Old_Module, 1, Lovelace.Compiler.Parser.Unexpected_Token, "old module semicolon code");
+      Support.Assert_Parser_Error_Count (Old_Proc, 1, "old procedure without is");
+      Support.Assert_Parser_Error_Code
+        (Old_Proc, 1, Lovelace.Compiler.Parser.Unexpected_Token, "old procedure without is code");
+      Support.Assert_Parser_Error_Count (Export_Local, 1, "export on program-local");
+      Support.Assert_Parser_Error_Code
+        (Export_Local, 1, Lovelace.Compiler.Parser.Export_On_Program_Local, "export on program-local code");
+      Support.Assert_Parser_Error_Count (Intr_Is, 1, "intrinsic with is body");
+      Support.Assert_Parser_Error_Code
+        (Intr_Is, 1, Lovelace.Compiler.Parser.Unexpected_Token, "intrinsic with is body code");
+      Support.Assert_Parser_Error_Count (Nested_Shadow, 1, "program-local nested shadow");
+      Support.Assert_Parser_Error_Code
+        (Nested_Shadow, 1, Lovelace.Compiler.Parser.Name_Clash, "program-local nested shadow code");
+   end Test_Is_Structure;
+
    procedure Test_Module_Begin_Rejected (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Errors : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module Foo; begin end.", "module begin");
+        Support.Must_Fail_Parse ("module Foo is begin end.", "module begin");
    begin
       Support.Assert_Parser_Error_Count (Errors, 1, "module begin");
       Support.Assert_Parser_Error_Code (Errors, 1, Lovelace.Compiler.Parser.Unexpected_Token, "module begin code");
@@ -1492,7 +1569,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Module_Procedure (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=
-        "module MyModule; procedure Whatever(x : integer; y, z : float<32>); begin end; end.";
+        "module MyModule is procedure Whatever(x : integer; y, z : float<32>) is begin end; end.";
       The_Module  : constant Ast.Module := Support.Must_Parse (Source_Text, "module procedure");
       The_Sub     : Ast.Subroutine;
       Params      : Ast.Parameter_Sequence;
@@ -1518,7 +1595,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Module_Trailing_Dot (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Errors : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module Foo.; end.", "trailing dot");
+        Support.Must_Fail_Parse ("module Foo. is end.", "trailing dot");
    begin
       Support.Assert_Parser_Error_Count (Errors, 1, "trailing dot");
       Support.Assert_Parser_Error_Code (Errors, 1, Lovelace.Compiler.Parser.Unexpected_Token, "trailing dot code");
@@ -1526,8 +1603,8 @@ package body Lovelace.Compiler.Tests.Parser is
 
    procedure Test_Module_Whitespace (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Glued         : constant String := "module Empty;end.";
-      Spaced        : constant String := "    module   Foo.Bar   ;    end      .    ";
+      Glued         : constant String := "module Empty is end.";
+      Spaced        : constant String := "    module Foo.Bar is    end      .    ";
       Glued_Module  : constant Ast.Module := Support.Must_Parse (Glued, "glued module");
       Spaced_Module : constant Ast.Module := Support.Must_Parse (Spaced, "spaced module");
    begin
@@ -1539,10 +1616,11 @@ package body Lovelace.Compiler.Tests.Parser is
       pragma Unreferenced (The_Test);
       Arity_Overload : constant Ast.Module :=
         Support.Must_Parse
-          ("module M; procedure Sink(); begin end; procedure Sink(V : integer); begin end; end.", "arity overload");
+          ("module M is procedure Sink() is begin end; procedure Sink(V :"
+             & " integer) is begin end; end.", "arity overload");
       Inactive_Name  : constant Ast.Module :=
         Support.Must_Parse
-          ("module M; #if $flavor = ""native"" procedure M(); begin end; #end end.",
+          ("module M is #if $flavor = ""native"" procedure M() is begin end; #end end.",
            "inactive module-named procedure",
            Flavor.Wasi);
    begin
@@ -1550,78 +1628,81 @@ package body Lovelace.Compiler.Tests.Parser is
       AUnit.Assertions.Assert (Ast.Subroutine_Count (Inactive_Name) = 0, "inactive module-named procedure: dropped");
 
       Assert_Parse_Error
-        ("module M; procedure P(M : integer); begin end; end.",
+        ("module M is procedure P(M : integer) is begin end; end.",
          Compiler_Parser.Name_Clash,
          "parameter named like module");
       Assert_Parse_Error
-        ("module M; procedure P(P : integer); begin end; end.",
+        ("module M is procedure P(P : integer) is begin end; end.",
          Compiler_Parser.Name_Clash,
          "parameter named like procedure");
       Assert_Parse_Error
-        ("module M; procedure A(); begin end; procedure B(A : integer); begin end; end.",
+        ("module M is procedure A() is begin end; procedure B(A : integer) is begin end; end.",
          Compiler_Parser.Name_Clash,
          "parameter named like subroutine");
       Assert_Parse_Error
-        ("module M; procedure M(); begin end; end.", Compiler_Parser.Name_Clash, "procedure named like module");
+        ("module M is procedure M() is begin end; end.", Compiler_Parser.Name_Clash, "procedure named like module");
       Assert_Parse_Error
-        ("module M; procedure A(); begin end; procedure B(); declare A : integer; begin end; end.",
+        ("module M is procedure A() is begin end; procedure B() is declare A : integer; begin end; end.",
          Compiler_Parser.Name_Clash,
          "local named like subroutine");
       Assert_Parse_Error
-        ("module M; procedure P(X : integer); declare X : integer; begin end; end.",
+        ("module M is procedure P(X : integer) is declare X : integer; begin end; end.",
          Compiler_Parser.Name_Clash,
          "local named like parameter");
       Assert_Parse_Error
-        ("program Demo; declare Demo : integer; begin end.", Compiler_Parser.Name_Clash, "local named like program");
+        ("program Demo is declare Demo : integer; begin end.", Compiler_Parser.Name_Clash,
+           "local named like program");
       Assert_Parse_Error
-        ("module M; procedure Run(); declare Run : integer; begin end; end.",
+        ("module M is procedure Run() is declare Run : integer; begin end; end.",
          Compiler_Parser.Name_Clash,
          "local named like procedure");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin declare X : boolean; begin end; end.",
+        ("program P is declare X : integer; begin declare X : boolean; begin end; end.",
          Compiler_Parser.Name_Clash,
          "local shadows enclosing local");
       Assert_Parse_Error
-        ("program P; declare X, X : integer; begin end.", Compiler_Parser.Name_Clash, "local duplicated in group");
+        ("program P is declare X, X : integer; begin end.", Compiler_Parser.Name_Clash, "local duplicated in group");
       Assert_Parse_Error
-        ("program P; begin using P; begin end; end.", Compiler_Parser.Name_Clash, "nested block using of program");
+        ("program P is begin using P; begin end; end.", Compiler_Parser.Name_Clash, "nested block using of program");
       Assert_Parse_Error
-        ("program P; begin using Lib; using Lib; begin end; end.",
+        ("program P is begin using Lib; using Lib; begin end; end.",
          Compiler_Parser.Name_Clash,
          "nested block duplicate using");
       Assert_Parse_Error
-        ("program P; declare X : integer; begin using X; begin end; end.",
+        ("program P is declare X : integer; begin using X; begin end; end.",
          Compiler_Parser.Name_Clash,
          "nested block using named like local");
       Assert_Parse_Error
-        ("using P; program P; begin end.", Compiler_Parser.Name_Clash, "unit using named like program");
+        ("using P; program P is begin end.", Compiler_Parser.Name_Clash, "unit using named like program");
    end Test_Name_Clashes;
 
    procedure Test_Native_Procedure (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       package U renames Ada.Strings.Unbounded;
       Exported_Source  : constant String :=
-        "module Lib; export @native(""libx"", ""print_fn"") procedure print(value : integer); end.";
+        "module Lib is export @native(""libx"", ""print_fn"") procedure print(value : integer); end.";
       Plain_Source     : constant String :=
-        "module Lib; @native(""libx"", ""print_fn"") procedure print(value : integer); end.";
-      Intrinsic_Source : constant String := "module Lib; export @intrinsic procedure print(value : integer); end.";
+        "module Lib is @native(""libx"", ""print_fn"") procedure print(value : integer); end.";
+      Intrinsic_Source : constant String := "module Lib is export @intrinsic procedure print(value : integer); end.";
       Obsolete         : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module Lib; native(""wasi"", ""native-print-integer"") procedure print(value : integer); end.",
+          ("module Lib is native(""wasi"", ""native-print-integer"") procedure print(value : integer); end.",
            "obsolete native");
       With_Body        : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module Lib; @native(""libx"", ""print_fn"") procedure print(value : integer);" & " begin end; end.",
+          ("module Lib is @native(""libx"", ""print_fn"") procedure print(value : integer);" & " begin end; end.",
            "native with begin");
       Intrinsic_Body   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module Lib; @intrinsic procedure print(value : integer); begin end; end.", "intrinsic with begin");
+          ("module Lib is @intrinsic procedure print(value : integer) is begin end; end.", "intrinsic with begin");
       Missing_Comma    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module Lib; @native(""libx"" ""print_fn"") procedure print(value : integer); end.", "native missing comma");
+          ("module Lib is @native(""libx"" ""print_fn"") procedure"
+             & " print(value : integer); end.", "native missing comma");
       Missing_Paren    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module Lib; @native ""libx"", ""print_fn"" procedure print(value : integer); end.", "native missing paren");
+          ("module Lib is @native ""libx"", ""print_fn"" procedure"
+             & " print(value : integer); end.", "native missing paren");
       Exported_Module  : constant Ast.Module := Support.Must_Parse (Exported_Source, "native export");
       Plain_Module     : constant Ast.Module := Support.Must_Parse (Plain_Source, "native plain");
       Intrinsic_Mod    : constant Ast.Module := Support.Must_Parse (Intrinsic_Source, "intrinsic");
@@ -1667,43 +1748,43 @@ package body Lovelace.Compiler.Tests.Parser is
       pragma Unreferenced (The_Test);
    begin
       Assert_Parse_Error
-        ("module M; @native procedure P(); end.", Compiler_Parser.Unexpected_Token, "native missing binding");
+        ("module M is @native procedure P(); end.", Compiler_Parser.Unexpected_Token, "native missing binding");
       Assert_Parse_Error
-        ("module M; @native(1, ""f"") procedure P(); end.",
+        ("module M is @native(1, ""f"") procedure P(); end.",
          Compiler_Parser.Unexpected_Token,
          "native library not a string");
       Assert_Parse_Error
-        ("module M; @native(""l"", 1) procedure P(); end.",
+        ("module M is @native(""l"", 1) procedure P(); end.",
          Compiler_Parser.Unexpected_Token,
          "native function not a string");
       Assert_Parse_Error
-        ("module M; @native(""l"", ""f"" procedure P(); end.",
+        ("module M is @native(""l"", ""f"" procedure P(); end.",
          Compiler_Parser.Unexpected_Token,
          "native missing close parenthesis");
       Assert_Parse_Error
-        ("module M; @native(", Compiler_Parser.Unexpected_End_Of_Input, "native library at end of input");
+        ("module M is @native(", Compiler_Parser.Unexpected_End_Of_Input, "native library at end of input");
       Assert_Parse_Error
-        ("module M; @native(""l""", Compiler_Parser.Unexpected_End_Of_Input, "native comma at end of input");
+        ("module M is @native(""l""", Compiler_Parser.Unexpected_End_Of_Input, "native comma at end of input");
       Assert_Parse_Error
-        ("module M; @native(""l"",", Compiler_Parser.Unexpected_End_Of_Input, "native function at end of input");
+        ("module M is @native(""l"",", Compiler_Parser.Unexpected_End_Of_Input, "native function at end of input");
       Assert_Parse_Error
-        ("module M; @native(""l"", ""f"" ", Compiler_Parser.Unexpected_End_Of_Input, "native close at end of input");
+        ("module M is @native(""l"", ""f"" ", Compiler_Parser.Unexpected_End_Of_Input, "native close at end of input");
       Assert_Parse_Error
-        ("module M; @native(""l"", ""f"") begin end; end.",
+        ("module M is @native(""l"", ""f"") begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "native without procedure keyword");
       Assert_Parse_Error
-        ("module M; @intrinsic end.", Compiler_Parser.Unexpected_Token, "intrinsic without procedure keyword");
+        ("module M is @intrinsic end.", Compiler_Parser.Unexpected_Token, "intrinsic without procedure keyword");
       Assert_Parse_Error
-        ("module M; @intrinsic @native(""l"", ""f"") procedure P(); end.",
+        ("module M is @intrinsic @native(""l"", ""f"") procedure P(); end.",
          Compiler_Parser.Unexpected_Token,
          "intrinsic followed by native");
       Assert_Parse_Error
-        ("module M; export @intrinsic procedure P(x : integer; x : integer); end.",
+        ("module M is export @intrinsic procedure P(x : integer; x : integer); end.",
          Compiler_Parser.Name_Clash,
          "intrinsic duplicate parameter");
       Assert_Parse_Error
-        ("module M; @intrinsic procedure P(); @intrinsic procedure P(); end.",
+        ("module M is @intrinsic procedure P(); @intrinsic procedure P(); end.",
          Compiler_Parser.Name_Clash,
          "intrinsic duplicate signature");
    end Test_Native_Syntax_Errors;
@@ -1711,13 +1792,13 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Obsolete_Import (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Unit_Leading    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("import Foo; program P; begin end.", "obsolete import unit-leading");
+        Support.Must_Fail_Parse ("import Foo; program P is begin end.", "obsolete import unit-leading");
       Block_Preamble  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; import Foo; begin end.", "obsolete import block preamble");
+        Support.Must_Fail_Parse ("program P is import Foo is begin end.", "obsolete import block preamble");
       Statement_Start : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; begin import Foo; end.", "obsolete import statement start");
+        Support.Must_Fail_Parse ("program P is begin import Foo; end.", "obsolete import statement start");
       Nested_Preamble : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program P; begin begin import Foo; begin end; end; end.", "obsolete nested");
+        Support.Must_Fail_Parse ("program P is begin begin import Foo is begin end; end; end.", "obsolete nested");
    begin
       Support.Assert_Parser_Error_Count (Unit_Leading, 1, "obsolete import unit-leading");
       Support.Assert_Parser_Error_Code
@@ -1737,15 +1818,15 @@ package body Lovelace.Compiler.Tests.Parser is
       pragma Unreferenced (The_Test);
       Different : constant Ast.Module :=
         Support.Must_Parse
-          ("module M; procedure Sink(V : integer); begin end; " & "procedure Sink(V : boolean); begin end; end.",
+          ("module M is procedure Sink(V : integer) is begin end; " & "procedure Sink(V : boolean) is begin end; end.",
            "different param types");
       Identical : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module M; procedure Sink(V : integer); begin end; " & "procedure Sink(X : integer); begin end; end.",
+          ("module M is procedure Sink(V : integer) is begin end; " & "procedure Sink(X : integer) is begin end; end.",
            "identical param types");
       Zero_Dup  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module M; procedure Sink(); begin end; procedure Sink(); begin end; end.", "duplicate nullary");
+          ("module M is procedure Sink() is begin end; procedure Sink() is begin end; end.", "duplicate nullary");
    begin
       AUnit.Assertions.Assert (Ast.Subroutine_Count (Different) = 2, "two overloads parsed");
       AUnit.Assertions.Assert (Ast.Name (Ast.Get_Subroutine (Different, 1)) = "Sink", "first Sink");
@@ -1758,51 +1839,52 @@ package body Lovelace.Compiler.Tests.Parser is
       pragma Unreferenced (The_Test);
    begin
       Assert_Parse_Error
-        ("module M; 5 end.", Compiler_Parser.Unexpected_Token, "declaration expected but literal found");
+        ("module M is 5 end.", Compiler_Parser.Unexpected_Token, "declaration expected but literal found");
       Assert_Parse_Error
-        ("module M; procedure begin end; end.", Compiler_Parser.Unexpected_Token, "procedure name missing");
+        ("module M is procedure begin end; end.", Compiler_Parser.Unexpected_Token, "procedure name missing");
       Assert_Parse_Error
-        ("module M; procedure P begin end; end.",
+        ("module M is procedure P begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "procedure missing open parenthesis");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer begin end; end.",
+        ("module M is procedure P(x : integer begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "procedure missing close parenthesis");
       Assert_Parse_Error
-        ("module M; procedure P() begin end; end.", Compiler_Parser.Unexpected_Token, "procedure missing semicolon");
+        ("module M is procedure P() begin end; end.", Compiler_Parser.Unexpected_Token, "procedure missing semicolon");
       Assert_Parse_Error
-        ("module M; procedure P(x integer); begin end; end.",
+        ("module M is procedure P(x integer) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "parameter missing colon");
       Assert_Parse_Error
-        ("module M; procedure P(5 : integer); begin end; end.",
+        ("module M is procedure P(5 : integer) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "parameter name is a literal");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer; ); begin end; end.",
+        ("module M is procedure P(x : integer; ) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "parameter group after separator missing");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer; y : ); begin end; end.",
+        ("module M is procedure P(x : integer; y : ) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "second parameter type missing");
       Assert_Parse_Error
-        ("module M; procedure P(x, y : ); begin end; end.", Compiler_Parser.Unexpected_Token, "grouped type missing");
+        ("module M is procedure P(x, y : ) is begin"
+           & " end; end.", Compiler_Parser.Unexpected_Token, "grouped type missing");
       Assert_Parse_Error
-        ("module M; procedure P(); end; end.", Compiler_Parser.Unexpected_Token, "procedure body begin missing");
+        ("module M is procedure P(); end; end.", Compiler_Parser.Unexpected_Token, "procedure body begin missing");
       Assert_Parse_Error
-        ("module M; procedure P(); begin end end.",
+        ("module M is procedure P() is begin end end.",
          Compiler_Parser.Unexpected_Token,
          "procedure end semicolon missing");
       Assert_Parse_Error
-        ("module M; procedure P(); begin Lib.Put(1); end; end",
+        ("module M is procedure P() is begin Lib.Put(1); end; end",
          Compiler_Parser.Unexpected_End_Of_Input,
          "module full stop at end");
       Assert_Parse_Error
-        ("module M; procedure P(); begin 5; end; end.", Compiler_Parser.Unexpected_Token, "statement is a literal");
+        ("module M is procedure P() is begin 5; end; end.", Compiler_Parser.Unexpected_Token, "statement is a literal");
       Assert_Parse_Error
-        ("module M; procedure P(); declare begin end; end.",
+        ("module M is procedure P() is declare begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "procedure declare without declarations");
    end Test_Procedure_Syntax_Errors;
@@ -1810,11 +1892,11 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Qualified_Calls (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Module_Source  : constant String :=
-        "module Calls;"
+        "module Calls is"
         & ASCII.LF
-        & "procedure Sink(Value : integer); begin end;"
+        & "procedure Sink(Value : integer) is begin end;"
         & ASCII.LF
-        & "procedure Run();"
+        & "procedure Run() is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
@@ -1828,15 +1910,16 @@ package body Lovelace.Compiler.Tests.Parser is
         & ASCII.LF
         & "end.";
       Program_Source : constant String :=
-        "program Hello;" & ASCII.LF & "begin" & ASCII.LF & "   augusta.std.io.print(42);" & ASCII.LF & "end.";
+        "program Hello is" & ASCII.LF & "begin" & ASCII.LF & "   augusta.std.io.print(42);" & ASCII.LF & "end.";
       The_Module     : constant Ast.Module := Support.Must_Parse (Module_Source, "module calls");
       The_Program    : constant Ast.Module := Support.Must_Parse (Program_Source, "program call");
       Unqualified    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module Calls; procedure Run(); begin Sink(42); end; end.", "unqualified call");
+        Support.Must_Fail_Parse ("module Calls is procedure Run() is begin Sink(42); end; end.", "unqualified call");
       Float_Arg      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module Calls; procedure Run(); begin Calls.Sink(1.5); end; end.", "float arg");
+        Support.Must_Fail_Parse ("module Calls is procedure Run() is begin Calls.Sink(1.5); end; end.", "float arg");
       Missing_Semi   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module Calls; procedure Run(); begin Calls.Sink(42) end; end.", "missing semicolon");
+        Support.Must_Fail_Parse ("module Calls is procedure Run() is begin"
+           & " Calls.Sink(42) end; end.", "missing semicolon");
    begin
       AUnit.Assertions.Assert (Ast.Subroutine_Count (The_Module) = 2, "two procedures");
       declare
@@ -1879,7 +1962,7 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Trailing_And_Keyword_Case (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Trailing   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program Hello; begin end. begin", "trailing");
+        Support.Must_Fail_Parse ("program Hello is begin end. begin", "trailing");
       Program_Id : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse ("Program Hello; begin end.", "Program keyword case");
    begin
@@ -1894,8 +1977,8 @@ package body Lovelace.Compiler.Tests.Parser is
       pragma Unreferenced (The_Test);
       Sizes : constant Ast.Module :=
         Support.Must_Parse
-          ("module M; procedure P(a : integer<8>; b : unsigned integer<16>; c : signed integer<64>; "
-           & "d : float<64>; e : float; f : unsigned integer; g : integer<32>; h : float<32>); "
+          ("module M is procedure P(a : integer<8>; b : unsigned integer<16>; c : signed integer<64>; "
+           & "d : float<64>; e : float; f : unsigned integer; g : integer<32>; h : float<32>) is "
            & "begin end; end.",
            "integer and float sizes");
    begin
@@ -1920,51 +2003,55 @@ package body Lovelace.Compiler.Tests.Parser is
       end;
 
       Assert_Parse_Detail
-        ("module M; procedure P(x : float<x>); begin end; end.",
+        ("module M is procedure P(x : float<x>) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "expected float size 32 or 64, found identifier ""x""",
          "float size not a literal");
       Assert_Parse_Detail
-        ("module M; procedure P(x : float<16>); begin end; end.",
+        ("module M is procedure P(x : float<16>) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "invalid float size ""16""; expected 32 or 64",
          "float size invalid");
       Assert_Parse_Detail
-        ("module M; procedure P(x : integer<x>); begin end; end.",
+        ("module M is procedure P(x : integer<x>) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "expected integer size 8, 16, 32, or 64, found identifier ""x""",
          "integer size not a literal");
       Assert_Parse_Detail
-        ("module M; procedure P(x : integer<7>); begin end; end.",
+        ("module M is procedure P(x : integer<7>) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "invalid integer size ""7""; expected 8, 16, 32, or 64",
          "integer size invalid");
       Assert_Parse_Error
-        ("module M; procedure P(x : float<32; y : integer); begin end; end.",
+        ("module M is procedure P(x : float<32; y : integer) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "float size missing close angle");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer<16; y : integer); begin end; end.",
+        ("module M is procedure P(x : integer<16; y : integer) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "integer size missing close angle");
       Assert_Parse_Error
-        ("module M; procedure P(x : float<", Compiler_Parser.Unexpected_End_Of_Input, "float size at end of input");
+        ("module M is procedure P(x : float<", Compiler_Parser.Unexpected_End_Of_Input, "float size at end of input");
       Assert_Parse_Error
-        ("module M; procedure P(x : float<32", Compiler_Parser.Unexpected_End_Of_Input, "float close angle at end");
+        ("module M is procedure P(x : float<32", Compiler_Parser.Unexpected_End_Of_Input, "float close angle at end");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer<", Compiler_Parser.Unexpected_End_Of_Input, "integer size at end of input");
+        ("module M is procedure P(x : integer<", Compiler_Parser.Unexpected_End_Of_Input,
+           "integer size at end of input");
       Assert_Parse_Error
-        ("module M; procedure P(x : integer<64", Compiler_Parser.Unexpected_End_Of_Input, "integer close angle at end");
+        ("module M is procedure P(x : integer<64", Compiler_Parser.Unexpected_End_Of_Input,
+           "integer close angle at end");
       Assert_Parse_Error
-        ("module M; procedure P(x : 5); begin end; end.", Compiler_Parser.Unexpected_Token, "type name is a literal");
+        ("module M is procedure P(x : 5) is begin"
+           & " end; end.", Compiler_Parser.Unexpected_Token, "type name is a literal");
       Assert_Parse_Error
-        ("module M; procedure P(x : unsigned float); begin end; end.",
+        ("module M is procedure P(x : unsigned float) is begin end; end.",
          Compiler_Parser.Unexpected_Token,
          "unsigned without integer");
       Assert_Parse_Error
-        ("module M; procedure P(x : signed); begin end; end.", Compiler_Parser.Unexpected_Token, "signed without type");
+        ("module M is procedure P(x : signed) is begin"
+           & " end; end.", Compiler_Parser.Unexpected_Token, "signed without type");
       Assert_Parse_Error
-        ("module M; procedure P(x : unsigned", Compiler_Parser.Unexpected_End_Of_Input, "unsigned at end of input");
+        ("module M is procedure P(x : unsigned", Compiler_Parser.Unexpected_End_Of_Input, "unsigned at end of input");
    end Test_Type_Syntax_Errors;
 
    procedure Test_Using_Declarations (The_Test : in out Fixture) is
@@ -1974,33 +2061,34 @@ package body Lovelace.Compiler.Tests.Parser is
         & ASCII.LF
         & "using Other;"
         & ASCII.LF
-        & "program Hello;"
+        & "program Hello is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
         & "end.";
       Module_Source  : constant String :=
-        "using Lib.A;" & ASCII.LF & "module Host;" & ASCII.LF & "procedure P(); begin end;" & ASCII.LF & "end.";
+        "using Lib.A;" & ASCII.LF & "module Host is" & ASCII.LF & "procedure P() is begin end;" & ASCII.LF & "end.";
       Program_Module : constant Ast.Module := Support.Must_Parse (Program_Source, "program usings");
       Module_Module  : constant Ast.Module := Support.Must_Parse (Module_Source, "module usings");
       Block_Using    : constant Ast.Module :=
-        Support.Must_Parse ("program P; using X; begin end.", "using in program block");
+        Support.Must_Parse ("program P is using X; begin end.", "using in program block");
       After_Module   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure P(); begin end; using X; end.", "using after procedure");
+        Support.Must_Fail_Parse ("module M is procedure P() is begin end; using X; end.", "using after procedure");
       In_Body        : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; procedure P(); begin using X; end; end.", "using without begin");
+        Support.Must_Fail_Parse ("module M is procedure P() is begin using X; end; end.", "using without begin");
       In_Flavor      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("module M; #if $flavor = ""wasi"" using X; #end end.", "using in flavor", Flavor.Wasi);
+        Support.Must_Fail_Parse ("module M is #if $flavor = ""wasi"" using X;"
+           & " #end end.", "using in flavor", Flavor.Wasi);
       Duplicate      : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("using A; using A; program P; begin end.", "duplicate using");
+        Support.Must_Fail_Parse ("using A; using A; program P is begin end.", "duplicate using");
       Self_Using     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("using Hello; program Hello; begin end.", "self using");
+        Support.Must_Fail_Parse ("using Hello; program Hello is begin end.", "self using");
       Only_Using     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse ("using Foo;", "using only");
       Missing_Semi   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("using Foo.Bar program P; begin end.", "using missing semicolon");
+        Support.Must_Fail_Parse ("using Foo.Bar program P is begin end.", "using missing semicolon");
       Trailing_Dot   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("using Foo.; program P; begin end.", "using trailing dot");
+        Support.Must_Fail_Parse ("using Foo.; program P is begin end.", "using trailing dot");
    begin
       AUnit.Assertions.Assert (Ast.Kind (Program_Module) = Ast.Program_Unit, "program usings: kind");
       AUnit.Assertions.Assert (Ast.Name (Program_Module) = "Hello", "program usings: name");
@@ -2051,35 +2139,35 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Version_Attribute (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Program_Module : constant Ast.Module :=
-        Support.Must_Parse ("@version(""1.2.3"") program P; begin end.", "version program");
+        Support.Must_Parse ("@version(""1.2.3"") program P is begin end.", "version program");
       Module_Module  : constant Ast.Module :=
-        Support.Must_Parse ("using Lib; @version(""2.0.1-preview.4"") module M; end.", "version module with using");
+        Support.Must_Parse ("using Lib; @version(""2.0.1-preview.4"") module M is end.", "version module with using");
    begin
       AUnit.Assertions.Assert (Ast.Version_Attribute (Program_Module) = "1.2.3", "version program: text");
       AUnit.Assertions.Assert (Ast.Version_Attribute (Module_Module) = "2.0.1-preview.4", "version module: text");
       AUnit.Assertions.Assert (Ast.Using_Count (Module_Module) = 1, "version module: using kept");
 
       Assert_Parse_Error
-        ("@version program P; begin end.", Compiler_Parser.Unexpected_Token, "version missing open parenthesis");
+        ("@version program P is begin end.", Compiler_Parser.Unexpected_Token, "version missing open parenthesis");
       Assert_Parse_Error
-        ("@version(1) program P; begin end.", Compiler_Parser.Unexpected_Token, "version not a string");
+        ("@version(1) program P is begin end.", Compiler_Parser.Unexpected_Token, "version not a string");
       Assert_Parse_Error
-        ("@version(""bogus"") program P; begin end.", Compiler_Parser.Invalid_Module_Version, "version invalid text");
+        ("@version(""bogus"") program P is begin end.", Compiler_Parser.Invalid_Module_Version, "version invalid text");
       Assert_Parse_Error
-        ("@version("""") program P; begin end.", Compiler_Parser.Invalid_Module_Version, "version empty text");
+        ("@version("""") program P is begin end.", Compiler_Parser.Invalid_Module_Version, "version empty text");
       Assert_Parse_Error
-        ("@version(""1.0.0"" program P; begin end.",
+        ("@version(""1.0.0"" program P is begin end.",
          Compiler_Parser.Unexpected_Token,
          "version missing close parenthesis");
       Assert_Parse_Error
-        ("@version(""1.0.0"") @version(""1.0.0"") program P; begin end.",
+        ("@version(""1.0.0"") @version(""1.0.0"") program P is begin end.",
          Compiler_Parser.Unexpected_Token,
          "version repeated");
 
       --  Tokenize `@version` then parse against same-length `@versiom` (span-aligned typo).
       declare
-         Tok_Source : constant String := "@version(""1.0.0"") program P; begin end.";
-         Par_Source : constant String := "@versiom(""1.0.0"") program P; begin end.";
+         Tok_Source : constant String := "@version(""1.0.0"") program P is begin end.";
+         Par_Source : constant String := "@versiom(""1.0.0"") program P is begin end.";
          Original   : constant Tokens.Token_Sequence := Support.Must_Succeed (Tok_Source, "version tokens");
          Result     : constant Compiler_Parser.Parse_Result :=
            Compiler_Parser.Parse (Par_Source, Original, Flavor.Default);
@@ -2099,7 +2187,7 @@ package body Lovelace.Compiler.Tests.Parser is
 
    procedure Test_Version_Unquoted_String (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text : constant String := "@version(""1.0.0"") program P; begin end.";
+      Source_Text : constant String := "@version(""1.0.0"") program P is begin end.";
       Original    : constant Tokens.Token_Sequence := Support.Must_Succeed (Source_Text, "version tokens");
       Rewritten   : Tokens.Token_Sequence := Tokens.Empty_Sequence;
    begin
@@ -2137,9 +2225,9 @@ package body Lovelace.Compiler.Tests.Parser is
 
    procedure Test_Whitespace_Variants (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Glued         : constant String := "program IDENTIFIER;begin end.";
-      Spaced        : constant String := "    program         IDENTIFIER   ;    begin    end      .    ";
-      Tabbed        : constant String := "program" & ASCII.HT & "IDENTIFIER;" & ASCII.LF & "begin end.";
+      Glued         : constant String := "program IDENTIFIER is begin end.";
+      Spaced        : constant String := "    program IDENTIFIER is    begin    end      .    ";
+      Tabbed        : constant String := "program" & ASCII.HT & "IDENTIFIER is" & ASCII.LF & "begin end.";
       Glued_Module  : constant Ast.Module := Support.Must_Parse (Glued, "glued");
       Spaced_Module : constant Ast.Module := Support.Must_Parse (Spaced, "spaced");
       Tabbed_Module : constant Ast.Module := Support.Must_Parse (Tabbed, "tabbed");
@@ -2152,9 +2240,9 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Wrong_Order_And_Incomplete (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Wrong_Order : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("begin program Hello; end.", "wrong order");
+        Support.Must_Fail_Parse ("begin program Hello is end.", "wrong order");
       Incomplete  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
-        Support.Must_Fail_Parse ("program Hello; begin end", "incomplete");
+        Support.Must_Fail_Parse ("program Hello is begin end", "incomplete");
    begin
       Support.Assert_Parser_Error_Count (Wrong_Order, 1, "wrong order");
       Support.Assert_Parser_Error_Code (Wrong_Order, 1, Lovelace.Compiler.Parser.Unexpected_Token, "wrong order code");

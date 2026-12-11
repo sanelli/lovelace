@@ -123,6 +123,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Tokenizer.Test_Cast_Keyword'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: is function returns keywords",
+            Lovelace.Compiler.Tests.Tokenizer.Test_Is_Function_Returns_Keywords'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: ascii identifiers",
             Lovelace.Compiler.Tests.Tokenizer.Test_Ascii_Identifiers'Access));
       Result.Add_Test
@@ -482,6 +486,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Parser_Caller.Create
            ("parser: incomplete input",
             Lovelace.Compiler.Tests.Parser.Test_Incomplete_Input'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: is structure",
+            Lovelace.Compiler.Tests.Parser.Test_Is_Structure'Access));
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: name clashes",

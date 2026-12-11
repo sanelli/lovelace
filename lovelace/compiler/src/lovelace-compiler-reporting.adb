@@ -32,7 +32,8 @@ package body Lovelace.Compiler.Reporting is
       Parser.Unexpected_Trailing      => Error_Codes.Unexpected_Trailing,
       Parser.Name_Clash               => Error_Codes.Name_Clash,
       Parser.Invalid_Flavor_Condition => Error_Codes.Invalid_Flavor_Condition,
-      Parser.Invalid_Module_Version   => Error_Codes.Invalid_Module_Version];
+      Parser.Invalid_Module_Version   => Error_Codes.Invalid_Module_Version,
+      Parser.Export_On_Program_Local  => Error_Codes.Export_On_Program_Local];
 
    Tokenizer_Map : constant array (Tokenizer.Tokenizer_Error_Code) of Error_Codes.Error_Code :=
      [Tokenizer.Internal_Error              => Error_Codes.Internal_Error,

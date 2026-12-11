@@ -1,21 +1,21 @@
 ---
-description: Encoding (mojibake), coverage, metrics, and CRAP gates before every PR; also required as plan N-1
+description: Coverage, metrics, CRAP, then encoding (mojibake) gates before every PR; also required as plan N-1 with encoding last
 alwaysApply: true
 ---
 
 # PR / plan quality gates
 
-**Plans:** every CreatePlan envelope must end with an **N−1** step that runs these scripts (not only `run-tests.ps1`). See `agent-workflow`.
+**Plans:** every CreatePlan envelope must end with an **N−1** step that runs these scripts (not only `run-tests.ps1`). See `agent-workflow`. **`check-encoding.ps1` is always last** — after tests and after coverage/metrics/CRAP — so it runs only once code changes and the other gates are done.
 
 **Before every** `gh pr create` (and before pushing the commit meant to green CI on an open PR after Ada edits):
 
 Run these in order and require **exit 0** for each:
 
-1. `pwsh scripts/check-encoding.ps1` — fails on UTF-8 **mojibake** (Latin-1/gnatformat corruption). Fix with ASCII comment punctuation (`...`, `->`, `>=`).
-2. `pwsh scripts/coverage.ps1` — statement ≥ 95%, decision ≥ 93%, fun_call ≥ 95%; **and** no `cannot instrument calls within dotted names` warnings (see `gnatcov-call-instrumentation`)
-3. `pwsh scripts/metrics.ps1` — cyclomatic ≤ 10, essential ≤ 10, nesting ≤ 4
-4. `pwsh scripts/crap.ps1` — CRAP ≤ 30 per joined unit
+1. `pwsh scripts/coverage.ps1` — statement ≥ 95%, decision ≥ 93%, fun_call ≥ 95%; **and** no `cannot instrument calls within dotted names` warnings (see `gnatcov-call-instrumentation`)
+2. `pwsh scripts/metrics.ps1` — cyclomatic ≤ 10, essential ≤ 10, nesting ≤ 4
+3. `pwsh scripts/crap.ps1` — CRAP ≤ 30 per joined unit
+4. `pwsh scripts/check-encoding.ps1` — fails on UTF-8 **mojibake** (Latin-1/gnatformat corruption). Fix with ASCII comment punctuation (`...`, `->`, `>=`). **Always last.**
 
-If any fail: fix (ASCII comments for encoding; simple-name call sites for gnatcov; split helpers for CC; tests for uncovered decisions/CRAP), re-run until clean, then open or update the PR.
+If any fail: fix (simple-name call sites for gnatcov; split helpers for CC; tests for uncovered decisions/CRAP; ASCII comments for encoding), re-run until clean (**encoding last** again), then open or update the PR.
 
 Do **not** skip because plan step N−1 ran earlier, or because only docs/samples changed — CI runs these on PRs. Prefer ASCII punctuation in Ada comments so gnatformat cannot corrupt them (see ada-standards). Never use `-SkipGates` to greenlight a PR.

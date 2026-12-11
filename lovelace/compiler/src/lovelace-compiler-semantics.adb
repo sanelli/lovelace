@@ -517,7 +517,7 @@ package body Lovelace.Compiler.Semantics is
          end;
       end loop;
 
-      Analyze_Block (The_Context, Ast.Get_Body (The_Subroutine));
+      Analyze_Statement (The_Context, Ast.Get_Body_Statement (The_Subroutine));
       Environment.Pop_Scope (The_Context.Scope);
 
       --  Unused warnings only run once resolve / DA / types were clean for this subroutine.

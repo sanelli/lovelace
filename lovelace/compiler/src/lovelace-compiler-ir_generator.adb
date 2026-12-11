@@ -618,8 +618,8 @@ package body Lovelace.Compiler.Ir_Generator is
       end loop;
 
       for Sub_Index in 1 .. Ast.Subroutine_Count (The_Module) loop
-         Append_Usings_From_Block
-           (Ast.Get_Body (Ast.Get_Subroutine (The_Module, Sub_Index)),
+         Append_Usings_From_Statement
+           (Ast.Get_Body_Statement (Ast.Get_Subroutine (The_Module, Sub_Index)),
             All_Usings);
       end loop;
 
@@ -1614,8 +1614,8 @@ package body Lovelace.Compiler.Ir_Generator is
       Locals.Next_Slot := Param_Count + 1;
 
       return
-        Lower_Statement_Body
-          (The_Body       => Ast.Get_Body (Symbol.The_Subroutine),
+        Lower_Statement
+          (The_Statement  => Ast.Get_Body_Statement (Symbol.The_Subroutine),
            Symbols        => Symbols,
            Locals         => Locals,
            Lir_Subroutine => Lir_Subroutine);

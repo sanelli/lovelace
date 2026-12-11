@@ -54,6 +54,9 @@ package Lovelace.Compiler.Tokens is
    --  @enum Then_Keyword then (`if` ... `then`, and second word of `and then`)
    --  @enum Else_Keyword else (`if` ... `else`, and second word of `or else`; distinct from directive `#else`)
    --  @enum Cast_Keyword cast (`cast<TYPE>(EXPRESSION)`)
+   --  @enum Is_Keyword is (unit / ordinary subroutine introducer)
+   --  @enum Function_Keyword function
+   --  @enum Returns_Keyword returns (function return type clause)
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -81,7 +84,10 @@ package Lovelace.Compiler.Tokens is
       Elsif_Keyword,
       Then_Keyword,
       Else_Keyword,
-      Cast_Keyword);
+      Cast_Keyword,
+      Is_Keyword,
+      Function_Keyword,
+      Returns_Keyword);
 
    --  Which punctuation token was matched.
    --  @enum Semicolon ;

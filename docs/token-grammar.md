@@ -9,7 +9,8 @@ token         = keyword | identifier | punctuation | integer_literal
 keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | "using"
               | "procedure" | "integer" | "float" | "signed" | "unsigned"
               | "boolean" | "true" | "false" | "mod" | "rem" | "and" | "between"
-              | "or" | "not" | "then" | "else" | "if" | "elsif" | "cast" ;
+              | "or" | "not" | "then" | "else" | "if" | "elsif" | "cast"
+              | "is" | "function" | "returns" ;
 punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
               | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
               | "+" | "-" | "*" | "/" ;

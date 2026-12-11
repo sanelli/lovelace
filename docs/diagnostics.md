@@ -77,7 +77,7 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00008` | Invalid_Module | Backend / LIR validate surfaced to the user |
 | `LV00009` | Program_Name_Filename_Mismatch | Compile (program/module id vs `.love` stem) |
 | `LV00010` | Source_File_Io | Compile (missing or unreadable source) |
-| `LV00011` | Name_Clash | Parser (duplicate or conflicting procedure/parameter/using/local name; self-using; using shadow) |
+| `LV00011` | Name_Clash | Parser (duplicate or conflicting procedure/parameter/using/local name; self-using; using shadow; nested declare/using shadow — **no shadowing**) |
 | `LV00012` | Invalid_Flavor_Condition | Parser (`#if`/`#elsif` flavor string not wasi/native/web) |
 | `LV00013` | Unterminated_String_Literal | Tokenizer (opening `"` without a matching closer) |
 | `LV00014` | Unresolved_Call | Semantics (no matching overload / missing procedure) |
@@ -102,6 +102,7 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00033` | Ambiguous_Call | Semantics (two or more overloads match a call equally) |
 | `LV00034` | Invalid_Module_Version | Parser / unit graph: `@version("…")` in a `.love` file or `.loveversion` is not `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]` (`.loveversion` that is unreadable reports `LV00010`) |
 | `LV00035` | Redundant_Cast | Warning: `cast<T>(E)` where `E` already has concrete type `T` |
+| `LV00036` | Export_On_Program_Local | Parser: `export` on a program-local subroutine |
 
 Stage-local enums (tokenizer, parser, semantics, IR generator, unit graph, …) map to these labels at report time via `Lovelace.Compiler.Reporting` (unit-graph failures also expose `Unit_Graph.Surface_Error_Code`).
 

@@ -39,6 +39,7 @@ package Lovelace.Compiler.Error_Codes is
    --  @enum Invalid_Module_Version Parser/unit graph/CLI: module version string is not
    --  MAJOR.MINOR.BUILD[-preview[.N]] (LV00034).
    --  @enum Redundant_Cast Warning: cast operand already has the target concrete type (LV00035).
+   --  @enum Export_On_Program_Local Parser: `export` on a program-local subroutine (LV00036).
    type Error_Code is
      (Internal_Error,
       Unrecognized_Symbol,
@@ -74,7 +75,8 @@ package Lovelace.Compiler.Error_Codes is
       Unused_Using,
       Ambiguous_Call,
       Invalid_Module_Version,
-      Redundant_Cast);
+      Redundant_Cast,
+      Export_On_Program_Local);
 
    --  Diagnostic severity for Code (warnings include Unused_Variable / Unused_Assignment /
    --  Unused_Using / Redundant_Cast).

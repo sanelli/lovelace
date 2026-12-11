@@ -195,6 +195,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Incomplete_Input (The_Test : in out Fixture);
 
+   --  `is` structure: reject old headers; program-local; LV00036; functions; no shadowing.
+   --  @param The_Test Unused fixture.
+   procedure Test_Is_Structure (The_Test : in out Fixture);
+
    --  Parameter, procedure, local, and block-using names that clash with enclosing names.
    --  @param The_Test Unused fixture.
    procedure Test_Name_Clashes (The_Test : in out Fixture);

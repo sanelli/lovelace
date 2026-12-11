@@ -16,22 +16,22 @@ todos:
     status: completed
   - id: "5"
     content: "5. Keywords is / function / returns; tokenizer AUnit; token docs; TextMate."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. AST: subroutine Statement body; function expression body + Return_Type; multi-subroutine programs."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Parser: program/module NAME is; reject old ; headers; AUnit."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Parser: procedure is STATEMENT; program-local section; export -> LV00036; AUnit."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. Parser: function returns TYPE is EXPRESSION; intrinsic/native headers; AUnit (no samples)."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. No-shadowing: keep parser Scope Name_Clash; extend AUnit for program-local / nested declare."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Semantics: statement bodies; function expr vs Return_Type; declare isolation; docs."
     status: pending
@@ -48,10 +48,10 @@ todos:
     content: "15. Mark roadmap steps 16 and 17 Done."
     status: pending
   - id: "16"
-    content: "16. Quality gates: run-tests.ps1; encoding; coverage; metrics; crap."
+    content: "16. Quality gates: run-tests.ps1; coverage; metrics; crap; check-encoding last."
     status: pending
   - id: "17"
-    content: "17. Push and open PR closing #<n> only if gates passed."
+    content: "17. Push and open PR closing #61 only if gates passed."
     status: pending
 isProject: false
 ---
@@ -262,5 +262,9 @@ Grow one of the four sample sets with a program-local procedure (no export; cann
 ### Close-out
 
 15. **Mark roadmap steps 16 and 17 Done** when complete.
-16. **Quality gates** — `scripts/run-tests.ps1`; encoding/coverage/metrics/crap as required by repo practice.
+16. **Tests + quality gates (N−1)** — `scripts/run-tests.ps1` green, then host quality scripts without `-SkipGates` (exit 0 each), **encoding last**:
+    1. `pwsh scripts/coverage.ps1` — stmt ≥95%, decision ≥93%, fun_call ≥95%; zero gnatcov dotted-name instrument warnings
+    2. `pwsh scripts/metrics.ps1` — CC/essential ≤10, nesting ≤4
+    3. `pwsh scripts/crap.ps1` — CRAP ≤30
+    4. `pwsh scripts/check-encoding.ps1` — mojibake / encoding (**last**, after code/gate fixes)
 17. **Push + PR** closing #61 only if gates passed.

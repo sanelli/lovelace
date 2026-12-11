@@ -8,18 +8,28 @@ Lexical tokens come from [token-grammar.md](token-grammar.md). Whitespace betwee
 compilation_unit     = { using_declaration } , [ version_attribute ] , ( program_unit | module_unit ) ;
 version_attribute    = "@version" , "(" , string_literal , ")" ;
 using_declaration    = "using" , qualified_identifier , ";" ;
-program_unit         = program_header , block , "." ;
-program_header       = "program" , identifier , ";" ;
-module_unit          = module_header , { module_declaration } , "end" , "." ;
-module_header        = "module" , qualified_identifier , ";" ;
-module_declaration   = procedure_declaration | flavor_conditional ;
+program_unit         = "program" , identifier , "is" ,
+                       { program_local_subroutine } , block , "." ;
+program_local_subroutine = procedure_declaration | function_declaration ;
+(* program-local: no export — Export_On_Program_Local / LV00036 *)
+module_unit          = "module" , qualified_identifier , "is" ,
+                       { module_declaration } , "end" , "." ;
+module_declaration   = procedure_declaration | function_declaration | flavor_conditional ;
 qualified_identifier = identifier , { "." , identifier } ;
 
-procedure_declaration = ordinary_procedure | native_procedure ;
+procedure_declaration = ordinary_procedure | attributed_procedure ;
 ordinary_procedure    = [ "export" ] , "procedure" , identifier ,
-                        "(" , [ parameter_list ] , ")" , ";" , block , ";" ;
-native_procedure      = [ "export" ] , native_clause , "procedure" , identifier ,
+                        "(" , [ parameter_list ] , ")" , "is" , statement ;
+(* statement already ends with ";" *)
+attributed_procedure  = [ "export" ] , native_clause , "procedure" , identifier ,
                         "(" , [ parameter_list ] , ")" , ";" ;
+(* @intrinsic / @native: signature only — no "is" body *)
+function_declaration  = ordinary_function | attributed_function ;
+ordinary_function     = [ "export" ] , "function" , identifier ,
+                        "(" , [ parameter_list ] , ")" , "returns" , type_name ,
+                        "is" , expression , ";" ;
+attributed_function   = [ "export" ] , native_clause , "function" , identifier ,
+                        "(" , [ parameter_list ] , ")" , "returns" , type_name , ";" ;
 native_clause         = "@native" , "(" , string_literal , "," , string_literal , ")"
                       | "@intrinsic" ;
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;

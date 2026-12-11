@@ -147,7 +147,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
    begin
       Ada.Directories.Create_Path (Source_Dir);
       Ada.Directories.Create_Path (Include);
-      Write_Text_File (Source, "program Caller; begin end.");
+      Write_Text_File (Source, "program Caller is begin end.");
 
       Clear_Augusta_Env;
       Env.Set ("AUGUSTA_HOME", Augusta);
@@ -190,7 +190,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
       Roots             : Paths.Path_Sequence;
       Version           : constant String := Lovelace.Common.Release.Version;
    begin
-      Write_Text_File (Source, "program Caller; begin end.");
+      Write_Text_File (Source, "program Caller is begin end.");
       Clear_Augusta_Env;
 
       begin
@@ -304,7 +304,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
       Result   : Paths.Resolve_Result;
       Mod_Path : constant String := Paths.Join_Root (Root, "Solo.love");
    begin
-      Write_Text_File (Mod_Path, "module Solo; end.");
+      Write_Text_File (Mod_Path, "module Solo is end.");
       Roots.Append (Paths.Join_Root (Root, "missing"));
       Roots.Append ("bad" & ASCII.NUL & "root");
       Roots.Append (Root);
@@ -345,7 +345,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
       Missing := Paths.Resolve_Module_File ("missing.mod", Roots);
       AUnit.Assertions.Assert (Missing.Status = Paths.Not_Found, "missing");
 
-      Write_Text_File (Slash_Path, "module a.b.c; end.");
+      Write_Text_File (Slash_Path, "module a.b.c is end.");
       Unique := Paths.Resolve_Module_File ("a.b.c", Roots);
       AUnit.Assertions.Assert
         (Unique.Status = Paths.Unique,
@@ -354,7 +354,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
         (Ada.Strings.Unbounded.To_String (Unique.Path) = Slash_Path,
          "unique path");
 
-      Write_Text_File (Dot_Path, "module a.b.c; end.");
+      Write_Text_File (Dot_Path, "module a.b.c is end.");
       Ambiguous := Paths.Resolve_Module_File ("a.b.c", Roots);
       AUnit.Assertions.Assert
         (Ambiguous.Status = Paths.Ambiguous, "ambiguous status");
@@ -375,7 +375,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
    begin
       Ada.Directories.Create_Path (Include);
       Write_Text_File (Plain_File, "not a directory");
-      Write_Text_File (Source, "program Caller; begin end.");
+      Write_Text_File (Source, "program Caller is begin end.");
       Clear_Augusta_Env;
       Env.Set ("AUGUSTA_HOME", Paths.Join_Root (Work, "missing_augusta"));
 

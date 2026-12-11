@@ -36,7 +36,7 @@ package body Lovelace.Compiler.Tests.Semantics is
      (First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1));
 
    --  Exported callee used by most matrices.
-   Sink_Module : constant String := "module M; export procedure Sink(V : integer); begin end; ";
+   Sink_Module : constant String := "module M is export procedure Sink(V : integer) is begin end; ";
 
    function Analyze_Pair
      (Caller_Text : String; Library_Text : String; Message : String) return Compiler_Semantics.Analysis_Result;
@@ -151,44 +151,45 @@ package body Lovelace.Compiler.Tests.Semantics is
       pragma Unreferenced (The_Test);
       Ok_Ops       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X, A, B : integer; begin A := 1; B := 2; X := A + B * 3 - -A mod B rem 1; end.",
+          ("program P is declare X, A, B : integer; begin A := 1; B := 2; X := A + B * 3 - -A mod B rem 1; end.",
            "well-typed arithmetic");
       Bool_Op      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; F : boolean; begin F := true; X := F + 1; end.",
+          ("program P is declare X : integer; F : boolean; begin F := true; X := F + 1; end.",
            "boolean arithmetic operand");
       Unsigned_Ok  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare U, V, W : unsigned integer; begin U := 1; V := 2; W := U + V * 3; end.",
+          ("program P is declare U, V, W : unsigned integer; begin U := 1; V := 2; W := U + V * 3; end.",
            "unsigned arithmetic");
       Mixed_Width  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; N : integer<8>; begin N := 1; X := N + 1; end.",
+          ("program P is declare X : integer; N : integer<8>; begin N := 1; X := N + 1; end.",
            "mixed integer widths");
       Assign_Cross : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; U : unsigned integer; begin U := 1; X := U + 1; end.",
+          ("program P is declare X : integer; U : unsigned integer; begin U := 1; X := U + 1; end.",
            "unsigned result into signed");
       Narrow_Ok    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B, C : integer<8>; begin A := 1; B := 2; C := A + B; end.",
+          ("program P is declare A, B, C : integer<8>; begin A := 1; B := 2; C := A + B; end.",
            "integer<8> arithmetic");
       Wide_Ok      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B, C : integer<64>; begin A := 1; B := 2; C := A + B; end.",
+          ("program P is declare A, B, C : integer<64>; begin A := 1; B := 2; C := A + B; end.",
            "integer<64> arithmetic");
       Float_Ok     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F, G, H : float; begin F := cast<float>(1); G := cast<float>(2); H := F + G * F; end.",
+          ("program P is declare F, G, H : float; begin F := cast<float>(1); G :="
+             & "cast<float>(2); H := F + G * F; end.",
            "float arithmetic");
       Float_Mod    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F, G : float; begin F := cast<float>(1); G := F mod F; end.", "float mod rejected");
+          ("program P is declare F, G : float; begin F := cast<float>(1); G := F mod F; end.", "float mod rejected");
       Unassigned   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, A : integer; begin X := A + 1; end.", "unassigned operand read");
+        Analyze_Text ("program P is declare X, A : integer; begin X := A + 1; end.", "unassigned operand read");
       Unary_Bool   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; F : boolean; begin F := false; X := -F; end.", "unary boolean operand");
+          ("program P is declare X : integer; F : boolean; begin F := false; X := -F; end.", "unary boolean operand");
    begin
       Assert_Clean (Ok_Ops, "well-typed arithmetic");
       Assert_Only_Error (Bool_Op, Compiler_Semantics.Type_Mismatch, "boolean arithmetic operand");
@@ -212,18 +213,19 @@ package body Lovelace.Compiler.Tests.Semantics is
 
       Eager    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; begin F := true and false; F := true or false; F := not true; end.",
+          ("program P is declare F : boolean; begin F := true and false; F := true or false; F := not true; end.",
            "eager boolean");
       Short    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; begin F := true and then false; F := false or else true; end.",
+          ("program P is declare F : boolean; begin F := true and then false; F := false or else true; end.",
            "short-circuit boolean");
       Equality : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true = false; F := true <> false; end.", "bool =");
+        Analyze_Text ("program P is declare F : boolean; begin F := true = false; F := true"
+           & "<> false; end.", "bool =");
       Mixed    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true and 1; end.", "bool and int");
+        Analyze_Text ("program P is declare F : boolean; begin F := true and 1; end.", "bool and int");
       Not_Int  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := not 1; end.", "not int");
+        Analyze_Text ("program P is declare F : boolean; begin F := not 1; end.", "not int");
 
       And_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Flag);
       And_Bad : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Int_32);
@@ -267,33 +269,35 @@ package body Lovelace.Compiler.Tests.Semantics is
 
       Widen       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; Y : integer<64>; begin X := 1; Y := cast<integer<64>>(X); end.",
+          ("program P is declare X : integer; Y : integer<64>; begin X := 1; Y := cast<integer<64>>(X); end.",
            "widen cast");
       Narrow_Ok   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; Y : integer<8>; begin X := 1; Y := cast<integer<8>>(X); end.",
+          ("program P is declare X : integer; Y : integer<8>; begin X := 1; Y := cast<integer<8>>(X); end.",
            "narrow cast");
       Sign_Change : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; U : unsigned integer; begin X := 1; U := cast<unsigned integer>(X); end.",
+          ("program P is declare X : integer; U : unsigned integer; begin X := 1; U :="
+             & "cast<unsigned integer>(X); end.",
            "signed to unsigned cast");
       To_Float    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; F : float; begin X := 1; F := cast<float>(X); end.", "int to float cast");
+          ("program P is declare X : integer; F : float; begin X := 1; F := cast<float>(X); end.",
+             "int to float cast");
       From_Float  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; F : float; begin F := cast<float>(3); X := cast<integer>(F); end.",
+          ("program P is declare X : integer; F : float; begin F := cast<float>(3); X := cast<integer>(F); end.",
            "float to int cast");
       Same_Type   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; begin X := 1; X := cast<integer>(X); end.", "same-type cast");
+          ("program P is declare X : integer; begin X := 1; X := cast<integer>(X); end.", "same-type cast");
       Bool_Cast   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; F : boolean; begin X := 1; F := cast<boolean>(X); end.",
+          ("program P is declare X : integer; F : boolean; begin X := 1; F := cast<boolean>(X); end.",
            "boolean cast rejected");
       Oor_Literal : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare Y : integer<8>; begin Y := cast<integer<8>>(128); end.", "literal OOR cast");
+          ("program P is declare Y : integer<8>; begin Y := cast<integer<8>>(128); end.", "literal OOR cast");
 
       Unknown   : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
       Uint_64   : constant Lovelace_Types.Lovelace_Type :=
@@ -361,29 +365,29 @@ package body Lovelace.Compiler.Tests.Semantics is
 
       Relational   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; begin "
+          ("program P is declare F : boolean; begin "
            & "F := 1 < 2; F := 1 <= 2; F := 1 > 2; F := 1 >= 2; F := 1 = 2; F := 1 <> 2; end.",
            "well-typed relational");
       Between_Ok   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; X : integer; begin X := 5; F := X between 1 and 10; end.",
+          ("program P is declare F : boolean; X : integer; begin X := 5; F := X between 1 and 10; end.",
            "well-typed between");
       Spaceship_Ok : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare S : integer<8>; begin S := 1 <=> 2; end.", "well-typed spaceship");
+        Analyze_Text ("program P is declare S : integer<8>; begin S := 1 <=> 2; end.", "well-typed spaceship");
       Spaceship_32 : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare S : integer; begin S := 1 <=> 2; end.", "spaceship into integer");
+        Analyze_Text ("program P is declare S : integer; begin S := 1 <=> 2; end.", "spaceship into integer");
       Bool_Compare : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true < false; end.", "boolean comparison");
+        Analyze_Text ("program P is declare F : boolean; begin F := true < false; end.", "boolean comparison");
       Bool_Equal   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true = false; end.", "boolean equality");
+        Analyze_Text ("program P is declare F : boolean; begin F := true = false; end.", "boolean equality");
       Bool_Between : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; begin F := true between 1 and 2; end.", "boolean between subject");
+          ("program P is declare F : boolean; begin F := true between 1 and 2; end.", "boolean between subject");
       Int_Target   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := 1 < 2; end.", "boolean into integer");
+        Analyze_Text ("program P is declare X : integer; begin X := 1 < 2; end.", "boolean into integer");
       Unassigned   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; X : integer; begin F := X < 1; end.", "unassigned comparison operand");
+          ("program P is declare F : boolean; X : integer; begin F := X < 1; end.", "unassigned comparison operand");
 
       Cmp_Ok      : constant Typecheck.Type_Result := Typecheck.Check_Comparison (Int_32, Lit);
       Cmp_Bad     : constant Typecheck.Type_Result := Typecheck.Check_Comparison (Flag, Int_32);
@@ -433,41 +437,44 @@ package body Lovelace.Compiler.Tests.Semantics is
    procedure Test_Definite_Assignment (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Before_Assign         : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, Y : integer; begin Y := X; end.", "read unassigned");
+        Analyze_Text ("program P is declare X, Y : integer; begin Y := X; end.", "read unassigned");
       Assigned_Read         : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, Y : integer; begin X := 1; Y := X; end.", "read assigned");
+        Analyze_Text ("program P is declare X, Y : integer; begin X := 1; Y := X; end.", "read assigned");
       Parameter_Read        : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module M; procedure Run(A : integer); declare B : integer; begin B := A; end; end.", "read parameter");
+          ("module M is procedure Run(A : integer) is declare B : integer; begin B := A; end; end.", "read parameter");
       Call_Argument         : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          (Sink_Module & "procedure Run(); declare X : integer; begin M.Sink(X); end; end.", "unassigned call actual");
+          (Sink_Module & "procedure Run() is declare X : integer; begin"
+             & " M.Sink(X); end; end.", "unassigned call actual");
       Nested_Outer_Ok       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X, Y : integer; begin X := 1; " & "declare Z : integer; begin Z := X; Y := Z; end; end.",
+          ("program P is declare X, Y : integer; begin X"
+             & " := 1; " & "declare Z : integer; begin Z := X; Y := Z;"
+             & " end; end.",
            "nested read of assigned outer");
       Nested_Outer_Bad      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X, Y : integer; begin declare Z : integer; begin Z := X; end; end.",
+          ("program P is declare X, Y : integer; begin declare Z : integer; begin Z := X; end; end.",
            "nested read of unassigned outer");
       Nested_Inner_Bad      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; begin X := 1; declare Z : integer; begin X := Z; end; end.",
+          ("program P is declare X : integer; begin X := 1; declare Z : integer; begin X := Z; end; end.",
            "nested read of unassigned inner");
       Nested_Assign_Visible : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X, Y : integer; begin declare Z : integer; begin Z := 1; X := Z; end; Y := X; end.",
+          ("program P is declare X, Y : integer; begin declare Z : integer; begin Z := 1; X := Z; end; Y := X; end.",
            "assignment in nested block reaches outer read");
       Unknown_Rhs           : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := Y; end.", "unknown rhs name");
+        Analyze_Text ("program P is declare X : integer; begin X := Y; end.", "unknown rhs name");
       Unknown_Lhs           : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; begin Q := 1; end.", "unknown lhs name");
+        Analyze_Text ("program P is begin Q := 1; end.", "unknown lhs name");
    begin
       Assert_Only_Error (Before_Assign, Compiler_Semantics.Use_Before_Assignment, "read unassigned");
       AUnit.Assertions.Assert (Before_Assign.Errors.Element (1).Span.First.Line = 1, "read unassigned: span line");
       AUnit.Assertions.Assert
         (Before_Assign.Errors.Element (1).Span.First.Byte_Index
-         = Ada.Strings.Fixed.Index ("program P; declare X, Y : integer; begin Y := X; end.", "X; end"),
+         = Ada.Strings.Fixed.Index ("program P is declare X, Y : integer; begin Y := X; end.", "X; end"),
          "read unassigned: span points at the read");
       Assert_Clean (Assigned_Read, "read assigned");
       Assert_Clean (Parameter_Read, "read parameter");
@@ -527,33 +534,34 @@ package body Lovelace.Compiler.Tests.Semantics is
       pragma Unreferenced (The_Test);
       Both_Arms     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X, Y : integer; begin A := true; "
+          ("program P is declare A : boolean; X, Y : integer; begin A := true; "
            & "if A then X := 1; else X := 2; Y := X; end.",
            "assign both arms");
       Then_Only     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X, Y : integer; begin A := true; " & "if A then X := 1; Y := X; end.",
+          ("program P is declare A : boolean; X, Y : integer; begin A := true; " & "if A then X := 1; Y := X; end.",
            "assign then only");
       Then_And_Else : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X, Y, Z : integer; begin A := true; "
+          ("program P is declare A : boolean; X, Y, Z : integer; begin A := true; "
            & "if A then X := 1; else Y := 2; Z := X; end.",
            "assign then not else");
       All_Branches  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
+          ("program P is declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
            & "if A then X := 1; elsif B then X := 2; else X := 3; Y := X; end.",
            "assign then elsif else");
       Sibling_Use   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X, Y : integer; begin A := true; " & "if A then X := 1; else Y := X; end.",
+          ("program P is declare A : boolean; X, Y : integer;"
+             & " begin A := true; " & "if A then X := 1; else Y := X; end.",
            "use in else without prior assign");
       Bad_Condition : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; begin X := 1; if X then X := 2; end.", "non-boolean if condition");
+          ("program P is declare X : integer; begin X := 1; if X then X := 2; end.", "non-boolean if condition");
       Nested_Inner  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
+          ("program P is declare A, B : boolean; X, Y : integer; begin A := true; B := false; "
            & "if A then if B then X := 1; else X := 2; else X := 3; Y := X; end.",
            "nested if else binds inner; outer join");
    begin
@@ -570,16 +578,16 @@ package body Lovelace.Compiler.Tests.Semantics is
       pragma Unreferenced (The_Test);
       Use_Unassigned : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X, Y : integer; begin A := true; " & "Y := if A then X else 1; end.",
+          ("program P is declare A : boolean; X, Y : integer; begin A := true; " & "Y := if A then X else 1; end.",
            "if-expr use unassigned in then");
       Clean_Use      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X, Y : integer; begin A := true; X := 1; "
+          ("program P is declare A : boolean; X, Y : integer; begin A := true; X := 1; "
            & "Y := if A then X else 2; Y := X; end.",
            "if-expr use assigned; still assigned after");
       Elsif_Cond     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B : boolean; Y : integer; begin A := true; "
+          ("program P is declare A, B : boolean; Y : integer; begin A := true; "
            & "Y := if A then 1 elsif B then 2 else 3; end.",
            "if-expr elsif condition unassigned");
    begin
@@ -592,33 +600,33 @@ package body Lovelace.Compiler.Tests.Semantics is
       pragma Unreferenced (The_Test);
       Literals_Ok   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X : integer; begin A := true; " & "X := if A then 1 else 2; end.",
+          ("program P is declare A : boolean; X : integer; begin A := true; " & "X := if A then 1 else 2; end.",
            "if-expr literal arms");
       Bool_Ok       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B : boolean; begin A := true; " & "B := if A then true else false; end.",
+          ("program P is declare A, B : boolean; begin A := true; " & "B := if A then true else false; end.",
            "if-expr boolean arms");
       Literal_Var   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X, Y : integer; begin A := true; X := 1; "
+          ("program P is declare A : boolean; X, Y : integer; begin A := true; X := 1; "
            & "Y := if A then X else 2; end.",
            "if-expr literal joins integer");
       Elsif_Ok      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B : boolean; X : integer; begin A := true; B := false; "
+          ("program P is declare A, B : boolean; X : integer; begin A := true; B := false; "
            & "X := if A then 1 elsif B then 2 else 3; end.",
            "if-expr elsif arms");
       Mismatch_Arms : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X : integer; begin A := true; " & "X := if A then 1 else true; end.",
+          ("program P is declare A : boolean; X : integer; begin A := true; " & "X := if A then 1 else true; end.",
            "if-expr arm mismatch");
       Bad_Condition : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X, Y : integer; begin X := 1; " & "Y := if X then 1 else 2; end.",
+          ("program P is declare X, Y : integer; begin X := 1; " & "Y := if X then 1 else 2; end.",
            "if-expr non-boolean condition");
       Width_Clash   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : boolean; X : integer; Y : integer<8>; Z : integer; "
+          ("program P is declare A : boolean; X : integer; Y : integer<8>; Z : integer; "
            & "begin A := true; X := 1; Y := 1s8; Z := if A then X else Y; end.",
            "if-expr distinct integer widths");
    begin
@@ -633,30 +641,31 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Missing_And_Not_Exported_Callees (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Lib_Text      : constant String := "module Lib; export procedure Sink(Value : integer); begin end; end.";
-      Hidden_Text   : constant String := "module Lib; procedure Sink(Value : integer); begin end; end.";
+      Lib_Text      : constant String := "module Lib is export procedure Sink(Value : integer) is begin end; end.";
+      Hidden_Text   : constant String := "module Lib is procedure Sink(Value : integer) is begin end; end.";
       Same_Missing  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("module Calls; procedure Run(); begin Calls.Missing(42); end; end.", "same-unit missing");
+        Analyze_Text ("module Calls is procedure Run() is begin Calls.Missing(42); end; end.", "same-unit missing");
       Used_Missing  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Nope(1); end.", Lib_Text, "used module, missing procedure");
+        Analyze_Pair ("using Lib; program Caller is begin"
+           & " Lib.Nope(1); end.", Lib_Text, "used module, missing procedure");
       Used_Absent   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("using Lib; program Caller; begin Lib.Sink(1); end.", "used module not loaded");
+        Analyze_Text ("using Lib; program Caller is begin Lib.Sink(1); end.", "used module not loaded");
       Not_Exported  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(7); end.", Hidden_Text, "not exported");
+        Analyze_Pair ("using Lib; program Caller is begin Lib.Sink(7); end.", Hidden_Text, "not exported");
       No_Using      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("program Caller; begin Lib.Sink(7); end.", Lib_Text, "no using, module loaded");
+        Analyze_Pair ("program Caller is begin Lib.Sink(7); end.", Lib_Text, "no using, module loaded");
       No_Using_Gone : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("module Calls; procedure Run(); begin Other.Sink(42); end; end.", "no using, module absent");
+        Analyze_Text ("module Calls is procedure Run() is begin Other.Sink(42); end; end.", "no using, module absent");
       Same_Hidden   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Value : integer); begin end; "
-           & "procedure Run(); begin Calls.Sink(1); end; end.",
+          ("module Calls is procedure Sink(Value : integer) is begin end; "
+           & "procedure Run() is begin Calls.Sink(1); end; end.",
            "same-unit non-exported is fine");
       Cross_Ok      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(7); end.", Lib_Text, "exported cross-module call");
+        Analyze_Pair ("using Lib; program Caller is begin Lib.Sink(7); end.", Lib_Text, "exported cross-module call");
       Cascade       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare X : integer; begin Nope.Missing(X); end.", "unresolved call still analyses actuals");
+          ("program P is declare X : integer; begin Nope.Missing(X); end.", "unresolved call still analyses actuals");
    begin
       Assert_Only_Error (Same_Missing, Compiler_Semantics.Unresolved_Call, "same-unit missing");
       Assert_Only_Error (Used_Missing, Compiler_Semantics.Unresolved_Call, "used module, missing procedure");
@@ -676,33 +685,35 @@ package body Lovelace.Compiler.Tests.Semantics is
    procedure Test_Overload_Resolve (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Overloads       : constant String :=
-        "module M; export procedure Sink(V : integer); begin end; "
-        & "export procedure Sink(V : boolean); begin end; end.";
+        "module M is export procedure Sink(V : integer) is begin end; "
+        & "export procedure Sink(V : boolean) is begin end; end.";
       Pick_Bool       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using M; program Caller; begin M.Sink(true); end.", Overloads, "pick boolean");
+        Analyze_Pair ("using M; program Caller is begin M.Sink(true); end.", Overloads, "pick boolean");
       Pick_Int        : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using M; program Caller; begin M.Sink(1); end.", Overloads, "pick integer");
+        Analyze_Pair ("using M; program Caller is begin M.Sink(1); end.", Overloads, "pick integer");
       Wrong_Arity     : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using M; program Caller; begin M.Sink(1, true); end.", Overloads, "wrong arity");
+        Analyze_Pair ("using M; program Caller is begin M.Sink(1, true); end.", Overloads, "wrong arity");
       Width_Overloads : constant String :=
-        "module Calls; procedure Sink(V : integer); begin end; " & "procedure Sink(V : integer<8>); begin end; ";
+        "module Calls is procedure Sink(V : integer) is begin end; " & "procedure Sink(V : integer<8>) is begin end; ";
       Ambiguous       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1); end; end.", "ambiguous literal");
+        Analyze_Text (Width_Overloads & "procedure Run() is begin Calls.Sink(1); end; end.", "ambiguous literal");
       Suffix_I8       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1s8); end; end.", "suffix picks i8");
+        Analyze_Text (Width_Overloads & "procedure Run() is begin Calls.Sink(1s8); end; end.", "suffix picks i8");
       Suffix_I32      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(1s32); end; end.", "suffix picks i32");
+        Analyze_Text (Width_Overloads & "procedure Run() is begin Calls.Sink(1s32); end; end.", "suffix picks i32");
       Suffix_Bad      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text (Width_Overloads & "procedure Run(); begin Calls.Sink(300s8); end; end.", "suffix out of range");
+        Analyze_Text (Width_Overloads & "procedure Run() is begin Calls.Sink(300s8); end; end.", "suffix out of range");
       Export_Mix      : constant String :=
-        "module Lib; export procedure Sink(V : boolean); begin end; " & "procedure Sink(V : integer); begin end; end.";
+        "module Lib is export procedure Sink(V : boolean)"
+           & " is begin end; " & "procedure Sink(V : integer) is begin end;"
+           & " end.";
       Export_Ok       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(true); end.", Export_Mix, "exported overload");
+        Analyze_Pair ("using Lib; program Caller is begin Lib.Sink(true); end.", Export_Mix, "exported overload");
       Export_Hidden   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(1); end.", Export_Mix, "non-exported overload");
+        Analyze_Pair ("using Lib; program Caller is begin Lib.Sink(1); end.", Export_Mix, "non-exported overload");
       Same_Sig        : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
-          ("module M; procedure Sink(V : integer); begin end; " & "procedure Sink(V : integer); begin end; end.",
+          ("module M is procedure Sink(V : integer) is begin end; " & "procedure Sink(V : integer) is begin end; end.",
            "identical signature");
    begin
       Assert_Clean (Pick_Bool, "pick boolean");
@@ -773,13 +784,14 @@ package body Lovelace.Compiler.Tests.Semantics is
       Actuals : Resolve.Actual_Type_Sequence;
       Result  : Resolve.Resolve_Result;
       Module  : constant Ast.Module :=
-        Support.Must_Parse ("module Host; procedure Run(); begin end; end.", "resolve host");
+        Support.Must_Parse ("module Host is procedure Run() is begin end; end.", "resolve host");
    begin
       Units.Append
         (Unit_Graph.Loaded_Unit'
            (The_Module  => Module,
             Source_Path => Ada.Strings.Unbounded.To_Unbounded_String ("Host.love"),
-            Source_Text => Ada.Strings.Unbounded.To_Unbounded_String ("module Host; procedure Run(); begin end; end."),
+            Source_Text => Ada.Strings.Unbounded.To_Unbounded_String ("module Host is procedure Run() is begin"
+               & " end; end."),
             Version     => Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
 
       Result := Resolve.Resolve_Call (Units, 1, Scope, "NoDot", Actuals);
@@ -797,32 +809,34 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Scoped_Using_Visibility (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Lib_Text    : constant String := "module Lib; export procedure Sink(Value : integer); begin end; end.";
-      Dotted_Text : constant String := "module Aug.Io; export procedure Print(Value : integer); begin end; end.";
+      Lib_Text    : constant String := "module Lib is export procedure Sink(Value : integer) is begin end; end.";
+      Dotted_Text : constant String := "module Aug.Io is export procedure Print(Value : integer) is begin end; end.";
       In_Block    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("program Caller; begin using Lib; begin Lib.Sink(1); end; end.", Lib_Text, "call inside block");
+        Analyze_Pair ("program Caller is begin using Lib; begin Lib.Sink(1); end; end.", Lib_Text,
+           "call inside block");
       After_Block : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("program Caller; begin using Lib; begin Lib.Sink(1); end; Lib.Sink(2); end.", Lib_Text, "call after block");
+          ("program Caller is begin using Lib; begin Lib.Sink(1);"
+             & " end; Lib.Sink(2); end.", Lib_Text, "call after block");
       Siblings    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("program Caller; begin using Lib; begin Lib.Sink(1); end; using Lib; begin Lib.Sink(2); end; end.",
+          ("program Caller is begin using Lib; begin Lib.Sink(1); end; using Lib; begin Lib.Sink(2); end; end.",
            Lib_Text,
            "sibling blocks");
       Unit_Level  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("using Lib; program Caller; begin begin Lib.Sink(1); end; Lib.Sink(2); end.",
+          ("using Lib; program Caller is begin begin Lib.Sink(1); end; Lib.Sink(2); end.",
            Lib_Text,
            "unit-level using reaches nested blocks");
       Per_Routine : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("module Caller; procedure A(); using Lib; begin Lib.Sink(1); end; "
-           & "procedure B(); begin Lib.Sink(2); end; end.",
+          ("module Caller is procedure A() is using Lib; begin Lib.Sink(1); end; "
+           & "procedure B() is begin Lib.Sink(2); end; end.",
            Lib_Text,
            "procedure-level using");
       Dotted      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("program Caller; begin using Aug.Io; begin Aug.Io.Print(1); end; Aug.Io.Print(2); end.",
+          ("program Caller is begin using Aug.Io; begin Aug.Io.Print(1); end; Aug.Io.Print(2); end.",
            Dotted_Text,
            "dotted module using scope");
    begin
@@ -840,74 +854,75 @@ package body Lovelace.Compiler.Tests.Semantics is
    procedure Test_Type_Mismatch (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Int_Bool       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := true; end.", "assign boolean to integer");
+        Analyze_Text ("program P is declare X : integer; begin X := true; end.", "assign boolean to integer");
       Bool_Int       : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := 1; end.", "assign literal to boolean");
+        Analyze_Text ("program P is declare F : boolean; begin F := 1; end.", "assign literal to boolean");
       Bool_From_Var  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare F : boolean; X : integer; begin X := 1; F := X; end.", "assign integer var to boolean");
+          ("program P is declare F : boolean; X : integer; begin X"
+             & " := 1; F := X; end.", "assign integer var to boolean");
       Unsigned_Neg   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare U : unsigned integer; begin U := -1; end.", "negative into unsigned");
+        Analyze_Text ("program P is declare U : unsigned integer; begin U := -1; end.", "negative into unsigned");
       Narrow_Literal : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare B : integer<8>; begin B := 300; end.", "literal out of range");
+        Analyze_Text ("program P is declare B : integer<8>; begin B := 300; end.", "literal out of range");
       Wide_Literal   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare L : integer<64>; begin L := 1; end.", "literal into 64-bit");
+        Analyze_Text ("program P is declare L : integer<64>; begin L := 1; end.", "literal into 64-bit");
       Narrowing      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A : integer; B : integer<8>; begin A := 1; B := A; end.", "no implicit narrowing");
+          ("program P is declare A : integer; B : integer<8>; begin A := 1; B := A; end.", "no implicit narrowing");
       Assign_Ok      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("program P; declare A, B : integer; F, G : boolean; U : unsigned integer<8>; begin "
+          ("program P is declare A, B : integer; F, G : boolean; U : unsigned integer<8>; begin "
            & "A := 1; B := A; F := true; G := F; U := 255; A := B; end.",
            "well-typed assignments");
       Call_Int_Bool  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Value : integer); begin end; "
-           & "procedure Run(); begin Calls.Sink(true); end; end.",
+          ("module Calls is procedure Sink(Value : integer) is begin end; "
+           & "procedure Run() is begin Calls.Sink(true); end; end.",
            "boolean literal to integer formal");
       Call_Bool_Int  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Flag : boolean); begin end; "
-           & "procedure Run(); begin Calls.Sink(1); end; end.",
+          ("module Calls is procedure Sink(Flag : boolean) is begin end; "
+           & "procedure Run() is begin Calls.Sink(1); end; end.",
            "integer literal to boolean formal");
       Call_Unsigned  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Value : unsigned integer); begin end; "
-           & "procedure Run(); begin Calls.Sink(-1); end; end.",
+          ("module Calls is procedure Sink(Value : unsigned integer) is begin end; "
+           & "procedure Run() is begin Calls.Sink(-1); end; end.",
            "negative literal to unsigned formal");
       Call_Wide      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Value : integer<64>); begin end; "
-           & "procedure Run(); begin Calls.Sink(1); end; end.",
+          ("module Calls is procedure Sink(Value : integer<64>) is begin end; "
+           & "procedure Run() is begin Calls.Sink(1); end; end.",
            "literal to 64-bit formal");
       Call_Var       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Flag : boolean); begin end; "
-           & "procedure Run(); declare X : integer; begin X := 1; Calls.Sink(X); end; end.",
+          ("module Calls is procedure Sink(Flag : boolean) is begin end; "
+           & "procedure Run() is declare X : integer; begin X := 1; Calls.Sink(X); end; end.",
            "integer variable to boolean formal");
       Call_Arity     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Value : integer); begin end; "
-           & "procedure Run(); begin Calls.Sink(1, 2); end; end.",
+          ("module Calls is procedure Sink(Value : integer) is begin end; "
+           & "procedure Run() is begin Calls.Sink(1, 2); end; end.",
            "arity mismatch");
       Call_Two_Wrong : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(A : integer; B : boolean); begin end; "
-           & "procedure Run(); begin Calls.Sink(true, 1); end; end.",
+          ("module Calls is procedure Sink(A : integer; B : boolean) is begin end; "
+           & "procedure Run() is begin Calls.Sink(true, 1); end; end.",
            "two wrong actuals");
       Call_Ok        : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Value : integer); begin end; "
-           & "procedure FlagSink(Flag : boolean); begin end; "
-           & "procedure Run(); declare X : integer; F : boolean; begin "
+          ("module Calls is procedure Sink(Value : integer) is begin end; "
+           & "procedure FlagSink(Flag : boolean) is begin end; "
+           & "procedure Run() is declare X : integer; F : boolean; begin "
            & "X := 3; F := true; "
            & "Calls.Sink(1 + 2); Calls.FlagSink(1 < 2); Calls.FlagSink(true and false); "
            & "Calls.Sink(X); Calls.FlagSink(F); end; end.",
            "well-typed calls");
       Call_Expr_Bad  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("module Calls; procedure Sink(Value : integer); begin end; "
-           & "procedure Run(); begin Calls.Sink(1 < 2); end; end.",
+          ("module Calls is procedure Sink(Value : integer) is begin end; "
+           & "procedure Run() is begin Calls.Sink(1 < 2); end; end.",
            "boolean expression to integer formal");
    begin
       Assert_Only_Error (Int_Bool, Compiler_Semantics.Type_Mismatch, "assign boolean to integer");
@@ -1160,7 +1175,7 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Unused_Priority (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Run_Open            : constant String := "procedure Run(); declare X : integer; begin ";
+      Run_Open            : constant String := "procedure Run() is declare X : integer; begin ";
       Run_Done            : constant String := " end; end.";
       Never_Read          : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text (Sink_Module & Run_Open & "X := 1;" & Run_Done, "assigned but never read");
@@ -1178,10 +1193,10 @@ package body Lovelace.Compiler.Tests.Semantics is
       Self_Assign         : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text (Sink_Module & Run_Open & "X := 1; X := X;" & Run_Done, "self assignment");
       Param_Unread        : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("module M; procedure Run(A : integer); begin end; end.", "parameter never read");
+        Analyze_Text ("module M is procedure Run(A : integer) is begin end; end.", "parameter never read");
       Param_Dead          : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          (Sink_Module & "procedure Run(A : integer); begin A := 1; A := 2; M.Sink(A); end; end.",
+          (Sink_Module & "procedure Run(A : integer) is begin A := 1; A := 2; M.Sink(A); end; end.",
            "parameter dead store");
       Nested_Unread       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
@@ -1214,27 +1229,27 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Unused_Using (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Lib_Text       : constant String := "module Lib; export procedure Sink(Value : integer); begin end; end.";
+      Lib_Text       : constant String := "module Lib is export procedure Sink(Value : integer) is begin end; end.";
       Unit_Unused    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin end.", Lib_Text, "unit using unused");
+        Analyze_Pair ("using Lib; program Caller is begin end.", Lib_Text, "unit using unused");
       Unit_Used      : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("using Lib; program Caller; begin Lib.Sink(1); end.", Lib_Text, "unit using used");
+        Analyze_Pair ("using Lib; program Caller is begin Lib.Sink(1); end.", Lib_Text, "unit using used");
       Block_Unused   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Pair ("program Caller; begin using Lib; begin end; end.", Lib_Text, "block using unused");
+        Analyze_Pair ("program Caller is begin using Lib; begin end; end.", Lib_Text, "block using unused");
       Sibling_Blocks : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("program Caller; begin using Lib; begin Lib.Sink(1); end; using Lib; begin end; end.",
+          ("program Caller is begin using Lib; begin Lib.Sink(1); end; using Lib; begin end; end.",
            Lib_Text,
            "sibling unused independent");
       With_Variable  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("using Lib; program Caller; declare X : integer; begin X := 1; end.",
+          ("using Lib; program Caller is declare X : integer; begin X := 1; end.",
            Lib_Text,
            "unused using and unused variable");
       Same_Unit      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          ("using Lib; module Calls; procedure Sink(V : integer); begin end; "
-           & "procedure Run(); begin Calls.Sink(1); end; end.",
+          ("using Lib; module Calls is procedure Sink(V : integer) is begin end; "
+           & "procedure Run() is begin Calls.Sink(1); end; end.",
            "same-unit call does not use using");
    begin
       AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Unit_Unused), "unit unused: no errors");
@@ -1263,13 +1278,14 @@ package body Lovelace.Compiler.Tests.Semantics is
    procedure Test_Warnings_Do_Not_Fail (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Warn_Only   : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X : integer; begin X := 1; end.", "warning only");
+        Analyze_Text ("program P is declare X : integer; begin X := 1; end.", "warning only");
       Error_Quiet : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare X, Y : integer; begin X := true; end.", "errors suppress unused warnings");
+        Analyze_Text ("program P is declare X, Y : integer; begin X := true; end.",
+           "errors suppress unused warnings");
       Dependency  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Pair
-          ("using Lib; program Caller; begin Lib.Sink(1); end.",
-           "module Lib; export procedure Sink(Value : integer); declare X : boolean; begin X := 1; end; end.",
+          ("using Lib; program Caller is begin Lib.Sink(1); end.",
+           "module Lib is export procedure Sink(Value : integer) is declare X : boolean; begin X := 1; end; end.",
            "error in dependency");
    begin
       AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Warn_Only), "warnings alone succeed");

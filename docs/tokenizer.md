@@ -48,7 +48,7 @@ Empty source, whitespace-only source, and comment-only source succeed with an em
 
 | `Token_Kind` | Subtype | This slice |
 | --- | --- | --- |
-| `Keyword` | `Keyword_Subtype` | `program`, `module`, `begin`, `end`, `declare`, `export`, `using`, `procedure`, `integer`, `float`, `signed`, `unsigned`, `boolean`, `true`, `false`, `mod`, `rem`, `and`, `between`, `or`, `not`, `then`, `else`, `if`, `elsif`, `cast` |
+| `Keyword` | `Keyword_Subtype` | `program`, `module`, `begin`, `end`, `declare`, `export`, `using`, `procedure`, `integer`, `float`, `signed`, `unsigned`, `boolean`, `true`, `false`, `mod`, `rem`, `and`, `between`, `or`, `not`, `then`, `else`, `if`, `elsif`, `cast`, `is`, `function`, `returns` |
 | `Identifier` | (none) | Names, including `@foo`, `café`, emoji; also lexemes `import` and `native` (not keywords) |
 | `Punctuation` | `Punctuation_Subtype` | `;` `.` `(` `)` `,` `:` `:=` `<=>` `<=` `<>` `<` `>=` `>` `=` `+` `-` `*` `/` |
 | `Integer_Literal` | (none) | Optional sign, `0b`/`0o`/`0x` or decimal, optional `_`/`'` digit separators, optional `s`/`u` size (see [token-grammar.md](token-grammar.md)) |
@@ -57,7 +57,7 @@ Empty source, whitespace-only source, and comment-only source succeed with an em
 | `String_Literal` | (none) | `"…"` with no escapes; Lexeme includes both quotes |
 | `System_Variable` | (none) | `$` + identifier-shaped name (e.g. `$flavor`); not a user identifier. `$` alone is `Unrecognized_Symbol` |
 
-Keywords are **case-sensitive**. `Program`, `Module`, `BEGIN`, `Procedure`, `Export`, `Native`, `Import`, `End`, `Mod`, `Rem`, `And`, `Between`, `Or`, `Not`, `Then`, `Else`, `If`, `Elsif`, and `Cast` are identifiers. `#if` / `#elsif` / `#end` / `#else` are **directives**, distinct from keywords `if` / `elsif` / `end` / `else`. Lexeme `import` is **not** a keyword (ordinary identifier); module visibility uses keyword `using`.
+Keywords are **case-sensitive**. `Program`, `Module`, `BEGIN`, `Procedure`, `Export`, `Native`, `Import`, `End`, `Mod`, `Rem`, `And`, `Between`, `Or`, `Not`, `Then`, `Else`, `If`, `Elsif`, `Cast`, `Is`, `Function`, and `Returns` are identifiers. `#if` / `#elsif` / `#end` / `#else` are **directives**, distinct from keywords `if` / `elsif` / `end` / `else`. Lexeme `import` is **not** a keyword (ordinary identifier); module visibility uses keyword `using`.
 
 The scanner matches a full identifier first, then classifies. `programmer` is one identifier, not `program` plus `mer`. `programbegin`, `modulex`, and `exporter` are identifiers.
 

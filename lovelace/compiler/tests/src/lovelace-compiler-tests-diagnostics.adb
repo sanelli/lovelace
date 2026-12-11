@@ -162,6 +162,8 @@ package body Lovelace.Compiler.Tests.Diagnostics is
          "LV00034");
       AUnit.Assertions.Assert
         (Error_Codes.Label (Error_Codes.Redundant_Cast) = "LV00035", "LV00035");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Export_On_Program_Local) = "LV00036", "LV00036");
    end Test_Error_Code_Labels;
 
    procedure Test_Format_Inverted_Span (The_Test : in out Fixture) is
@@ -257,7 +259,7 @@ package body Lovelace.Compiler.Tests.Diagnostics is
 
    procedure Test_Format_Shape (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Source_Text : constant String := "program Hello; begin end.";
+      Source_Text : constant String := "program Hello is begin end.";
       Span        : constant Lovelace.Common.Source.Source_Span :=
         (First => (Byte_Index => 9, Line => 1, Column => 9),
          Last  => (Byte_Index => 13, Line => 1, Column => 13));
@@ -271,7 +273,7 @@ package body Lovelace.Compiler.Tests.Diagnostics is
       Expected    : constant String :=
         "[error] Hello.love:1,9"
         & ASCII.LF
-        & "program Hello; begin end."
+        & "program Hello is begin end."
         & ASCII.LF
         & "        ^^^^^"
         & ASCII.LF
@@ -287,7 +289,7 @@ package body Lovelace.Compiler.Tests.Diagnostics is
       Warn_Exp    : constant String :=
         "[warning] Hello.love:1,9"
         & ASCII.LF
-        & "program Hello; begin end."
+        & "program Hello is begin end."
         & ASCII.LF
         & "        ^^^^^"
         & ASCII.LF
@@ -494,9 +496,9 @@ package body Lovelace.Compiler.Tests.Diagnostics is
    procedure Test_Unit_Kind_Label (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Program_Module : constant Ast.Module :=
-        Support.Must_Parse ("program Hello; begin end.", "kind program");
+        Support.Must_Parse ("program Hello is begin end.", "kind program");
       Module_Unit    : constant Ast.Module :=
-        Support.Must_Parse ("module Empty; end.", "kind module");
+        Support.Must_Parse ("module Empty is end.", "kind module");
    begin
       AUnit.Assertions.Assert
         (Reporting.Unit_Kind_Label (Program_Module) = "program",
@@ -508,9 +510,9 @@ package body Lovelace.Compiler.Tests.Diagnostics is
    procedure Test_Unit_Name_Matches_File (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Program_Module : constant Ast.Module :=
-        Support.Must_Parse ("program Hello; begin end.", "parse program");
+        Support.Must_Parse ("program Hello is begin end.", "parse program");
       Module_Unit    : constant Ast.Module :=
-        Support.Must_Parse ("module Foo.Bar; end.", "parse module");
+        Support.Must_Parse ("module Foo.Bar is end.", "parse module");
    begin
       AUnit.Assertions.Assert
         (Reporting.Unit_Name_Matches_File (Program_Module, "Hello.love"),

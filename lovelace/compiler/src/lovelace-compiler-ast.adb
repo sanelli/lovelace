@@ -88,16 +88,17 @@ package body Lovelace.Compiler.Ast is
    end Create_Module;
 
    function Create_Subroutine
-     (Name        : String;
-      Module_Name : String;
-      Name_Span   : Source.Source_Span;
-      Filename    : Source.Filename_Option;
-      Span        : Source.Source_Span;
-      Flags       : Subroutine_Flags;
-      Return_Type : Types.Type_Expression;
-      Parameters  : Parameter_Sequence;
-      The_Body    : Block;
-      Native      : Native_Binding_Option) return Subroutine is
+     (Name            : String;
+      Module_Name     : String;
+      Name_Span       : Source.Source_Span;
+      Filename        : Source.Filename_Option;
+      Span            : Source.Source_Span;
+      Flags           : Subroutine_Flags;
+      Return_Type     : Types.Type_Expression;
+      Parameters      : Parameter_Sequence;
+      The_Body        : Statement;
+      Native          : Native_Binding_Option;
+      Body_Expression : Expression_Option := (Present => False)) return Subroutine is
    begin
       return
         (Subroutine_Name   => Ada.Strings.Unbounded.To_Unbounded_String (Name),
@@ -109,7 +110,8 @@ package body Lovelace.Compiler.Ast is
          Return_Type_Value => Return_Type,
          Parameters_Value  => Parameters,
          Body_Value        => The_Body,
-         Native_Value      => Native);
+         Native_Value      => Native,
+         Expression_Value  => Body_Expression);
    end Create_Subroutine;
 
    function Element (Sequence : Parameter_Sequence; Index : Positive) return Parameter is
@@ -187,6 +189,11 @@ package body Lovelace.Compiler.Ast is
       return (Items => Statement_Vectors.Empty_Vector);
    end Empty_Body;
 
+   function Empty_Body_Statement return Statement is
+   begin
+      return Make_Nested_Block_Statement (Empty_Block);
+   end Empty_Body_Statement;
+
    function Empty_Elsif_Expression_Sequence return Elsif_Expression_Sequence is
    begin
       return (Items => Elsif_Expression_Vectors.Empty_Vector);
@@ -222,6 +229,11 @@ package body Lovelace.Compiler.Ast is
       return (Items => Using_Vectors.Empty_Vector);
    end Empty_Using_Sequence;
 
+   function Expression_Body (The_Subroutine : Subroutine) return Expression is
+   begin
+      return The_Subroutine.Expression_Value.Value;
+   end Expression_Body;
+
    function Filename (The_Module : Module) return Source.Filename_Option is
    begin
       return The_Module.Filename_Value;
@@ -239,8 +251,13 @@ package body Lovelace.Compiler.Ast is
 
    function Get_Body (The_Subroutine : Subroutine) return Block is
    begin
-      return The_Subroutine.Body_Value;
+      return Block_Of (Get_Body_Statement (The_Subroutine));
    end Get_Body;
+
+   function Get_Body_Statement (The_Subroutine : Subroutine) return Statement is
+   begin
+      return The_Subroutine.Body_Value;
+   end Get_Body_Statement;
 
    function Get_Flags (The_Subroutine : Subroutine) return Subroutine_Flags is
    begin
@@ -271,6 +288,11 @@ package body Lovelace.Compiler.Ast is
    begin
       return (Flags and Export_Flag) /= 0;
    end Has_Export;
+
+   function Has_Expression_Body (The_Subroutine : Subroutine) return Boolean is
+   begin
+      return The_Subroutine.Expression_Value.Present;
+   end Has_Expression_Body;
 
    function Has_Intrinsic (Flags : Subroutine_Flags) return Boolean is
    begin

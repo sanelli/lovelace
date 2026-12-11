@@ -66,7 +66,11 @@ See [compilation-unit-grammar.md](compilation-unit-grammar.md) for the full EBNF
 - Expressions (this slice): layered precedence — **if-expression** (`if` / `then` / `elsif` / `else`, else required; lowest) → disjunction (`or` / `or else`) → conjunction (`and` / `and then`) → comparison / `between` / `<=>` (non-associative) → additive (`+` `-`) → multiplicative (`*` `/` `mod` `rem`) → unary (`+` `-` `not`) **and `cast<TYPE>(EXPRESSION)`** (same high band) → primary (integer literal | `true` | `false` | identifier | `( expression )`). Arithmetic and boolean binary ops are left-associative. Call arguments are general expressions. Operand use of an if-expression under a tighter operator needs parentheses (e.g. `Flag or (if C then true else false)`). `cast<T>(x) * 2` binds as `(cast<T>(x)) * 2`; use `cast<T>(-x)` to cast a negated value.
 - `module_declaration`: `procedure` (ordinary, `@intrinsic`, or `@native`) **or** flavor conditional (`#if $flavor = "…" … `#end`).
 - Flavor conditional: parse **all** arms; keep only the active arm’s declarations; discard the rest (no AST for inactive arms). Conditions are only `$flavor = "wasi"|"native"|"web"`. See [directives.md](directives.md).
-- Ordinary procedure: `[ export ] procedure` name `(` [parameter list] `)` `;` block `;`.
+- Ordinary procedure: `[ export ] procedure` name `(` [parameter list] `)` `is` statement (statement carries its terminating `;`).
+- Ordinary function: `[ export ] function` name `(` [parameter list] `)` `returns` type `is` expression `;`.
+- `@intrinsic` / `@native`: signature only — **no** `is` body (procedures and functions).
+- Program: `program` name `is` { program-local subroutine } block `.` — `export` on a program-local → `Export_On_Program_Local` (`LV00036`). Nested scopes: **no shadowing** → `Name_Clash` (`LV00011`).
+- Module: `module` qualified-name `is` { declaration } `end` `.`
 - Intrinsic: `[ export ] @intrinsic procedure` name `(` [parameter list] `)` `;` — **no** body; AST sets `Intrinsic_Flag` (signature checked in IR).
 - Native FFI: `[ export ] @native ( string , string ) procedure` name `(` [parameter list] `)` `;` — **no** body; AST sets `Native_Flag` and stores library/function (quotes stripped).
 - Bare `native(…)` procedure headers are not accepted (`native` is an ordinary identifier; use `@intrinsic` / `@native`).
@@ -91,7 +95,7 @@ Keywords are case-sensitive. The unit terminator after a unit-level `end` is onl
 - A module named the qualified identifier (UTF-8 with `.` separators, e.g. `Foo.Bar`)
 - Ordered `Using_Declaration` list (may be empty)
 - Zero or more procedures from **active** declarations only. Optional `export` sets `Export_Flag` (not `Entrypoint_Flag`); optional `@intrinsic` sets `Intrinsic_Flag`; optional `@native(…)` sets `Native_Flag` and a present native binding; plain procedures keep flags `0`. Inactive `#if` arms do not appear in the AST.
-- Each procedure has unqualified `Name`, `Full_Name` = `ModuleName.ProcedureName`, ordered parameters, Unit return, optional block body (absent/empty when intrinsic/native), `Name_Span` (identifier), and `Span` (whole declaration from optional `export`/`@intrinsic`/`@native` through the final `;`)
+- Each subroutine has unqualified `Name`, `Full_Name` = `ModuleName.SubroutineName`, ordered parameters, return type (Unit for procedures), statement body (`Empty_Body_Statement` when intrinsic/native/function), optional expression body for ordinary functions, `Name_Span` (identifier), and `Span` (whole declaration through the final `;`)
 - `Name_Span` on the module covers the whole qualified name; module `Span` covers the compilation unit
 
 **Call statement:** `Callee_Name` (dotted), `Name_Span`, ordered expression arguments. Call-target resolve runs in **semantics**, not the parser.
