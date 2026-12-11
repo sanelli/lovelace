@@ -403,9 +403,14 @@ package body Lovelace.Compiler.Backend.Lowering is
    begin
       Scratch := [others => 0];
       for Index in 1 .. Instructions.Length (The_Instructions) loop
-         if Scratch_Type_Of (Instruction_At (The_Instructions, Index).Operation, Core_Type) then
-            Needed (Core_Type) := True;
-         end if;
+         declare
+            Item : constant Lovelace.Lir.Instructions.Instruction :=
+              Instruction_At (The_Instructions, Index);
+         begin
+            if Scratch_Type_Of (Item.Operation, Core_Type) then
+               Needed (Core_Type) := True;
+            end if;
+         end;
       end loop;
 
       for Slot_Type in Model.Core_Value_Type loop

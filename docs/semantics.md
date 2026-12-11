@@ -136,12 +136,12 @@ Spelling **`cast<TYPE>(EXPRESSION)`** (keyword `cast`). **Precedence:** high, sa
 | Same concrete type (incl. boolean) | OK + warning `Redundant_Cast` (`LV00035`) |
 | Integer ↔ integer (any width/signedness) | OK (out-of-range → run-time trap; foldable integer-literal OOR → `LV00027`) |
 | Float ↔ float (any width) | OK (f64→f32 overflow → ±Inf at run time) |
-| Integer ↔ float | OK (int→float ties away from zero; float→int trunc toward zero — lowering later) |
+| Integer ↔ float | OK (int→float ties away from zero; float→int trunc toward zero) |
 | Integer literal → integer | OK iff value fits target range; else `LV00027` |
 | Integer literal → float | OK |
 | Boolean ↔ numeric; anything involving unit | `Type_Mismatch` (`LV00027`) |
 
-IR/Wasm lowering for casts lands later in roadmap 1.002 step 15.
+IR lowers `cast<>` to convert + range-check (`Unreachable` on OOR); f64→f32 demotes with ±Inf on overflow. See [ir-generator.md](ir-generator.md) / [codegen.md](codegen.md).
 
 ### Arithmetic operators (this slice)
 
@@ -178,9 +178,8 @@ Expression-form `if` / `then` / { `elsif` / `then` } / `else` (**`else` required
 
 ## Out of scope (here)
 
-- Loop statements / path-sensitive DA for loops (step 16)
+- Loop statements / path-sensitive DA for loops (roadmap step 16+)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
-- Cast IR/Wasm lowering and full-width LIR arithmetic (roadmap 1.002 step 15 remainder)
 
 Those extend this API rather than inventing parallel checkers (see roadmap 1.002 / 2.001).

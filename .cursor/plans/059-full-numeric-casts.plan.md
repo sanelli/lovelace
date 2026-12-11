@@ -37,16 +37,16 @@ todos:
     status: completed
   - id: "12"
     content: "12. Samples/io + docs polish (semantics/grammar/lir/codegen/ir-generator/parser/token-grammar)."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Mark roadmap step 15 Done."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Tests + quality gates: run-tests.ps1; check-encoding; coverage; metrics; crap."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Push and open PR closing #<n> only if step 14 gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 

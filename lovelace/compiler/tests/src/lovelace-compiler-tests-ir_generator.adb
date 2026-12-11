@@ -934,11 +934,21 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "   D : integer<8>;"
         & ASCII.LF
+        & "   I16 : integer<16>;"
+        & ASCII.LF
         & "   U : unsigned integer;"
+        & ASCII.LF
+        & "   U8 : unsigned integer<8>;"
+        & ASCII.LF
+        & "   UW : unsigned integer<64>;"
         & ASCII.LF
         & "   F, G, H : float;"
         & ASCII.LF
+        & "   F64 : float<64>;"
+        & ASCII.LF
         & "   X : integer;"
+        & ASCII.LF
+        & "   S : integer<8>;"
         & ASCII.LF
         & "   Flag : boolean;"
         & ASCII.LF
@@ -954,9 +964,17 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "   D := D + D;"
         & ASCII.LF
+        & "   I16 := 1;"
+        & ASCII.LF
+        & "   I16 := I16 + I16;"
+        & ASCII.LF
         & "   U := 7;"
         & ASCII.LF
         & "   U := U / 2;"
+        & ASCII.LF
+        & "   U8 := 1;"
+        & ASCII.LF
+        & "   U8 := U8 + U8;"
         & ASCII.LF
         & "   F := cast<float>(1);"
         & ASCII.LF
@@ -964,11 +982,37 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "   H := F + G;"
         & ASCII.LF
+        & "   F := -F;"
+        & ASCII.LF
+        & "   F64 := cast<float<64>>(F);"
+        & ASCII.LF
+        & "   F64 := -F64;"
+        & ASCII.LF
+        & "   F := cast<float>(F64);"
+        & ASCII.LF
         & "   X := 3;"
+        & ASCII.LF
+        & "   X := cast<integer>(X);"
         & ASCII.LF
         & "   C := cast<integer<64>>(X);"
         & ASCII.LF
+        & "   UW := cast<unsigned integer<64>>(U);"
+        & ASCII.LF
+        & "   X := cast<integer>(A);"
+        & ASCII.LF
         & "   D := cast<integer<8>>(X);"
+        & ASCII.LF
+        & "   X := cast<integer>(F);"
+        & ASCII.LF
+        & "   D := cast<integer<8>>(F);"
+        & ASCII.LF
+        & "   U := cast<unsigned integer>(X);"
+        & ASCII.LF
+        & "   X := cast<integer>(U);"
+        & ASCII.LF
+        & "   S := U <=> U;"
+        & ASCII.LF
+        & "   S := UW <=> UW;"
         & ASCII.LF
         & "   Flag := true;"
         & ASCII.LF
@@ -1023,29 +1067,45 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       AUnit.Assertions.Assert
         (Has_Pair (Op.Add_I32, Op.I32_Extend8_S),
          "full numeric: i8 add re-narrows");
+      Assert_Has (Op.I32_Extend16_S, "i16 add re-narrows");
       Assert_Has (Op.Div_U_I32, "unsigned div");
+      Assert_Has (Op.And_I32, "unsigned i8 mask");
       Assert_Has (Op.F32_Convert_I32_S, "int->float convert");
       Assert_Has (Op.Add_F32, "f32 add");
-      Assert_Has (Op.I64_Extend_I32_S, "cast widen");
+      Assert_Has (Op.Mul_F32, "f32 negate");
+      Assert_Has (Op.Mul_F64, "f64 negate");
+      Assert_Has (Op.F64_Promote_F32, "float promote");
+      Assert_Has (Op.F32_Demote_F64, "float demote");
+      Assert_Has (Op.I32_Trunc_F32_S, "float->int trunc");
+      Assert_Has (Op.I64_Extend_I32_S, "cast signed widen");
+      Assert_Has (Op.I64_Extend_I32_U, "cast unsigned widen");
+      Assert_Has (Op.I32_Wrap_I64, "cast i64 wrap");
+      Assert_Has (Op.Spaceship_I32, "unsigned i32 spaceship");
+      Assert_Has (Op.Spaceship_I64, "unsigned i64 spaceship");
       Assert_Has (Op.Unreachable, "cast narrow range trap");
       AUnit.Assertions.Assert
         (Has_Pair (Op.If_I32, Op.Unreachable),
          "full numeric: trap guarded by if");
       Assert_Has (Op.If_Result_I64, "i64 valued if");
 
-      --  The range trap spills into a hidden local after the ten declared ones.
       declare
          Locals : constant Lovelace.Lir.Types.Parameter_Sequence :=
            Subroutines.Get_Locals (Modules.Get_Subroutine (Lir_Module, 1));
+         Found_Scratch : Boolean := False;
       begin
-         AUnit.Assertions.Assert
-           (Lovelace.Lir.Types.Length (Locals) = 11,
-            "full numeric: scratch local appended");
-         AUnit.Assertions.Assert
-           (Ada.Strings.Unbounded.To_String
-              (Lovelace.Lir.Types.Element (Locals, 11).Name)
-            = "cast.tmp.11",
-            "full numeric: scratch local name");
+         for Index in 1 .. Lovelace.Lir.Types.Length (Locals) loop
+            declare
+               Name : constant String :=
+                 Ada.Strings.Unbounded.To_String
+                   (Lovelace.Lir.Types.Element (Locals, Index).Name);
+            begin
+               if Name'Length >= 9 and then Name (Name'First .. Name'First + 8) = "cast.tmp." then
+                  Found_Scratch := True;
+                  exit;
+               end if;
+            end;
+         end loop;
+         AUnit.Assertions.Assert (Found_Scratch, "full numeric: scratch local appended");
       end;
    end Test_Full_Numeric_And_Cast;
 

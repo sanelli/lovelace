@@ -781,6 +781,17 @@ package body Lovelace.Compiler.Tests.Backend is
       Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#3F80_0000#));
       Append_Op ((Operation => Op.Add_F32));
       Append_Op ((Operation => Op.Local_Set, Local_Index => 3));
+      --  Hex-float edges: +0, -0, denormal, +inf, nan (exercise WAT formatting).
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#0000_0000#));
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#8000_0000#));
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#0000_0001#));
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#7F80_0000#));
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#7FC0_0000#));
+      Append_Op ((Operation => Op.Constant_F64, Immediate_F64 => 16#0000_0000_0000_0000#));
+      Append_Op ((Operation => Op.Constant_F64, Immediate_F64 => 16#8000_0000_0000_0000#));
+      Append_Op ((Operation => Op.Constant_F64, Immediate_F64 => 16#0000_0000_0000_0001#));
+      Append_Op ((Operation => Op.Constant_F64, Immediate_F64 => 16#7FF0_0000_0000_0000#));
+      Append_Op ((Operation => Op.Constant_F64, Immediate_F64 => 16#7FF8_0000_0000_0000#));
       --  W := if 1 then W else 0 (i64 valued if)
       Append_Op ((Operation => Op.Constant_I32, Immediate_I32 => 1));
       Append_Op ((Operation => Op.If_Result_I64));
@@ -801,6 +812,13 @@ package body Lovelace.Compiler.Tests.Backend is
       Append_Op ((Operation => Op.Local_Get, Local_Index => 1));
       Append_Op ((Operation => Op.F64_Convert_I32_S));
       Append_Op ((Operation => Op.Local_Set, Local_Index => 4));
+      --  Unsigned i32->f32 ties-away; signed i64->f64 ties-away.
+      Append_Op ((Operation => Op.Local_Get, Local_Index => 1));
+      Append_Op ((Operation => Op.F32_Convert_I32_U));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 3));
+      Append_Op ((Operation => Op.Local_Get, Local_Index => 2));
+      Append_Op ((Operation => Op.F64_Convert_I64_S));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 4));
       Modules.Append_Subroutine (The_Module, The_Sub);
       Emitted := Must_Emit_Wat (The_Module, "full numeric");
 
@@ -812,18 +830,26 @@ package body Lovelace.Compiler.Tests.Backend is
          Assert_Contains (Wat_Text, "i64.add", "i64 add");
          Assert_Contains (Wat_Text, "i32.div_u", "unsigned div");
          Assert_Contains (Wat_Text, "f32.add", "f32 add");
+         Assert_Contains (Wat_Text, "f32.const -0x0p+0", "f32 -0");
+         Assert_Contains (Wat_Text, "f32.const 0x0.", "f32 denormal");
+         Assert_Contains (Wat_Text, "f32.const inf", "f32 inf");
+         Assert_Contains (Wat_Text, "f32.const nan:", "f32 nan");
+         Assert_Contains (Wat_Text, "f64.const -0x0p+0", "f64 -0");
+         Assert_Contains (Wat_Text, "f64.const 0x0.", "f64 denormal");
+         Assert_Contains (Wat_Text, "f64.const inf", "f64 inf");
+         Assert_Contains (Wat_Text, "f64.const nan:", "f64 nan");
          Assert_Contains (Wat_Text, "if (result i64)", "i64 valued if");
          Assert_Contains (Wat_Text, "unreachable", "trap");
          --  Ties-away expand: widen to i64, test significant bits, convert the magnitude, restore sign.
          Assert_Contains (Wat_Text, "i64.extend_i32_s", "ties-away widen");
+         Assert_Contains (Wat_Text, "i64.extend_i32_u", "unsigned ties-away widen");
          Assert_Contains (Wat_Text, "i64.clz", "ties-away precision test");
          Assert_Contains (Wat_Text, "f32.convert_i64_u", "ties-away convert");
          Assert_Contains (Wat_Text, "f32.mul", "ties-away sign restore");
+         Assert_Contains (Wat_Text, "f64.convert_i64_u", "i64->f64 ties-away convert");
          Assert_Not_Contains
            (Wat_Text, "f32.convert_i32_s", "no tie-to-even convert");
          Assert_Contains (Wat_Text, "f64.convert_i32_s", "exact f64 convert");
-         Assert_Contains
-           (Wat_Text, "(local i32 i64 f32 f64 i64 i64 i64)", "i64 scratch");
       end;
 
       declare

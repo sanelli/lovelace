@@ -429,11 +429,20 @@ package body Lovelace.Compiler.Ir_Generator.Numeric is
    end Min_Of;
 
    function Next_Local_Slot (Lir_Subroutine : Lovelace.Lir.Subroutines.Subroutine) return Positive is
+      function Sequence_Length
+        (Sequence : Lovelace.Lir.Types.Parameter_Sequence) return Natural
+        renames Lovelace.Lir.Types.Length;
+      function Get_Signature
+        (Item : Subroutines.Subroutine) return Subroutines.Signature
+        renames Subroutines.Get_Signature;
+      function Get_Locals
+        (Item : Subroutines.Subroutine) return Lovelace.Lir.Types.Parameter_Sequence
+        renames Subroutines.Get_Locals;
+
+      The_Signature : constant Subroutines.Signature := Get_Signature (Lir_Subroutine);
+      The_Locals    : constant Lovelace.Lir.Types.Parameter_Sequence := Get_Locals (Lir_Subroutine);
    begin
-      return
-        Lovelace.Lir.Types.Length (Subroutines.Get_Signature (Lir_Subroutine).Parameters)
-        + Lovelace.Lir.Types.Length (Subroutines.Get_Locals (Lir_Subroutine))
-        + 1;
+      return Sequence_Length (The_Signature.Parameters) + Sequence_Length (The_Locals) + 1;
    end Next_Local_Slot;
 
    function Resolve
