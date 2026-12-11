@@ -63,6 +63,26 @@ package body Lovelace.Main.Integration_Tests.Hello_Compile is
       Helpers.Assert_Wat_Contains
         (Output_Root => Output_Root,
          Unit_Name   => "Io",
+         Fragment    => "i64.add",
+         Message     => "Io i64 widen path");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "Io",
+         Fragment    => "i32.extend8_s",
+         Message     => "Io i8 narrow");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "Io",
+         Fragment    => "f32.add",
+         Message     => "Io float arith");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "Io",
+         Fragment    => "unreachable",
+         Message     => "Io cast range trap");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "Io",
          Fragment    => "if (result i32)",
          Message     => "Io valued if");
 
@@ -76,7 +96,7 @@ package body Lovelace.Main.Integration_Tests.Hello_Compile is
          Unit_Name       => "Io",
          Message         => "Io",
          Status          => Run_Status,
-         Expected_Stdout => "1015");
+         Expected_Stdout => "2052");
 
       if Validate_Status = Helpers.Missing or else Run_Status = Helpers.Missing
       then
