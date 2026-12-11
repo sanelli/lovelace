@@ -126,18 +126,49 @@ In the component type section, bare `(result)` is a separate `defvaltype`; the `
 | --- | --- |
 | Empty body | Empty core body + `end` |
 | `No_Operation` | Skipped (not emitted) |
-| `Constant_I32` | `i32.const` (core) |
+| `Constant_I32` / `I64` / `F32` / `F64` | `i32.const` / `i64.const` / `f32.const` / `f64.const` (floats carry their IEEE bit pattern) |
 | `Call` | `call` to the 1-based core function with the same index |
 | `Local_Get` | `local.get` (0-based Wasm index = LIR index − 1) |
 | `Local_Set` | `local.set` (0-based Wasm index = LIR index − 1) |
-| `Add_I32` / `Sub_I32` / `Mul_I32` | `i32.add` / `i32.sub` / `i32.mul` |
-| `Div_S_I32` / `Rem_S_I32` | `i32.div_s` / `i32.rem_s` (toward zero) |
-| `Mod_I32` | Ada `mod`: `i32.rem_s` plus sign adjust (two scratch i32 locals appended when needed) |
+| Arithmetic / compare (see [Numeric ops](#numeric-ops)) | One core op each, except `Mod_*` and `Spaceship_*` |
+| `Mod_I32` / `Mod_I64` | Ada `mod`: `rem_s` plus sign adjust so the result follows the divisor (two scratch locals of that type) |
+| `Spaceship_I32` / `I64` / `F32` / `F64` | `(a > b) - (a < b)` with `gt` / `lt` + `i32.sub` (two scratch locals of the operand type); unordered floats give 0 |
+| Converts (see [Numeric ops](#numeric-ops)) | One core op each, except integer → float converts that can round |
+| `F32_Convert_*` / `F64_Convert_I64_*` | Ties-away expand (below; three scratch `i64` locals) |
+| `Unreachable` | `unreachable` (range-check traps from `cast<>`) |
 | `Intrinsic_Flag` + `Print_Integer_Stdout` | Synthesized decimal format + WASI 0.3 stdout write (locals, stores, stream/future builtins) |
 | `Native_Flag` (`@native`) | Empty noop core body (FFI not wired yet) |
 | `If_I32` / `Else_Branch` / `End_If` | Void Wasm `if` / `else` / `end` (`If_Empty`); unbalanced delimiters → `Invalid_Module` |
-| `If_Result_I32` / `F32` / `F64` / `Else_Result` / `End_If_Result` | Valued Wasm `if (result T)` / `else` / `end` (`If_I32` / `If_F32` / `If_F64`); shares if-depth with void `if`; unbalanced delimiters → `Invalid_Module` |
+| `If_Result_I32` / `I64` / `F32` / `F64` / `Else_Result` / `End_If_Result` | Valued Wasm `if (result T)` / `else` / `end` (`If_I32` / `If_I64` / `If_F32` / `If_F64`); shares if-depth with void `if`; unbalanced delimiters → `Invalid_Module` |
 | `And_Then_I32` / `Or_Else_I32` / `End_Short_Circuit` | `if (result i32)` blocks (`If_I32`); unbalanced delimiters → `Invalid_Module` |
+
+Scratch locals are appended after the LIR locals, once per core type that some expanded op in the body needs, and shared by every expansion of that type.
+
+### Numeric ops
+
+Direct one-to-one lowerings (`Model` kind spelled as the Wasm mnemonic):
+
+| LIR group | Core Wasm |
+| --- | --- |
+| `Add` / `Sub` / `Mul` / `Div_S` / `Rem_S` `_I32` / `_I64` | `i32.*` / `i64.*` (`div_s` / `rem_s` truncate toward zero; division by zero traps) |
+| `Div_U` / `Rem_U` `_I32` / `_I64` | `i32.div_u` / `rem_u`, `i64.div_u` / `rem_u` |
+| `Eq` / `Ne` / `Lt_S` / `Gt_S` / `Le_S` / `Ge_S` `_I32` / `_I64` | `i32.eq` … `i32.ge_s`, `i64.eq` … `i64.ge_s` |
+| `Lt_U` / `Gt_U` / `Le_U` / `Ge_U` `_I32` / `_I64` | `*.lt_u` … `*.ge_u` |
+| `Eqz_I32` / `Eqz_I64` | `i32.eqz` / `i64.eqz` |
+| `Add` / `Sub` / `Mul` / `Div` / `Eq` / `Ne` / `Lt` / `Gt` / `Le` / `Ge` `_F32` / `_F64` | `f32.*` / `f64.*` |
+| `I32_Extend8_S` / `I32_Extend16_S` | same-named (8/16-bit re-narrow) |
+| `I32_Wrap_I64`, `I64_Extend_I32_S` / `_U` | same-named |
+| `I32_Trunc_*` / `I64_Trunc_*` (from `F32` / `F64`, signed / unsigned) | `*.trunc_f*_s` / `_u` (trap on NaN / out of range) |
+| `F64_Convert_I32_S` / `_U` | `f64.convert_i32_s` / `_u` (every `i32` is exact in `f64`) |
+| `F32_Demote_F64` / `F64_Promote_F32` | `f32.demote_f64` / `f64.promote_f32` |
+
+**Ties-away integer → float.** Wasm converts round to nearest **even**; Lovelace rounds ties **away from zero**. Each convert that can round is expanded with `i64` scratch (value, magnitude, shift):
+
+1. Widen `i32` sources with `i64.extend_i32_s` / `_u`.
+2. Signed: magnitude := |value| (`i64.sub` from 0 when negative; `Integer_64'First` wraps to 2⁶³, read as unsigned).
+3. If `i64.clz` shows at most 24 (`f32`) / 53 (`f64`) significant bits, `f*.convert_i64_u` is exact.
+4. Otherwise, with shift := significant bits − precision: shift right by shift − 1, add 1, shift right by 1 (round half up on the magnitude), `f*.convert_i64_u`, then multiply by `2^shift` (exact).
+5. Signed: multiply by ±1.0 to restore the sign.
 
 ## Companion WIT
 
@@ -200,6 +231,6 @@ Each failure carries a UTF-8 `Detail` string.
 
 ## Tests
 
-Nested crate `lovelace_compiler_tests` covers export-only, entrypoint, both flags, two exports, noop bodies, const+call bodies, typed core parameters, print-integer intrinsic stdout synthesis, unsupported types, invalid modules, component preamble bytes, and Wasm/Wat WIT equality. Run with `alr -C lovelace/compiler/tests run`.
+Nested crate `lovelace_compiler_tests` covers export-only, entrypoint, both flags, two exports, noop bodies, const+call bodies, i64 / unsigned / float ops, valued `if (result i64)`, `unreachable`, the ties-away convert expand, typed core parameters, print-integer intrinsic stdout synthesis, unsupported types, invalid modules, component preamble bytes, and Wasm/Wat WIT equality. Run with `alr -C lovelace/compiler/tests run`.
 
 End-to-end CLI checks live in `lovelace/lovelace/integration_tests`: compile samples, optionally `wasm-tools validate` every `.wasm`/`.wat`, and run entrypoint programs with `wasmtime` when present.

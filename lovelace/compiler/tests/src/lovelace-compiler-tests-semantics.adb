@@ -203,6 +203,50 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Only_Error (Unary_Bool, Compiler_Semantics.Type_Mismatch, "unary boolean operand");
    end Test_Arithmetic_Typing;
 
+   procedure Test_Boolean_Typing (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Flag    : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;
+      Int_32  : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Unknown : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
+
+      Eager    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := true and false; F := true or false; F := not true; end.",
+           "eager boolean");
+      Short    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare F : boolean; begin F := true and then false; F := false or else true; end.",
+           "short-circuit boolean");
+      Equality : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P; declare F : boolean; begin F := true = false; F := true <> false; end.", "bool =");
+      Mixed    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P; declare F : boolean; begin F := true and 1; end.", "bool and int");
+      Not_Int  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P; declare F : boolean; begin F := not 1; end.", "not int");
+
+      And_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Flag);
+      And_Bad : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Int_32);
+      Not_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Flag);
+      Not_Bad : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Int_32);
+      Eq_Ok   : constant Typecheck.Type_Result := Typecheck.Check_Equality (Flag, Flag);
+      Eq_Unk  : constant Typecheck.Type_Result := Typecheck.Check_Equality (Unknown, Flag);
+   begin
+      Assert_Clean (Eager, "eager boolean");
+      Assert_Clean (Short, "short-circuit boolean");
+      Assert_Clean (Equality, "bool =");
+      Assert_Only_Error (Mixed, Compiler_Semantics.Type_Mismatch, "bool and int");
+      Assert_Only_Error (Not_Int, Compiler_Semantics.Type_Mismatch, "not int");
+
+      AUnit.Assertions.Assert (And_Ok.Ok, "Check_Boolean_Binary ok");
+      AUnit.Assertions.Assert (And_Ok.The_Type.Class = Lovelace_Types.Boolean_Class, "Check_Boolean_Binary type");
+      AUnit.Assertions.Assert (not And_Bad.Ok, "Check_Boolean_Binary bad");
+      AUnit.Assertions.Assert (Not_Ok.Ok, "Check_Unary_Not ok");
+      AUnit.Assertions.Assert (not Not_Bad.Ok, "Check_Unary_Not bad");
+      AUnit.Assertions.Assert (Eq_Ok.Ok, "Check_Equality bool");
+      AUnit.Assertions.Assert (Eq_Unk.Ok, "Check_Equality unknown");
+   end Test_Boolean_Typing;
+
    procedure Test_Cast_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Int_32   : constant Lovelace_Types.Lovelace_Type :=
@@ -277,9 +321,9 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert
         (Cast_Same.Ok and then Typecheck.Is_Same_Concrete_Type (Int_32, Cast_Same.The_Type), "Check_Cast same");
       AUnit.Assertions.Assert
-        (Cast_Float.Ok and then Typecheck.Is_Assignable (Real, Cast_Float.The_Type), "Check_Cast int→float");
+        (Cast_Float.Ok and then Typecheck.Is_Assignable (Real, Cast_Float.The_Type), "Check_Cast int->float");
       AUnit.Assertions.Assert
-        (Cast_F2I.Ok and then Typecheck.Is_Assignable (Int_32, Cast_F2I.The_Type), "Check_Cast float→int");
+        (Cast_F2I.Ok and then Typecheck.Is_Assignable (Int_32, Cast_F2I.The_Type), "Check_Cast float->int");
       AUnit.Assertions.Assert
         (Cast_F64.Ok and then Typecheck.Is_Assignable (Real_64, Cast_F64.The_Type), "Check_Cast float widen");
       AUnit.Assertions.Assert
@@ -289,50 +333,6 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert (not Cast_Lit_Bad.Ok, "Check_Cast literal OOR");
       AUnit.Assertions.Assert (not Cast_Bool.Ok, "Check_Cast boolean rejected");
    end Test_Cast_Typing;
-
-   procedure Test_Boolean_Typing (The_Test : in out Fixture) is
-      pragma Unreferenced (The_Test);
-      Flag    : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;
-      Int_32  : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
-      Unknown : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
-
-      Eager    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text
-          ("program P; declare F : boolean; begin F := true and false; F := true or false; F := not true; end.",
-           "eager boolean");
-      Short    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text
-          ("program P; declare F : boolean; begin F := true and then false; F := false or else true; end.",
-           "short-circuit boolean");
-      Equality : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true = false; F := true <> false; end.", "bool =");
-      Mixed    : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := true and 1; end.", "bool and int");
-      Not_Int  : constant Compiler_Semantics.Analysis_Result :=
-        Analyze_Text ("program P; declare F : boolean; begin F := not 1; end.", "not int");
-
-      And_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Flag);
-      And_Bad : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Int_32);
-      Not_Ok  : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Flag);
-      Not_Bad : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Int_32);
-      Eq_Ok   : constant Typecheck.Type_Result := Typecheck.Check_Equality (Flag, Flag);
-      Eq_Unk  : constant Typecheck.Type_Result := Typecheck.Check_Equality (Unknown, Flag);
-   begin
-      Assert_Clean (Eager, "eager boolean");
-      Assert_Clean (Short, "short-circuit boolean");
-      Assert_Clean (Equality, "bool =");
-      Assert_Only_Error (Mixed, Compiler_Semantics.Type_Mismatch, "bool and int");
-      Assert_Only_Error (Not_Int, Compiler_Semantics.Type_Mismatch, "not int");
-
-      AUnit.Assertions.Assert (And_Ok.Ok, "Check_Boolean_Binary ok");
-      AUnit.Assertions.Assert (And_Ok.The_Type.Class = Lovelace_Types.Boolean_Class, "Check_Boolean_Binary type");
-      AUnit.Assertions.Assert (not And_Bad.Ok, "Check_Boolean_Binary bad");
-      AUnit.Assertions.Assert (Not_Ok.Ok, "Check_Unary_Not ok");
-      AUnit.Assertions.Assert (not Not_Bad.Ok, "Check_Unary_Not bad");
-      AUnit.Assertions.Assert (Eq_Ok.Ok, "Check_Equality bool");
-      AUnit.Assertions.Assert (Eq_Unk.Ok, "Check_Equality unknown");
-   end Test_Boolean_Typing;
 
    procedure Test_Comparison_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
@@ -900,13 +900,13 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Only_Error (Bool_From_Var, Compiler_Semantics.Type_Mismatch, "assign integer var to boolean");
       Assert_Only_Error (Unsigned_Neg, Compiler_Semantics.Type_Mismatch, "negative into unsigned");
       Assert_Only_Error (Narrow_Literal, Compiler_Semantics.Type_Mismatch, "literal out of range");
-      Assert_Only_Error (Wide_Literal, Compiler_Semantics.Type_Mismatch, "literal into 64-bit");
+      Assert_Clean (Wide_Literal, "literal into 64-bit");
       Assert_Only_Error (Narrowing, Compiler_Semantics.Type_Mismatch, "no implicit narrowing");
       Assert_Clean (Assign_Ok, "well-typed assignments");
       Assert_Only_Error (Call_Int_Bool, Compiler_Semantics.Unresolved_Call, "boolean literal to integer formal");
       Assert_Only_Error (Call_Bool_Int, Compiler_Semantics.Unresolved_Call, "integer literal to boolean formal");
       Assert_Only_Error (Call_Unsigned, Compiler_Semantics.Unresolved_Call, "negative literal to unsigned formal");
-      Assert_Only_Error (Call_Wide, Compiler_Semantics.Unresolved_Call, "literal to 64-bit formal");
+      Assert_Clean (Call_Wide, "literal to 64-bit formal");
       Assert_Only_Error (Call_Var, Compiler_Semantics.Unresolved_Call, "integer variable to boolean formal");
       Assert_Only_Error (Call_Arity, Compiler_Semantics.Unresolved_Call, "arity mismatch");
       Assert_Only_Error (Call_Two_Wrong, Compiler_Semantics.Unresolved_Call, "two wrong actuals");

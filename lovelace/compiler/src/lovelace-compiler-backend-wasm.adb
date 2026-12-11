@@ -38,42 +38,115 @@ package body Lovelace.Compiler.Backend.Wasm is
    procedure Append_Signed_64 (Sequence : in out Byte_Sequence; Value : Interfaces.Integer_64);
    --  Signed LEB128 for an i64 immediate.
 
+   procedure Append_Little_Endian (Sequence : in out Byte_Sequence; Value : Interfaces.Unsigned_64; Count : Positive);
+   --  Append the low Count bytes of Value, least significant first (f32 / f64 const immediates).
+
    Opcode_Of : constant array (Model.Core_Instruction_Kind) of Interfaces.Unsigned_8 :=
-     [Model.Call_Function    => 16#10#,
-      Model.Call_Import      => 16#10#,
-      Model.I32_Constant     => 16#41#,
-      Model.I64_Constant     => 16#42#,
-      Model.Local_Get        => 16#20#,
-      Model.Local_Set        => 16#21#,
-      Model.I32_Add          => 16#6A#,
-      Model.I32_Sub          => 16#6B#,
-      Model.I32_Mul          => 16#6C#,
-      Model.I32_Div_S        => 16#6D#,
-      Model.I32_Rem_S        => 16#6F#,
-      Model.I32_And          => 16#71#,
-      Model.I32_Or           => 16#72#,
-      Model.I32_Eqz          => 16#45#,
-      Model.I32_Eq           => 16#46#,
-      Model.I32_Ne           => 16#47#,
-      Model.I32_Lt_S         => 16#48#,
-      Model.I32_Gt_S         => 16#4A#,
-      Model.I32_Le_S         => 16#4C#,
-      Model.I32_Ge_S         => 16#4E#,
-      Model.I32_Store8       => 16#3A#,
-      Model.I32_Load8_U      => 16#2D#,
-      Model.I32_Wrap_I64     => 16#A7#,
-      Model.I64_Extend_I32_U => 16#AD#,
-      Model.I64_Shr_U        => 16#88#,
-      Model.Unreachable      => 16#00#,
-      Model.If_Empty         => 16#04#,
-      Model.If_I32           => 16#04#,
-      Model.If_F32           => 16#04#,
-      Model.If_F64           => 16#04#,
-      Model.Else_Op          => 16#05#,
-      Model.End_Op           => 16#0B#,
-      Model.Loop_Empty       => 16#03#,
-      Model.Br               => 16#0C#,
-      Model.Br_If            => 16#0D#];
+     [Model.Call_Function     => 16#10#,
+      Model.Call_Import       => 16#10#,
+      Model.I32_Constant      => 16#41#,
+      Model.I64_Constant      => 16#42#,
+      Model.F32_Constant      => 16#43#,
+      Model.F64_Constant      => 16#44#,
+      Model.Local_Get         => 16#20#,
+      Model.Local_Set         => 16#21#,
+      Model.I32_Add           => 16#6A#,
+      Model.I32_Sub           => 16#6B#,
+      Model.I32_Mul           => 16#6C#,
+      Model.I32_Div_S         => 16#6D#,
+      Model.I32_Div_U         => 16#6E#,
+      Model.I32_Rem_S         => 16#6F#,
+      Model.I32_Rem_U         => 16#70#,
+      Model.I32_And           => 16#71#,
+      Model.I32_Or            => 16#72#,
+      Model.I32_Eqz           => 16#45#,
+      Model.I32_Eq            => 16#46#,
+      Model.I32_Ne            => 16#47#,
+      Model.I32_Lt_S          => 16#48#,
+      Model.I32_Lt_U          => 16#49#,
+      Model.I32_Gt_S          => 16#4A#,
+      Model.I32_Gt_U          => 16#4B#,
+      Model.I32_Le_S          => 16#4C#,
+      Model.I32_Le_U          => 16#4D#,
+      Model.I32_Ge_S          => 16#4E#,
+      Model.I32_Ge_U          => 16#4F#,
+      Model.I32_Extend8_S     => 16#C0#,
+      Model.I32_Extend16_S    => 16#C1#,
+      Model.I32_Store8        => 16#3A#,
+      Model.I32_Load8_U       => 16#2D#,
+      Model.I32_Wrap_I64      => 16#A7#,
+      Model.I64_Add           => 16#7C#,
+      Model.I64_Sub           => 16#7D#,
+      Model.I64_Mul           => 16#7E#,
+      Model.I64_Div_S         => 16#7F#,
+      Model.I64_Div_U         => 16#80#,
+      Model.I64_Rem_S         => 16#81#,
+      Model.I64_Rem_U         => 16#82#,
+      Model.I64_Eqz           => 16#50#,
+      Model.I64_Eq            => 16#51#,
+      Model.I64_Ne            => 16#52#,
+      Model.I64_Lt_S          => 16#53#,
+      Model.I64_Lt_U          => 16#54#,
+      Model.I64_Gt_S          => 16#55#,
+      Model.I64_Gt_U          => 16#56#,
+      Model.I64_Le_S          => 16#57#,
+      Model.I64_Le_U          => 16#58#,
+      Model.I64_Ge_S          => 16#59#,
+      Model.I64_Ge_U          => 16#5A#,
+      Model.I64_Clz           => 16#79#,
+      Model.I64_Shl           => 16#86#,
+      Model.I64_Shr_U         => 16#88#,
+      Model.I64_Extend_I32_S  => 16#AC#,
+      Model.I64_Extend_I32_U  => 16#AD#,
+      Model.F32_Add           => 16#92#,
+      Model.F32_Sub           => 16#93#,
+      Model.F32_Mul           => 16#94#,
+      Model.F32_Div           => 16#95#,
+      Model.F32_Eq            => 16#5B#,
+      Model.F32_Ne            => 16#5C#,
+      Model.F32_Lt            => 16#5D#,
+      Model.F32_Gt            => 16#5E#,
+      Model.F32_Le            => 16#5F#,
+      Model.F32_Ge            => 16#60#,
+      Model.F64_Add           => 16#A0#,
+      Model.F64_Sub           => 16#A1#,
+      Model.F64_Mul           => 16#A2#,
+      Model.F64_Div           => 16#A3#,
+      Model.F64_Eq            => 16#61#,
+      Model.F64_Ne            => 16#62#,
+      Model.F64_Lt            => 16#63#,
+      Model.F64_Gt            => 16#64#,
+      Model.F64_Le            => 16#65#,
+      Model.F64_Ge            => 16#66#,
+      Model.F32_Convert_I32_S => 16#B2#,
+      Model.F32_Convert_I32_U => 16#B3#,
+      Model.F32_Convert_I64_S => 16#B4#,
+      Model.F32_Convert_I64_U => 16#B5#,
+      Model.F64_Convert_I32_S => 16#B7#,
+      Model.F64_Convert_I32_U => 16#B8#,
+      Model.F64_Convert_I64_S => 16#B9#,
+      Model.F64_Convert_I64_U => 16#BA#,
+      Model.I32_Trunc_F32_S   => 16#A8#,
+      Model.I32_Trunc_F32_U   => 16#A9#,
+      Model.I32_Trunc_F64_S   => 16#AA#,
+      Model.I32_Trunc_F64_U   => 16#AB#,
+      Model.I64_Trunc_F32_S   => 16#AE#,
+      Model.I64_Trunc_F32_U   => 16#AF#,
+      Model.I64_Trunc_F64_S   => 16#B0#,
+      Model.I64_Trunc_F64_U   => 16#B1#,
+      Model.F32_Demote_F64    => 16#B6#,
+      Model.F64_Promote_F32   => 16#BB#,
+      Model.Unreachable       => 16#00#,
+      Model.If_Empty          => 16#04#,
+      Model.If_I32            => 16#04#,
+      Model.If_I64            => 16#04#,
+      Model.If_F32            => 16#04#,
+      Model.If_F64            => 16#04#,
+      Model.Else_Op           => 16#05#,
+      Model.End_Op            => 16#0B#,
+      Model.Loop_Empty        => 16#03#,
+      Model.Br                => 16#0C#,
+      Model.Br_If             => 16#0D#];
    --  Leading opcode byte per instruction kind; immediates are appended separately.
 
    procedure Append_Operand
@@ -408,6 +481,15 @@ package body Lovelace.Compiler.Backend.Wasm is
          when Model.If_F64                         =>
             Append (Sequence, 16#7C#); -- blocktype: single f64 result
 
+         when Model.If_I64                         =>
+            Append (Sequence, 16#7E#); -- blocktype: single i64 result
+
+         when Model.F32_Constant                   =>
+            Append_Little_Endian (Sequence, Interfaces.Unsigned_64 (Item.Value_F32_Bits), 4);
+
+         when Model.F64_Constant                   =>
+            Append_Little_Endian (Sequence, Item.Value_F64_Bits, 8);
+
          when others                               =>
             null;
       end case;
@@ -425,6 +507,18 @@ package body Lovelace.Compiler.Backend.Wasm is
          Append_Export_Section (Component_Bytes, The_Model, Bases);
       end if;
    end Append_Lifted_Exports;
+
+   procedure Append_Little_Endian (Sequence : in out Byte_Sequence; Value : Interfaces.Unsigned_64; Count : Positive)
+   is
+      use type Interfaces.Unsigned_64;
+
+      Remaining : Interfaces.Unsigned_64 := Value;
+   begin
+      for Unused in 1 .. Count loop
+         Append (Sequence, Interfaces.Unsigned_8 (Remaining and 16#FF#));
+         Remaining := Interfaces.Shift_Right (Remaining, 8);
+      end loop;
+   end Append_Little_Endian;
 
    procedure Append_Locals (Sequence : in out Byte_Sequence; The_Function : Model.Core_Function) is
       use type Model.Core_Value_Type;

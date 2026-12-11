@@ -27,6 +27,10 @@ package Lovelace.Lir.Tests.Text_Format is
    --  @param The_Test Unused fixture.
    procedure Test_Subroutine_Goldens (The_Test : in out Fixture);
 
+   --  Wide constants print as i64 decimal / IEEE bits; new opcodes use Wasm-style tokens.
+   --  @param The_Test Unused fixture.
+   procedure Test_Numeric_Tokens (The_Test : in out Fixture);
+
    --  To_Text of an invalid module returns the validation Error_Code.
    --  @param The_Test Unused fixture.
    procedure Test_To_Text_Invalid (The_Test : in out Fixture);

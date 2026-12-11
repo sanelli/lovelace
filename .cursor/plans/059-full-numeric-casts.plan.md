@@ -28,13 +28,13 @@ todos:
     status: completed
   - id: "9"
     content: "9. LIR: i64/f32/f64 arith+cmp, unsigned div/rem/cmp, constants, converts, wrap/extend, If_Result_I64; format 1.0; AUnit."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. IR lower full-width ops + cast<> (range trap / Inf / int→float ties away / float→int trunc toward zero); docs."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Backend Wasm/WAT for new ops + cast sequences; AUnit."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Samples/io + docs polish (semantics/grammar/lir/codegen/ir-generator/parser/token-grammar)."
     status: pending

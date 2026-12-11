@@ -42,6 +42,10 @@ package body Lovelace.Lir.Tests.Suite is
             Lovelace.Lir.Tests.Binary_Format.Test_Const_And_Call_Encoding'Access));
       Result.Add_Test
         (Binary_Caller.Create
+           ("binary .lir: numeric opcodes round-trip",
+            Lovelace.Lir.Tests.Binary_Format.Test_Numeric_Opcodes_Round_Trip'Access));
+      Result.Add_Test
+        (Binary_Caller.Create
            ("binary .lir: all value types", Lovelace.Lir.Tests.Binary_Format.Test_All_Value_Types'Access));
       Result.Add_Test
         (Binary_Caller.Create
@@ -99,6 +103,9 @@ package body Lovelace.Lir.Tests.Suite is
         (Text_Caller.Create
            ("text .tlir: subroutine goldens", Lovelace.Lir.Tests.Text_Format.Test_Subroutine_Goldens'Access));
       Result.Add_Test
+        (Text_Caller.Create
+           ("text .tlir: numeric tokens", Lovelace.Lir.Tests.Text_Format.Test_Numeric_Tokens'Access));
+      Result.Add_Test
         (Text_Caller.Create ("text .tlir: write file", Lovelace.Lir.Tests.Text_Format.Test_Write_Tlir'Access));
       Result.Add_Test
         (Text_Caller.Create ("text .tlir: quoted escapes", Lovelace.Lir.Tests.Text_Format.Test_Quoted_Escapes'Access));
@@ -113,6 +120,9 @@ package body Lovelace.Lir.Tests.Suite is
         (Types_Caller.Create ("type codes: round-trip", Lovelace.Lir.Tests.Type_Codes.Test_Type_Codes'Access));
       Result.Add_Test
         (Types_Caller.Create ("type codes: encoded length", Lovelace.Lir.Tests.Type_Codes.Test_Encoded_Length'Access));
+      Result.Add_Test
+        (Types_Caller.Create
+           ("type codes: numeric opcode words", Lovelace.Lir.Tests.Type_Codes.Test_Numeric_Opcode_Words'Access));
 
       Result.Add_Test
         (Validate_Caller.Create

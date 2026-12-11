@@ -22,38 +22,14 @@ package body Lovelace.Lir.Opcodes is
    function Immediate_Length (Operation : Opcode) return Natural is
    begin
       case Operation is
-         when No_Operation
-            | Add_I32
-            | Sub_I32
-            | Mul_I32
-            | Div_S_I32
-            | Rem_S_I32
-            | Mod_I32
-            | Eq_I32
-            | Ne_I32
-            | Lt_S_I32
-            | Gt_S_I32
-            | Le_S_I32
-            | Ge_S_I32
-            | Spaceship_I32
-            | And_I32
-            | Or_I32
-            | Eqz_I32
-            | And_Then_I32
-            | Or_Else_I32
-            | End_Short_Circuit
-            | If_I32
-            | Else_Branch
-            | End_If
-            | If_Result_I32
-            | If_Result_F32
-            | If_Result_F64
-            | Else_Result
-            | End_If_Result                               =>
-            return 0;
+         when Constant_I64 | Constant_F64                                 =>
+            return 8;
 
-         when Constant_I32 | Call | Local_Get | Local_Set =>
+         when Constant_I32 | Constant_F32 | Call | Local_Get | Local_Set =>
             return 4;
+
+         when others                                                       =>
+            return 0;
       end case;
    end Immediate_Length;
 

@@ -74,21 +74,53 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear) |
 | Assignment `id := expr` | Evaluate RHS then `Local_Set` (1-based; params first, then flattened locals) |
 | Identifier expression | `Local_Get` (same 1-based index map) |
-| Integer / boolean literal expression | `Constant_I32` |
+| Boolean literal expression | `Constant_I32` 1 / 0 |
+| Integer literal expression | Bound to its context type (see [Numeric lowering](#numeric-lowering)): `Constant_I64` for 64-bit, else `Constant_I32` |
 | Unary `+` | Operand only (noop) |
-| Unary `-` | `Constant_I32 0`, operand, `Sub_I32` |
+| Unary `-` | Integers: zero constant, operand, typed `Sub_*` (then re-narrow 8/16-bit). Floats: operand, `Constant_F32` / `F64` −1.0, `Mul_F32` / `F64` (so `-(+0.0)` is `-0.0`) |
 | Unary `not` | Operand, then `Eqz_I32` |
-| Binary `+` `-` `*` `/` `mod` `rem` | Left, right, then `Add_I32` / `Sub_I32` / `Mul_I32` / `Div_S_I32` / `Mod_I32` / `Rem_S_I32` |
-| Relational `<` `>` `<=` `>=` `=` `<>` | Left, right, then `Lt_S_I32` / `Gt_S_I32` / `Le_S_I32` / `Ge_S_I32` / `Eq_I32` / `Ne_I32` |
-| `<=>` | Left, right, then `Spaceship_I32` (backend expands to -1/0/+1) |
-| `X between Y and Z` | `Y`, `X`, `Le_S_I32`; `X`, `Z`, `Le_S_I32`; `And_I32` |
+| Binary `+` `-` `*` `/` `mod` `rem` | Left, right, then the typed opcode for the operand family (see [Numeric lowering](#numeric-lowering)); 8/16-bit results re-narrow |
+| Relational `<` `>` `<=` `>=` `=` `<>` | Left, right, then the typed compare (`Lt_S_I32` / `Lt_U_I32` / `Lt_S_I64` / `Lt_F32` / …) |
+| `<=>` | Left, right, then `Spaceship_I32` / `I64` / `F32` / `F64` (backend expands to −1/0/+1). Unsigned operands are each biased by adding the signed minimum first, so the signed spaceship gives unsigned order |
+| `X between Y and Z` | `Y`, `X`, typed `Le_*`; `X`, `Z`, typed `Le_*`; `And_I32` |
+| `cast<T>(E)` | `E`, then the conversion sequence in [Casts](#casts) |
 | Eager `and` / `or` | Left, right, then `And_I32` / `Or_I32` |
 | Short-circuit `and then` / `or else` | Left; `And_Then_I32` / `Or_Else_I32`; right; `End_Short_Circuit` (backend expands to Wasm `if`) |
 | `if` / `elsif` / `else` statement | Condition; `If_I32`; then statement; optional `Else_Branch` + elsif nest / else; `End_If`. Each `elsif` becomes a nested `if` in the else arm |
-| `if` / `elsif` / `else` expression | Condition; `If_Result_*` from joined arm type (boolean / integer → `If_Result_I32`; float width → `F32` / `F64`); then expression; `Else_Result` + elsif nest / else; `End_If_Result`. Each `elsif` nests as else-of-if. Unsupported join width → `Internal_Error` |
+| `if` / `elsif` / `else` expression | Condition; `If_Result_*` from the joined arm storage (boolean / 8–32-bit integer → `If_Result_I32`; 64-bit integer → `If_Result_I64`; float width → `F32` / `F64`); then expression; `Else_Result` + elsif nest / else; `End_If_Result`. Each `elsif` nests as else-of-if; literal arms bind to the join type. Unit / unknown join → `Internal_Error` |
 | Group `( … )` | Recurse into operand |
 | Same-unit / cross-module `MODULE.SUBROUTINE(…)` | Lower each actual expression, then `Call` (1-based subroutine index); overload already selected by semantics |
 | Procedure LIR name | Always `Module.Proc` (root and dependencies). Overloads **share** the name; distinction is the index (see LIR/TLIR `(index)` / binary preamble). Non-root units also set `from-dependency` |
+
+### Numeric lowering
+
+`Lovelace.Compiler.Ir_Generator.Numeric` (private child) picks opcodes from the operand's **storage family**. Semantics already guarantees both operands share one concrete type (roadmap 1.002 step 15).
+
+| Family | Source types | Storage | `+ - * /` | `mod` / `rem` | Compares |
+| --- | --- | --- | --- | --- | --- |
+| Signed 32 | `integer<8>` / `<16>` / `<32>`, boolean, bare literal | `i32` | `Add_I32` / `Sub_I32` / `Mul_I32` / `Div_S_I32` | `Mod_I32` / `Rem_S_I32` | `*_S_I32`, `Eq_I32` / `Ne_I32` |
+| Unsigned 32 | `unsigned integer<8>` / `<16>` / `<32>` | `i32` | … / `Div_U_I32` | `Rem_U_I32` (both) | `*_U_I32` |
+| Signed 64 | `integer<64>` | `i64` | `Add_I64` / … / `Div_S_I64` | `Mod_I64` / `Rem_S_I64` | `*_S_I64` |
+| Unsigned 64 | `unsigned integer<64>` | `i64` | … / `Div_U_I64` | `Rem_U_I64` (both) | `*_U_I64` |
+| Float 32 | `float` / `float<32>` | `f32` | `Add_F32` / `Sub_F32` / `Mul_F32` / `Div_F32` | — | `*_F32` |
+| Float 64 | `float<64>` | `f64` | `*_F64` | — | `*_F64` |
+
+- **Literal context.** A bare integer literal takes the concrete type of its peer operand, else the expected type of the surrounding construct (assignment target, formal parameter, valued-if join), else signed `integer<32>`.
+- **Full-width ops, narrow after.** 8/16-bit values live in `i32` and are kept normalized. After `+ - * / mod rem` and integer negation, signed 8/16-bit results re-narrow with `I32_Extend8_S` / `I32_Extend16_S`; unsigned ones mask with `Constant_I32 255` / `65535` + `And_I32`. Arithmetic wraps; there are no overflow traps.
+
+### Casts
+
+`cast<T>(E)` lowers `E` at its own type (a bare literal operand is `integer<32>`), then converts. Same concrete type is a no-op.
+
+| Source → target | LIR |
+| --- | --- |
+| integer → integer | Range trap if the target cannot hold every source value; then `I32_Wrap_I64` (64 → narrower), `I64_Extend_I32_S` / `_U` (narrower → 64, by source signedness), and the 8/16-bit re-narrow |
+| float → integer | `I32_Trunc_*` / `I64_Trunc_*` (truncate toward zero; Wasm traps on NaN / out of the 32/64-bit range); 8/16-bit targets then range-check as an `integer<32>` / `unsigned integer<32>` source |
+| integer → float | `F32_Convert_*` / `F64_Convert_*` by source family. Language rounding is nearest, **ties away from zero**; the backend expands converts that can round (see [codegen.md](codegen.md)) |
+| `float<64>` → `float<32>` | `F32_Demote_F64` (IEEE; out of range becomes ±Inf, no trap) |
+| `float<32>` → `float<64>` | `F64_Promote_F32` (exact) |
+
+**Range trap.** The value is spilled into a hidden local named `cast.tmp.<slot>` (the dot keeps it disjoint from source identifiers), then `Local_Get` + bound + `Lt_*` / `Gt_*` (only the bounds the source can exceed, joined with `Or_I32`), `If_I32`, `Unreachable`, `End_If`, and the value is reloaded. Out-of-range casts therefore trap at run time; foldable ones are already rejected by semantics.
 
 ### Intrinsics (this slice)
 
@@ -133,7 +165,7 @@ Call resolve diagnostics (`LV00014` / `LV00017` / `LV00018`) and name/type/DA/un
 ## Out of scope
 
 - Emitting `No_Operation` for empty bodies
-- Float arithmetic / float relational ops
+- Float `mod` / `rem` (rejected by semantics)
 - Analysis and optimization (beyond what semantics already did)
 
 WASM / WAT / WIT emission from LIR (including native intrinsic synthesis) is implemented separately; see [codegen.md](codegen.md).

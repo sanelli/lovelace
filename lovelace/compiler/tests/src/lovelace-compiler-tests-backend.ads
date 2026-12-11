@@ -56,6 +56,11 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Export_With_Parameters (The_Test : in out Fixture);
 
+   --  i64 / unsigned / f32 arithmetic, If_Result_I64, Unreachable, and ties-away int->float converts
+   --  lower to the matching Wasm ops; F64_Convert_I32_S stays a direct (exact) convert.
+   --  @param The_Test Unused fixture.
+   procedure Test_Full_Numeric_Body (The_Test : in out Fixture);
+
    --  If_I32 / Else_Branch / End_If lower to void Wasm `if` / `else` / `end`; unbalanced delimiters fail.
    --  @param The_Test Unused fixture.
    procedure Test_If_Body (The_Test : in out Fixture);

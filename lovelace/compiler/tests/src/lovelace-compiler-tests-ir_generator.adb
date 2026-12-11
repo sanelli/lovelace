@@ -23,6 +23,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
 
    use type Ast.Subroutine_Flags;
    use type Interfaces.Integer_32;
+   use type Interfaces.Integer_64;
    use type Interfaces.Unsigned_32;
    use type Ir_Gen.Ir_Generator_Error_Code;
    use type Lovelace.Lir.Opcodes.Opcode;
@@ -918,6 +919,135 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          = Lovelace.Lir.Types.U8,
          "Byte u8");
    end Test_Flattened_Locals;
+
+   procedure Test_Full_Numeric_And_Cast (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      package Op renames Lovelace.Lir.Opcodes;
+      Source_Text : constant String :=
+        "module Num;"
+        & ASCII.LF
+        & "procedure Run();"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   A, B, C : integer<64>;"
+        & ASCII.LF
+        & "   D : integer<8>;"
+        & ASCII.LF
+        & "   U : unsigned integer;"
+        & ASCII.LF
+        & "   F, G, H : float;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "   Flag : boolean;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   A := 1;"
+        & ASCII.LF
+        & "   B := 2;"
+        & ASCII.LF
+        & "   C := A + B;"
+        & ASCII.LF
+        & "   D := 1;"
+        & ASCII.LF
+        & "   D := D + D;"
+        & ASCII.LF
+        & "   U := 7;"
+        & ASCII.LF
+        & "   U := U / 2;"
+        & ASCII.LF
+        & "   F := cast<float>(1);"
+        & ASCII.LF
+        & "   G := cast<float>(2);"
+        & ASCII.LF
+        & "   H := F + G;"
+        & ASCII.LF
+        & "   X := 3;"
+        & ASCII.LF
+        & "   C := cast<integer<64>>(X);"
+        & ASCII.LF
+        & "   D := cast<integer<8>>(X);"
+        & ASCII.LF
+        & "   Flag := true;"
+        & ASCII.LF
+        & "   C := if Flag then A else B;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Ast_Module  : constant Ast.Module :=
+        Support.Must_Parse (Source_Text, "full numeric");
+      Lir_Module  : constant Modules.Module :=
+        Support.Must_Generate (Ast_Module, "full numeric");
+      Run_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Lir_Module, 1));
+
+      function Op_At (Index : Positive) return Op.Opcode
+      is (Lovelace.Lir.Instructions.Element (Run_Body, Index).Operation);
+
+      function Has_Pair (First, Second : Op.Opcode) return Boolean;
+      --  True when First is immediately followed by Second in Run_Body.
+
+      procedure Assert_Has (Expected : Op.Opcode; Message : String);
+      --  Assert Run_Body contains Expected somewhere.
+
+      procedure Assert_Has (Expected : Op.Opcode; Message : String) is
+      begin
+         for Index in 1 .. Lovelace.Lir.Instructions.Length (Run_Body) loop
+            if Op_At (Index) = Expected then
+               return;
+            end if;
+         end loop;
+         AUnit.Assertions.Assert (False, "full numeric: " & Message);
+      end Assert_Has;
+
+      function Has_Pair (First, Second : Op.Opcode) return Boolean is
+      begin
+         for Index in 1 .. Lovelace.Lir.Instructions.Length (Run_Body) - 1 loop
+            if Op_At (Index) = First and then Op_At (Index + 1) = Second then
+               return True;
+            end if;
+         end loop;
+         return False;
+      end Has_Pair;
+   begin
+      --  A := 1 binds the literal to the i64 target.
+      AUnit.Assertions.Assert
+        (Op_At (1) = Op.Constant_I64
+         and then Lovelace.Lir.Instructions.Element (Run_Body, 1).Immediate_I64
+                  = 1,
+         "full numeric: i64 literal");
+      Assert_Has (Op.Add_I64, "i64 add");
+      AUnit.Assertions.Assert
+        (Has_Pair (Op.Add_I32, Op.I32_Extend8_S),
+         "full numeric: i8 add re-narrows");
+      Assert_Has (Op.Div_U_I32, "unsigned div");
+      Assert_Has (Op.F32_Convert_I32_S, "int->float convert");
+      Assert_Has (Op.Add_F32, "f32 add");
+      Assert_Has (Op.I64_Extend_I32_S, "cast widen");
+      Assert_Has (Op.Unreachable, "cast narrow range trap");
+      AUnit.Assertions.Assert
+        (Has_Pair (Op.If_I32, Op.Unreachable),
+         "full numeric: trap guarded by if");
+      Assert_Has (Op.If_Result_I64, "i64 valued if");
+
+      --  The range trap spills into a hidden local after the ten declared ones.
+      declare
+         Locals : constant Lovelace.Lir.Types.Parameter_Sequence :=
+           Subroutines.Get_Locals (Modules.Get_Subroutine (Lir_Module, 1));
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Types.Length (Locals) = 11,
+            "full numeric: scratch local appended");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String
+              (Lovelace.Lir.Types.Element (Locals, 11).Name)
+            = "cast.tmp.11",
+            "full numeric: scratch local name");
+      end;
+   end Test_Full_Numeric_And_Cast;
 
    procedure Test_Identifier_Names (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

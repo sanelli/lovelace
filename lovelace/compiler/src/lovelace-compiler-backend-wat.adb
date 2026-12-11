@@ -33,6 +33,13 @@ package body Lovelace.Compiler.Backend.Wat is
    function Function_Text (The_Model : Model.Component_Model; Func_Index : Positive) return String;
    --  "(func ...)" definition for core function Func_Index.
 
+   function Hex_Digits_Of (Value : Interfaces.Unsigned_64; Count : Positive) return String;
+   --  Exactly Count lower-case hex digits of Value (most significant first).
+
+   function Hex_Float
+     (Bits : Interfaces.Unsigned_64; Exponent_Bits : Positive; Fraction_Bits : Positive) return String;
+   --  Exact WAT spelling of an IEEE-754 bit pattern (`-0x1.8p+1`, `0x0p+0`, `inf`, `nan:0x...`).
+
    function Image_Without_Leading_Space (Value : Integer) return String;
    --  Decimal image without the leading blank Ada puts on positive'Image.
 
@@ -48,47 +55,117 @@ package body Lovelace.Compiler.Backend.Wat is
    function Locals_Text (The_Function : Model.Core_Function) return String;
    --  Optional "(local ...)" line (LF-terminated); empty when there are no locals.
 
-   package Mnemonic_Strings is new Ada.Strings.Bounded.Generic_Bounded_Length (Max => 16);
+   package Mnemonic_Strings is new Ada.Strings.Bounded.Generic_Bounded_Length (Max => 20);
 
    function M (Text : String; Drop : Ada.Strings.Truncation := Ada.Strings.Error) return Mnemonic_Strings.Bounded_String
    renames Mnemonic_Strings.To_Bounded_String;
 
    Mnemonic_Table : constant array (Model.Core_Instruction_Kind) of Mnemonic_Strings.Bounded_String :=
-     [Model.Call_Function    => M ("call"),
-      Model.Call_Import      => M ("call"),
-      Model.I32_Constant     => M ("i32.const"),
-      Model.I64_Constant     => M ("i64.const"),
-      Model.Local_Get        => M ("local.get"),
-      Model.Local_Set        => M ("local.set"),
-      Model.I32_Add          => M ("i32.add"),
-      Model.I32_Sub          => M ("i32.sub"),
-      Model.I32_Mul          => M ("i32.mul"),
-      Model.I32_Div_S        => M ("i32.div_s"),
-      Model.I32_Rem_S        => M ("i32.rem_s"),
-      Model.I32_And          => M ("i32.and"),
-      Model.I32_Or           => M ("i32.or"),
-      Model.I32_Eqz          => M ("i32.eqz"),
-      Model.I32_Eq           => M ("i32.eq"),
-      Model.I32_Ne           => M ("i32.ne"),
-      Model.I32_Lt_S         => M ("i32.lt_s"),
-      Model.I32_Gt_S         => M ("i32.gt_s"),
-      Model.I32_Le_S         => M ("i32.le_s"),
-      Model.I32_Ge_S         => M ("i32.ge_s"),
-      Model.I32_Store8       => M ("i32.store8"),
-      Model.I32_Load8_U      => M ("i32.load8_u"),
-      Model.I32_Wrap_I64     => M ("i32.wrap_i64"),
-      Model.I64_Extend_I32_U => M ("i64.extend_i32_u"),
-      Model.I64_Shr_U        => M ("i64.shr_u"),
-      Model.Unreachable      => M ("unreachable"),
-      Model.If_Empty         => M ("if"),
-      Model.If_I32           => M ("if (result i32)"),
-      Model.If_F32           => M ("if (result f32)"),
-      Model.If_F64           => M ("if (result f64)"),
-      Model.Else_Op          => M ("else"),
-      Model.End_Op           => M ("end"),
-      Model.Loop_Empty       => M ("loop"),
-      Model.Br               => M ("br"),
-      Model.Br_If            => M ("br_if")];
+     [Model.Call_Function     => M ("call"),
+      Model.Call_Import       => M ("call"),
+      Model.I32_Constant      => M ("i32.const"),
+      Model.I64_Constant      => M ("i64.const"),
+      Model.F32_Constant      => M ("f32.const"),
+      Model.F64_Constant      => M ("f64.const"),
+      Model.Local_Get         => M ("local.get"),
+      Model.Local_Set         => M ("local.set"),
+      Model.I32_Add           => M ("i32.add"),
+      Model.I32_Sub           => M ("i32.sub"),
+      Model.I32_Mul           => M ("i32.mul"),
+      Model.I32_Div_S         => M ("i32.div_s"),
+      Model.I32_Div_U         => M ("i32.div_u"),
+      Model.I32_Rem_S         => M ("i32.rem_s"),
+      Model.I32_Rem_U         => M ("i32.rem_u"),
+      Model.I32_And           => M ("i32.and"),
+      Model.I32_Or            => M ("i32.or"),
+      Model.I32_Eqz           => M ("i32.eqz"),
+      Model.I32_Eq            => M ("i32.eq"),
+      Model.I32_Ne            => M ("i32.ne"),
+      Model.I32_Lt_S          => M ("i32.lt_s"),
+      Model.I32_Lt_U          => M ("i32.lt_u"),
+      Model.I32_Gt_S          => M ("i32.gt_s"),
+      Model.I32_Gt_U          => M ("i32.gt_u"),
+      Model.I32_Le_S          => M ("i32.le_s"),
+      Model.I32_Le_U          => M ("i32.le_u"),
+      Model.I32_Ge_S          => M ("i32.ge_s"),
+      Model.I32_Ge_U          => M ("i32.ge_u"),
+      Model.I32_Extend8_S     => M ("i32.extend8_s"),
+      Model.I32_Extend16_S    => M ("i32.extend16_s"),
+      Model.I32_Store8        => M ("i32.store8"),
+      Model.I32_Load8_U       => M ("i32.load8_u"),
+      Model.I32_Wrap_I64      => M ("i32.wrap_i64"),
+      Model.I64_Add           => M ("i64.add"),
+      Model.I64_Sub           => M ("i64.sub"),
+      Model.I64_Mul           => M ("i64.mul"),
+      Model.I64_Div_S         => M ("i64.div_s"),
+      Model.I64_Div_U         => M ("i64.div_u"),
+      Model.I64_Rem_S         => M ("i64.rem_s"),
+      Model.I64_Rem_U         => M ("i64.rem_u"),
+      Model.I64_Eqz           => M ("i64.eqz"),
+      Model.I64_Eq            => M ("i64.eq"),
+      Model.I64_Ne            => M ("i64.ne"),
+      Model.I64_Lt_S          => M ("i64.lt_s"),
+      Model.I64_Lt_U          => M ("i64.lt_u"),
+      Model.I64_Gt_S          => M ("i64.gt_s"),
+      Model.I64_Gt_U          => M ("i64.gt_u"),
+      Model.I64_Le_S          => M ("i64.le_s"),
+      Model.I64_Le_U          => M ("i64.le_u"),
+      Model.I64_Ge_S          => M ("i64.ge_s"),
+      Model.I64_Ge_U          => M ("i64.ge_u"),
+      Model.I64_Clz           => M ("i64.clz"),
+      Model.I64_Shl           => M ("i64.shl"),
+      Model.I64_Shr_U         => M ("i64.shr_u"),
+      Model.I64_Extend_I32_S  => M ("i64.extend_i32_s"),
+      Model.I64_Extend_I32_U  => M ("i64.extend_i32_u"),
+      Model.F32_Add           => M ("f32.add"),
+      Model.F32_Sub           => M ("f32.sub"),
+      Model.F32_Mul           => M ("f32.mul"),
+      Model.F32_Div           => M ("f32.div"),
+      Model.F32_Eq            => M ("f32.eq"),
+      Model.F32_Ne            => M ("f32.ne"),
+      Model.F32_Lt            => M ("f32.lt"),
+      Model.F32_Gt            => M ("f32.gt"),
+      Model.F32_Le            => M ("f32.le"),
+      Model.F32_Ge            => M ("f32.ge"),
+      Model.F64_Add           => M ("f64.add"),
+      Model.F64_Sub           => M ("f64.sub"),
+      Model.F64_Mul           => M ("f64.mul"),
+      Model.F64_Div           => M ("f64.div"),
+      Model.F64_Eq            => M ("f64.eq"),
+      Model.F64_Ne            => M ("f64.ne"),
+      Model.F64_Lt            => M ("f64.lt"),
+      Model.F64_Gt            => M ("f64.gt"),
+      Model.F64_Le            => M ("f64.le"),
+      Model.F64_Ge            => M ("f64.ge"),
+      Model.F32_Convert_I32_S => M ("f32.convert_i32_s"),
+      Model.F32_Convert_I32_U => M ("f32.convert_i32_u"),
+      Model.F32_Convert_I64_S => M ("f32.convert_i64_s"),
+      Model.F32_Convert_I64_U => M ("f32.convert_i64_u"),
+      Model.F64_Convert_I32_S => M ("f64.convert_i32_s"),
+      Model.F64_Convert_I32_U => M ("f64.convert_i32_u"),
+      Model.F64_Convert_I64_S => M ("f64.convert_i64_s"),
+      Model.F64_Convert_I64_U => M ("f64.convert_i64_u"),
+      Model.I32_Trunc_F32_S   => M ("i32.trunc_f32_s"),
+      Model.I32_Trunc_F32_U   => M ("i32.trunc_f32_u"),
+      Model.I32_Trunc_F64_S   => M ("i32.trunc_f64_s"),
+      Model.I32_Trunc_F64_U   => M ("i32.trunc_f64_u"),
+      Model.I64_Trunc_F32_S   => M ("i64.trunc_f32_s"),
+      Model.I64_Trunc_F32_U   => M ("i64.trunc_f32_u"),
+      Model.I64_Trunc_F64_S   => M ("i64.trunc_f64_s"),
+      Model.I64_Trunc_F64_U   => M ("i64.trunc_f64_u"),
+      Model.F32_Demote_F64    => M ("f32.demote_f64"),
+      Model.F64_Promote_F32   => M ("f64.promote_f32"),
+      Model.Unreachable       => M ("unreachable"),
+      Model.If_Empty          => M ("if"),
+      Model.If_I32            => M ("if (result i32)"),
+      Model.If_I64            => M ("if (result i64)"),
+      Model.If_F32            => M ("if (result f32)"),
+      Model.If_F64            => M ("if (result f64)"),
+      Model.Else_Op           => M ("else"),
+      Model.End_Op            => M ("end"),
+      Model.Loop_Empty        => M ("loop"),
+      Model.Br                => M ("br"),
+      Model.Br_If             => M ("br_if")];
    --  WAT mnemonic per instruction kind; operands are appended by Operand_Text.
 
    function Mnemonic_Name (Kind : Model.Core_Instruction_Kind) return String;
@@ -618,6 +695,49 @@ package body Lovelace.Compiler.Backend.Wat is
       return Ada.Strings.Unbounded.To_String (Buffer);
    end Function_Text;
 
+   function Hex_Digits_Of (Value : Interfaces.Unsigned_64; Count : Positive) return String is
+      use type Interfaces.Unsigned_64;
+
+      Hex     : constant String := "0123456789abcdef";
+      Result  : String (1 .. Count);
+      Scratch : Interfaces.Unsigned_64 := Value;
+   begin
+      for Position in reverse Result'Range loop
+         Result (Position) := Hex (Natural (Scratch and 16#F#) + 1);
+         Scratch := Interfaces.Shift_Right (Scratch, 4);
+      end loop;
+      return Result;
+   end Hex_Digits_Of;
+
+   function Hex_Float
+     (Bits : Interfaces.Unsigned_64; Exponent_Bits : Positive; Fraction_Bits : Positive) return String
+   is
+      use type Interfaces.Unsigned_64;
+
+      Fraction_Mask : constant Interfaces.Unsigned_64 := Interfaces.Shift_Left (1, Fraction_Bits) - 1;
+      Exponent_Max  : constant Interfaces.Unsigned_64 := Interfaces.Shift_Left (1, Exponent_Bits) - 1;
+      Fraction      : constant Interfaces.Unsigned_64 := Bits and Fraction_Mask;
+      Exponent      : constant Interfaces.Unsigned_64 := Interfaces.Shift_Right (Bits, Fraction_Bits) and Exponent_Max;
+      Negative      : constant Boolean := (Interfaces.Shift_Right (Bits, Exponent_Bits + Fraction_Bits) and 1) = 1;
+      Sign          : constant String := (if Negative then "-" else "");
+      Bias          : constant Integer := 2 ** (Exponent_Bits - 1) - 1;
+      Digit_Count   : constant Positive := (Fraction_Bits + 3) / 4;
+      Digits_Text   : constant String :=
+        Hex_Digits_Of (Interfaces.Shift_Left (Fraction, Digit_Count * 4 - Fraction_Bits), Digit_Count);
+      Power         : constant Integer := (if Exponent = 0 then 1 - Bias else Integer (Exponent) - Bias);
+      Power_Text    : constant String :=
+        (if Power >= 0 then "+" else "-") & Image_Without_Leading_Space (abs Power);
+   begin
+      if Exponent = Exponent_Max then
+         return Sign & (if Fraction = 0 then "inf" else "nan:0x" & Hex_Digits_Of (Fraction, Digit_Count));
+      elsif Exponent = 0 and then Fraction = 0 then
+         return Sign & "0x0p+0";
+      elsif Exponent = 0 then
+         return Sign & "0x0." & Digits_Text & "p" & Power_Text;
+      end if;
+      return Sign & "0x1." & Digits_Text & "p" & Power_Text;
+   end Hex_Float;
+
    function Image_Without_Leading_Space (Value : Integer) return String is
       Raw : constant String := Integer'Image (Value);
    begin
@@ -663,6 +783,8 @@ package body Lovelace.Compiler.Backend.Wat is
             | Model.Call_Import
             | Model.I32_Constant
             | Model.I64_Constant
+            | Model.F32_Constant
+            | Model.F64_Constant
             | Model.Local_Get
             | Model.Local_Set
             | Model.Br
@@ -748,6 +870,12 @@ package body Lovelace.Compiler.Backend.Wat is
                --  Integer_64'Image always puts a leading space on non-negative values.
                return Ada.Strings.Fixed.Trim (Raw, Ada.Strings.Left);
             end;
+
+         when Model.F32_Constant                =>
+            return Hex_Float (Interfaces.Unsigned_64 (Item.Value_F32_Bits), Exponent_Bits => 8, Fraction_Bits => 23);
+
+         when Model.F64_Constant                =>
+            return Hex_Float (Item.Value_F64_Bits, Exponent_Bits => 11, Fraction_Bits => 52);
 
          when Model.Local_Get | Model.Local_Set =>
             return Image_Without_Leading_Space (Item.Local_Index);

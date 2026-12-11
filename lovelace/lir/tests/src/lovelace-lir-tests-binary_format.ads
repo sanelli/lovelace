@@ -35,6 +35,10 @@ package Lovelace.Lir.Tests.Binary_Format is
    --  @param The_Test Unused fixture.
    procedure Test_Const_And_Call_Encoding (The_Test : in out Fixture);
 
+   --  Constant_I64 / F32 / F64 immediates and every numeric opcode round-trip.
+   --  @param The_Test Unused fixture.
+   procedure Test_Numeric_Opcodes_Round_Trip (The_Test : in out Fixture);
+
    --  Each Value_Type as lone parameter and lone result round-trips.
    --  @param The_Test Unused fixture.
    procedure Test_All_Value_Types (The_Test : in out Fixture);

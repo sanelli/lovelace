@@ -582,6 +582,14 @@ package body Lovelace.Compiler.Tests.Suite is
               .Test_Flattened_Locals'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: full numeric and cast",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ir_Generator
+              .Test_Full_Numeric_And_Cast'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: identifier names",
             Lovelace
               .Compiler
@@ -733,6 +741,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create
            ("backend: boolean body",
             Lovelace.Compiler.Tests.Backend.Test_Boolean_Body'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: full numeric body",
+            Lovelace.Compiler.Tests.Backend.Test_Full_Numeric_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: if body",

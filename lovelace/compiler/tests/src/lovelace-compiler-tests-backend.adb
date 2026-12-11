@@ -746,6 +746,96 @@ package body Lovelace.Compiler.Tests.Backend is
         (Wasm_Emitted.Wasm_Bytes, "export params wasm");
    end Test_Export_With_Parameters;
 
+   procedure Test_Full_Numeric_Body (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      package Op renames Lovelace.Lir.Opcodes;
+      The_Module : Modules.Module := Modules.Create ("Num");
+      The_Sub    : Subroutines.Subroutine :=
+        Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      Emitted    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction);
+      --  Append Item to The_Sub.
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction) is
+      begin
+         Subroutines.Append_Instruction (The_Sub, Item);
+      end Append_Op;
+   begin
+      Subroutines.Append_Local (The_Sub, "X", Types.I32);
+      Subroutines.Append_Local (The_Sub, "W", Types.I64);
+      Subroutines.Append_Local (The_Sub, "R", Types.F32);
+      Subroutines.Append_Local (The_Sub, "D", Types.F64);
+      --  W := 5 + 6 (i64)
+      Append_Op ((Operation => Op.Constant_I64, Immediate_I64 => 5));
+      Append_Op ((Operation => Op.Constant_I64, Immediate_I64 => 6));
+      Append_Op ((Operation => Op.Add_I64));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 2));
+      --  X := 7 / 2 (unsigned)
+      Append_Op ((Operation => Op.Constant_I32, Immediate_I32 => 7));
+      Append_Op ((Operation => Op.Constant_I32, Immediate_I32 => 2));
+      Append_Op ((Operation => Op.Div_U_I32));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 1));
+      --  R := 1.0 + 1.0
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#3F80_0000#));
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#3F80_0000#));
+      Append_Op ((Operation => Op.Add_F32));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 3));
+      --  W := if 1 then W else 0 (i64 valued if)
+      Append_Op ((Operation => Op.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Op.If_Result_I64));
+      Append_Op ((Operation => Op.Local_Get, Local_Index => 2));
+      Append_Op ((Operation => Op.Else_Result));
+      Append_Op ((Operation => Op.Constant_I64, Immediate_I64 => 0));
+      Append_Op ((Operation => Op.End_If_Result));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 2));
+      --  if 0 then trap
+      Append_Op ((Operation => Op.Constant_I32, Immediate_I32 => 0));
+      Append_Op ((Operation => Op.If_I32));
+      Append_Op ((Operation => Op.Unreachable));
+      Append_Op ((Operation => Op.End_If));
+      --  R := cast<float>(X) (ties away); D := cast<float<64>>(X) (exact)
+      Append_Op ((Operation => Op.Local_Get, Local_Index => 1));
+      Append_Op ((Operation => Op.F32_Convert_I32_S));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 3));
+      Append_Op ((Operation => Op.Local_Get, Local_Index => 1));
+      Append_Op ((Operation => Op.F64_Convert_I32_S));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 4));
+      Modules.Append_Subroutine (The_Module, The_Sub);
+      Emitted := Must_Emit_Wat (The_Module, "full numeric");
+
+      declare
+         Wat_Text : constant String :=
+           Ada.Strings.Unbounded.To_String (Emitted.Wat_Text);
+      begin
+         Assert_Contains (Wat_Text, "i64.const 5", "i64 const");
+         Assert_Contains (Wat_Text, "i64.add", "i64 add");
+         Assert_Contains (Wat_Text, "i32.div_u", "unsigned div");
+         Assert_Contains (Wat_Text, "f32.add", "f32 add");
+         Assert_Contains (Wat_Text, "if (result i64)", "i64 valued if");
+         Assert_Contains (Wat_Text, "unreachable", "trap");
+         --  Ties-away expand: widen to i64, test significant bits, convert the magnitude, restore sign.
+         Assert_Contains (Wat_Text, "i64.extend_i32_s", "ties-away widen");
+         Assert_Contains (Wat_Text, "i64.clz", "ties-away precision test");
+         Assert_Contains (Wat_Text, "f32.convert_i64_u", "ties-away convert");
+         Assert_Contains (Wat_Text, "f32.mul", "ties-away sign restore");
+         Assert_Not_Contains
+           (Wat_Text, "f32.convert_i32_s", "no tie-to-even convert");
+         Assert_Contains (Wat_Text, "f64.convert_i32_s", "exact f64 convert");
+         Assert_Contains
+           (Wat_Text, "(local i32 i64 f32 f64 i64 i64 i64)", "i64 scratch");
+      end;
+
+      declare
+         Wasm_Emitted : constant Lovelace.Compiler.Backend.Wasm_Emit_Result :=
+           Must_Emit_Wasm (The_Module, "full numeric");
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Compiler.Backend.Length (Wasm_Emitted.Wasm_Bytes) > 0,
+            "full numeric wasm: non-empty");
+      end;
+   end Test_Full_Numeric_Body;
+
    procedure Test_If_Body (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       The_Module : Modules.Module := Modules.Create ("Ifs");
@@ -1419,16 +1509,12 @@ package body Lovelace.Compiler.Tests.Backend is
          Wat_Text : constant String :=
            Ada.Strings.Unbounded.To_String (Emitted.Wat_Text);
       begin
-         --  Spaceship expands with if/else and two scratch locals after X.
+         --  Spaceship expands as (a > b) - (a < b) with two scratch locals after X.
          Assert_Contains
            (Wat_Text, "(local i32 i32 i32)", "spaceship scratch locals");
-         Assert_Contains (Wat_Text, "i32.eq", "spaceship equal test");
+         Assert_Contains (Wat_Text, "i32.gt_s", "spaceship greater test");
          Assert_Contains (Wat_Text, "i32.lt_s", "spaceship less test");
-         Assert_Contains (Wat_Text, "i32.const -1", "spaceship minus one");
-         Assert_Contains (Wat_Text, "i32.const 0", "spaceship zero");
-         Assert_Contains (Wat_Text, "i32.const 1", "spaceship plus one");
-         Assert_Contains (Wat_Text, "if", "spaceship if");
-         Assert_Contains (Wat_Text, "else", "spaceship else");
+         Assert_Contains (Wat_Text, "i32.sub", "spaceship subtract");
       end;
    end Test_Spaceship_Body;
 

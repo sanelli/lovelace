@@ -63,7 +63,7 @@ Origins support diagnostics and frontend lowering. Codecs round-trip them when p
 
 `Validate` rejects native/entrypoint together, intrinsic/entrypoint together, intrinsic+native together, `Native_Flag` without a binding (or the reverse), native/intrinsic with a non-empty instruction body, and empty library/function strings (`Invalid_Native_Binding` / `Empty_Name`).
 
-Opcodes in this slice:
+Opcodes in this slice (words are contiguous `0`–`107`; `32`+ added for full numeric arithmetic and `cast<>` in format **1.0**):
 
 | Opcode | Word | Text | Immediates |
 | --- | ---: | --- | --- |
@@ -99,6 +99,82 @@ Opcodes in this slice:
 | `If_Result_F64` | `29` | `(f64.if_result)` | none (same with **f64** result) |
 | `Else_Result` | `30` | `(else_result)` | none (starts the else arm of the innermost open `If_Result_*`) |
 | `End_If_Result` | `31` | `(end_if_result)` | none (closes the structured if opened by `If_Result_*`) |
+| `Constant_I64` | `32` | `(i64.const <decimal>)` | little-endian `i64` (8 bytes) |
+| `Constant_F32` | `33` | `(f32.const (bits 0x<8 hex>))` | little-endian IEEE-754 binary32 bits (4 bytes) |
+| `Constant_F64` | `34` | `(f64.const (bits 0x<16 hex>))` | little-endian IEEE-754 binary64 bits (8 bytes) |
+| `Div_U_I32` | `35` | `(i32.div_u)` | none |
+| `Rem_U_I32` | `36` | `(i32.rem_u)` | none |
+| `Lt_U_I32` | `37` | `(i32.lt_u)` | none |
+| `Gt_U_I32` | `38` | `(i32.gt_u)` | none |
+| `Le_U_I32` | `39` | `(i32.le_u)` | none |
+| `Ge_U_I32` | `40` | `(i32.ge_u)` | none |
+| `Add_I64` | `41` | `(i64.add)` | none |
+| `Sub_I64` | `42` | `(i64.sub)` | none |
+| `Mul_I64` | `43` | `(i64.mul)` | none |
+| `Div_S_I64` | `44` | `(i64.div_s)` | none |
+| `Rem_S_I64` | `45` | `(i64.rem_s)` | none |
+| `Mod_I64` | `46` | `(i64.mod)` | none (backend expands to rem + sign adjust) |
+| `Div_U_I64` | `47` | `(i64.div_u)` | none |
+| `Rem_U_I64` | `48` | `(i64.rem_u)` | none |
+| `Eq_I64` | `49` | `(i64.eq)` | none |
+| `Ne_I64` | `50` | `(i64.ne)` | none |
+| `Lt_S_I64` | `51` | `(i64.lt_s)` | none |
+| `Gt_S_I64` | `52` | `(i64.gt_s)` | none |
+| `Le_S_I64` | `53` | `(i64.le_s)` | none |
+| `Ge_S_I64` | `54` | `(i64.ge_s)` | none |
+| `Lt_U_I64` | `55` | `(i64.lt_u)` | none |
+| `Gt_U_I64` | `56` | `(i64.gt_u)` | none |
+| `Le_U_I64` | `57` | `(i64.le_u)` | none |
+| `Ge_U_I64` | `58` | `(i64.ge_u)` | none |
+| `Spaceship_I64` | `59` | `(i64.spaceship)` | none (signed compare, push i32 -1/0/1) |
+| `Add_F32` | `60` | `(f32.add)` | none |
+| `Sub_F32` | `61` | `(f32.sub)` | none |
+| `Mul_F32` | `62` | `(f32.mul)` | none |
+| `Div_F32` | `63` | `(f32.div)` | none |
+| `Eq_F32` | `64` | `(f32.eq)` | none |
+| `Ne_F32` | `65` | `(f32.ne)` | none |
+| `Lt_F32` | `66` | `(f32.lt)` | none |
+| `Gt_F32` | `67` | `(f32.gt)` | none |
+| `Le_F32` | `68` | `(f32.le)` | none |
+| `Ge_F32` | `69` | `(f32.ge)` | none |
+| `Spaceship_F32` | `70` | `(f32.spaceship)` | none (push i32 -1/0/1; unordered → 0) |
+| `Add_F64` | `71` | `(f64.add)` | none |
+| `Sub_F64` | `72` | `(f64.sub)` | none |
+| `Mul_F64` | `73` | `(f64.mul)` | none |
+| `Div_F64` | `74` | `(f64.div)` | none |
+| `Eq_F64` | `75` | `(f64.eq)` | none |
+| `Ne_F64` | `76` | `(f64.ne)` | none |
+| `Lt_F64` | `77` | `(f64.lt)` | none |
+| `Gt_F64` | `78` | `(f64.gt)` | none |
+| `Le_F64` | `79` | `(f64.le)` | none |
+| `Ge_F64` | `80` | `(f64.ge)` | none |
+| `Spaceship_F64` | `81` | `(f64.spaceship)` | none (push i32 -1/0/1; unordered → 0) |
+| `If_Result_I64` | `82` | `(i64.if_result)` | none (value-producing `if` with **i64** result) |
+| `I32_Extend8_S` | `83` | `(i32.extend8_s)` | none (narrow after signed `integer<8>` arithmetic) |
+| `I32_Extend16_S` | `84` | `(i32.extend16_s)` | none (narrow after signed `integer<16>` arithmetic) |
+| `I32_Wrap_I64` | `85` | `(i32.wrap_i64)` | none |
+| `I64_Extend_I32_S` | `86` | `(i64.extend_i32_s)` | none |
+| `I64_Extend_I32_U` | `87` | `(i64.extend_i32_u)` | none |
+| `F32_Convert_I32_S` | `88` | `(f32.convert_i32_s)` | none (Wasm round-to-nearest, ties to even) |
+| `F32_Convert_I32_U` | `89` | `(f32.convert_i32_u)` | none (Wasm round-to-nearest, ties to even) |
+| `F64_Convert_I32_S` | `90` | `(f64.convert_i32_s)` | none (Wasm round-to-nearest, ties to even) |
+| `F64_Convert_I32_U` | `91` | `(f64.convert_i32_u)` | none (Wasm round-to-nearest, ties to even) |
+| `F32_Convert_I64_S` | `92` | `(f32.convert_i64_s)` | none (Wasm round-to-nearest, ties to even) |
+| `F32_Convert_I64_U` | `93` | `(f32.convert_i64_u)` | none (Wasm round-to-nearest, ties to even) |
+| `F64_Convert_I64_S` | `94` | `(f64.convert_i64_s)` | none (Wasm round-to-nearest, ties to even) |
+| `F64_Convert_I64_U` | `95` | `(f64.convert_i64_u)` | none (Wasm round-to-nearest, ties to even) |
+| `I32_Trunc_F32_S` | `96` | `(i32.trunc_f32_s)` | none (toward zero; traps on NaN / out of storage range) |
+| `I32_Trunc_F32_U` | `97` | `(i32.trunc_f32_u)` | none (toward zero; traps on NaN / out of storage range) |
+| `I32_Trunc_F64_S` | `98` | `(i32.trunc_f64_s)` | none (toward zero; traps on NaN / out of storage range) |
+| `I32_Trunc_F64_U` | `99` | `(i32.trunc_f64_u)` | none (toward zero; traps on NaN / out of storage range) |
+| `I64_Trunc_F32_S` | `100` | `(i64.trunc_f32_s)` | none (toward zero; traps on NaN / out of storage range) |
+| `I64_Trunc_F32_U` | `101` | `(i64.trunc_f32_u)` | none (toward zero; traps on NaN / out of storage range) |
+| `I64_Trunc_F64_S` | `102` | `(i64.trunc_f64_s)` | none (toward zero; traps on NaN / out of storage range) |
+| `I64_Trunc_F64_U` | `103` | `(i64.trunc_f64_u)` | none (toward zero; traps on NaN / out of storage range) |
+| `F64_Promote_F32` | `104` | `(f64.promote_f32)` | none |
+| `F32_Demote_F64` | `105` | `(f32.demote_f64)` | none (overflow → ±Inf, no trap) |
+| `Unreachable` | `106` | `(unreachable)` | none (trap; failed `cast<>` range check) |
+| `Eqz_I64` | `107` | `(i64.eqz)` | none |
 
 `Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)).
 

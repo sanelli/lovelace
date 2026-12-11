@@ -21,7 +21,9 @@ package body Lovelace.Lir.Tests.Binary_Format is
    use type Ada.Streams.Stream_Element_Offset;
    use type Errors.Error_Code;
    use type Interfaces.Integer_32;
+   use type Interfaces.Integer_64;
    use type Interfaces.Unsigned_32;
+   use type Interfaces.Unsigned_64;
    use type Modules.Module_Flags;
    use type Opcodes.Opcode;
    use type Subroutines.Subroutine_Flags;
@@ -1177,7 +1179,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          "local.set past slots");
 
       Expect
-        (With_Instructions (One_Instruction (U16 (32))),
+        (With_Instructions (One_Instruction (U16 (108))),
          Errors.Unknown_Opcode,
          "opcode just past the set");
       Expect
@@ -1202,6 +1204,13 @@ package body Lovelace.Lir.Tests.Binary_Format is
             & U16 (0)),
          Errors.Truncated,
          "immediate cut");
+      Expect
+        (With_Instructions
+           (U32 (1)
+            & U16 (Natural (Opcodes.To_Word (Opcodes.Constant_I64)))
+            & U32 (0)),
+         Errors.Truncated,
+         "eight-byte immediate cut");
       Expect
         (With_Instructions (Absent),
          Errors.Truncated,
@@ -1328,6 +1337,91 @@ package body Lovelace.Lir.Tests.Binary_Format is
          Support.Assert_Byte (Bytes, Bytes'Last, 16#00#, "noop high");
       end;
    end Test_Noop_Encoding;
+
+   procedure Test_Numeric_Opcodes_Round_Trip (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module : Modules.Module := Modules.Create ("m");
+      Caller     : Subroutines.Subroutine :=
+        Support.Make_Subroutine ("Caller", Types.Unit);
+      F64_Bits   : constant Interfaces.Unsigned_64 := 16#7FF0_0000_0000_0001#;
+   begin
+      Subroutines.Append_Instruction
+        (Caller,
+         (Operation     => Opcodes.Constant_I64,
+          Immediate_I64 => Interfaces.Integer_64'First));
+      Subroutines.Append_Instruction
+        (Caller,
+         (Operation     => Opcodes.Constant_I64,
+          Immediate_I64 => Interfaces.Integer_64'Last));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Constant_F32, Immediate_F32 => 16#3FC0_0000#));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Constant_F64, Immediate_F64 => F64_Bits));
+      for Operation in Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 loop
+         declare
+            Item : Instructions.Instruction (Operation);
+         begin
+            Subroutines.Append_Instruction (Caller, Item);
+         end;
+      end loop;
+      Modules.Append_Subroutine (The_Module, Caller);
+      Support.Assert_Binary_Round_Trip (The_Module, "numeric opcodes");
+
+      declare
+         Bytes       : constant Ada.Streams.Stream_Element_Array :=
+           Support.Must_Encode (The_Module, "encode");
+         Decoded     : constant Modules.Module :=
+           Support.Must_Decode (Bytes, "decode");
+         Body_Instrs : constant Instructions.Instruction_Sequence :=
+           Subroutines.Get_Instructions (Modules.Get_Subroutine (Decoded, 1));
+         Index       : Positive := 5;
+      begin
+         AUnit.Assertions.Assert
+           (Instructions.Length (Body_Instrs) = 4 + 73, "body length");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 1).Immediate_I64
+            = Interfaces.Integer_64'First,
+            "i64 minimum");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 2).Immediate_I64
+            = Interfaces.Integer_64'Last,
+            "i64 maximum");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 3).Immediate_F32 = 16#3FC0_0000#,
+            "f32 bits");
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, 4).Immediate_F64 = F64_Bits,
+            "f64 bits");
+         for Operation in Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 loop
+            AUnit.Assertions.Assert
+              (Instructions.Element (Body_Instrs, Index).Operation = Operation,
+               "opcode " & Opcodes.Opcode'Image (Operation));
+            Index := Index + 1;
+         end loop;
+      end;
+
+      declare
+         Item_Module : Modules.Module := Modules.Create ("m");
+         Item_Sub    : Subroutines.Subroutine :=
+           Support.Make_Subroutine ("S", Types.Unit);
+      begin
+         Subroutines.Append_Instruction
+           (Item_Sub,
+            (Operation     => Opcodes.Constant_I64,
+             Immediate_I64 => 16#0102_0304_0506_0708#));
+         Modules.Append_Subroutine (Item_Module, Item_Sub);
+         declare
+            Bytes : constant Ada.Streams.Stream_Element_Array :=
+              Support.Must_Encode (Item_Module, "i64 layout");
+            Last  : constant Ada.Streams.Stream_Element_Offset := Bytes'Last;
+         begin
+            Support.Assert_Byte (Bytes, Last - 9, 32, "i64 opcode low");
+            Support.Assert_Byte (Bytes, Last - 8, 0, "i64 opcode high");
+            Support.Assert_Byte (Bytes, Last - 7, 16#08#, "i64 byte 0");
+            Support.Assert_Byte (Bytes, Last, 16#01#, "i64 byte 7");
+         end;
+      end;
+   end Test_Numeric_Opcodes_Round_Trip;
 
    procedure Test_Optional_Sections_Round_Trip (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
