@@ -12,6 +12,7 @@ package body Lovelace.Lir.Binary is
 
    use type Interfaces.Unsigned_16;
    use type Interfaces.Unsigned_32;
+   use type Interfaces.Unsigned_64;
    use type GNAT.OS_Lib.File_Descriptor;
    use type Ada.Strings.Unbounded.Unbounded_String;
    use type Opcodes.Opcode;
@@ -19,6 +20,14 @@ package body Lovelace.Lir.Binary is
 
    package Source renames Lovelace.Common.Source;
 
+   function Integer_64_Bits is new
+     Ada.Unchecked_Conversion
+       (Source => Interfaces.Integer_64,
+        Target => Interfaces.Unsigned_64);
+   function Bits_To_Integer_64 is new
+     Ada.Unchecked_Conversion
+       (Source => Interfaces.Unsigned_64,
+        Target => Interfaces.Integer_64);
    function Integer_32_Bits is new
      Ada.Unchecked_Conversion
        (Source => Interfaces.Integer_32,
@@ -65,6 +74,8 @@ package body Lovelace.Lir.Binary is
      (Buffer : in out Byte_Sequence; Value : Interfaces.Unsigned_16);
    procedure Append_U32
      (Buffer : in out Byte_Sequence; Value : Interfaces.Unsigned_32);
+   procedure Append_U64
+     (Buffer : in out Byte_Sequence; Value : Interfaces.Unsigned_64);
    function Read_Signature_Index
      (Bytes         : Byte_Sequence;
       Cursor        : in out Natural;
@@ -153,12 +164,18 @@ package body Lovelace.Lir.Binary is
      (Bytes  : Byte_Sequence;
       Cursor : in out Natural;
       Value  : out Interfaces.Unsigned_32) return Boolean;
+   function Read_Immediate
+     (Bytes      : Byte_Sequence;
+      Cursor     : in out Natural;
+      Byte_Count : Natural;
+      Value      : out Interfaces.Unsigned_64) return Boolean;
+   --  Read Byte_Count little-endian bytes (0, 4, or 8) into Value.
    function Remaining (Bytes : Byte_Sequence; Cursor : Natural) return Natural;
    procedure Append_Locals
      (The_Subroutine : in out Subroutines.Subroutine;
       Locals         : Types.Parameter_Sequence);
    function Build_Instruction
-     (Operation : Opcodes.Opcode; Operand : Interfaces.Unsigned_32)
+     (Operation : Opcodes.Opcode; Operand : Interfaces.Unsigned_64)
       return Instructions.Instruction;
    function Build_Nullary_Instruction
      (Operation : Opcodes.Opcode) return Instructions.Instruction;
@@ -235,44 +252,26 @@ package body Lovelace.Lir.Binary is
    begin
       Append_U16 (Buffer, Opcodes.To_Word (Item.Operation));
       case Item.Operation is
-         when Opcodes.No_Operation
-            | Opcodes.Add_I32
-            | Opcodes.Sub_I32
-            | Opcodes.Mul_I32
-            | Opcodes.Div_S_I32
-            | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32
-            | Opcodes.Eq_I32
-            | Opcodes.Ne_I32
-            | Opcodes.Lt_S_I32
-            | Opcodes.Gt_S_I32
-            | Opcodes.Le_S_I32
-            | Opcodes.Ge_S_I32
-            | Opcodes.Spaceship_I32
-            | Opcodes.And_I32
-            | Opcodes.Or_I32
-            | Opcodes.Eqz_I32
-            | Opcodes.And_Then_I32
-            | Opcodes.Or_Else_I32
-            | Opcodes.End_Short_Circuit
-            | Opcodes.If_I32
-            | Opcodes.Else_Branch
-            | Opcodes.End_If
-            | Opcodes.If_Result_I32
-            | Opcodes.If_Result_F32
-            | Opcodes.If_Result_F64
-            | Opcodes.Else_Result
-            | Opcodes.End_If_Result                        =>
-            null;
-
          when Opcodes.Constant_I32                  =>
             Append_U32 (Buffer, Integer_32_Bits (Item.Immediate_I32));
+
+         when Opcodes.Constant_I64                  =>
+            Append_U64 (Buffer, Integer_64_Bits (Item.Immediate_I64));
+
+         when Opcodes.Constant_F32                  =>
+            Append_U32 (Buffer, Item.Immediate_F32);
+
+         when Opcodes.Constant_F64                  =>
+            Append_U64 (Buffer, Item.Immediate_F64);
 
          when Opcodes.Call                          =>
             Append_U32 (Buffer, Item.Target_Index);
 
          when Opcodes.Local_Get | Opcodes.Local_Set =>
             Append_U32 (Buffer, Item.Local_Index);
+
+         when others                                =>
+            null;
       end case;
    end Append_Instruction;
 
@@ -478,98 +477,63 @@ package body Lovelace.Lir.Binary is
            (Interfaces.Shift_Right (Value, 24) and 16#FF#));
    end Append_U32;
 
+   procedure Append_U64
+     (Buffer : in out Byte_Sequence; Value : Interfaces.Unsigned_64) is
+   begin
+      Append_U32 (Buffer, Interfaces.Unsigned_32 (Value and 16#FFFF_FFFF#));
+      Append_U32
+        (Buffer, Interfaces.Unsigned_32 (Interfaces.Shift_Right (Value, 32)));
+   end Append_U64;
+
    function Build_Instruction
-     (Operation : Opcodes.Opcode; Operand : Interfaces.Unsigned_32)
-      return Instructions.Instruction is
+     (Operation : Opcodes.Opcode; Operand : Interfaces.Unsigned_64)
+      return Instructions.Instruction
+   is
+      Low_Word : constant Interfaces.Unsigned_32 :=
+        Interfaces.Unsigned_32 (Operand and 16#FFFF_FFFF#);
    begin
       case Operation is
-         when Opcodes.No_Operation
-            | Opcodes.Add_I32
-            | Opcodes.Sub_I32
-            | Opcodes.Mul_I32
-            | Opcodes.Div_S_I32
-            | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32
-            | Opcodes.Eq_I32
-            | Opcodes.Ne_I32
-            | Opcodes.Lt_S_I32
-            | Opcodes.Gt_S_I32
-            | Opcodes.Le_S_I32
-            | Opcodes.Ge_S_I32
-            | Opcodes.Spaceship_I32
-            | Opcodes.And_I32
-            | Opcodes.Or_I32
-            | Opcodes.Eqz_I32
-            | Opcodes.And_Then_I32
-            | Opcodes.Or_Else_I32
-            | Opcodes.End_Short_Circuit
-            | Opcodes.If_I32
-            | Opcodes.Else_Branch
-            | Opcodes.End_If
-            | Opcodes.If_Result_I32
-            | Opcodes.If_Result_F32
-            | Opcodes.If_Result_F64
-            | Opcodes.Else_Result
-            | Opcodes.End_If_Result       =>
-            return Build_Nullary_Instruction (Operation);
-
          when Opcodes.Constant_I32 =>
             return
               (Operation     => Opcodes.Constant_I32,
-               Immediate_I32 => Bits_To_Integer_32 (Operand));
+               Immediate_I32 => Bits_To_Integer_32 (Low_Word));
+
+         when Opcodes.Constant_I64 =>
+            return
+              (Operation     => Opcodes.Constant_I64,
+               Immediate_I64 => Bits_To_Integer_64 (Operand));
+
+         when Opcodes.Constant_F32 =>
+            return (Operation => Opcodes.Constant_F32, Immediate_F32 => Low_Word);
+
+         when Opcodes.Constant_F64 =>
+            return (Operation => Opcodes.Constant_F64, Immediate_F64 => Operand);
 
          when Opcodes.Call         =>
-            return (Operation => Opcodes.Call, Target_Index => Operand);
+            return (Operation => Opcodes.Call, Target_Index => Low_Word);
 
          when Opcodes.Local_Get    =>
-            return (Operation => Opcodes.Local_Get, Local_Index => Operand);
+            return (Operation => Opcodes.Local_Get, Local_Index => Low_Word);
 
          when Opcodes.Local_Set    =>
-            return (Operation => Opcodes.Local_Set, Local_Index => Operand);
+            return (Operation => Opcodes.Local_Set, Local_Index => Low_Word);
+
+         when others               =>
+            return Build_Nullary_Instruction (Operation);
       end case;
    end Build_Instruction;
 
    function Build_Nullary_Instruction
      (Operation : Opcodes.Opcode) return Instructions.Instruction is
    begin
-      case Operation is
-         when Opcodes.No_Operation
-            | Opcodes.Add_I32
-            | Opcodes.Sub_I32
-            | Opcodes.Mul_I32
-            | Opcodes.Div_S_I32
-            | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32
-            | Opcodes.Eq_I32
-            | Opcodes.Ne_I32
-            | Opcodes.Lt_S_I32
-            | Opcodes.Gt_S_I32
-            | Opcodes.Le_S_I32
-            | Opcodes.Ge_S_I32
-            | Opcodes.Spaceship_I32
-            | Opcodes.And_I32
-            | Opcodes.Or_I32
-            | Opcodes.Eqz_I32
-            | Opcodes.And_Then_I32
-            | Opcodes.Or_Else_I32
-            | Opcodes.End_Short_Circuit
-            | Opcodes.If_I32
-            | Opcodes.Else_Branch
-            | Opcodes.End_If
-            | Opcodes.If_Result_I32
-            | Opcodes.If_Result_F32
-            | Opcodes.If_Result_F64
-            | Opcodes.Else_Result
-            | Opcodes.End_If_Result =>
-            declare
-               Result : Instructions.Instruction (Operation);
-            begin
-               return Result;
-            end;
-
-         when others         =>
-            return (Operation => Opcodes.No_Operation);
-      end case;
+      if Opcodes.Immediate_Length (Operation) /= 0 then
+         return (Operation => Opcodes.No_Operation);
+      end if;
+      declare
+         Result : Instructions.Instruction (Operation);
+      begin
+         return Result;
+      end;
    end Build_Nullary_Instruction;
 
    function Decode (Bytes : Byte_Sequence) return Decode_Result is
@@ -820,7 +784,7 @@ package body Lovelace.Lir.Binary is
    is
       Word          : Interfaces.Unsigned_16;
       Opcode_Option : Opcodes.Opcode_Options.Option;
-      Operand       : Interfaces.Unsigned_32 := 0;
+      Operand       : Interfaces.Unsigned_64 := 0;
    begin
       Item := (Operation => Opcodes.No_Operation);
       if not Read_U16 (Bytes, Cursor, Word) then
@@ -832,8 +796,11 @@ package body Lovelace.Lir.Binary is
          Code := Errors.Unknown_Opcode;
          return False;
       end if;
-      if Opcodes.Immediate_Length (Opcode_Option.Value) > 0
-        and then not Read_U32 (Bytes, Cursor, Operand)
+      if not Read_Immediate
+               (Bytes,
+                Cursor,
+                Opcodes.Immediate_Length (Opcode_Option.Value),
+                Operand)
       then
          Code := Errors.Truncated;
          return False;
@@ -1383,6 +1350,26 @@ package body Lovelace.Lir.Binary is
       Cursor := Cursor + 1;
       return True;
    end Read_Byte;
+
+   function Read_Immediate
+     (Bytes      : Byte_Sequence;
+      Cursor     : in out Natural;
+      Byte_Count : Natural;
+      Value      : out Interfaces.Unsigned_64) return Boolean
+   is
+      Octet : Interfaces.Unsigned_8;
+   begin
+      Value := 0;
+      for Shift in 0 .. Byte_Count - 1 loop
+         if not Read_Byte (Bytes, Cursor, Octet) then
+            return False;
+         end if;
+         Value :=
+           Value
+           or Interfaces.Shift_Left (Interfaces.Unsigned_64 (Octet), 8 * Shift);
+      end loop;
+      return True;
+   end Read_Immediate;
 
    function Read_Signature_Index
      (Bytes         : Byte_Sequence;

@@ -44,28 +44,32 @@ package Lovelace.Compiler.Semantics.Typecheck is
    --  @return Literal type, or failure when the lexeme is not a valid literal.
    function Type_Of_Literal (The_Expression : Ast.Expression) return Type_Result;
 
-   --  Result type of unary `+` / `-` when Operand is arithmetic-compatible.
-   --  Accepted operands: Unknown (cascades), Integer_Literal_Class, or signed integer / integer<32>.
+   --  Result type of unary `+` / `-` when Operand is numeric.
+   --  Accepted: Unknown (cascades), Integer_Literal (stays literal), any Integer_Class / Float_Class.
    --  @param Operand Type of the unary operand.
-   --  @return Signed integer (32-bit) or Unknown, or failure when Operand is not allowed.
+   --  @return Same concrete numeric type (or Unknown / Integer_Literal), or failure.
    function Check_Unary_Arithmetic (Operand : Lovelace_Types.Lovelace_Type) return Type_Result;
 
-   --  Result type of binary `+` `-` `*` `/` `mod` `rem` when both operands are arithmetic-compatible.
+   --  Result type of binary `+` `-` `*` `/` `mod` `rem` when both operands share a concrete numeric type.
+   --  Float `mod` / `rem` are rejected. Two Integer_Literals stay Integer_Literal_Class.
    --  @param Left Type of the left operand.
    --  @param Right Type of the right operand.
-   --  @return Signed integer (32-bit) or Unknown, or failure naming the bad operand.
+   --  @param Operator Arithmetic operator (used to reject float mod/rem).
+   --  @return Joined concrete numeric type (or Unknown / Integer_Literal), or failure.
    function Check_Binary_Arithmetic
-     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
+     (Left     : Lovelace_Types.Lovelace_Type;
+      Right    : Lovelace_Types.Lovelace_Type;
+      Operator : Ast.Binary_Operator) return Type_Result;
 
-   --  Result type of relational `<` `>` `<=` `>=` `=` `<>` on the integer slice -> `boolean`.
-   --  Integer relational ops only; boolean `=` / `<>` go through Check_Equality.
+   --  Result type of relational `<` `>` `<=` `>=` on same-concrete numeric operands -> `boolean`.
+   --  Boolean `=` / `<>` go through Check_Equality.
    --  @param Left Type of the left operand.
    --  @param Right Type of the right operand.
-   --  @return Boolean or Unknown, or failure naming the bad operand.
+   --  @return Boolean or Unknown, or failure naming the bad operand / mismatch.
    function Check_Comparison
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
 
-   --  Result type of `=` / `<>` when both operands are boolean or both are integer-slice -> `boolean`.
+   --  Result type of `=` / `<>` when both operands are boolean or both are same-concrete numeric -> `boolean`.
    --  @param Left Type of the left operand.
    --  @param Right Type of the right operand.
    --  @return Boolean or Unknown, or failure naming the bad operand.
@@ -92,25 +96,42 @@ package Lovelace.Compiler.Semantics.Typecheck is
    --  @return Boolean or Unknown, or failure when Operand is not boolean.
    function Check_Unary_Not (Operand : Lovelace_Types.Lovelace_Type) return Type_Result;
 
-   --  Result type of `Value between Low and High` -> `boolean` (all three integer-slice operands).
+   --  Result type of `Value between Low and High` -> `boolean` (all three same-concrete numeric).
    --  @param Value Type of the subject.
    --  @param Low Type of the lower bound.
    --  @param High Type of the upper bound.
-   --  @return Boolean or Unknown, or failure naming the bad operand.
+   --  @return Boolean or Unknown, or failure naming the bad operand / mismatch.
    function Check_Between
      (Value : Lovelace_Types.Lovelace_Type; Low : Lovelace_Types.Lovelace_Type; High : Lovelace_Types.Lovelace_Type)
       return Type_Result;
 
-   --  Result type of `<=>` -> `signed integer<8>` when both operands are integer-slice.
+   --  Result type of `<=>` -> `signed integer<8>` when both operands are same-concrete numeric.
    --  @param Left Type of the left operand.
    --  @param Right Type of the right operand.
-   --  @return Signed integer<8> or Unknown, or failure naming the bad operand.
+   --  @return Signed integer<8> or Unknown, or failure naming the bad operand / mismatch.
    function Check_Spaceship
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result;
 
+   --  Legality of `cast<Target>(Source)` per the explicit cast matrix.
+   --  Same-concrete casts are legal (callers emit Redundant_Cast). Foldable integer-literal
+   --  out-of-range into an integer target fails; boolean/unit ↔ numeric fails.
+   --  @param Source Type of the cast operand.
+   --  @param Target Syntactic cast target type.
+   --  @return Target type (or Unknown cascade), or failure.
+   function Check_Cast
+     (Source : Lovelace_Types.Lovelace_Type; Target : Lovelace_Types.Lovelace_Type) return Type_Result;
+
+   --  True when Left and Right name the same concrete type (including boolean/unit).
+   --  Used to detect no-op same-type casts for Redundant_Cast.
+   --  @param Left First type.
+   --  @param Right Second type.
+   --  @return True iff both sides are the same concrete type.
+   function Is_Same_Concrete_Type
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Boolean;
+
    --  Check whether a value of type Source may be stored into Target.
-   --  Rules: identical concrete types; Unknown on either side; unsuffixed integer literal into a
-   --  signed/unsigned integer of at most 32 bits when the value fits.
+   --  Rules: identical concrete types; Unknown on either side; unsuffixed integer literal into any
+   --  signed/unsigned integer width (including 64) when the value fits.
    --  @param Target Expected type (variable or formal).
    --  @param Source Type of the right-hand side or actual.
    --  @return Ok, or a failure explaining the mismatch.

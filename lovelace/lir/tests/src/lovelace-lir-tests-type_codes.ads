@@ -15,4 +15,8 @@ package Lovelace.Lir.Tests.Type_Codes is
    --  @param The_Test Unused fixture.
    procedure Test_Encoded_Length (The_Test : in out Fixture);
 
+   --  Opcode words stay contiguous through Eqz_I64 (107); wide constants carry 8 / 4 bytes.
+   --  @param The_Test Unused fixture.
+   procedure Test_Numeric_Opcode_Words (The_Test : in out Fixture);
+
 end Lovelace.Lir.Tests.Type_Codes;

@@ -33,6 +33,7 @@ begin
    F := 1_000.000_001f32;
    F := 1_000E12;
    N := (1 + 2) * 3 rem 4;
+   N := cast<integer>(10);
    🚀 := true;
    🚀 := N < 10 and then true;
    🚀 := N between 1 and 100;

@@ -175,6 +175,8 @@ package body Lovelace.Compiler.Parser is
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
    function Parse_Unary_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
+   function Parse_Cast_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
    function Parse_Primary_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result;
    function Parse_Flavor_Condition
@@ -482,7 +484,8 @@ package body Lovelace.Compiler.Parser is
       Tokens.If_Keyword        => "keyword ""if""       ",
       Tokens.Elsif_Keyword     => "keyword ""elsif""    ",
       Tokens.Then_Keyword      => "keyword ""then""     ",
-      Tokens.Else_Keyword      => "keyword ""else""     "];
+      Tokens.Else_Keyword      => "keyword ""else""     ",
+      Tokens.Cast_Keyword      => "keyword ""cast""     "];
 
    Punctuation_Descriptions : constant array (Tokens.Punctuation_Subtype) of String (1 .. 17) :=
      [Tokens.Semicolon         => "punctuation "";""  ",
@@ -1324,7 +1327,7 @@ package body Lovelace.Compiler.Parser is
       end loop;
    end Parse_Multiplicative_Expression;
 
-   --  Unary: (+ | - | not) unary | primary
+   --  Unary: (+ | - | not) unary | cast<TYPE>(expr) | primary
    function Parse_Unary_Expression
      (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
    is
@@ -1340,7 +1343,9 @@ package body Lovelace.Compiler.Parser is
          Current : constant Tokens.Token := Peek (The_Cursor);
          Op      : Ast.Unary_Operator;
       begin
-         if Is_Punctuation (Current, Tokens.Plus) then
+         if Is_Keyword (Current, Tokens.Cast_Keyword) then
+            return Parse_Cast_Expression (The_Cursor, Source_Text, The_Expression);
+         elsif Is_Punctuation (Current, Tokens.Plus) then
             Op := Ast.Unary_Plus;
          elsif Is_Punctuation (Current, Tokens.Minus) then
             Op := Ast.Unary_Minus;
@@ -1368,6 +1373,71 @@ package body Lovelace.Compiler.Parser is
          end;
       end;
    end Parse_Unary_Expression;
+
+   --  cast < type_name > ( expression )
+   function Parse_Cast_Expression
+     (The_Cursor : in out Cursor; Source_Text : String; The_Expression : out Ast.Expression) return Step_Result
+   is
+      Cast_Token  : constant Tokens.Token := Peek (The_Cursor);
+      Target_Type : Types.Type_Expression;
+      Operand     : Ast.Expression;
+      Step        : Step_Result;
+   begin
+      The_Expression := (others => <>);
+      Advance (The_Cursor);
+
+      Step :=
+        Expect_Punctuation
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Less_Than, Label => "<");
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      Step := Parse_Type_Name (The_Cursor => The_Cursor, Source_Text => Source_Text, The_Type => Target_Type);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      Step :=
+        Expect_Punctuation
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Greater_Than, Label => ">");
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      Step :=
+        Expect_Punctuation
+          (The_Cursor  => The_Cursor,
+           Source_Text => Source_Text,
+           Expected    => Tokens.Left_Parenthesis,
+           Label       => "(");
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      Step := Parse_Expression (The_Cursor, Source_Text, Operand);
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      Step :=
+        Expect_Punctuation
+          (The_Cursor  => The_Cursor,
+           Source_Text => Source_Text,
+           Expected    => Tokens.Right_Parenthesis,
+           Label       => ")");
+      if not Step.Ok then
+         return Step;
+      end if;
+
+      The_Expression :=
+        Ast.Make_Cast_Expression
+          (Target_Type => Target_Type,
+           Operand     => Operand,
+           Span        => (First => Cast_Token.Span.First, Last => The_Cursor.Last_Consumed_Span.Last),
+           Filename    => Cast_Token.Filename);
+      return (Ok => True);
+   end Parse_Cast_Expression;
 
    --  Primary: integer | true | false | identifier | ( expression )
    function Parse_Primary_Expression

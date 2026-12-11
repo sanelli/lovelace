@@ -38,6 +38,7 @@ package Lovelace.Compiler.Error_Codes is
    --  @enum Ambiguous_Call Semantics: two or more overloads match a call equally (LV00033).
    --  @enum Invalid_Module_Version Parser/unit graph/CLI: module version string is not
    --  MAJOR.MINOR.BUILD[-preview[.N]] (LV00034).
+   --  @enum Redundant_Cast Warning: cast operand already has the target concrete type (LV00035).
    type Error_Code is
      (Internal_Error,
       Unrecognized_Symbol,
@@ -72,9 +73,11 @@ package Lovelace.Compiler.Error_Codes is
       Unresolved_Name,
       Unused_Using,
       Ambiguous_Call,
-      Invalid_Module_Version);
+      Invalid_Module_Version,
+      Redundant_Cast);
 
-   --  Diagnostic severity for Code (warnings include Unused_Variable / Unused_Assignment / Unused_Using).
+   --  Diagnostic severity for Code (warnings include Unused_Variable / Unused_Assignment /
+   --  Unused_Using / Redundant_Cast).
    --  @enum Error Fatal or hard diagnostic (default for almost all codes).
    --  @enum Warning Non-fatal; may be promoted or suppressed by the build CLI.
    type Severity is (Error, Warning);

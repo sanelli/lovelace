@@ -26,6 +26,7 @@ package Lovelace.Compiler.Semantics is
    --  @enum Unused_Variable Warning: local is never read (LV00028).
    --  @enum Unused_Assignment Warning: store whose value is never read (LV00029).
    --  @enum Unused_Using Warning: a using was never required for call resolve (LV00032).
+   --  @enum Redundant_Cast Warning: cast source already has the target concrete type (LV00035).
    type Semantics_Error_Code is
      (Internal_Error,
       Unresolved_Call,
@@ -38,11 +39,12 @@ package Lovelace.Compiler.Semantics is
       Ambiguous_Call,
       Unused_Variable,
       Unused_Assignment,
-      Unused_Using);
+      Unused_Using,
+      Redundant_Cast);
 
    --  True when Code is a warning code (explicit cases; not a contiguous subtype range).
    --  @param Code Semantic diagnostic kind.
-   --  @return True iff Code is Unused_Variable, Unused_Assignment, or Unused_Using.
+   --  @return True iff Code is Unused_Variable, Unused_Assignment, Unused_Using, or Redundant_Cast.
    function Is_Warning (Code : Semantics_Error_Code) return Boolean;
 
    --  One semantic diagnostic (error or warning, by Code).

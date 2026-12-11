@@ -135,6 +135,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Native_Procedure (The_Test : in out Fixture);
 
+   --  `cast<TYPE>(EXPR)` at unary precedence: `*`, unary `-`, nested cast; parse errors.
+   --  @param The_Test Unused fixture.
+   procedure Test_Cast_Expressions (The_Test : in out Fixture);
+
    --  `if` / `then` / `elsif` / `else` expressions: required else, elsif, nesting, paren under or.
    --  @param The_Test Unused fixture.
    procedure Test_If_Expressions (The_Test : in out Fixture);

@@ -119,6 +119,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Tokenizer.Test_If_Elsif_Keywords'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: cast keyword",
+            Lovelace.Compiler.Tests.Tokenizer.Test_Cast_Keyword'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: ascii identifiers",
             Lovelace.Compiler.Tests.Tokenizer.Test_Ascii_Identifiers'Access));
       Result.Add_Test
@@ -360,6 +364,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Parser.Test_If_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: cast expressions",
+            Lovelace.Compiler.Tests.Parser.Test_Cast_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: arithmetic expressions",
             Lovelace
               .Compiler
@@ -574,6 +582,14 @@ package body Lovelace.Compiler.Tests.Suite is
               .Test_Flattened_Locals'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: full numeric and cast",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ir_Generator
+              .Test_Full_Numeric_And_Cast'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: identifier names",
             Lovelace
               .Compiler
@@ -725,6 +741,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create
            ("backend: boolean body",
             Lovelace.Compiler.Tests.Backend.Test_Boolean_Body'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: full numeric body",
+            Lovelace.Compiler.Tests.Backend.Test_Full_Numeric_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: if body",
@@ -1071,6 +1091,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Semantics.Test_Boolean_Typing'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: cast typing",
+            Lovelace.Compiler.Tests.Semantics.Test_Cast_Typing'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: comparison typing",
             Lovelace.Compiler.Tests.Semantics.Test_Comparison_Typing'Access));
       Result.Add_Test
@@ -1178,6 +1202,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Ast_Caller.Create
            ("ast: if expression accessors",
             Lovelace.Compiler.Tests.Ast.Test_If_Expression_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: cast expression accessors",
+            Lovelace.Compiler.Tests.Ast.Test_Cast_Expression_Accessors'Access));
 
       Result.Add_Test
         (Intrinsics_Caller.Create

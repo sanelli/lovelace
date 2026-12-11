@@ -101,12 +101,13 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00032` | Unused_Using | Warning: a `using M;` was never required for call resolve |
 | `LV00033` | Ambiguous_Call | Semantics (two or more overloads match a call equally) |
 | `LV00034` | Invalid_Module_Version | Parser / unit graph: `@version("…")` in a `.love` file or `.loveversion` is not `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]` (`.loveversion` that is unreadable reports `LV00010`) |
+| `LV00035` | Redundant_Cast | Warning: `cast<T>(E)` where `E` already has concrete type `T` |
 
 Stage-local enums (tokenizer, parser, semantics, IR generator, unit graph, …) map to these labels at report time via `Lovelace.Compiler.Reporting` (unit-graph failures also expose `Unit_Graph.Surface_Error_Code`).
 
 ## Warnings
 
-Warning codes today: `Unused_Variable` (`LV00028`), `Unused_Assignment` (`LV00029`), `Unused_Using` (`LV00032`).
+Warning codes today: `Unused_Variable` (`LV00028`), `Unused_Assignment` (`LV00029`), `Unused_Using` (`LV00032`), `Redundant_Cast` (`LV00035`).
 
 **Priority:** if a local is never read → only **Unused_Variable** (even if assigned). If a local is read at least once → emit **Unused_Assignment** for any `:=` whose value is not read before overwrite/end. Parameters never get Unused_Variable. Unused_Using is independent. Full semantic rules: [semantics.md](semantics.md).
 

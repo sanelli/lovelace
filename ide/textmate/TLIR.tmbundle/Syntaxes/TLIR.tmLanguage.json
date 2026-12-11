@@ -27,11 +27,11 @@
     },
     "instruction": {
       "name": "support.function.instruction.tlir",
-      "match": "\\b(?:i32\\.const|i32\\.add|i32\\.sub|i32\\.mul|i32\\.div_s|i32\\.rem_s|i32\\.mod|i32\\.eq|i32\\.ne|i32\\.lt_s|i32\\.gt_s|i32\\.le_s|i32\\.ge_s|i32\\.spaceship|i32\\.and|i32\\.or|i32\\.eqz|i32\\.and_then|i32\\.or_else|end_short_circuit|i32\\.if|else|end_if|i32\\.if_result|f32\\.if_result|f64\\.if_result|else_result|end_if_result|local\\.get|local\\.set|noop|call)\\b"
+      "match": "\\b(?:f64\\.convert_i64_u|f32\\.convert_i64_s|f64\\.convert_i32_s|f32\\.convert_i32_s|f64\\.convert_i32_u|f32\\.convert_i32_u|f64\\.convert_i64_s|f32\\.convert_i64_u|i64\\.extend_i32_s|i64\\.extend_i32_u|i64\\.trunc_f64_u|i64\\.trunc_f32_u|i64\\.trunc_f32_s|i64\\.trunc_f64_s|i32\\.trunc_f32_s|i32\\.trunc_f64_u|i32\\.trunc_f32_u|f64\\.promote_f32|i32\\.trunc_f64_s|f32\\.demote_f64|i32\\.extend16_s|f64\\.spaceship|i32\\.extend8_s|i64\\.if_result|i64\\.spaceship|f32\\.spaceship|i32\\.wrap_i64|unreachable|i64\\.const|f32\\.const|i64\\.div_u|f64\\.const|i64\\.rem_s|i32\\.rem_u|i64\\.div_s|i64\\.rem_u|i32\\.div_u|i64\\.gt_u|i32\\.gt_u|i64\\.gt_s|i64\\.ge_s|i32\\.le_u|i64\\.lt_s|i64\\.le_s|i32\\.ge_u|i64\\.le_u|i64\\.lt_u|i32\\.lt_u|i64\\.ge_u|f32\\.mul|f32\\.div|f64\\.add|i64\\.add|i64\\.mod|f32\\.add|f64\\.sub|f32\\.sub|i64\\.eqz|f64\\.mul|i64\\.mul|f64\\.div|i64\\.sub|f64\\.ge|i64\\.eq|f64\\.ne|f32\\.eq|i64\\.ne|f64\\.le|f64\\.eq|f32\\.lt|f64\\.gt|f32\\.le|f64\\.lt|f32\\.ne|f32\\.ge|f32\\.gt|i32\\.const|i32\\.add|i32\\.sub|i32\\.mul|i32\\.div_s|i32\\.rem_s|i32\\.mod|i32\\.eq|i32\\.ne|i32\\.lt_s|i32\\.gt_s|i32\\.le_s|i32\\.ge_s|i32\\.spaceship|i32\\.and|i32\\.or|i32\\.eqz|i32\\.and_then|i32\\.or_else|end_short_circuit|i32\\.if|else|end_if|i32\\.if_result|f32\\.if_result|f64\\.if_result|else_result|end_if_result|local\\.get|local\\.set|noop|call)\\b"
     },
     "structural": {
       "name": "keyword.control.tlir",
-      "match": "\\b(?:from-dependency|module-version|lir-version|name-span|subroutine|dependency|filename|position|column|origin|locals|module|result|flags|index|param|span|body|byte|name|row|version|native)\\b"
+      "match": "\\b(?:from-dependency|module-version|lir-version|name-span|subroutine|dependency|filename|position|column|origin|locals|module|result|flags|index|param|span|body|byte|name|row|version|native|bits)\\b"
     },
     "type": {
       "name": "storage.type.tlir",
@@ -43,7 +43,7 @@
     },
     "number": {
       "name": "constant.numeric.integer.tlir",
-      "match": "-?\\d+"
+      "match": "0x[0-9A-Fa-f]+|-?\\d+"
     },
     "parens": {
       "name": "punctuation.section.parens.tlir",

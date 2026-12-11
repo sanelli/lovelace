@@ -257,7 +257,10 @@ package body Lovelace.Compiler.Tokenizer is
          Value  => Tokens.Then_Keyword),
       Keyword_Entry'
         (Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("else"),
-         Value  => Tokens.Else_Keyword)];
+         Value  => Tokens.Else_Keyword),
+      Keyword_Entry'
+        (Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("cast"),
+         Value  => Tokens.Cast_Keyword)];
 
    --  Exact lexemes classified as punctuation tokens (longer forms before prefixes for match order).
    Punctuation_Table : constant Punctuation_Entry_List :=

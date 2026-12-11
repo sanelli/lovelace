@@ -47,6 +47,10 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Keywords (The_Test : in out Fixture);
 
+   --  Keyword `cast`; case and longer identifiers stay identifiers.
+   --  @param The_Test Unused fixture.
+   procedure Test_Cast_Keyword (The_Test : in out Fixture);
+
    --  Leading ASCII digits form Integer_Literal tokens (2foo is two tokens).
    --  @param The_Test Unused fixture.
    procedure Test_Leading_Digits (The_Test : in out Fixture);

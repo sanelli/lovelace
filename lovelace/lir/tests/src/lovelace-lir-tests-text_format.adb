@@ -8,6 +8,7 @@ with Interfaces;
 
 with Lovelace.Common.Source;
 with Lovelace.Lir.Errors;
+with Lovelace.Lir.Instructions;
 with Lovelace.Lir.Modules;
 with Lovelace.Lir.Opcodes;
 with Lovelace.Lir.Subroutines;
@@ -45,6 +46,68 @@ package body Lovelace.Lir.Tests.Text_Format is
       Support.Assert_Not_Contains (Text, "(dependency", "no dependency");
       Support.Assert_Not_Contains (Text, "(subroutine", "no subroutine");
    end Test_Empty_Module_Golden;
+
+   procedure Test_Numeric_Tokens (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module : Modules.Module := Modules.Create ("m");
+      Caller     : Subroutines.Subroutine :=
+        Support.Make_Subroutine ("Caller", Types.Unit);
+   begin
+      Subroutines.Append_Instruction
+        (Caller,
+         (Operation     => Opcodes.Constant_I64,
+          Immediate_I64 => Interfaces.Integer_64'First));
+      Subroutines.Append_Instruction
+        (Caller,
+         (Operation => Opcodes.Constant_F32, Immediate_F32 => 16#3F80_0000#));
+      Subroutines.Append_Instruction
+        (Caller,
+         (Operation     => Opcodes.Constant_F64,
+          Immediate_F64 => 16#BFF0_0000_0000_0000#));
+      for Operation in Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 loop
+         declare
+            Item : Instructions.Instruction (Operation);
+         begin
+            Subroutines.Append_Instruction (Caller, Item);
+         end;
+      end loop;
+      Modules.Append_Subroutine (The_Module, Caller);
+      declare
+         Text : constant String :=
+           Ada.Strings.Unbounded.To_String
+             (Support.Must_To_Text (The_Module, "numeric"));
+      begin
+         Support.Assert_Contains
+           (Text, "(i64.const -9223372036854775808)", "i64.const");
+         Support.Assert_Contains
+           (Text, "(f32.const (bits 0x3F800000))", "f32.const");
+         Support.Assert_Contains
+           (Text, "(f64.const (bits 0xBFF0000000000000))", "f64.const");
+         Support.Assert_Contains (Text, "(i32.div_u)", "i32.div_u");
+         Support.Assert_Contains (Text, "(i32.ge_u)", "i32.ge_u");
+         Support.Assert_Contains (Text, "(i64.add)", "i64.add");
+         Support.Assert_Contains (Text, "(i64.mod)", "i64.mod");
+         Support.Assert_Contains (Text, "(i64.lt_u)", "i64.lt_u");
+         Support.Assert_Contains (Text, "(i64.spaceship)", "i64.spaceship");
+         Support.Assert_Contains (Text, "(f32.div)", "f32.div");
+         Support.Assert_Contains (Text, "(f64.spaceship)", "f64.spaceship");
+         Support.Assert_Contains (Text, "(i64.if_result)", "i64.if_result");
+         Support.Assert_Contains (Text, "(i32.extend8_s)", "i32.extend8_s");
+         Support.Assert_Contains (Text, "(i32.wrap_i64)", "i32.wrap_i64");
+         Support.Assert_Contains
+           (Text, "(i64.extend_i32_u)", "i64.extend_i32_u");
+         Support.Assert_Contains
+           (Text, "(f64.convert_i64_s)", "f64.convert_i64_s");
+         Support.Assert_Contains
+           (Text, "(i32.trunc_f32_u)", "i32.trunc_f32_u");
+         Support.Assert_Contains
+           (Text, "(f64.promote_f32)", "f64.promote_f32");
+         Support.Assert_Contains
+           (Text, "(f32.demote_f64)", "f32.demote_f64");
+         Support.Assert_Contains (Text, "(unreachable)", "unreachable");
+         Support.Assert_Contains (Text, "(i64.eqz)", "i64.eqz");
+      end;
+   end Test_Numeric_Tokens;
 
    procedure Test_Print (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

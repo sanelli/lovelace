@@ -116,27 +116,42 @@ Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with
 | `boolean` | `boolean` / `true` / `false` | OK |
 | `boolean` | integer / integer literal | Error |
 | integer width *W* (signed/unsigned) | same signedness + same width integer variable | OK |
-| integer width *W* (≤32) | integer literal in range of *W* | OK (literal fits) |
+| integer width *W* (any, including 64) | integer literal in range of *W* | OK (literal fits) |
 | unsigned integer | negative literal | Error |
-| `integer<64>` / `unsigned integer<64>` | integer literal | Error (this slice) |
 | float width *W* | float same width | OK |
 | float | integer / boolean / literal | Error |
 | integer | float / boolean | Error |
 | any | `Unknown` (or target `Unknown`) | OK (cascade suppression) |
 
-No implicit narrowing between distinct integer widths. No boolean ↔ integer. Explicit casts are out of scope for this slice (roadmap later steps).
+No implicit narrowing between distinct integer widths. No boolean ↔ integer. Distinct widths/signedness/float-widths need `cast<>`.
 
 Bare integer literals are typed as `Integer_Literal_Class` until checked against a target. Literals with a signedness/size suffix are typed as a concrete `Integer_Class` (and must fit that width).
 
+### `cast<TYPE>(EXPRESSION)`
+
+Spelling **`cast<TYPE>(EXPRESSION)`** (keyword `cast`). **Precedence:** high, same band as unary `+` / `-` / `not` (tighter than `*` `/` `mod` / `rem`). The operand is a full expression. Legality is `Typecheck.Check_Cast`:
+
+| From → to | Compile-time |
+| --- | --- |
+| Same concrete type (incl. boolean) | OK + warning `Redundant_Cast` (`LV00035`) |
+| Integer ↔ integer (any width/signedness) | OK (out-of-range → run-time trap; foldable integer-literal OOR → `LV00027`) |
+| Float ↔ float (any width) | OK (f64→f32 overflow → ±Inf at run time) |
+| Integer ↔ float | OK (int→float ties away from zero; float→int trunc toward zero) |
+| Integer literal → integer | OK iff value fits target range; else `LV00027` |
+| Integer literal → float | OK |
+| Boolean ↔ numeric; anything involving unit | `Type_Mismatch` (`LV00027`) |
+
+IR lowers `cast<>` to convert + range-check (`Unreachable` on OOR); f64→f32 demotes with ±Inf on overflow. See [ir-generator.md](ir-generator.md) / [codegen.md](codegen.md).
+
 ### Arithmetic operators (this slice)
 
-Unary `+` / `-` and binary `+` `-` `*` `/` `mod` `rem` use `Typecheck.Check_Unary_Arithmetic` / `Check_Binary_Arithmetic`. Operands must be integer literals or signed `integer` / `integer<32>` (`Unknown` cascades). Result type is signed `integer` (32-bit). Boolean, float, unsigned, and other integer widths → `Type_Mismatch` (`LV00027`).
+Unary `+` / `-` and binary `+` `-` `*` `/` `mod` `rem` use `Typecheck.Check_Unary_Arithmetic` / `Check_Binary_Arithmetic`. Operands must share the **same concrete numeric type** after literal resolution: any integer width/signedness, or float width (`Unknown` cascades). Two `Integer_Literal`s stay `Integer_Literal_Class`; literal + concrete integer → concrete if the literal range-fits; literal + float → fail (needs `cast<float…>`). Result type is that concrete type. Float `mod` / `rem` → `Type_Mismatch` (`LV00027`). Boolean or mismatched widths/signedness → `Type_Mismatch` (`LV00027`).
 
 ### Comparison and boolean operators (this slice)
 
-Relational `<` `>` `<=` `>=`, `between`, and `<=>` use `Check_Comparison` / `Check_Between` / `Check_Spaceship` on the integer slice (signed `integer` / `integer<32>` / integer literals). Results: comparisons/`between` → `boolean`; `<=>` → `signed integer<8>`. Float relational ops are deferred.
+Relational `<` `>` `<=` `>=`, `between`, and `<=>` use `Check_Comparison` / `Check_Between` / `Check_Spaceship` with the same same-concrete numeric rule (integers all widths + floats). Results: comparisons/`between` → `boolean`; `<=>` → `signed integer<8>`.
 
-`=` / `<>` use `Check_Equality`: both boolean, or both integer-slice. Eager `and` / `or` and short-circuit `and then` / `or else` use `Check_Boolean_Binary`. Unary `not` uses `Check_Unary_Not`.
+`=` / `<>` use `Check_Equality`: both boolean, or both same-concrete numeric. Eager `and` / `or` and short-circuit `and then` / `or else` use `Check_Boolean_Binary`. Unary `not` uses `Check_Unary_Not`.
 
 ## Unused analysis (warnings)
 
@@ -147,6 +162,7 @@ Runs after resolve / DA / types on a successful-enough walk. Codes are warnings 
 | `Unused_Variable` (`LV00028`) | Local **never read** (assignment alone is not a use) |
 | `Unused_Assignment` (`LV00029`) | A specific `:=` whose value is never read before overwrite/end — only if the local is read at least once elsewhere |
 | `Unused_Using` (`LV00032`) | A `using M;` (unit-leading or block) was never required for call resolve — `Lookup_Module` never found that binding for a call |
+| `Redundant_Cast` (`LV00035`) | `cast<T>(E)` where `E` already has concrete type `T` (legal no-op) |
 
 A using is marked **used** when call resolve successfully finds that module in scope (even if the procedure is later missing / not exported). Same-unit calls do not use usings. Nested block usings are checked at block end; remaining unit-level usings after all subroutines.
 
@@ -162,10 +178,8 @@ Expression-form `if` / `then` / { `elsif` / `then` } / `else` (**`else` required
 
 ## Out of scope (here)
 
-- Loop statements / path-sensitive DA for loops (step 16)
-- Float / unsigned / non-32-bit integer arithmetic and float relational ops (later roadmap steps)
+- Loop statements / path-sensitive DA for loops (roadmap step 16+)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
-- Explicit casts / full numeric cast matrix
 
 Those extend this API rather than inventing parallel checkers (see roadmap 1.002 / 2.001).

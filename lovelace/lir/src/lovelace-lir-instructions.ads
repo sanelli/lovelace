@@ -10,50 +10,34 @@ package Lovelace.Lir.Instructions is
    --  One instruction selected by Operation.
    --  @disc Operation Opcode that selects the instruction variant.
    --  @field Immediate_I32 Signed 32-bit constant for Constant_I32.
+   --  @field Immediate_I64 Signed 64-bit constant for Constant_I64.
+   --  @field Immediate_F32 IEEE-754 binary32 bit pattern for Constant_F32.
+   --  @field Immediate_F64 IEEE-754 binary64 bit pattern for Constant_F64.
    --  @field Target_Index 1-based subroutine index for Call.
    --  @field Local_Index 1-based local slot for Local_Get / Local_Set (params then flattened locals).
    type Instruction (Operation : Opcodes.Opcode := Opcodes.No_Operation) is
    record
       case Operation is
-         when Opcodes.No_Operation
-            | Opcodes.Add_I32
-            | Opcodes.Sub_I32
-            | Opcodes.Mul_I32
-            | Opcodes.Div_S_I32
-            | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32
-            | Opcodes.Eq_I32
-            | Opcodes.Ne_I32
-            | Opcodes.Lt_S_I32
-            | Opcodes.Gt_S_I32
-            | Opcodes.Le_S_I32
-            | Opcodes.Ge_S_I32
-            | Opcodes.Spaceship_I32
-            | Opcodes.And_I32
-            | Opcodes.Or_I32
-            | Opcodes.Eqz_I32
-            | Opcodes.And_Then_I32
-            | Opcodes.Or_Else_I32
-            | Opcodes.End_Short_Circuit
-            | Opcodes.If_I32
-            | Opcodes.Else_Branch
-            | Opcodes.End_If
-            | Opcodes.If_Result_I32
-            | Opcodes.If_Result_F32
-            | Opcodes.If_Result_F64
-            | Opcodes.Else_Result
-            | Opcodes.End_If_Result
-         =>
-            null;
-
          when Opcodes.Constant_I32 =>
             Immediate_I32 : Interfaces.Integer_32 := 0;
+
+         when Opcodes.Constant_I64 =>
+            Immediate_I64 : Interfaces.Integer_64 := 0;
+
+         when Opcodes.Constant_F32 =>
+            Immediate_F32 : Interfaces.Unsigned_32 := 0;
+
+         when Opcodes.Constant_F64 =>
+            Immediate_F64 : Interfaces.Unsigned_64 := 0;
 
          when Opcodes.Call =>
             Target_Index : Interfaces.Unsigned_32 := 0;
 
          when Opcodes.Local_Get | Opcodes.Local_Set =>
             Local_Index : Interfaces.Unsigned_32 := 0;
+
+         when others =>
+            null;
       end case;
    end record;
 

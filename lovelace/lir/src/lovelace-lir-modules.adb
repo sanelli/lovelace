@@ -251,37 +251,6 @@ package body Lovelace.Lir.Modules is
       Item       : Instructions.Instruction) return Results.Result is
    begin
       case Item.Operation is
-         when Opcodes.No_Operation
-            | Opcodes.Constant_I32
-            | Opcodes.Add_I32
-            | Opcodes.Sub_I32
-            | Opcodes.Mul_I32
-            | Opcodes.Div_S_I32
-            | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32
-            | Opcodes.Eq_I32
-            | Opcodes.Ne_I32
-            | Opcodes.Lt_S_I32
-            | Opcodes.Gt_S_I32
-            | Opcodes.Le_S_I32
-            | Opcodes.Ge_S_I32
-            | Opcodes.Spaceship_I32
-            | Opcodes.And_I32
-            | Opcodes.Or_I32
-            | Opcodes.Eqz_I32
-            | Opcodes.And_Then_I32
-            | Opcodes.Or_Else_I32
-            | Opcodes.End_Short_Circuit
-            | Opcodes.If_I32
-            | Opcodes.Else_Branch
-            | Opcodes.End_If
-            | Opcodes.If_Result_I32
-            | Opcodes.If_Result_F32
-            | Opcodes.If_Result_F64
-            | Opcodes.Else_Result
-            | Opcodes.End_If_Result                        =>
-            null;
-
          when Opcodes.Call                          =>
             if Item.Target_Index = 0
               or else Natural (Item.Target_Index)
@@ -296,6 +265,9 @@ package body Lovelace.Lir.Modules is
             then
                return Results.From_Failure (Errors.Invalid_Local_Index);
             end if;
+
+         when others                                =>
+            null;
       end case;
       return Ok_Result;
    end Check_Instruction;

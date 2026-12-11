@@ -1,3 +1,4 @@
+with Ada.Characters.Handling;
 with Ada.Streams;
 with Ada.Strings;
 with Ada.Strings.Fixed;
@@ -15,6 +16,7 @@ with Lovelace.Lir.Types;
 package body Lovelace.Lir.Text is
 
    use type GNAT.OS_Lib.File_Descriptor;
+   use type Interfaces.Unsigned_64;
    use type Modules.Module_Flags;
    use type Subroutines.Subroutine_Flags;
 
@@ -68,7 +70,15 @@ package body Lovelace.Lir.Text is
    procedure Append_Subroutine_Origin
      (Buffer         : in out Ada.Strings.Unbounded.Unbounded_String;
       The_Subroutine : Subroutines.Subroutine);
+   function Constant_Instruction_Token
+     (Item : Instructions.Instruction) return String;
+   --  Text form for Constant_I32 / I64 / F32 / F64 (floats as IEEE bits).
    function Constant_Token (Value : Interfaces.Integer_32) return String;
+   function Derived_Token (Operation : Opcodes.Opcode) return String;
+   --  Wasm-style `type.op` token derived from the opcode name (Div_U_I32 ->
+   --  i32.div_u, I32_Wrap_I64 -> i32.wrap_i64).
+   function Hex_Bits (Value : Interfaces.Unsigned_64; Width : Positive) return String;
+   --  "0x" followed by exactly Width upper-case hex digits of Value.
    function Hex_Digits (Scalar : Natural) return String;
    function Indent (Level : Natural) return String;
    function Instruction_Token (Item : Instructions.Instruction) return String;
@@ -484,6 +494,35 @@ package body Lovelace.Lir.Text is
       end case;
    end Append_Subroutine_Origin;
 
+   function Constant_Instruction_Token
+     (Item : Instructions.Instruction) return String is
+   begin
+      case Item.Operation is
+         when Opcodes.Constant_I64 =>
+            return
+              "(i64.const "
+              & Ada.Strings.Fixed.Trim
+                  (Interfaces.Integer_64'Image (Item.Immediate_I64),
+                   Ada.Strings.Left)
+              & ")";
+
+         when Opcodes.Constant_F32 =>
+            return
+              "(f32.const (bits "
+              & Hex_Bits (Interfaces.Unsigned_64 (Item.Immediate_F32), 8)
+              & "))";
+
+         when Opcodes.Constant_F64 =>
+            return "(f64.const (bits " & Hex_Bits (Item.Immediate_F64, 16) & "))";
+
+         when Opcodes.Constant_I32 =>
+            return Constant_Token (Item.Immediate_I32);
+
+         when others               =>
+            return "(noop)";
+      end case;
+   end Constant_Instruction_Token;
+
    function Constant_Token (Value : Interfaces.Integer_32) return String is
       Image : constant String := Interfaces.Integer_32'Image (Value);
    begin
@@ -492,6 +531,43 @@ package body Lovelace.Lir.Text is
       end if;
       return "(i32.const " & Image & ")";
    end Constant_Token;
+
+   function Derived_Token (Operation : Opcodes.Opcode) return String is
+      use type Opcodes.Opcode;
+      Image : constant String :=
+        Ada.Characters.Handling.To_Lower (Opcodes.Opcode'Image (Operation));
+   begin
+      if Operation = Opcodes.Unreachable then
+         return "(unreachable)";
+      end if;
+      if Operation in Opcodes.I32_Extend8_S .. Opcodes.F32_Demote_F64 then
+         return
+           "("
+           & Image (Image'First .. Image'First + 2)
+           & "."
+           & Image (Image'First + 4 .. Image'Last)
+           & ")";
+      end if;
+      return
+        "("
+        & Image (Image'Last - 2 .. Image'Last)
+        & "."
+        & Image (Image'First .. Image'Last - 4)
+        & ")";
+   end Derived_Token;
+
+   function Hex_Bits (Value : Interfaces.Unsigned_64; Width : Positive) return String
+   is
+      Hex     : constant String := "0123456789ABCDEF";
+      Result  : String (1 .. Width);
+      Scratch : Interfaces.Unsigned_64 := Value;
+   begin
+      for Position in reverse Result'Range loop
+         Result (Position) := Hex (Natural (Scratch mod 16) + 1);
+         Scratch := Scratch / 16;
+      end loop;
+      return "0x" & Result;
+   end Hex_Bits;
 
    function Hex_Digits (Scalar : Natural) return String is
       Hex           : constant String := "0123456789ABCDEF";
@@ -528,8 +604,11 @@ package body Lovelace.Lir.Text is
          when Opcodes.No_Operation =>
             return "(noop)";
 
-         when Opcodes.Constant_I32 =>
-            return Constant_Token (Item.Immediate_I32);
+         when Opcodes.Constant_I32
+            | Opcodes.Constant_I64
+            | Opcodes.Constant_F32
+            | Opcodes.Constant_F64 =>
+            return Constant_Instruction_Token (Item);
 
          when Opcodes.Call         =>
             return "(call " & Unsigned_Image (Item.Target_Index) & ")";
@@ -572,6 +651,9 @@ package body Lovelace.Lir.Text is
             | Opcodes.Else_Result
             | Opcodes.End_If_Result =>
             return Stack_Boolean_Token (Item.Operation);
+
+         when Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 =>
+            return Derived_Token (Item.Operation);
       end case;
    end Instruction_Token;
 

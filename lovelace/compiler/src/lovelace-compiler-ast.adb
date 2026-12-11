@@ -391,6 +391,21 @@ package body Lovelace.Compiler.Ast is
       return (Data => new Statement_Node'(Kind_Value => Call, The_Call => The_Call));
    end Make_Call_Statement;
 
+   function Make_Cast_Expression
+     (Target_Type : Types.Type_Expression;
+      Operand     : Expression;
+      Span        : Source.Source_Span;
+      Filename    : Source.Filename_Option) return Expression is
+   begin
+      return
+        (Kind        => Cast_Expression,
+         Operand     => new Expression'(Operand),
+         Target_Type => Target_Type,
+         Span        => Span,
+         Filename    => Filename,
+         others      => <>);
+   end Make_Cast_Expression;
+
    function Make_Group_Expression
      (Inner : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression is
    begin

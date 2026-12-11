@@ -33,30 +33,100 @@ package Lovelace.Compiler.Backend.Model is
       Call_Import,
       I32_Constant,
       I64_Constant,
+      F32_Constant,
+      F64_Constant,
       Local_Get,
       Local_Set,
       I32_Add,
       I32_Sub,
       I32_Mul,
       I32_Div_S,
+      I32_Div_U,
       I32_Rem_S,
+      I32_Rem_U,
       I32_And,
       I32_Or,
       I32_Eqz,
       I32_Eq,
       I32_Ne,
       I32_Lt_S,
+      I32_Lt_U,
       I32_Gt_S,
+      I32_Gt_U,
       I32_Le_S,
+      I32_Le_U,
       I32_Ge_S,
+      I32_Ge_U,
+      I32_Extend8_S,
+      I32_Extend16_S,
       I32_Store8,
       I32_Load8_U,
       I32_Wrap_I64,
-      I64_Extend_I32_U,
+      I64_Add,
+      I64_Sub,
+      I64_Mul,
+      I64_Div_S,
+      I64_Div_U,
+      I64_Rem_S,
+      I64_Rem_U,
+      I64_Eqz,
+      I64_Eq,
+      I64_Ne,
+      I64_Lt_S,
+      I64_Lt_U,
+      I64_Gt_S,
+      I64_Gt_U,
+      I64_Le_S,
+      I64_Le_U,
+      I64_Ge_S,
+      I64_Ge_U,
+      I64_Clz,
+      I64_Shl,
       I64_Shr_U,
+      I64_Extend_I32_S,
+      I64_Extend_I32_U,
+      F32_Add,
+      F32_Sub,
+      F32_Mul,
+      F32_Div,
+      F32_Eq,
+      F32_Ne,
+      F32_Lt,
+      F32_Gt,
+      F32_Le,
+      F32_Ge,
+      F64_Add,
+      F64_Sub,
+      F64_Mul,
+      F64_Div,
+      F64_Eq,
+      F64_Ne,
+      F64_Lt,
+      F64_Gt,
+      F64_Le,
+      F64_Ge,
+      F32_Convert_I32_S,
+      F32_Convert_I32_U,
+      F32_Convert_I64_S,
+      F32_Convert_I64_U,
+      F64_Convert_I32_S,
+      F64_Convert_I32_U,
+      F64_Convert_I64_S,
+      F64_Convert_I64_U,
+      I32_Trunc_F32_S,
+      I32_Trunc_F32_U,
+      I32_Trunc_F64_S,
+      I32_Trunc_F64_U,
+      I64_Trunc_F32_S,
+      I64_Trunc_F32_U,
+      I64_Trunc_F64_S,
+      I64_Trunc_F64_U,
+      F32_Demote_F64,
+      F64_Promote_F32,
       Unreachable,
       If_Empty,
       If_I32,
+      If_I64,
       If_F32,
       If_F64,
       Else_Op,
@@ -69,56 +139,37 @@ package Lovelace.Compiler.Backend.Model is
    --  @field Import_Index 0-based import slot for Call_Import.
    --  @field Value Immediate for I32_Constant.
    --  @field Value_I64 Immediate for I64_Constant.
+   --  @field Value_F32_Bits IEEE-754 binary32 bit pattern for F32_Constant.
+   --  @field Value_F64_Bits IEEE-754 binary64 bit pattern for F64_Constant.
    --  @field Local_Index 0-based local index (params then locals).
    --  @field Label_Depth Relative label depth for Br / Br_If.
    type Core_Instruction (Kind : Core_Instruction_Kind := Call_Function) is record
       case Kind is
          when Call_Function =>
-            Target_Index : Positive;
+            Target_Index : Positive := 1;
 
          when Call_Import =>
-            Import_Index : Natural;
+            Import_Index : Natural := 0;
 
          when I32_Constant =>
-            Value : Interfaces.Integer_32;
+            Value : Interfaces.Integer_32 := 0;
 
          when I64_Constant =>
-            Value_I64 : Interfaces.Integer_64;
+            Value_I64 : Interfaces.Integer_64 := 0;
+
+         when F32_Constant =>
+            Value_F32_Bits : Interfaces.Unsigned_32 := 0;
+
+         when F64_Constant =>
+            Value_F64_Bits : Interfaces.Unsigned_64 := 0;
 
          when Local_Get | Local_Set =>
-            Local_Index : Natural;
+            Local_Index : Natural := 0;
 
          when Br | Br_If =>
-            Label_Depth : Natural;
+            Label_Depth : Natural := 0;
 
-         when I32_Add
-            | I32_Sub
-            | I32_Mul
-            | I32_Div_S
-            | I32_Rem_S
-            | I32_And
-            | I32_Or
-            | I32_Eqz
-            | I32_Eq
-            | I32_Ne
-            | I32_Lt_S
-            | I32_Gt_S
-            | I32_Le_S
-            | I32_Ge_S
-            | I32_Store8
-            | I32_Load8_U
-            | I32_Wrap_I64
-            | I64_Extend_I32_U
-            | I64_Shr_U
-            | Unreachable
-            | If_Empty
-            | If_I32
-            | If_F32
-            | If_F64
-            | Else_Op
-            | End_Op
-            | Loop_Empty
-         =>
+         when others =>
             null;
       end case;
    end record;

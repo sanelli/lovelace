@@ -39,6 +39,82 @@ package Lovelace.Lir.Opcodes is
    --  @enum If_Result_F64 Value-producing if with f64 result.
    --  @enum Else_Result Starts the else arm of the innermost open If_Result_*.
    --  @enum End_If_Result Closes the structured if opened by If_Result_*.
+   --  @enum Constant_I64 Push a signed 64-bit integer constant (8-byte immediate).
+   --  @enum Constant_F32 Push an f32 constant (4-byte IEEE-754 bit pattern immediate).
+   --  @enum Constant_F64 Push an f64 constant (8-byte IEEE-754 bit pattern immediate).
+   --  @enum Div_U_I32 Pop two i32 values; push unsigned quotient (`i32.div_u`).
+   --  @enum Rem_U_I32 Pop two i32 values; push unsigned remainder (`i32.rem_u`).
+   --  @enum Lt_U_I32 Pop two i32 values; push i32 1 if left < right (unsigned), else 0.
+   --  @enum Gt_U_I32 Pop two i32 values; push i32 1 if left > right (unsigned), else 0.
+   --  @enum Le_U_I32 Pop two i32 values; push i32 1 if left <= right (unsigned), else 0.
+   --  @enum Ge_U_I32 Pop two i32 values; push i32 1 if left >= right (unsigned), else 0.
+   --  @enum Add_I64 Pop two i64 values; push sum.
+   --  @enum Sub_I64 Pop two i64 values; push difference (left - right).
+   --  @enum Mul_I64 Pop two i64 values; push product.
+   --  @enum Div_S_I64 Pop two i64 values; push quotient (signed) toward zero.
+   --  @enum Rem_S_I64 Pop two i64 values; push remainder (signed).
+   --  @enum Mod_I64 Pop two i64 values; push Ada `mod` (sign follows divisor); backend expands to rem+adjust.
+   --  @enum Div_U_I64 Pop two i64 values; push quotient (unsigned).
+   --  @enum Rem_U_I64 Pop two i64 values; push remainder (unsigned).
+   --  @enum Eq_I64 Pop two i64 values; push i32 1 if equal, else 0.
+   --  @enum Ne_I64 Pop two i64 values; push i32 1 if not equal, else 0.
+   --  @enum Lt_S_I64 Pop two i64 values; push i32 1 if left < right (signed), else 0.
+   --  @enum Gt_S_I64 Pop two i64 values; push i32 1 if left > right (signed), else 0.
+   --  @enum Le_S_I64 Pop two i64 values; push i32 1 if left <= right (signed), else 0.
+   --  @enum Ge_S_I64 Pop two i64 values; push i32 1 if left >= right (signed), else 0.
+   --  @enum Lt_U_I64 Pop two i64 values; push i32 1 if left < right (unsigned), else 0.
+   --  @enum Gt_U_I64 Pop two i64 values; push i32 1 if left > right (unsigned), else 0.
+   --  @enum Le_U_I64 Pop two i64 values; push i32 1 if left <= right (unsigned), else 0.
+   --  @enum Ge_U_I64 Pop two i64 values; push i32 1 if left >= right (unsigned), else 0.
+   --  @enum Spaceship_I64 Pop two i64 values; push i32 -1, 0, or 1 for left <, =, > right (signed).
+   --  @enum Add_F32 Pop two f32 values; push sum.
+   --  @enum Sub_F32 Pop two f32 values; push difference (left - right).
+   --  @enum Mul_F32 Pop two f32 values; push product.
+   --  @enum Div_F32 Pop two f32 values; push quotient.
+   --  @enum Eq_F32 Pop two f32 values; push i32 1 if equal, else 0.
+   --  @enum Ne_F32 Pop two f32 values; push i32 1 if not equal, else 0.
+   --  @enum Lt_F32 Pop two f32 values; push i32 1 if left < right, else 0.
+   --  @enum Gt_F32 Pop two f32 values; push i32 1 if left > right, else 0.
+   --  @enum Le_F32 Pop two f32 values; push i32 1 if left <= right, else 0.
+   --  @enum Ge_F32 Pop two f32 values; push i32 1 if left >= right, else 0.
+   --  @enum Spaceship_F32 Pop two f32 values; push i32 -1, 0, or 1 for left <, =, > right.
+   --  @enum Add_F64 Pop two f64 values; push sum.
+   --  @enum Sub_F64 Pop two f64 values; push difference (left - right).
+   --  @enum Mul_F64 Pop two f64 values; push product.
+   --  @enum Div_F64 Pop two f64 values; push quotient.
+   --  @enum Eq_F64 Pop two f64 values; push i32 1 if equal, else 0.
+   --  @enum Ne_F64 Pop two f64 values; push i32 1 if not equal, else 0.
+   --  @enum Lt_F64 Pop two f64 values; push i32 1 if left < right, else 0.
+   --  @enum Gt_F64 Pop two f64 values; push i32 1 if left > right, else 0.
+   --  @enum Le_F64 Pop two f64 values; push i32 1 if left <= right, else 0.
+   --  @enum Ge_F64 Pop two f64 values; push i32 1 if left >= right, else 0.
+   --  @enum Spaceship_F64 Pop two f64 values; push i32 -1, 0, or 1 for left <, =, > right.
+   --  @enum If_Result_I64 Value-producing if with i64 result.
+   --  @enum I32_Extend8_S Sign-extend the low 8 bits of an i32 (`i32.extend8_s`).
+   --  @enum I32_Extend16_S Sign-extend the low 16 bits of an i32 (`i32.extend16_s`).
+   --  @enum I32_Wrap_I64 Pop i64; push its low 32 bits as i32 (`i32.wrap_i64`).
+   --  @enum I64_Extend_I32_S Pop i32; push sign-extended i64.
+   --  @enum I64_Extend_I32_U Pop i32; push zero-extended i64.
+   --  @enum F32_Convert_I32_S Pop i32; push f32 from the signed integer (round to nearest, ties to even).
+   --  @enum F32_Convert_I32_U Pop i32; push f32 from the unsigned integer (round to nearest, ties to even).
+   --  @enum F64_Convert_I32_S Pop i32; push f64 from the signed integer (round to nearest, ties to even).
+   --  @enum F64_Convert_I32_U Pop i32; push f64 from the unsigned integer (round to nearest, ties to even).
+   --  @enum F32_Convert_I64_S Pop i64; push f32 from the signed integer (round to nearest, ties to even).
+   --  @enum F32_Convert_I64_U Pop i64; push f32 from the unsigned integer (round to nearest, ties to even).
+   --  @enum F64_Convert_I64_S Pop i64; push f64 from the signed integer (round to nearest, ties to even).
+   --  @enum F64_Convert_I64_U Pop i64; push f64 from the unsigned integer (round to nearest, ties to even).
+   --  @enum I32_Trunc_F32_S Pop f32; push signed i32 truncated toward zero (traps on NaN or out of range).
+   --  @enum I32_Trunc_F32_U Pop f32; push unsigned i32 truncated toward zero (traps on NaN or out of range).
+   --  @enum I32_Trunc_F64_S Pop f64; push signed i32 truncated toward zero (traps on NaN or out of range).
+   --  @enum I32_Trunc_F64_U Pop f64; push unsigned i32 truncated toward zero (traps on NaN or out of range).
+   --  @enum I64_Trunc_F32_S Pop f32; push signed i64 truncated toward zero (traps on NaN or out of range).
+   --  @enum I64_Trunc_F32_U Pop f32; push unsigned i64 truncated toward zero (traps on NaN or out of range).
+   --  @enum I64_Trunc_F64_S Pop f64; push signed i64 truncated toward zero (traps on NaN or out of range).
+   --  @enum I64_Trunc_F64_U Pop f64; push unsigned i64 truncated toward zero (traps on NaN or out of range).
+   --  @enum F64_Promote_F32 Pop f32; push the same value as f64.
+   --  @enum F32_Demote_F64 Pop f64; push nearest f32 (overflow gives +/-Inf).
+   --  @enum Unreachable Trap unconditionally (`unreachable`).
+   --  @enum Eqz_I64 Pop one i64 value; push i32 1 if zero, else 0.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -71,7 +147,83 @@ package Lovelace.Lir.Opcodes is
       If_Result_F32,
       If_Result_F64,
       Else_Result,
-      End_If_Result);
+      End_If_Result,
+      Constant_I64,
+      Constant_F32,
+      Constant_F64,
+      Div_U_I32,
+      Rem_U_I32,
+      Lt_U_I32,
+      Gt_U_I32,
+      Le_U_I32,
+      Ge_U_I32,
+      Add_I64,
+      Sub_I64,
+      Mul_I64,
+      Div_S_I64,
+      Rem_S_I64,
+      Mod_I64,
+      Div_U_I64,
+      Rem_U_I64,
+      Eq_I64,
+      Ne_I64,
+      Lt_S_I64,
+      Gt_S_I64,
+      Le_S_I64,
+      Ge_S_I64,
+      Lt_U_I64,
+      Gt_U_I64,
+      Le_U_I64,
+      Ge_U_I64,
+      Spaceship_I64,
+      Add_F32,
+      Sub_F32,
+      Mul_F32,
+      Div_F32,
+      Eq_F32,
+      Ne_F32,
+      Lt_F32,
+      Gt_F32,
+      Le_F32,
+      Ge_F32,
+      Spaceship_F32,
+      Add_F64,
+      Sub_F64,
+      Mul_F64,
+      Div_F64,
+      Eq_F64,
+      Ne_F64,
+      Lt_F64,
+      Gt_F64,
+      Le_F64,
+      Ge_F64,
+      Spaceship_F64,
+      If_Result_I64,
+      I32_Extend8_S,
+      I32_Extend16_S,
+      I32_Wrap_I64,
+      I64_Extend_I32_S,
+      I64_Extend_I32_U,
+      F32_Convert_I32_S,
+      F32_Convert_I32_U,
+      F64_Convert_I32_S,
+      F64_Convert_I32_U,
+      F32_Convert_I64_S,
+      F32_Convert_I64_U,
+      F64_Convert_I64_S,
+      F64_Convert_I64_U,
+      I32_Trunc_F32_S,
+      I32_Trunc_F32_U,
+      I32_Trunc_F64_S,
+      I32_Trunc_F64_U,
+      I64_Trunc_F32_S,
+      I64_Trunc_F32_U,
+      I64_Trunc_F64_S,
+      I64_Trunc_F64_U,
+      F64_Promote_F32,
+      F32_Demote_F64,
+      Unreachable,
+      Eqz_I64);
    for Opcode use
      (No_Operation      => 0,
       Constant_I32      => 1,
@@ -104,7 +256,83 @@ package Lovelace.Lir.Opcodes is
       If_Result_F32     => 28,
       If_Result_F64     => 29,
       Else_Result       => 30,
-      End_If_Result     => 31);
+      End_If_Result     => 31,
+      Constant_I64      => 32,
+      Constant_F32      => 33,
+      Constant_F64      => 34,
+      Div_U_I32         => 35,
+      Rem_U_I32         => 36,
+      Lt_U_I32          => 37,
+      Gt_U_I32          => 38,
+      Le_U_I32          => 39,
+      Ge_U_I32          => 40,
+      Add_I64           => 41,
+      Sub_I64           => 42,
+      Mul_I64           => 43,
+      Div_S_I64         => 44,
+      Rem_S_I64         => 45,
+      Mod_I64           => 46,
+      Div_U_I64         => 47,
+      Rem_U_I64         => 48,
+      Eq_I64            => 49,
+      Ne_I64            => 50,
+      Lt_S_I64          => 51,
+      Gt_S_I64          => 52,
+      Le_S_I64          => 53,
+      Ge_S_I64          => 54,
+      Lt_U_I64          => 55,
+      Gt_U_I64          => 56,
+      Le_U_I64          => 57,
+      Ge_U_I64          => 58,
+      Spaceship_I64     => 59,
+      Add_F32           => 60,
+      Sub_F32           => 61,
+      Mul_F32           => 62,
+      Div_F32           => 63,
+      Eq_F32            => 64,
+      Ne_F32            => 65,
+      Lt_F32            => 66,
+      Gt_F32            => 67,
+      Le_F32            => 68,
+      Ge_F32            => 69,
+      Spaceship_F32     => 70,
+      Add_F64           => 71,
+      Sub_F64           => 72,
+      Mul_F64           => 73,
+      Div_F64           => 74,
+      Eq_F64            => 75,
+      Ne_F64            => 76,
+      Lt_F64            => 77,
+      Gt_F64            => 78,
+      Le_F64            => 79,
+      Ge_F64            => 80,
+      Spaceship_F64     => 81,
+      If_Result_I64     => 82,
+      I32_Extend8_S     => 83,
+      I32_Extend16_S    => 84,
+      I32_Wrap_I64      => 85,
+      I64_Extend_I32_S  => 86,
+      I64_Extend_I32_U  => 87,
+      F32_Convert_I32_S => 88,
+      F32_Convert_I32_U => 89,
+      F64_Convert_I32_S => 90,
+      F64_Convert_I32_U => 91,
+      F32_Convert_I64_S => 92,
+      F32_Convert_I64_U => 93,
+      F64_Convert_I64_S => 94,
+      F64_Convert_I64_U => 95,
+      I32_Trunc_F32_S   => 96,
+      I32_Trunc_F32_U   => 97,
+      I32_Trunc_F64_S   => 98,
+      I32_Trunc_F64_U   => 99,
+      I64_Trunc_F32_S   => 100,
+      I64_Trunc_F32_U   => 101,
+      I64_Trunc_F64_S   => 102,
+      I64_Trunc_F64_U   => 103,
+      F64_Promote_F32   => 104,
+      F32_Demote_F64    => 105,
+      Unreachable       => 106,
+      Eqz_I64           => 107);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.

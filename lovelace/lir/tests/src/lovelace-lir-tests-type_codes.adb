@@ -178,6 +178,56 @@ package body Lovelace.Lir.Tests.Type_Codes is
         (Opcodes.To_Word (Opcodes.End_If_Result) = 31, "End_If_Result word");
    end Test_Encoded_Length;
 
+   procedure Test_Numeric_Opcode_Words (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+   begin
+      for Operation in Opcodes.Opcode loop
+         AUnit.Assertions.Assert
+           (Natural (Opcodes.To_Word (Operation)) = Opcodes.Opcode'Pos (Operation),
+            "contiguous word " & Opcodes.Opcode'Image (Operation));
+         AUnit.Assertions.Assert
+           (Opcodes.From_Word (Opcodes.To_Word (Operation)).Present,
+            "from word " & Opcodes.Opcode'Image (Operation));
+      end loop;
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Constant_I64) = 32, "Constant_I64 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Div_U_I32) = 35, "Div_U_I32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Add_I64) = 41, "Add_I64 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Spaceship_I64) = 59, "Spaceship_I64 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Add_F32) = 60, "Add_F32 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Spaceship_F64) = 81, "Spaceship_F64 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.If_Result_I64) = 82, "If_Result_I64 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.I32_Extend8_S) = 83, "I32_Extend8_S word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.F32_Demote_F64) = 105, "F32_Demote_F64 word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Unreachable) = 106, "Unreachable word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Eqz_I64) = 107, "Eqz_I64 word");
+      AUnit.Assertions.Assert
+        (not Opcodes.From_Word (108).Present, "word past the set");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Constant_I64) = 8, "i64 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Encoded_Length (Opcodes.Constant_I64) = 10, "i64 encoded");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Constant_F32) = 4, "f32 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Constant_F64) = 8, "f64 immediate");
+      for Operation in Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 loop
+         AUnit.Assertions.Assert
+           (Opcodes.Immediate_Length (Operation) = 0,
+            "nullary " & Opcodes.Opcode'Image (Operation));
+      end loop;
+   end Test_Numeric_Opcode_Words;
+
    procedure Test_Type_Codes (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Expected : Interfaces.Unsigned_8 := 0;

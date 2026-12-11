@@ -59,6 +59,11 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Flattened_Locals (The_Test : in out Fixture);
 
+   --  Full-width arithmetic (i64 / narrow i8 / unsigned / f32), cast<> widen / range trap / int->float,
+   --  and an i64 valued if lower to the matching typed LIR opcodes.
+   --  @param The_Test Unused fixture.
+   procedure Test_Full_Numeric_And_Cast (The_Test : in out Fixture);
+
    --  Unicode and @-prefixed identifiers preserve names into LIR.
    --  @param The_Test Unused fixture.
    procedure Test_Identifier_Names (The_Test : in out Fixture);

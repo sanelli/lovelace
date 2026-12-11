@@ -1,10 +1,14 @@
-{ IO showcase: @version, emoji, :=, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else statements + expressions, Augusta print. }
+{ IO showcase: @version, emoji, :=, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else statements + expressions, mixed widths, float arith, cast<>, Augusta print. }
 using augusta.std.io;
 @version("1.0.0")
 program Io;
 declare
    🚀 : integer;
    Value : integer;
+   Wide : integer<64>;
+   Narrow : integer<8>;
+   Digit : unsigned integer<8>;
+   Scale : float;
    Flag : boolean;
 begin
    🚀 := 0x2A;
@@ -15,11 +19,18 @@ begin
       Nested := (2 * 3) + 1'000 rem 993;
       Value := Value + Nested;
    end;
+   Wide := cast<integer<64>>(Value);
+   Narrow := cast<integer<8>>(Value rem 100);
+   Digit := cast<unsigned integer<8>>(Value rem 10);
+   Scale := cast<float>(Value);
+   Scale := Scale + cast<float>(1) * cast<float>(2);
    Flag := Value > 0 and Value between 1 and 2_000;
+   Flag := Flag and Wide > 0 and Narrow < 100;
    Flag := Flag or else not (Value < 0);
    Flag := Flag or (if Value > 0 then false else true);
    Value := if Flag then Value elsif Value < 0 then 0 else 0;
    Value := if Flag then (if Value > 1_000 then Value else 0) else 0;
+   Value := Value + cast<integer>(Digit) + cast<integer>(Narrow) + cast<integer>(Scale);
    if Flag then
       if Value > 1_000 then
          augusta.std.io.print(if Flag then Value else 0);

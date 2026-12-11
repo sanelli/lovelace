@@ -4,14 +4,19 @@ with AUnit.Assertions;
 
 with Lovelace.Common.Source;
 with Lovelace.Compiler.Ast;
+with Lovelace.Compiler.Types;
 
 package body Lovelace.Compiler.Tests.Ast is
 
    package Ast renames Lovelace.Compiler.Ast;
    package Source renames Lovelace.Common.Source;
+   package Types renames Lovelace.Compiler.Types;
 
    use type Ast.Expression_Kind;
    use type Ast.Statement_Kind;
+   use type Types.Type_Kind;
+   use type Types.Integer_Size;
+   use type Types.Signedness;
 
    function Dummy_Span return Source.Source_Span
    is ((First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1)));
@@ -28,6 +33,19 @@ package body Lovelace.Compiler.Tests.Ast is
            Name_Span   => Dummy_Span,
            Filename    => Source.Absent_Filename,
            Value       => Int_Expr ("1"))));
+
+   procedure Test_Cast_Expression_Accessors (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Target : constant Types.Type_Expression := Types.Integer_Type (Types.Unsigned, Types.Bits_8);
+      Expr   : constant Ast.Expression :=
+        Ast.Make_Cast_Expression (Target, Int_Expr ("10"), Dummy_Span, Source.Absent_Filename);
+   begin
+      AUnit.Assertions.Assert (Expr.Kind = Ast.Cast_Expression, "cast-expr kind");
+      AUnit.Assertions.Assert (Expr.Target_Type.Kind = Types.Integer_Kind, "cast-expr target kind");
+      AUnit.Assertions.Assert (Expr.Target_Type.The_Signedness = Types.Unsigned, "cast-expr unsigned");
+      AUnit.Assertions.Assert (Expr.Target_Type.Integer_Bit_Size = Types.Bits_8, "cast-expr bits 8");
+      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Expr.Operand.all.Lexeme) = "10", "cast-expr operand");
+   end Test_Cast_Expression_Accessors;
 
    procedure Test_If_Expression_Accessors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
