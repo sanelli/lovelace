@@ -119,6 +119,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Tokenizer.Test_If_Elsif_Keywords'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: cast keyword",
+            Lovelace.Compiler.Tests.Tokenizer.Test_Cast_Keyword'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: ascii identifiers",
             Lovelace.Compiler.Tests.Tokenizer.Test_Ascii_Identifiers'Access));
       Result.Add_Test
@@ -358,6 +362,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Parser_Caller.Create
            ("parser: if expressions",
             Lovelace.Compiler.Tests.Parser.Test_If_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: cast expressions",
+            Lovelace.Compiler.Tests.Parser.Test_Cast_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: arithmetic expressions",
@@ -1178,6 +1186,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Ast_Caller.Create
            ("ast: if expression accessors",
             Lovelace.Compiler.Tests.Ast.Test_If_Expression_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: cast expression accessors",
+            Lovelace.Compiler.Tests.Ast.Test_Cast_Expression_Accessors'Access));
 
       Result.Add_Test
         (Intrinsics_Caller.Create

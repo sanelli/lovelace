@@ -16,10 +16,10 @@ todos:
     status: completed
   - id: "5"
     content: "5. Keyword cast + AST Cast_Expression; tokenizer/parser AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. Parser cast<TYPE>(EXPR) at unary/primary precedence; grammar/semantics precedence docs; TextMate cast."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Typecheck: same-concrete arithmetic/compare/between/spaceship for all widths+floats; allow Bits_64 literal fit; AUnit."
     status: pending
@@ -241,8 +241,8 @@ flowchart TD
 
 ### Frontend
 
-5. **Keyword + AST** — `Cast_Keyword`; `Expression_Kind.Cast_Expression` (operand + target type); constructors/free; tokenizer + AST AUnit; gnatformat.
-6. **Parser** — `cast < type_name > ( expression )` at **unary/primary** precedence (not looser than unary); AUnit for `cast<T>(x) * 2`, `-cast<T>(x)`, `cast<T>(-x)`; update grammar / parser / semantics precedence docs; TextMate `cast`.
+5. **Keyword + AST** — done: `Cast_Keyword`; `Expression_Kind.Cast_Expression` + `Make_Cast_Expression`; tokenizer + AST AUnit.
+6. **Parser** — done: `cast < type_name > ( expression )` at unary band; AUnit for `cast<>*`, `-cast<>`, `cast<>(-X)`, nested cast; grammar / parser / semantics / token docs; TextMate `cast`.
 
 ### Semantics
 

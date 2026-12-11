@@ -462,7 +462,8 @@ package body Lovelace.Compiler.Semantics.Typecheck is
             | Ast.Binary_Expression
             | Ast.Group_Expression
             | Ast.Between_Expression
-            | Ast.If_Expression   =>
+            | Ast.If_Expression
+            | Ast.Cast_Expression =>
             return (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String ("expression is not a literal"));
       end case;
    end Type_Of_Literal;

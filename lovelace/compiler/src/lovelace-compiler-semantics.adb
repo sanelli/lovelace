@@ -342,6 +342,17 @@ package body Lovelace.Compiler.Semantics is
 
          when Ast.If_Expression                         =>
             Analyze_If_Expression (The_Context, The_Expression, The_Type);
+
+         when Ast.Cast_Expression                       =>
+            declare
+               Operand_Type : Lovelace_Types.Lovelace_Type;
+            begin
+               Analyze_Expression (The_Context, The_Expression.Operand.all, Operand_Type);
+               pragma Unreferenced (Operand_Type);
+               --  Full Check_Cast matrix lands in roadmap step 15 plan step 8; provisionally
+               --  take the syntactic target type so DA still sees the operand.
+               The_Type := Lovelace_Types.From_Expression (The_Expression.Target_Type);
+            end;
       end case;
    end Analyze_Expression;
 

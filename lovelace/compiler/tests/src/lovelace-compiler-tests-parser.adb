@@ -511,6 +511,82 @@ package body Lovelace.Compiler.Tests.Parser is
       Assert_Entrypoint_Module (The_Module, "Hello", "canonical");
    end Test_Canonical_Multiline;
 
+   procedure Test_Cast_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Mul_Source    : constant String :=
+        "program P; declare X : integer; begin X := cast<unsigned integer<8>>(10) * 2; end.";
+      Neg_Source    : constant String :=
+        "program P; declare X : integer; begin X := -cast<integer>(10); end.";
+      Inner_Source  : constant String :=
+        "program P; declare X, Y : integer; begin Y := cast<integer>(-X); end.";
+      Nested_Source : constant String :=
+        "program P; declare X : integer; begin X := cast<integer>(cast<unsigned integer<8>>(1)); end.";
+      Mul_Module    : constant Ast.Module := Support.Must_Parse (Mul_Source, "cast *");
+      Neg_Module    : constant Ast.Module := Support.Must_Parse (Neg_Source, "unary - cast");
+      Inner_Module  : constant Ast.Module := Support.Must_Parse (Inner_Source, "cast unary -");
+      Nested_Module : constant Ast.Module := Support.Must_Parse (Nested_Source, "nested cast");
+   begin
+      declare
+         Assign : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Mul_Module, 1))), 1));
+      begin
+         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Binary_Expression, "cast*: binary");
+         AUnit.Assertions.Assert (Assign.Value.Binary_Op = Ast.Multiply, "cast*: *");
+         AUnit.Assertions.Assert (Assign.Value.Left.all.Kind = Ast.Cast_Expression, "cast*: left cast");
+         AUnit.Assertions.Assert
+           (Assign.Value.Left.all.Target_Type.The_Signedness = Lovelace.Compiler.Types.Unsigned, "cast*: unsigned");
+         AUnit.Assertions.Assert
+           (Assign.Value.Left.all.Target_Type.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_8, "cast*: u8");
+      end;
+
+      declare
+         Assign : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Neg_Module, 1))), 1));
+      begin
+         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Unary_Expression, "-cast: unary");
+         AUnit.Assertions.Assert (Assign.Value.Unary_Op = Ast.Unary_Minus, "-cast: minus");
+         AUnit.Assertions.Assert (Assign.Value.Operand.all.Kind = Ast.Cast_Expression, "-cast: cast");
+      end;
+
+      declare
+         Assign : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Inner_Module, 1))), 1));
+      begin
+         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Cast_Expression, "cast-: cast");
+         AUnit.Assertions.Assert (Assign.Value.Operand.all.Kind = Ast.Unary_Expression, "cast-: unary operand");
+         AUnit.Assertions.Assert (Assign.Value.Operand.all.Unary_Op = Ast.Unary_Minus, "cast-: minus");
+      end;
+
+      declare
+         Assign : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Nested_Module, 1))), 1));
+      begin
+         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Cast_Expression, "nested: outer");
+         AUnit.Assertions.Assert (Assign.Value.Operand.all.Kind = Ast.Cast_Expression, "nested: inner");
+      end;
+
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := cast; end.",
+         Compiler_Parser.Unexpected_Token,
+         "cast missing <");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := cast<integer; end.",
+         Compiler_Parser.Unexpected_Token,
+         "cast missing >");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := cast<integer>; end.",
+         Compiler_Parser.Unexpected_Token,
+         "cast missing (");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := cast<integer>(; end.",
+         Compiler_Parser.Unexpected_Token,
+         "cast missing operand");
+      Assert_Parse_Error
+        ("program P; declare X : integer; begin X := cast<integer>(1; end.",
+         Compiler_Parser.Unexpected_Token,
+         "cast missing )");
+   end Test_Cast_Expressions;
+
    procedure Test_Comments (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Program_Source : constant String :=

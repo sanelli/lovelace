@@ -71,6 +71,7 @@ package Lovelace.Compiler.Ast is
    --  @enum Group_Expression Parenthesized `( expression )`.
    --  @enum Between_Expression `X between Low and High`.
    --  @enum If_Expression `if Cond then Then { elsif Cond then Arm } else Else`.
+   --  @enum Cast_Expression `cast<TYPE>(Operand)`.
    type Expression_Kind is
      (Integer_Literal,
       Boolean_Literal,
@@ -79,7 +80,8 @@ package Lovelace.Compiler.Ast is
       Binary_Expression,
       Group_Expression,
       Between_Expression,
-      If_Expression);
+      If_Expression,
+      Cast_Expression);
 
    --  Unary operator for Unary_Expression nodes.
    --  @enum Unary_Plus `+`
@@ -138,22 +140,24 @@ package Lovelace.Compiler.Ast is
    --  @field Filename Optional shared filename from the token.
    --  @field Unary_Op Operator when Kind is Unary_Expression.
    --  @field Binary_Op Operator when Kind is Binary_Expression.
-   --  @field Operand Unary/Group child; Between Low; If_Expression then-arm.
+   --  @field Operand Unary/Group child; Between Low; If_Expression then-arm; Cast_Expression operand.
    --  @field Left Binary left; Between subject; If_Expression condition.
    --  @field Right Binary right; Between High; If_Expression else-arm.
    --  @field Elsifs Elsif expression arms when Kind is If_Expression (empty otherwise).
+   --  @field Target_Type Cast target type when Kind is Cast_Expression (unused otherwise).
    type Expression is record
-      Kind      : Expression_Kind := Integer_Literal;
-      Lexeme    : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.Null_Unbounded_String;
-      Span      : Source.Source_Span :=
+      Kind        : Expression_Kind := Integer_Literal;
+      Lexeme      : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.Null_Unbounded_String;
+      Span        : Source.Source_Span :=
         (First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1));
-      Filename  : Source.Filename_Option := Source.Absent_Filename;
-      Unary_Op  : Unary_Operator := Unary_Plus;
-      Binary_Op : Binary_Operator := Add;
-      Operand   : Expression_Access := null;
-      Left      : Expression_Access := null;
-      Right     : Expression_Access := null;
-      Elsifs    : Elsif_Expression_Sequence;
+      Filename    : Source.Filename_Option := Source.Absent_Filename;
+      Unary_Op    : Unary_Operator := Unary_Plus;
+      Binary_Op   : Binary_Operator := Add;
+      Operand     : Expression_Access := null;
+      Left        : Expression_Access := null;
+      Right       : Expression_Access := null;
+      Elsifs      : Elsif_Expression_Sequence;
+      Target_Type : Types.Type_Expression := Types.Unit_Type;
    end record;
 
    --  Build a leaf integer-literal expression.
@@ -247,6 +251,18 @@ package Lovelace.Compiler.Ast is
    --  @param Else_Arm Else-arm value expression (required).
    --  @return Expression with Kind If_Expression (span from Condition through Else_Arm).
    --  Slots: Left=Condition, Operand=Then_Arm, Right=Else_Arm, Elsifs=Elsifs.
+   --  Build `cast<Target_Type>(Operand)` (heaps a copy of Operand).
+   --  @param Target_Type Cast destination type.
+   --  @param Operand Expression being cast.
+   --  @param Span Span covering `cast` through the closing `)`.
+   --  @param Filename Optional filename.
+   --  @return Expression with Kind Cast_Expression.
+   function Make_Cast_Expression
+     (Target_Type : Types.Type_Expression;
+      Operand     : Expression;
+      Span        : Source.Source_Span;
+      Filename    : Source.Filename_Option) return Expression;
+
    function Make_If_Expression
      (Condition : Expression; Then_Arm : Expression; Elsifs : Elsif_Expression_Sequence; Else_Arm : Expression)
       return Expression;

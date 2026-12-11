@@ -62,7 +62,7 @@
         },
         {
           "name": "keyword.operator.word.lovelace",
-          "match": "\\b(?:mod|rem|and|or|not|then|else|between)\\b"
+          "match": "\\b(?:mod|rem|and|or|not|then|else|between|cast)\\b"
         },
         {
           "name": "keyword.control.lovelace",

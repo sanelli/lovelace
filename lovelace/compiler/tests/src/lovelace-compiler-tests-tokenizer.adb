@@ -236,6 +236,20 @@ package body Lovelace.Compiler.Tests.Tokenizer is
         ("elsewhere", Elsewhere, 1, "elsewhere", "elsewhere identifier");
    end Test_Boolean_Keywords;
 
+   procedure Test_Cast_Keyword (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Phrase   : constant String := "cast X";
+      Tokens_P : constant Tokens.Token_Sequence := Support.Must_Succeed (Phrase, "cast phrase");
+      Cast_Case : constant Tokens.Token_Sequence := Support.Must_Succeed ("Cast", "Cast ident");
+      Castx     : constant Tokens.Token_Sequence := Support.Must_Succeed ("castx", "castx");
+   begin
+      Support.Assert_Token_Count (Tokens_P, 2, "cast phrase");
+      Support.Assert_Keyword (Phrase, Tokens_P, 1, Tokens.Cast_Keyword, "cast");
+      Support.Assert_Identifier (Phrase, Tokens_P, 2, "X", "X");
+      Support.Assert_Identifier ("Cast", Cast_Case, 1, "Cast", "Cast identifier");
+      Support.Assert_Identifier ("castx", Castx, 1, "castx", "castx identifier");
+   end Test_Cast_Keyword;
+
    procedure Test_Clean_Begin (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String := "begin";

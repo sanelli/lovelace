@@ -761,6 +761,9 @@ package body Lovelace.Compiler.Ir_Generator is
 
          when Ast.If_Expression                         =>
             return If_Expression_Type (The_Expression, Locals);
+
+         when Ast.Cast_Expression                       =>
+            return Lovelace_Types.From_Expression (The_Expression.Target_Type);
       end case;
    end Expression_Type;
 
@@ -1296,6 +1299,13 @@ package body Lovelace.Compiler.Ir_Generator is
          when Ast.If_Expression      =>
             return
               Lower_If_Expression (The_Expression, Locals, Lir_Subroutine);
+
+         when Ast.Cast_Expression    =>
+            return
+              Failure
+                (Internal_Error,
+                 The_Expression.Span,
+                 "cast expression lowering is not implemented yet");
       end case;
    end Lower_Expression;
 

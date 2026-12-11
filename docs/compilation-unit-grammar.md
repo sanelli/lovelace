@@ -56,7 +56,10 @@ additive_expression   = multiplicative_expression ,
 multiplicative_expression = unary_expression ,
                             { ( "*" | "/" | "mod" | "rem" ) , unary_expression } ;
 unary_expression      = ( "+" | "-" | "not" ) , unary_expression
+                      | cast_expression
                       | primary_expression ;
+(* cast has high precedence with unary (tighter than * / mod / rem) *)
+cast_expression       = "cast" , "<" , type_name , ">" , "(" , expression , ")" ;
 primary_expression    = integer_literal | "true" | "false" | identifier
                       | "(" , expression , ")" ;
 parameter_list        = parameter_group , { ";" , parameter_group } ;
@@ -103,7 +106,7 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `";"` / `"."` / `"("` / `")"` / `","` / `":"` / `":="` / `"<=>"` / `"<="` / `"<>"` / `">="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
 | integer sizes in types | `Integer_Literal` tokens `8` / `16` / `32` / `64` |
 
-Operator precedence (high → low): `( … )` overrides; unary `+` / `-` / `not`; then `*` / `/` / `mod` / `rem` (left-assoc); then binary `+` / `-` (left-assoc); then comparisons / `between` / `<=>` (**non-associative**); then `and` / `and then` (left-assoc); then `or` / `or else` (left-assoc).
+Operator precedence (high → low): `( … )` overrides; unary `+` / `-` / `not` and **`cast<TYPE>(…)`** (same high band); then `*` / `/` / `mod` / `rem` (left-assoc); then binary `+` / `-` (left-assoc); then comparisons / `between` / `<=>` (**non-associative**); then `and` / `and then` (left-assoc); then `or` / `or else` (left-assoc).
 
 Examples (all valid when tokenized then parsed):
 

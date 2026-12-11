@@ -124,9 +124,13 @@ Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with
 | integer | float / boolean | Error |
 | any | `Unknown` (or target `Unknown`) | OK (cascade suppression) |
 
-No implicit narrowing between distinct integer widths. No boolean ↔ integer. Explicit casts are out of scope for this slice (roadmap later steps).
+No implicit narrowing between distinct integer widths. No boolean ↔ integer.
 
 Bare integer literals are typed as `Integer_Literal_Class` until checked against a target. Literals with a signedness/size suffix are typed as a concrete `Integer_Class` (and must fit that width).
+
+### `cast<TYPE>(EXPRESSION)` (syntax landed; matrix TBD)
+
+Spelling **`cast<TYPE>(EXPRESSION)`** (keyword `cast`). **Precedence:** high, same band as unary `+` / `-` / `not` (tighter than `*` `/` `mod` / `rem`). The operand is a full expression. Semantics currently analyze the operand for DA/unused and provisionally take the syntactic target type; the full `Typecheck.Check_Cast` matrix (legality, same-type warning, float→int trunc toward zero, …) lands with the rest of roadmap 1.002 step 15. IR lowering for casts is not implemented yet.
 
 ### Arithmetic operators (this slice)
 
@@ -166,6 +170,6 @@ Expression-form `if` / `then` / { `elsif` / `then` } / `else` (**`else` required
 - Float / unsigned / non-32-bit integer arithmetic and float relational ops (later roadmap steps)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
-- Explicit casts / full numeric cast matrix
+- Full `Typecheck.Check_Cast` matrix and cast IR/Wasm lowering (roadmap 1.002 step 15 remainder)
 
 Those extend this API rather than inventing parallel checkers (see roadmap 1.002 / 2.001).
