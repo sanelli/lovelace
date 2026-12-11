@@ -35,15 +35,16 @@ package body Lovelace.Compiler.Error_Codes is
       Unresolved_Name                => "LV00031",
       Unused_Using                   => "LV00032",
       Ambiguous_Call                 => "LV00033",
-      Invalid_Module_Version         => "LV00034"];
+      Invalid_Module_Version         => "LV00034",
+      Redundant_Cast                 => "LV00035"];
 
    function Default_Severity (Code : Error_Code) return Severity is
    begin
       case Code is
-         when Unused_Variable | Unused_Assignment | Unused_Using =>
+         when Unused_Variable | Unused_Assignment | Unused_Using | Redundant_Cast =>
             return Warning;
 
-         when others                                             =>
+         when others                                                             =>
             return Error;
       end case;
    end Default_Severity;

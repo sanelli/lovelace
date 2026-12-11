@@ -346,12 +346,24 @@ package body Lovelace.Compiler.Semantics is
          when Ast.Cast_Expression                       =>
             declare
                Operand_Type : Lovelace_Types.Lovelace_Type;
+               Target_Type  : constant Lovelace_Types.Lovelace_Type :=
+                 Lovelace_Types.From_Expression (The_Expression.Target_Type);
+               Outcome      : Typecheck.Type_Result;
             begin
                Analyze_Expression (The_Context, The_Expression.Operand.all, Operand_Type);
-               pragma Unreferenced (Operand_Type);
-               --  Full Check_Cast matrix lands in roadmap step 15 plan step 8; provisionally
-               --  take the syntactic target type so DA still sees the operand.
-               The_Type := Lovelace_Types.From_Expression (The_Expression.Target_Type);
+               Outcome := Typecheck.Check_Cast (Operand_Type, Target_Type);
+               Apply_Type_Outcome (The_Context, The_Expression.Span, Outcome, The_Type);
+               if Outcome.Ok and then Typecheck.Is_Same_Concrete_Type (Operand_Type, Target_Type) then
+                  Add_Error
+                    (The_Context,
+                     Redundant_Cast,
+                     The_Expression.Span,
+                     "cast from "
+                     & Lovelace_Types.Image (Operand_Type)
+                     & " to "
+                     & Lovelace_Types.Image (Target_Type)
+                     & " is redundant");
+               end if;
             end;
       end case;
    end Analyze_Expression;
@@ -592,10 +604,10 @@ package body Lovelace.Compiler.Semantics is
    function Is_Warning (Code : Semantics_Error_Code) return Boolean is
    begin
       case Code is
-         when Unused_Variable | Unused_Assignment | Unused_Using =>
+         when Unused_Variable | Unused_Assignment | Unused_Using | Redundant_Cast =>
             return True;
 
-         when others                                             =>
+         when others                                                             =>
             return False;
       end case;
    end Is_Warning;
@@ -611,7 +623,7 @@ package body Lovelace.Compiler.Semantics is
    begin
       case Operator is
          when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder =>
-            return Typecheck.Check_Binary_Arithmetic (Left, Right);
+            return Typecheck.Check_Binary_Arithmetic (Left, Right, Operator);
 
          when Ast.Spaceship                                                                   =>
             return Typecheck.Check_Spaceship (Left, Right);

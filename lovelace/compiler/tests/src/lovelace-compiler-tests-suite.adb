@@ -1079,6 +1079,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Semantics.Test_Boolean_Typing'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: cast typing",
+            Lovelace.Compiler.Tests.Semantics.Test_Cast_Typing'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: comparison typing",
             Lovelace.Compiler.Tests.Semantics.Test_Comparison_Typing'Access));
       Result.Add_Test

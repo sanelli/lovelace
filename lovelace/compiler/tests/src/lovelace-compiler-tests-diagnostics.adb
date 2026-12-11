@@ -160,6 +160,8 @@ package body Lovelace.Compiler.Tests.Diagnostics is
       AUnit.Assertions.Assert
         (Error_Codes.Label (Error_Codes.Invalid_Module_Version) = "LV00034",
          "LV00034");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Redundant_Cast) = "LV00035", "LV00035");
    end Test_Error_Code_Labels;
 
    procedure Test_Format_Inverted_Span (The_Test : in out Fixture) is
@@ -391,6 +393,10 @@ package body Lovelace.Compiler.Tests.Diagnostics is
         (Error_Codes.Default_Severity (Error_Codes.Unused_Using)
          = Error_Codes.Warning,
          "unused using is warning");
+      AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Redundant_Cast)
+         = Error_Codes.Warning,
+         "Redundant_Cast defaults to warning");
       AUnit.Assertions.Assert
         (Error_Codes.Default_Severity (Error_Codes.Unused_Assignment)
          = Error_Codes.Warning,

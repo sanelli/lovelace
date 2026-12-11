@@ -9,6 +9,8 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    use type Types.Signedness;
    use type Types.Integer_Size;
    use type Types.Float_Size;
+   use type Ast.Binary_Operator;
+   use type Interfaces.Integer_32;
 
    function Check_Boolean_Target
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result;
@@ -33,18 +35,30 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    function Type_Failure (Detail : String) return Type_Result;
    --  Failed Type_Result with Detail.
 
-   function Default_Arithmetic_Type return Lovelace_Types.Lovelace_Type;
-   --  Signed integer / integer<32> result of arithmetic in this slice.
-
    function Spaceship_Result_Type return Lovelace_Types.Lovelace_Type;
    --  Signed integer<8> result of `<=>`.
 
-   function Is_Arithmetic_Operand (The_Type : Lovelace_Types.Lovelace_Type) return Boolean;
-   --  True for Unknown, integer literals, and signed integer / integer<32>.
+   function Is_Numeric_Operand (The_Type : Lovelace_Types.Lovelace_Type) return Boolean;
+   --  True for Unknown, integer literals, any Integer_Class, and any Float_Class.
 
-   function Check_Integer_Pair
-     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String) return Type_Result;
-   --  Shared integer-slice pair check; Context names the operator family in failures.
+   function Same_Concrete_Numeric
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Boolean;
+   --  True when both sides are the same concrete integer or float type.
+
+   function Fit_Literal_Into_Numeric
+     (Literal : Lovelace_Types.Lovelace_Type; Other : Lovelace_Types.Lovelace_Type; Context : String)
+      return Type_Result;
+   --  Resolve an Integer_Literal against a concrete integer or float peer.
+
+   function Resolve_Numeric_Pair
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String)
+      return Type_Result;
+   --  Same-concrete join after Unknown / operand-class gates.
+
+   function Join_Numeric_Operands
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String)
+      return Type_Result;
+   --  Shared same-concrete numeric pair check; Context names the operator family in failures.
 
    function Type_Of_Integer_Literal (Lexeme : String) return Type_Result;
    --  Typecheck an integer literal lexeme (bare or sized/signedness-suffixed).
@@ -75,7 +89,8 @@ package body Lovelace.Compiler.Semantics.Typecheck is
      (Value : Lovelace_Types.Lovelace_Type; Low : Lovelace_Types.Lovelace_Type; High : Lovelace_Types.Lovelace_Type)
       return Type_Result
    is
-      Left_Pair : Type_Result;
+      First  : Type_Result;
+      Second : Type_Result;
    begin
       if Value.Class = Lovelace_Types.Unknown_Class
         or else Low.Class = Lovelace_Types.Unknown_Class
@@ -84,33 +99,35 @@ package body Lovelace.Compiler.Semantics.Typecheck is
          return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
       end if;
 
-      Left_Pair := Check_Integer_Pair (Low, Value, "between");
-      if not Left_Pair.Ok then
-         return Left_Pair;
+      First := Join_Numeric_Operands (Value, Low, "between");
+      if not First.Ok then
+         return First;
       end if;
 
-      Left_Pair := Check_Integer_Pair (Value, High, "between");
-      if not Left_Pair.Ok then
-         return Left_Pair;
+      Second := Join_Numeric_Operands (First.The_Type, High, "between");
+      if not Second.Ok then
+         return Second;
       end if;
 
       return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
    end Check_Between;
 
    function Check_Binary_Arithmetic
-     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result
+     (Left     : Lovelace_Types.Lovelace_Type;
+      Right    : Lovelace_Types.Lovelace_Type;
+      Operator : Ast.Binary_Operator) return Type_Result
    is
-      Pair : constant Type_Result := Check_Integer_Pair (Left, Right, "arithmetic");
+      Joined : constant Type_Result := Join_Numeric_Operands (Left, Right, "arithmetic");
    begin
-      if not Pair.Ok then
-         return Pair;
+      if not Joined.Ok then
+         return Joined;
       end if;
 
-      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
-         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      if Operator in Ast.Modulo | Ast.Remainder and then Joined.The_Type.Class = Lovelace_Types.Float_Class then
+         return Type_Failure ("mod and rem are not defined for float types");
       end if;
 
-      return (Ok => True, The_Type => Default_Arithmetic_Type);
+      return Joined;
    end Check_Binary_Arithmetic;
 
    function Check_Boolean_Binary
@@ -140,10 +157,56 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       return Mismatch (Target, Source);
    end Check_Boolean_Target;
 
+   function Check_Cast
+     (Source : Lovelace_Types.Lovelace_Type; Target : Lovelace_Types.Lovelace_Type) return Type_Result is
+   begin
+      if Source.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Target);
+      end if;
+
+      if Target.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if Source.Class = Lovelace_Types.Integer_Literal_Class then
+         case Target.Class is
+            when Lovelace_Types.Integer_Class =>
+               declare
+                  Fit : constant Assign_Result :=
+                    Literal_Fits_Integer (Target.Expression, Source.Literal_Value);
+               begin
+                  if not Fit.Ok then
+                     return (Ok => False, Detail => Fit.Detail);
+                  end if;
+                  return (Ok => True, The_Type => Target);
+               end;
+
+            when Lovelace_Types.Float_Class   =>
+               return (Ok => True, The_Type => Target);
+
+            when others                       =>
+               return
+                 Type_Failure
+                   ("cannot cast " & Lovelace_Types.Image (Source) & " to " & Lovelace_Types.Image (Target));
+         end case;
+      end if;
+
+      if Is_Same_Concrete_Type (Source, Target) then
+         return (Ok => True, The_Type => Target);
+      end if;
+
+      if Lovelace_Types.Is_Numeric (Source) and then Lovelace_Types.Is_Numeric (Target) then
+         return (Ok => True, The_Type => Target);
+      end if;
+
+      return
+        Type_Failure ("cannot cast " & Lovelace_Types.Image (Source) & " to " & Lovelace_Types.Image (Target));
+   end Check_Cast;
+
    function Check_Comparison
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result
    is
-      Pair : constant Type_Result := Check_Integer_Pair (Left, Right, "comparison");
+      Pair : constant Type_Result := Join_Numeric_Operands (Left, Right, "comparison");
    begin
       if not Pair.Ok then
          return Pair;
@@ -180,28 +243,6 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       end if;
       return Mismatch (Target, Source);
    end Check_Float_Target;
-
-   function Check_Integer_Pair
-     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String) return Type_Result is
-   begin
-      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
-         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
-      end if;
-
-      if not Is_Arithmetic_Operand (Left) then
-         return
-           Type_Failure
-             (Context & " left operand must be integer or integer<32>, found " & Lovelace_Types.Image (Left));
-      end if;
-
-      if not Is_Arithmetic_Operand (Right) then
-         return
-           Type_Failure
-             (Context & " right operand must be integer or integer<32>, found " & Lovelace_Types.Image (Right));
-      end if;
-
-      return (Ok => True, The_Type => Default_Arithmetic_Type);
-   end Check_Integer_Pair;
 
    function Check_Integer_Target
      (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
@@ -262,7 +303,7 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    function Check_Spaceship
      (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Type_Result
    is
-      Pair : constant Type_Result := Check_Integer_Pair (Left, Right, "spaceship");
+      Pair : constant Type_Result := Join_Numeric_Operands (Left, Right, "spaceship");
    begin
       if not Pair.Ok then
          return Pair;
@@ -281,12 +322,11 @@ package body Lovelace.Compiler.Semantics.Typecheck is
          return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
       end if;
 
-      if not Is_Arithmetic_Operand (Operand) then
-         return
-           Type_Failure ("arithmetic operand must be integer or integer<32>, found " & Lovelace_Types.Image (Operand));
+      if not Is_Numeric_Operand (Operand) then
+         return Type_Failure ("arithmetic operand must be numeric, found " & Lovelace_Types.Image (Operand));
       end if;
 
-      return (Ok => True, The_Type => Default_Arithmetic_Type);
+      return (Ok => True, The_Type => Operand);
    end Check_Unary_Arithmetic;
 
    function Check_Unary_Not (Operand : Lovelace_Types.Lovelace_Type) return Type_Result is
@@ -302,31 +342,45 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
    end Check_Unary_Not;
 
-   function Default_Arithmetic_Type return Lovelace_Types.Lovelace_Type is
-   begin
-      return Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
-   end Default_Arithmetic_Type;
-
    function Failure (Detail : String) return Assign_Result is
    begin
       return (Ok => False, Detail => Ada.Strings.Unbounded.To_Unbounded_String (Detail));
    end Failure;
 
-   function Is_Arithmetic_Operand (The_Type : Lovelace_Types.Lovelace_Type) return Boolean is
+   function Fit_Literal_Into_Numeric
+     (Literal : Lovelace_Types.Lovelace_Type; Other : Lovelace_Types.Lovelace_Type; Context : String)
+      return Type_Result is
    begin
-      case The_Type.Class is
-         when Lovelace_Types.Unknown_Class | Lovelace_Types.Integer_Literal_Class =>
-            return True;
+      case Other.Class is
+         when Lovelace_Types.Integer_Class =>
+            declare
+               Fit : constant Assign_Result := Literal_Fits_Integer (Other.Expression, Literal.Literal_Value);
+            begin
+               if Fit.Ok then
+                  return (Ok => True, The_Type => Other);
+               end if;
+               return (Ok => False, Detail => Fit.Detail);
+            end;
 
-         when Lovelace_Types.Integer_Class                                        =>
+         when Lovelace_Types.Float_Class   =>
             return
-              The_Type.Expression.The_Signedness = Types.Signed
-              and then The_Type.Expression.Integer_Bit_Size = Types.Bits_32;
+              Type_Failure
+                (Context
+                 & " integer literal and float require an explicit cast, found "
+                 & Lovelace_Types.Image (Literal)
+                 & " and "
+                 & Lovelace_Types.Image (Other));
 
-         when others                                                              =>
-            return False;
+         when others                       =>
+            return
+              Type_Failure
+                (Context
+                 & " operands must have the same concrete numeric type, found "
+                 & Lovelace_Types.Image (Literal)
+                 & " and "
+                 & Lovelace_Types.Image (Other));
       end case;
-   end Is_Arithmetic_Operand;
+   end Fit_Literal_Into_Numeric;
 
    function Is_Assignable (Target : Lovelace_Types.Lovelace_Type; Source : Lovelace_Types.Lovelace_Type) return Boolean
    is
@@ -334,6 +388,63 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    begin
       return Outcome.Ok;
    end Is_Assignable;
+
+   function Is_Numeric_Operand (The_Type : Lovelace_Types.Lovelace_Type) return Boolean is
+   begin
+      case The_Type.Class is
+         when Lovelace_Types.Unknown_Class
+            | Lovelace_Types.Integer_Literal_Class
+            | Lovelace_Types.Integer_Class
+            | Lovelace_Types.Float_Class =>
+            return True;
+
+         when others                     =>
+            return False;
+      end case;
+   end Is_Numeric_Operand;
+
+   function Is_Same_Concrete_Type
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Boolean is
+   begin
+      if Left.Class /= Right.Class then
+         return False;
+      end if;
+
+      case Left.Class is
+         when Lovelace_Types.Unknown_Class
+            | Lovelace_Types.Unit_Class
+            | Lovelace_Types.Boolean_Class
+            | Lovelace_Types.Integer_Literal_Class =>
+            return True;
+
+         when Lovelace_Types.Integer_Class         =>
+            return
+              Left.Expression.The_Signedness = Right.Expression.The_Signedness
+              and then Left.Expression.Integer_Bit_Size = Right.Expression.Integer_Bit_Size;
+
+         when Lovelace_Types.Float_Class           =>
+            return Left.Expression.Float_Bit_Size = Right.Expression.Float_Bit_Size;
+      end case;
+   end Is_Same_Concrete_Type;
+
+   function Join_Numeric_Operands
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String)
+      return Type_Result is
+   begin
+      if Left.Class = Lovelace_Types.Unknown_Class or else Right.Class = Lovelace_Types.Unknown_Class then
+         return (Ok => True, The_Type => Lovelace_Types.Unknown_Type);
+      end if;
+
+      if not Is_Numeric_Operand (Left) then
+         return Type_Failure (Context & " left operand must be numeric, found " & Lovelace_Types.Image (Left));
+      end if;
+
+      if not Is_Numeric_Operand (Right) then
+         return Type_Failure (Context & " right operand must be numeric, found " & Lovelace_Types.Image (Right));
+      end if;
+
+      return Resolve_Numeric_Pair (Left, Right, Context);
+   end Join_Numeric_Operands;
 
    function Literal_Fits_Integer
      (Expression : Types.Type_Expression; Value : Interfaces.Integer_32) return Assign_Result
@@ -354,7 +465,11 @@ package body Lovelace.Compiler.Semantics.Typecheck is
             Bits := 32;
 
          when Types.Bits_64 =>
-            return Failure ("a 64-bit integer cannot take an integer literal in this slice");
+            --  Host literals are Integer_32; every value fits signed i64, and non-negative fits u64.
+            if Expression.The_Signedness = Types.Unsigned and then Value < 0 then
+               return Failure ("negative literal cannot be assigned to an unsigned integer");
+            end if;
+            return (Ok => True);
       end case;
 
       case Expression.The_Signedness is
@@ -385,6 +500,53 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    begin
       return Failure ("cannot assign " & Lovelace_Types.Image (Source) & " to " & Lovelace_Types.Image (Target));
    end Mismatch;
+
+   function Resolve_Numeric_Pair
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type; Context : String)
+      return Type_Result is
+   begin
+      if Left.Class = Lovelace_Types.Integer_Literal_Class
+        and then Right.Class = Lovelace_Types.Integer_Literal_Class
+      then
+         return (Ok => True, The_Type => Left);
+      end if;
+
+      if Left.Class = Lovelace_Types.Integer_Literal_Class then
+         return Fit_Literal_Into_Numeric (Left, Right, Context);
+      end if;
+
+      if Right.Class = Lovelace_Types.Integer_Literal_Class then
+         return Fit_Literal_Into_Numeric (Right, Left, Context);
+      end if;
+
+      if Same_Concrete_Numeric (Left, Right) then
+         return (Ok => True, The_Type => Left);
+      end if;
+
+      return
+        Type_Failure
+          (Context
+           & " operands must have the same concrete numeric type, found "
+           & Lovelace_Types.Image (Left)
+           & " and "
+           & Lovelace_Types.Image (Right));
+   end Resolve_Numeric_Pair;
+
+   function Same_Concrete_Numeric
+     (Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type) return Boolean is
+   begin
+      if Left.Class = Lovelace_Types.Integer_Class and then Right.Class = Lovelace_Types.Integer_Class then
+         return
+           Left.Expression.The_Signedness = Right.Expression.The_Signedness
+           and then Left.Expression.Integer_Bit_Size = Right.Expression.Integer_Bit_Size;
+      end if;
+
+      if Left.Class = Lovelace_Types.Float_Class and then Right.Class = Lovelace_Types.Float_Class then
+         return Left.Expression.Float_Bit_Size = Right.Expression.Float_Bit_Size;
+      end if;
+
+      return False;
+   end Same_Concrete_Numeric;
 
    function Spaceship_Result_Type return Lovelace_Types.Lovelace_Type is
    begin

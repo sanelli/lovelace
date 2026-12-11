@@ -149,30 +149,146 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Arithmetic_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Ok_Ops      : constant Compiler_Semantics.Analysis_Result :=
+      Ok_Ops       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P; declare X, A, B : integer; begin A := 1; B := 2; X := A + B * 3 - -A mod B rem 1; end.",
            "well-typed arithmetic");
-      Bool_Op     : constant Compiler_Semantics.Analysis_Result :=
+      Bool_Op      : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P; declare X : integer; F : boolean; begin F := true; X := F + 1; end.",
            "boolean arithmetic operand");
-      Unsigned_Op : constant Compiler_Semantics.Analysis_Result :=
+      Unsigned_Ok  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare U, V, W : unsigned integer; begin U := 1; V := 2; W := U + V * 3; end.",
+           "unsigned arithmetic");
+      Mixed_Width  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; N : integer<8>; begin N := 1; X := N + 1; end.",
+           "mixed integer widths");
+      Assign_Cross : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P; declare X : integer; U : unsigned integer; begin U := 1; X := U + 1; end.",
-           "unsigned arithmetic operand");
-      Unassigned  : constant Compiler_Semantics.Analysis_Result :=
+           "unsigned result into signed");
+      Narrow_Ok    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A, B, C : integer<8>; begin A := 1; B := 2; C := A + B; end.",
+           "integer<8> arithmetic");
+      Wide_Ok      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare A, B, C : integer<64>; begin A := 1; B := 2; C := A + B; end.",
+           "integer<64> arithmetic");
+      Float_Ok     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare F, G, H : float; begin F := cast<float>(1); G := cast<float>(2); H := F + G * F; end.",
+           "float arithmetic");
+      Float_Mod    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare F, G : float; begin F := cast<float>(1); G := F mod F; end.", "float mod rejected");
+      Unassigned   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text ("program P; declare X, A : integer; begin X := A + 1; end.", "unassigned operand read");
-      Unary_Bool  : constant Compiler_Semantics.Analysis_Result :=
+      Unary_Bool   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P; declare X : integer; F : boolean; begin F := false; X := -F; end.", "unary boolean operand");
    begin
       Assert_Clean (Ok_Ops, "well-typed arithmetic");
       Assert_Only_Error (Bool_Op, Compiler_Semantics.Type_Mismatch, "boolean arithmetic operand");
-      Assert_Only_Error (Unsigned_Op, Compiler_Semantics.Type_Mismatch, "unsigned arithmetic operand");
+      Assert_Clean (Unsigned_Ok, "unsigned arithmetic");
+      Assert_Only_Error (Mixed_Width, Compiler_Semantics.Type_Mismatch, "mixed integer widths");
+      Assert_Only_Error (Assign_Cross, Compiler_Semantics.Type_Mismatch, "unsigned result into signed");
+      Assert_Clean (Narrow_Ok, "integer<8> arithmetic");
+      Assert_Clean (Wide_Ok, "integer<64> arithmetic");
+      Assert_Clean (Float_Ok, "float arithmetic");
+      Assert_Only_Error (Float_Mod, Compiler_Semantics.Type_Mismatch, "float mod rejected");
       Assert_Only_Error (Unassigned, Compiler_Semantics.Use_Before_Assignment, "unassigned operand read");
       Assert_Only_Error (Unary_Bool, Compiler_Semantics.Type_Mismatch, "unary boolean operand");
    end Test_Arithmetic_Typing;
+
+   procedure Test_Cast_Typing (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Int_32   : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Int_8    : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_8));
+      Int_64   : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_64));
+      Uint_32  : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Integer_Type (Types.Unsigned, Types.Bits_32));
+      Real     : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Float_Type (Types.Bits_32));
+      Real_64  : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Types.Float_Type (Types.Bits_64));
+      Flag     : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;
+      Lit      : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Integer_Literal_Type (5);
+      Lit_Oor  : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Integer_Literal_Type (128);
+
+      Widen       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; Y : integer<64>; begin X := 1; Y := cast<integer<64>>(X); end.",
+           "widen cast");
+      Narrow_Ok   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; Y : integer<8>; begin X := 1; Y := cast<integer<8>>(X); end.",
+           "narrow cast");
+      Sign_Change : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; U : unsigned integer; begin X := 1; U := cast<unsigned integer>(X); end.",
+           "signed to unsigned cast");
+      To_Float    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; F : float; begin X := 1; F := cast<float>(X); end.", "int to float cast");
+      From_Float  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; F : float; begin F := cast<float>(3); X := cast<integer>(F); end.",
+           "float to int cast");
+      Same_Type   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; begin X := 1; X := cast<integer>(X); end.", "same-type cast");
+      Bool_Cast   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare X : integer; F : boolean; begin X := 1; F := cast<boolean>(X); end.",
+           "boolean cast rejected");
+      Oor_Literal : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P; declare Y : integer<8>; begin Y := cast<integer<8>>(128); end.", "literal OOR cast");
+
+      Cast_Widen  : constant Typecheck.Type_Result := Typecheck.Check_Cast (Int_32, Int_64);
+      Cast_Same   : constant Typecheck.Type_Result := Typecheck.Check_Cast (Int_32, Int_32);
+      Cast_Float  : constant Typecheck.Type_Result := Typecheck.Check_Cast (Int_32, Real);
+      Cast_F2I    : constant Typecheck.Type_Result := Typecheck.Check_Cast (Real, Int_32);
+      Cast_F64    : constant Typecheck.Type_Result := Typecheck.Check_Cast (Real, Real_64);
+      Cast_Sign   : constant Typecheck.Type_Result := Typecheck.Check_Cast (Int_32, Uint_32);
+      Cast_Lit    : constant Typecheck.Type_Result := Typecheck.Check_Cast (Lit, Int_8);
+      Cast_Lit_Bad : constant Typecheck.Type_Result := Typecheck.Check_Cast (Lit_Oor, Int_8);
+      Cast_Bool   : constant Typecheck.Type_Result := Typecheck.Check_Cast (Int_32, Flag);
+   begin
+      Assert_Clean (Widen, "widen cast");
+      Assert_Clean (Narrow_Ok, "narrow cast");
+      Assert_Clean (Sign_Change, "signed to unsigned cast");
+      Assert_Clean (To_Float, "int to float cast");
+      Assert_Clean (From_Float, "float to int cast");
+      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Same_Type), "same-type cast succeeds");
+      AUnit.Assertions.Assert
+        (Count_Code (Same_Type.Warnings, Compiler_Semantics.Redundant_Cast) = 1, "same-type Redundant_Cast");
+      Assert_Only_Error (Bool_Cast, Compiler_Semantics.Type_Mismatch, "boolean cast rejected");
+      Assert_Only_Error (Oor_Literal, Compiler_Semantics.Type_Mismatch, "literal OOR cast");
+
+      AUnit.Assertions.Assert
+        (Cast_Widen.Ok and then Typecheck.Is_Assignable (Int_64, Cast_Widen.The_Type), "Check_Cast widen");
+      AUnit.Assertions.Assert
+        (Cast_Same.Ok and then Typecheck.Is_Same_Concrete_Type (Int_32, Cast_Same.The_Type), "Check_Cast same");
+      AUnit.Assertions.Assert
+        (Cast_Float.Ok and then Typecheck.Is_Assignable (Real, Cast_Float.The_Type), "Check_Cast int→float");
+      AUnit.Assertions.Assert
+        (Cast_F2I.Ok and then Typecheck.Is_Assignable (Int_32, Cast_F2I.The_Type), "Check_Cast float→int");
+      AUnit.Assertions.Assert
+        (Cast_F64.Ok and then Typecheck.Is_Assignable (Real_64, Cast_F64.The_Type), "Check_Cast float widen");
+      AUnit.Assertions.Assert
+        (Cast_Sign.Ok and then Typecheck.Is_Assignable (Uint_32, Cast_Sign.The_Type), "Check_Cast sign change");
+      AUnit.Assertions.Assert
+        (Cast_Lit.Ok and then Typecheck.Is_Assignable (Int_8, Cast_Lit.The_Type), "Check_Cast literal fit");
+      AUnit.Assertions.Assert (not Cast_Lit_Bad.Ok, "Check_Cast literal OOR");
+      AUnit.Assertions.Assert (not Cast_Bool.Ok, "Check_Cast boolean rejected");
+   end Test_Cast_Typing;
 
    procedure Test_Boolean_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
@@ -278,7 +394,7 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert
         (Cmp_Ok.Ok and then Cmp_Ok.The_Type.Class = Lovelace_Types.Boolean_Class, "comparison yields boolean");
       AUnit.Assertions.Assert (not Cmp_Bad.Ok, "comparison rejects boolean operand");
-      AUnit.Assertions.Assert (not Cmp_Narrow.Ok, "comparison rejects integer<8> operand");
+      AUnit.Assertions.Assert (not Cmp_Narrow.Ok, "comparison rejects mismatched widths");
       AUnit.Assertions.Assert
         (Cmp_Unknown.Ok and then Cmp_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class,
          "comparison propagates unknown");
@@ -612,9 +728,13 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert
         (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Ambiguous_Call)) = "LV00033", "LV00033");
       AUnit.Assertions.Assert
+        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Redundant_Cast)) = "LV00035", "LV00035");
+      AUnit.Assertions.Assert
         (Reporting.To_Error_Code (Compiler_Semantics.Internal_Error) = Error_Codes.Internal_Error, "internal error");
       AUnit.Assertions.Assert
         (Compiler_Semantics.Is_Warning (Compiler_Semantics.Unused_Using), "Unused_Using is warning");
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Is_Warning (Compiler_Semantics.Redundant_Cast), "Redundant_Cast is warning");
       AUnit.Assertions.Assert
         (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Ambiguous_Call), "Ambiguous_Call is error");
 
@@ -865,7 +985,7 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert (Typecheck.Is_Assignable (Uint_8, Literal (255)), "255 into u8");
       AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Uint_8, Literal (256)), "256 not into u8");
       AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Uint_8, Literal (-1)), "-1 not into u8");
-      AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_64, Literal (5)), "literal not into i64 in this slice");
+      AUnit.Assertions.Assert (Typecheck.Is_Assignable (Int_64, Literal (5)), "literal into i64");
       AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Flag, Literal (1)), "literal not into boolean");
       AUnit.Assertions.Assert (Typecheck.Is_Assignable (Flag, Flag), "boolean into boolean");
       AUnit.Assertions.Assert (not Typecheck.Is_Assignable (Int_32, Flag), "boolean not into integer");
@@ -904,26 +1024,41 @@ package body Lovelace.Compiler.Tests.Semantics is
       end;
 
       declare
-         Unary_Ok       : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Literal (3));
-         Unary_Bad      : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Flag);
-         Unary_Unknown  : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Unknown);
-         Not_Unknown    : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Unknown);
-         Bool_Unknown   : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Unknown, Flag);
-         Bool_Left_Bad  : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Int_32, Flag);
-         Bool_Right_Bad : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Int_32);
-         Binary_Ok      : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Int_32, Literal (1));
-         Binary_Bad     : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Flag, Int_32);
-         Binary_Unknown : constant Typecheck.Type_Result := Typecheck.Check_Binary_Arithmetic (Unknown, Int_32);
-         Ship_Unknown   : constant Typecheck.Type_Result := Typecheck.Check_Spaceship (Unknown, Int_32);
-         Between_Second : constant Typecheck.Type_Result := Typecheck.Check_Between (Int_32, Int_32, Flag);
-         Float_64       : constant Lovelace_Types.Lovelace_Type :=
+         Unary_Ok        : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Literal (3));
+         Unary_Bad       : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Flag);
+         Unary_Unknown   : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Unknown);
+         Unary_Float     : constant Typecheck.Type_Result := Typecheck.Check_Unary_Arithmetic (Real);
+         Not_Unknown     : constant Typecheck.Type_Result := Typecheck.Check_Unary_Not (Unknown);
+         Bool_Unknown    : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Unknown, Flag);
+         Bool_Left_Bad   : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Int_32, Flag);
+         Bool_Right_Bad  : constant Typecheck.Type_Result := Typecheck.Check_Boolean_Binary (Flag, Int_32);
+         Binary_Ok       : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Int_32, Literal (1), Ast.Add);
+         Binary_Bad      : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Flag, Int_32, Ast.Add);
+         Binary_Unknown  : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Unknown, Int_32, Ast.Add);
+         Binary_Unsigned : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Uint_8, Uint_8, Ast.Multiply);
+         Binary_Float    : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Real, Real, Ast.Divide);
+         Binary_Float_Mod : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Real, Real, Ast.Modulo);
+         Binary_Mismatch : constant Typecheck.Type_Result :=
+           Typecheck.Check_Binary_Arithmetic (Int_32, Int_8, Ast.Add);
+         Ship_Unknown    : constant Typecheck.Type_Result := Typecheck.Check_Spaceship (Unknown, Int_32);
+         Between_Second  : constant Typecheck.Type_Result := Typecheck.Check_Between (Int_32, Int_32, Flag);
+         Float_64        : constant Lovelace_Types.Lovelace_Type :=
            Lovelace_Types.From_Expression (Types.Float_Type (Types.Bits_64));
       begin
          AUnit.Assertions.Assert
-           (Unary_Ok.Ok and then Unary_Ok.The_Type.Class = Lovelace_Types.Integer_Class, "unary arithmetic ok");
+           (Unary_Ok.Ok and then Unary_Ok.The_Type.Class = Lovelace_Types.Integer_Literal_Class,
+            "unary arithmetic ok");
          AUnit.Assertions.Assert (not Unary_Bad.Ok, "unary boolean rejected");
          AUnit.Assertions.Assert
            (Unary_Unknown.Ok and then Unary_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class, "unary unknown");
+         AUnit.Assertions.Assert
+           (Unary_Float.Ok and then Unary_Float.The_Type.Class = Lovelace_Types.Float_Class, "unary float");
          AUnit.Assertions.Assert
            (Not_Unknown.Ok and then Not_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class, "not unknown");
          AUnit.Assertions.Assert
@@ -935,6 +1070,13 @@ package body Lovelace.Compiler.Tests.Semantics is
          AUnit.Assertions.Assert (not Binary_Bad.Ok, "binary boolean rejected");
          AUnit.Assertions.Assert
            (Binary_Unknown.Ok and then Binary_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class, "binary unknown");
+         AUnit.Assertions.Assert
+           (Binary_Unsigned.Ok and then Binary_Unsigned.The_Type.Class = Lovelace_Types.Integer_Class,
+            "binary unsigned");
+         AUnit.Assertions.Assert
+           (Binary_Float.Ok and then Binary_Float.The_Type.Class = Lovelace_Types.Float_Class, "binary float");
+         AUnit.Assertions.Assert (not Binary_Float_Mod.Ok, "float mod rejected");
+         AUnit.Assertions.Assert (not Binary_Mismatch.Ok, "mismatched widths rejected");
          AUnit.Assertions.Assert
            (Ship_Unknown.Ok and then Ship_Unknown.The_Type.Class = Lovelace_Types.Unknown_Class, "spaceship unknown");
          AUnit.Assertions.Assert (not Between_Second.Ok, "between high not integer");

@@ -22,7 +22,8 @@ package body Lovelace.Compiler.Reporting is
       Semantics.Ambiguous_Call        => Error_Codes.Ambiguous_Call,
       Semantics.Unused_Variable       => Error_Codes.Unused_Variable,
       Semantics.Unused_Assignment     => Error_Codes.Unused_Assignment,
-      Semantics.Unused_Using          => Error_Codes.Unused_Using];
+      Semantics.Unused_Using          => Error_Codes.Unused_Using,
+      Semantics.Redundant_Cast        => Error_Codes.Redundant_Cast];
 
    Parser_Map : constant array (Parser.Parser_Error_Code) of Error_Codes.Error_Code :=
      [Parser.Internal_Error           => Error_Codes.Internal_Error,

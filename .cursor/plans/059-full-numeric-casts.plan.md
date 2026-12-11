@@ -22,10 +22,10 @@ todos:
     status: completed
   - id: "7"
     content: "7. Typecheck: same-concrete arithmetic/compare/between/spaceship for all widths+floats; allow Bits_64 literal fit; AUnit."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Typecheck.Check_Cast (full matrix); Analyze_Expression for cast; illegal/out-of-range foldable; AUnit; semantics.md."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. LIR: i64/f32/f64 arith+cmp, unsigned div/rem/cmp, constants, converts, wrap/extend, If_Result_I64; format 1.0; AUnit."
     status: pending
