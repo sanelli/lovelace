@@ -18,7 +18,7 @@ todos:
     content: "5. Keyword cast + AST Cast_Expression; tokenizer/parser AUnit; gnatformat."
     status: pending
   - id: "6"
-    content: "6. Parser cast<TYPE>(EXPR) as primary; grammar/docs; TextMate cast keyword."
+    content: "6. Parser cast<TYPE>(EXPR) at unary/primary precedence; grammar/semantics precedence docs; TextMate cast."
     status: pending
   - id: "7"
     content: "7. Typecheck: same-concrete arithmetic/compare/between/spaceship for all widths+floats; allow Bits_64 literal fit; AUnit."
@@ -69,16 +69,20 @@ Roadmap: [docs/roadmap/1.002-roadmap-replace-synthesized-print.md](../../docs/ro
 ### Cast syntax
 
 ```
-primary_expression = … | cast_expression | … ;
+unary_expression   = ( "+" | "-" | "not" ) , unary_expression
+                   | cast_expression
+                   | primary_expression ;
 cast_expression    = "cast" , "<" , type_name , ">" , "(" , expression , ")" ;
 ```
+
+(Parse `cast` as a **unary/primary** alternative — not below multiplicative.)
 
 | Topic | Decision |
 | --- | --- |
 | Spelling | **`cast<TYPE>(EXPRESSION)`**. Example: `cast<unsigned integer<8>>(Value rem 10)` |
 | Keyword | **`cast`** is a reserved keyword (tokenizer `Cast_Keyword`) |
 | `TYPE` | Full existing `type_name` production — legality is semantic, not syntactic |
-| Precedence | **Primary** — same band as literals / identifiers / `( … )`. Operand is a full `expression` inside the parentheses |
+| Precedence | **High — same band as unary** `+` / `-` / `not` (tighter than `*` `/` `mod` / `rem`). `cast<T>(x) * 2` = `(cast<T>(x)) * 2`; `-cast<T>(x)` negates the cast result; cast a negated value with `cast<T>(-x)`. Operand inside `(…)` is a full `expression`. Document in [`semantics.md`](../../docs/semantics.md) and the grammar/parser precedence tables |
 | Nesting | `cast<T>(cast<U>(X))` allowed; no postfix `as` form |
 | vs call / grouping | Not `T(EXPR)` and not `(T) EXPR` — unambiguous (`cast` keyword + angle brackets) |
 | Forbidden targets (1.002) | boolean ↔ numeric; numeric ↔ unit; anything involving types not yet in the matrix → `Type_Mismatch` (`LV00027`) |
@@ -238,7 +242,7 @@ flowchart TD
 ### Frontend
 
 5. **Keyword + AST** — `Cast_Keyword`; `Expression_Kind.Cast_Expression` (operand + target type); constructors/free; tokenizer + AST AUnit; gnatformat.
-6. **Parser** — `cast < type_name > ( expression )` as a `primary_expression`; AUnit; update grammar / parser / token-grammar docs; TextMate `cast`.
+6. **Parser** — `cast < type_name > ( expression )` at **unary/primary** precedence (not looser than unary); AUnit for `cast<T>(x) * 2`, `-cast<T>(x)`, `cast<T>(-x)`; update grammar / parser / semantics precedence docs; TextMate `cast`.
 
 ### Semantics
 
