@@ -46,13 +46,13 @@ todos:
     status: completed
   - id: "15"
     content: "15. Mark roadmap steps 16 and 17 Done."
-    status: pending
+    status: completed
   - id: "16"
     content: "16. Quality gates: run-tests.ps1; coverage; metrics; crap; check-encoding last."
-    status: pending
+    status: completed
   - id: "17"
     content: "17. Push and open PR closing #61 only if gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 # `is` structure + Augusta namespace trim (roadmap 1.002 steps 16–17)
@@ -65,7 +65,7 @@ Plan file: [`.cursor/plans/061-is-structure-augusta-ns.plan.md`](061-is-structur
 
 Roadmap: [docs/roadmap/1.002-roadmap-replace-synthesized-print.md](../../docs/roadmap/1.002-roadmap-replace-synthesized-print.md) §§ Macro steps **16** and **17**.
 
-**Done:** issue #61, linked branch `feature/61-is-structure-augusta-ns`, this plan file; roadmap steps 16–17 locked and marked In progress; steps 1–14 (through Augusta `std.*` trim + mass `is` / docs rewrite).
+**Done:** issue #61, linked branch `feature/61-is-structure-augusta-ns`, this plan file; roadmap steps 16–17 marked Done; steps 1–17 complete (quality gates green; PR opened).
 
 **How to execute:** one numbered step per invocation (or an explicit consecutive range). After each Ada edit: `alr exec -- gnatformat` on touched files; build/run the relevant test crate before moving on.
 

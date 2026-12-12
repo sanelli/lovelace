@@ -15,7 +15,7 @@ package Lovelace.Compiler.Tests.Semantics is
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Typing (The_Test : in out Fixture);
 
-   --  `cast<>` matrix: legal widen/narrow/sign-change/floatÃ¢ÂÂint, same-type Redundant_Cast, illegal pairs.
+   --  `cast<>` matrix: legal widen/narrow/sign-change/float<->int, same-type Redundant_Cast, illegal pairs.
    --  @param The_Test Unused fixture.
    procedure Test_Cast_Typing (The_Test : in out Fixture);
 

@@ -12,7 +12,7 @@ package Lovelace.Compiler.Intrinsics is
    --  `std.io.print(integer)`.
    type Intrinsic_Kind is (Print_Integer_Stdout);
 
-   --  Optional Intrinsic_Kind (table miss Ã¢ÂÂ absent).
+   --  Optional Intrinsic_Kind (table miss -> absent).
    --  @disc Present True when Kind is set.
    --  @field Kind Matched intrinsic when Present is True.
    type Intrinsic_Kind_Option (Present : Boolean := False) is record
@@ -44,8 +44,8 @@ package Lovelace.Compiler.Intrinsics is
    function Match_Intrinsic (Module_Name : String; The_Subroutine : Ast.Subroutine) return Intrinsic_Kind_Option;
 
    --  Split a flattened LIR subroutine name into module + unqualified name.
-   --  Dotted Lir_Name Ã¢ÂÂ module is the prefix, name is the last segment.
-   --  Undotted Ã¢ÂÂ module is Root_Module_Name and name is Lir_Name.
+   --  Dotted Lir_Name -> module is the prefix, name is the last segment.
+   --  Undotted -> module is Root_Module_Name and name is Lir_Name.
    --  @param Root_Module_Name LIR module name (root compilation unit).
    --  @param Lir_Name Signature name as stored in LIR.
    --  @param Module_Name Out: owning module name.

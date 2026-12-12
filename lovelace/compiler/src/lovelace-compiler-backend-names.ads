@@ -1,4 +1,4 @@
---  Component Model package identities: lovelace:<seg>[/<seg>Ã¢ÂÂ¦]@<version>.
+--  Component Model package identities: lovelace:<seg>[/<seg>...]@<version>.
 
 package Lovelace.Compiler.Backend.Names is
 
@@ -11,7 +11,7 @@ package Lovelace.Compiler.Backend.Names is
    --  @return Non-empty sanitized id.
    function Sanitize_Segment (Segment : String) return String;
 
-   --  Component / import identity: namespace:first[/restÃ¢ÂÂ¦]@version.
+   --  Component / import identity: namespace:first[/rest...]@version.
    --  Dots in Module_Name split segments; each is sanitized; the first becomes
    --  the package name and any further segments are '/' path parts (interface).
    --  Example: "std.io" + "1.0.0" -> "lovelace:std/io@1.0.0".
