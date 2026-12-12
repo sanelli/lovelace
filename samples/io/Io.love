@@ -1,7 +1,7 @@
 { IO showcase: @version, emoji, :=, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else statements + expressions, mixed widths, float arith, cast<>, Augusta print. }
-using augusta.std.io;
+using std.io;
 @version("1.0.0")
-program Io;
+program Io is
 declare
    🚀 : integer;
    Value : integer;
@@ -33,13 +33,13 @@ begin
    Value := Value + cast<integer>(Digit) + cast<integer>(Narrow) + cast<integer>(Scale);
    if Flag then
       if Value > 1_000 then
-         augusta.std.io.print(if Flag then Value else 0);
+         std.io.print(if Flag then Value else 0);
       else
-         augusta.std.io.print(0);
+         std.io.print(0);
    elsif Value < 0 then
       begin
-         augusta.std.io.print(0);
+         std.io.print(0);
       end;
    else
-      augusta.std.io.print(0);
+      std.io.print(0);
 end.

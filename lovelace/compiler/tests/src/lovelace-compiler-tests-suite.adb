@@ -700,6 +700,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Intrinsics_Caller.Create
            ("intrinsics: split lir name", Lovelace.Compiler.Tests.Intrinsics.Test_Split_Lir_Name'Access));
+      Result.Add_Test
+        (Intrinsics_Caller.Create
+           ("intrinsics: std.io module name", Lovelace.Compiler.Tests.Intrinsics.Test_Module_Name_Table'Access));
 
       return Result;
    end Suite;

@@ -1,15 +1,14 @@
-{ Module showcase: using + resolution, dotted module path, nested block using, qualified calls. }
+{ Module showcase: using + resolution, dotted module path, program-local procedure, qualified calls. }
 using Lib;
 using pkg.Util;
-program ModuleDemo;
+program ModuleDemo is
+procedure Show(X : integer) is
+   using std.io;
+   begin
+      std.io.print(X);
+   end;
 begin
    Lib.Pass(1);
    pkg.Util.Sink(2);
-   using augusta.std.io;
-   declare
-      X : integer;
-   begin
-      X := 3;
-      augusta.std.io.print(X);
-   end;
+   ModuleDemo.Show(3);
 end.

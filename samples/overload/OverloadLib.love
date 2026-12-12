@@ -1,9 +1,9 @@
 { Exported overloads for cross-module resolve (only export is visible to callers). }
-module OverloadLib;
-export procedure Sink(Value : integer);
+module OverloadLib is
+export procedure Sink(Value : integer) is
 begin
 end;
-export procedure Sink(Flag : boolean);
+export procedure Sink(Flag : boolean) is
 begin
 end;
 end.

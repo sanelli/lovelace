@@ -1,11 +1,11 @@
 { Export vs non-export, typed formals, same-module qualified call. }
-module ExportDemo;
+module ExportDemo is
 
-export procedure Print(Value : integer);
+export procedure Print(Value : integer) is
 begin
 end;
 
-procedure InternalHelper(X : integer);
+procedure InternalHelper(X : integer) is
 begin
 end;
 
@@ -13,11 +13,11 @@ procedure Sized(
    a : signed integer<8>;
    b : unsigned integer<64>;
    c : float<64>
-);
+) is
 begin
 end;
 
-procedure Run();
+procedure Run() is
 begin
    ExportDemo.Print(42);
 end;

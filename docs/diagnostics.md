@@ -30,7 +30,7 @@ Example (`LV00009` for a program; modules use the same code with a `module ident
 
 ```text
 [err] Hello.love:1,9
-program Hello; begin end.
+program Hello is begin end.
         ^^^^^
 [LV00009] program identifier 'Hello' does not match file stem 'Other'
 ```

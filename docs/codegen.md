@@ -60,7 +60,7 @@ If there is no entrypoint, no `_start` and no `wasi:cli/run` export are produced
 
 ### Print integer intrinsic (`@intrinsic` → `Print_Integer_Stdout`)
 
-When a LIR subroutine has `Intrinsic_Flag` and matches `augusta.std.io.print(integer)→Unit`, lowering **replaces** the empty body with a synthesized core function that:
+When a LIR subroutine has `Intrinsic_Flag` and matches `std.io.print(integer)→Unit`, lowering **replaces** the empty body with a synthesized core function that:
 
 1. Formats the `i32` parameter as decimal ASCII (optional `-`, no trailing newline; special-cases `Integer_32'First`).
 2. Creates a `stream<u8>`, calls imported `wasi:cli/stdout@0.3.0` `write-via-stream`, writes the bytes, drops the writable end, and awaits the completion future (trap on failure / `BLOCKED`).
@@ -185,7 +185,7 @@ world module {
 
 Rules:
 
-- Package identity: `lovelace:<segments>@<module-version>`. The LIR module name is split on `.`; each segment is sanitized (ASCII letters/digits lowercased; other bytes → `-`; empty → `module`). The first segment is the package name; further segments are the interface path. **WAT/WASM** use `/` between segments (`lovelace:augusta/std/io@1.0.0`, component name `$lovelace:…@…`, plus `@custom "lovelace-dependency"` for each LIR dependency). **WIT** `package` lines cannot contain `/`, so multi-segment names use `-` instead (`package lovelace:augusta-std-io@1.0.0;`). Single-segment names match in all three (`lovelace:assignment@0.0.1`).
+- Package identity: `lovelace:<segments>@<module-version>`. The LIR module name is split on `.`; each segment is sanitized (ASCII letters/digits lowercased; other bytes → `-`; empty → `module`). The first segment is the package name; further segments are the interface path. **WAT/WASM** use `/` between segments (`lovelace:std/io@1.0.0`, component name `$lovelace:…@…`, plus `@custom "lovelace-dependency"` for each LIR dependency). **WIT** `package` lines cannot contain `/`, so multi-segment names use `-` instead (`package lovelace:std-io@1.0.0;`). Single-segment names match in all three (`lovelace:assignment@0.0.1`).
 - `export wasi:cli/run@0.3.0;` only when an entrypoint exists.
 - One `export <kebab-name>: func();` per nullary `Export_Flag` subroutine (same sanitization; empty → `export`).
 - WAT `$` ids: ASCII letters/digits/`_`/`-` kept; other bytes → `_HH` so emoji unit names stay valid in text.

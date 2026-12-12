@@ -5,11 +5,11 @@
 This slice accepts:
 
 ```text
-{ using QUALIFIED_NAME; } program IDENTIFIER; block .
-{ using QUALIFIED_NAME; } module QUALIFIED_NAME; { module_declaration } end.
+{ using QUALIFIED_NAME; } program IDENTIFIER is { program_local_subroutine } block .
+{ using QUALIFIED_NAME; } module QUALIFIED_NAME is { module_declaration } end.
 ```
 
-Leading `using` declarations (if any) come **before** `program` / `module`. A `module_declaration` is either a `procedure` or a **flavor conditional** (`#if` … `#end`). Procedures appear only in `module` units (not `program`). Parameter lists are Ada-style (commas within a typed group; semicolons between groups). Flavor selection: [directives.md](directives.md). After parse, **semantics** (environment, definite assignment, types, call resolve, unused warnings) runs before IR; see [semantics.md](semantics.md), [diagnostics.md](diagnostics.md), and [ir-generator.md](ir-generator.md). Frontend AST and types remain distinct from LIR packages. The CLI wires Tokenize → Parse → Semantics → Generate → backends; see [cli.md](cli.md).
+Leading `using` declarations (if any) come **before** `program` / `module`. A `module_declaration` is a procedure, function, or **flavor conditional** (`#if` … `#end`). Programs may declare **program-local** procedures (and functions) after `is` and before the outer `begin`; they are not `export`ed. Parameter lists are Ada-style (commas within a typed group; semicolons between groups). Flavor selection: [directives.md](directives.md). After parse, **semantics** (environment, definite assignment, types, call resolve, unused warnings) runs before IR; see [semantics.md](semantics.md), [diagnostics.md](diagnostics.md), and [ir-generator.md](ir-generator.md). Frontend AST and types remain distinct from LIR packages. The CLI wires Tokenize → Parse → Semantics → Generate → backends; see [cli.md](cli.md).
 
 Public Ada APIs stay on the package specs (GNATdoc); see [gnatdoc.md](gnatdoc.md). Lexical tokens come from [tokenizer.md](tokenizer.md). Source spans and filenames: [source-locations.md](source-locations.md).
 

@@ -12,21 +12,15 @@ package body Lovelace.Compiler.Intrinsics is
    package Lir_Types renames Lovelace.Lir.Types;
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Lir_Element
-     (Sequence : Lir_Types.Parameter_Sequence; Index : Positive) return Lir_Types.Parameter
-     renames Lir_Types.Element;
+   function Lir_Element (Sequence : Lir_Types.Parameter_Sequence; Index : Positive) return Lir_Types.Parameter
+   renames Lir_Types.Element;
    function Lir_Length (Sequence : Lir_Types.Parameter_Sequence) return Natural renames Lir_Types.Length;
    function Ast_Name (The_Subroutine : Ast.Subroutine) return String renames Ast.Name;
-   function Ast_Return_Type
-     (The_Subroutine : Ast.Subroutine) return Compiler_Types.Type_Expression
-     renames Ast.Return_Type;
-   function Ast_Parameters
-     (The_Subroutine : Ast.Subroutine) return Ast.Parameter_Sequence
-     renames Ast.Parameters;
+   function Ast_Return_Type (The_Subroutine : Ast.Subroutine) return Compiler_Types.Type_Expression
+   renames Ast.Return_Type;
+   function Ast_Parameters (The_Subroutine : Ast.Subroutine) return Ast.Parameter_Sequence renames Ast.Parameters;
    function Ast_Length (Sequence : Ast.Parameter_Sequence) return Natural renames Ast.Length;
-   function Ast_Element
-     (Sequence : Ast.Parameter_Sequence; Index : Positive) return Ast.Parameter
-     renames Ast.Element;
+   function Ast_Element (Sequence : Ast.Parameter_Sequence; Index : Positive) return Ast.Parameter renames Ast.Element;
 
    function Is_Default_Integer (The_Type : Lovelace.Compiler.Types.Type_Expression) return Boolean;
    --  True for signed integer / integer (Bits_32).
@@ -36,7 +30,7 @@ package body Lovelace.Compiler.Intrinsics is
       Subroutine_Name : String;
       Return_Type     : Lovelace.Lir.Types.Value_Type;
       Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Boolean;
-   --  Closed-table check for augusta.std.io.print(integer) -> Unit.
+   --  Closed-table check for std.io.print(integer) -> Unit.
 
    function Is_Default_Integer (The_Type : Lovelace.Compiler.Types.Type_Expression) return Boolean is
    begin
@@ -52,7 +46,7 @@ package body Lovelace.Compiler.Intrinsics is
       Return_Type     : Lovelace.Lir.Types.Value_Type;
       Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Boolean is
    begin
-      if Module_Name /= "augusta.std.io" or else Subroutine_Name /= "print" then
+      if Module_Name /= "std.io" or else Subroutine_Name /= "print" then
          return False;
       end if;
 
@@ -88,7 +82,7 @@ package body Lovelace.Compiler.Intrinsics is
       Return_Type : constant Compiler_Types.Type_Expression := Ast_Return_Type (The_Subroutine);
       Formals     : constant Ast.Parameter_Sequence := Ast_Parameters (The_Subroutine);
    begin
-      if Module_Name = "augusta.std.io"
+      if Module_Name = "std.io"
         and then Ast_Name (The_Subroutine) = "print"
         and then Return_Type.Kind = Compiler_Types.Unit
         and then Ast_Length (Formals) = 1

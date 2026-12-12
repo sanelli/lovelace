@@ -31,7 +31,7 @@ package body Lovelace.Compiler.Tests.Intrinsics is
       Sub :=
         Ast.Create_Subroutine
           (Name        => "print",
-           Module_Name => "augusta.std.io",
+           Module_Name => "std.io",
            Name_Span   => Origin,
            Filename    => Source.Absent_Filename,
            Span        => Origin,
@@ -40,7 +40,7 @@ package body Lovelace.Compiler.Tests.Intrinsics is
            Parameters  => Formals,
            The_Body    => Ast.Empty_Body_Statement,
            Native      => (Present => False));
-      Matched := Intrinsics.Match_Intrinsic ("augusta.std.io", Sub);
+      Matched := Intrinsics.Match_Intrinsic ("std.io", Sub);
       AUnit.Assertions.Assert (not Matched.Present, "unsigned formal is not default integer");
    end Test_Ast_Non_Default_Integer;
 
@@ -52,12 +52,53 @@ package body Lovelace.Compiler.Tests.Intrinsics is
       Lir_Types.Append (Params, "value", Lir_Types.I32);
       Matched :=
         Intrinsics.Match_Intrinsic
-          (Module_Name     => "augusta.std.io",
-           Subroutine_Name => "print",
-           Return_Type     => Lir_Types.I32,
-           Parameters      => Params);
+          (Module_Name => "std.io", Subroutine_Name => "print", Return_Type => Lir_Types.I32, Parameters => Params);
       AUnit.Assertions.Assert (not Matched.Present, "non-Unit return is not print intrinsic");
    end Test_Lir_Non_Unit_Return;
+
+   procedure Test_Module_Name_Table (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Formals : Ast.Parameter_Sequence := Ast.Empty_Parameter_Sequence;
+      Sub     : Ast.Subroutine;
+      Params  : Lir_Types.Parameter_Sequence := Lir_Types.Empty_Sequence;
+      Matched : Intrinsics.Intrinsic_Kind_Option;
+   begin
+      Ast.Append
+        (Formals,
+         (Parameter_Name => Ada.Strings.Unbounded.To_Unbounded_String ("value"),
+          Name_Span      => Origin,
+          Filename       => Source.Absent_Filename,
+          Parameter_Type => Types.Integer_Type (Types.Signed, Types.Bits_32)));
+      Sub :=
+        Ast.Create_Subroutine
+          (Name        => "print",
+           Module_Name => "std.io",
+           Name_Span   => Origin,
+           Filename    => Source.Absent_Filename,
+           Span        => Origin,
+           Flags       => Ast.Intrinsic_Flag,
+           Return_Type => Types.Unit_Type,
+           Parameters  => Formals,
+           The_Body    => Ast.Empty_Body_Statement,
+           Native      => (Present => False));
+      Matched := Intrinsics.Match_Intrinsic ("augusta.std.io", Sub);
+      AUnit.Assertions.Assert (not Matched.Present, "legacy augusta.std.io module name is rejected");
+      Matched := Intrinsics.Match_Intrinsic ("std.io", Sub);
+      AUnit.Assertions.Assert (Matched.Present, "std.io print matches AST table");
+
+      Lir_Types.Append (Params, "value", Lir_Types.I32);
+      Matched :=
+        Intrinsics.Match_Intrinsic
+          (Module_Name     => "augusta.std.io",
+           Subroutine_Name => "print",
+           Return_Type     => Lir_Types.Unit,
+           Parameters      => Params);
+      AUnit.Assertions.Assert (not Matched.Present, "legacy augusta.std.io LIR name is rejected");
+      Matched :=
+        Intrinsics.Match_Intrinsic
+          (Module_Name => "std.io", Subroutine_Name => "print", Return_Type => Lir_Types.Unit, Parameters => Params);
+      AUnit.Assertions.Assert (Matched.Present, "std.io print matches LIR table");
+   end Test_Module_Name_Table;
 
    procedure Test_Split_Lir_Name (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
@@ -66,23 +107,19 @@ package body Lovelace.Compiler.Tests.Intrinsics is
    begin
       Intrinsics.Split_Lir_Subroutine_Name
         (Root_Module_Name => "Root",
-         Lir_Name         => "augusta.std.io.print",
+         Lir_Name         => "std.io.print",
          Module_Name      => Module_Name,
          Subroutine_Name  => Subroutine_Name);
-      AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Module_Name) = "augusta.std.io", "dotted module");
-      AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Subroutine_Name) = "print", "dotted subroutine");
+      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Module_Name) = "std.io", "dotted module");
+      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Subroutine_Name) = "print", "dotted subroutine");
 
       Intrinsics.Split_Lir_Subroutine_Name
         (Root_Module_Name => "Root",
          Lir_Name         => "print",
          Module_Name      => Module_Name,
          Subroutine_Name  => Subroutine_Name);
-      AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Module_Name) = "Root", "undotted module is root");
-      AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Subroutine_Name) = "print", "undotted subroutine");
+      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Module_Name) = "Root", "undotted module is root");
+      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Subroutine_Name) = "print", "undotted subroutine");
    end Test_Split_Lir_Name;
 
 end Lovelace.Compiler.Tests.Intrinsics;

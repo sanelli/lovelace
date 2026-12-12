@@ -66,7 +66,7 @@ A `.love` path is **required** for now. Future builds may accept `.pjlove` / `.s
 
 #### Unit name vs filename
 
-The `program` or `module` identifier must **exactly** match the `.love` basename without the extension (case-sensitive). Module names may include dots (`module Foo.Bar;` ↔ `Foo.Bar.love`). Mismatch → [`LV00009`](diagnostics.md).
+The `program` or `module` identifier must **exactly** match the `.love` basename without the extension (case-sensitive). Module names may include dots (`module Foo.Bar is` ↔ `Foo.Bar.love`). Mismatch → [`LV00009`](diagnostics.md).
 
 #### Module search (usings)
 
@@ -80,7 +80,7 @@ Module names from `using` declarations are resolved under an ordered list of sea
    - else `LOVELACE_HOME/lib/augusta/<product-version>` if `LOVELACE_HOME` is set
    - else `~/.lovelace/lib/augusta/<product-version>`
 
-`<product-version>` is the Lovelace product version without the git hash (e.g. `0.0.1-alpha.1`). That slot is a normal search root: `using augusta.std.io;` looks for `augusta.std.io.love` / `augusta/std/io.love` (and the other mixed forms) **under** the slot. For the in-tree sources, set `AUGUSTA_HOME` to [`augusta/lovelace/`](../augusta/lovelace/) (or pass `-I augusta/lovelace`). Details: [augusta.md](augusta.md).
+`<product-version>` is the Lovelace product version without the git hash (e.g. `0.0.1-alpha.1`). That slot is a normal search root: `using std.io;` looks for `std.io.love` / `std/io.love` (and the other mixed forms) **under** the slot. For the in-tree sources, set `AUGUSTA_HOME` to [`augusta/lovelace/`](../augusta/lovelace/) (or pass `-I augusta/lovelace`). Details: [augusta.md](augusta.md).
 
 For module `a.b.c`, every mixed slash/dot relative form is a candidate (`a/b/c.love`, `a/b.c.love`, `a.b/c.love`, `a.b.c.love`). Exactly one existing file must match; zero → [`LV00016`](diagnostics.md); two or more → [`LV00020`](diagnostics.md). See [ir-generator.md](ir-generator.md).
 

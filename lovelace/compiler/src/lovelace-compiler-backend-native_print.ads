@@ -4,7 +4,7 @@ with Lovelace.Compiler.Backend.Model;
 
 package Lovelace.Compiler.Backend.Native_Print is
 
-   --  Build locals + instructions for `@intrinsic` `augusta.std.io.print(integer)`.
+   --  Build locals + instructions for `@intrinsic` `std.io.print(integer)`.
    --  Param 0 is the i32 value. Uses Model Wasi stdout import slots and a fixed
    --  scratch buffer in guest linear memory.
    --  @param Locals Local types after the single i32 parameter.

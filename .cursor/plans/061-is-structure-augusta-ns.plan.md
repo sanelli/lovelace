@@ -40,10 +40,10 @@ todos:
     status: completed
   - id: "13"
     content: "13. Step 17: rename Augusta modules augusta.std.* → std.*; intrinsic keys; reject old names."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Docs + TextMate + rewrite all .love/test strings (is forms + std.*); sample with program-local proc."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Mark roadmap steps 16 and 17 Done."
     status: pending
@@ -65,7 +65,7 @@ Plan file: [`.cursor/plans/061-is-structure-augusta-ns.plan.md`](061-is-structur
 
 Roadmap: [docs/roadmap/1.002-roadmap-replace-synthesized-print.md](../../docs/roadmap/1.002-roadmap-replace-synthesized-print.md) §§ Macro steps **16** and **17**.
 
-**Done:** issue #61, linked branch `feature/61-is-structure-augusta-ns`, this plan file; roadmap steps 16–17 locked and marked In progress; steps 1–12 (through semantics + IR statement/function body lowering).
+**Done:** issue #61, linked branch `feature/61-is-structure-augusta-ns`, this plan file; roadmap steps 16–17 locked and marked In progress; steps 1–14 (through Augusta `std.*` trim + mass `is` / docs rewrite).
 
 **How to execute:** one numbered step per invocation (or an explicit consecutive range). After each Ada edit: `alr exec -- gnatformat` on touched files; build/run the relevant test crate before moving on.
 

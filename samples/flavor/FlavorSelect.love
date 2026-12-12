@@ -1,14 +1,14 @@
-module FlavorSelect;
+module FlavorSelect is
 #if $flavor = "wasi"
-   procedure WasiOnly();
+   procedure WasiOnly() is
    begin
    end;
 #elsif $flavor = "native"
-   procedure NativeOnly();
+   procedure NativeOnly() is
    begin
    end;
 #else
-   procedure WebOnly();
+   procedure WebOnly() is
    begin
    end;
 #end

@@ -19,11 +19,11 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Type (The_Test : in out Fixture);
 
-   --  Canonical module Empty; end.
+   --  Canonical module Empty is end.
    --  @param The_Test Unused fixture.
    procedure Test_Canonical_Module (The_Test : in out Fixture);
 
-   --  Canonical multiline program Hello; begin end.
+   --  Canonical multiline program Hello is begin end.
    --  @param The_Test Unused fixture.
    procedure Test_Canonical_Multiline (The_Test : in out Fixture);
 

@@ -233,7 +233,7 @@ package body Lovelace.Main.Tests.Compile is
       File : Ada.Text_IO.File_Type;
    begin
       Ada.Text_IO.Create (File, Ada.Text_IO.Out_File, Path);
-      Ada.Text_IO.Put_Line (File, "program WarnUnused;");
+      Ada.Text_IO.Put_Line (File, "program WarnUnused is");
       Ada.Text_IO.Put_Line (File, "declare");
       Ada.Text_IO.Put_Line (File, "   Unused : integer;");
       Ada.Text_IO.Put_Line (File, "begin");

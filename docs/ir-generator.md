@@ -127,7 +127,7 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 
 ### Intrinsics (this slice)
 
-Closed table (`Lovelace.Compiler.Intrinsics`): only `augusta.std.io` / `print` / one `integer` param / `Unit` → `Print_Integer_Stdout`. Unknown `@intrinsic` → `Unknown_Intrinsic` (`LV00025`). The backend synthesizes the WASI 0.3 stdout body for that kind (see [codegen.md](codegen.md)). `@native` stores library/function metadata only (FFI invoke later).
+Closed table (`Lovelace.Compiler.Intrinsics`): only `std.io` / `print` / one `integer` param / `Unit` → `Print_Integer_Stdout`. Unknown `@intrinsic` → `Unknown_Intrinsic` (`LV00025`). The backend synthesizes the WASI 0.3 stdout body for that kind (see [codegen.md](codegen.md)). `@native` stores library/function metadata only (FFI invoke later).
 
 ### Call lowering (this slice)
 
@@ -151,7 +151,7 @@ IR lowers **every** actual with the same `Lower_Expression` path used for assign
 | `float` / `float<32>` | `F32` |
 | `float<64>` | `F64` |
 
-Empty Lovelace modules (`module Name; end.`) lower to LIR modules with **zero** subroutines. Using names (all usings in the unit) become LIR `Dependencies` (backend still ignores them).
+Empty Lovelace modules (`module Name is end.`) lower to LIR modules with **zero** subroutines. Using names (all usings in the unit) become LIR `Dependencies` (backend still ignores them).
 
 Origins use [`Lovelace.Common.Source`](source-locations.md). They are copied onto LIR modules and subroutines and **persisted** in `.lir` / `.tlir` (format version numbers remain **1.0**; see [lir.md](lir.md)).
 

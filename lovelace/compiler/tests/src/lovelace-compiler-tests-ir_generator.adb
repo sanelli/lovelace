@@ -1409,7 +1409,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
    procedure Test_Import_Dependencies (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Program_Source : constant String :=
-        "using augusta.std.io;"
+        "using std.io;"
         & ASCII.LF
         & "using Other;"
         & ASCII.LF
@@ -1458,7 +1458,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Nested_Lir     : constant Modules.Module := Support.Must_Generate (Nested_Ast, "nested using deps");
    begin
       AUnit.Assertions.Assert (Modules.Dependency_Count (Program_Lir) = 2, "program imports: count");
-      AUnit.Assertions.Assert (Modules.Dependency_Name (Program_Lir, 1) = "augusta.std.io", "program imports: first");
+      AUnit.Assertions.Assert (Modules.Dependency_Name (Program_Lir, 1) = "std.io", "program imports: first");
       AUnit.Assertions.Assert (Modules.Dependency_Name (Program_Lir, 2) = "Other", "program imports: second");
       AUnit.Assertions.Assert (Modules.Subroutine_Count (Program_Lir) = 1, "program imports: entrypoint");
 
@@ -1614,13 +1614,13 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
            (Subs,
             Make_Sub
               ("Print",
-               "augusta.std.io",
+               "std.io",
                Ast.Export_Flag or Ast.Intrinsic_Flag,
                Native =>
                  (Present => True,
                   Value   =>
                     (Library => U.To_Unbounded_String ("lib"), Function_Name => U.To_Unbounded_String ("fn")))));
-         Bad := Make_Module ("augusta.std.io", Subs);
+         Bad := Make_Module ("std.io", Subs);
          Error := Support.Must_Fail_Generate (Bad, "intrinsic with native");
          AUnit.Assertions.Assert (Error.Code = Ir_Gen.Internal_Error, "intrinsic with native: code");
       end;
@@ -1831,7 +1831,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Native_Source     : constant String :=
         "module Lib is export @native(""libx"", ""print_fn"") procedure print(value : integer); end.";
       Intrinsic_Ok_Src  : constant String :=
-        "module augusta.std.io is export @intrinsic procedure print(value : integer); end.";
+        "module std.io is export @intrinsic procedure print(value : integer); end.";
       Intrinsic_Bad_Src : constant String := "module Lib is export @intrinsic procedure print(value : integer); end.";
       Native_Module     : constant Ast.Module := Support.Must_Parse (Native_Source, "native ok");
       Lir_Native        : constant Modules.Module := Support.Must_Generate (Native_Module, "native ok");

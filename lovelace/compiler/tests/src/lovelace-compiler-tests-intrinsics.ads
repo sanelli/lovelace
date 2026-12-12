@@ -19,4 +19,8 @@ package Lovelace.Compiler.Tests.Intrinsics is
    --  @param The_Test Unused fixture.
    procedure Test_Split_Lir_Name (The_Test : in out Fixture);
 
+   --  std.io matches print(integer); augusta.std.io does not (namespace trim).
+   --  @param The_Test Unused fixture.
+   procedure Test_Module_Name_Table (The_Test : in out Fixture);
+
 end Lovelace.Compiler.Tests.Intrinsics;

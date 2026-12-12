@@ -1,6 +1,6 @@
 { Cross-module overload selection: integer literal vs boolean literal. }
 using OverloadLib;
-program OverloadCaller;
+program OverloadCaller is
 begin
    OverloadLib.Sink(7);
    OverloadLib.Sink(false);
