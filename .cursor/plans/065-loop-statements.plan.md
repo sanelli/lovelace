@@ -16,16 +16,16 @@ todos:
     status: completed
   - id: "5"
     content: "5. Tokens: while/for/do/repeat/until/forever/with/step; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. AST: Loop_Kind + Loop_Statement; migrate case splits; gnatformat."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Parser: five loop forms; AUnit; grammar docs."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Semantics + DA per locked table; AUnit; semantics.md."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. LIR opcodes Block/Loop/End_*/Br/Br_If (108-113); AUnit codecs."
     status: pending
@@ -67,8 +67,9 @@ Roadmap: [docs/roadmap/1.002-roadmap-replace-synthesized-print.md](../../docs/ro
 
 ```text
 while_statement        = "while" , expression , "do" , statement ;
-for_statement          = "for" , identifier , "between" , expression , "and" , expression ,
-                         [ "with" , "step" , expression ] , statement ;
+for_statement          = "for" , identifier , "between" , additive_expression , "and" , additive_expression ,
+                         [ "with" , "step" , additive_expression ] , statement ;
+(* additive band so `and` separator is unambiguous, same as comparison `between`) *)
 do_while_statement     = "do" , statement , "while" , expression , ";" ;
 repeat_until_statement = "repeat" , statement , "until" , expression , ";" ;
 forever_statement      = "forever" , statement ;

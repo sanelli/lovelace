@@ -140,7 +140,11 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 | Nested block | Assignments inside remain assigned after the nested `end` (block always executes) |
 | `if` / `elsif` / `else` **statement** | Each arm starts from the **same** pre-`if` assigned set (sibling arms do not see each other’s writes). After the `if`, a name is assigned iff it is assigned on **every completing branch** (`then` + each `elsif` + `else` when present). **Missing `else`** = implicit empty branch → assign-only-in-`then`/`elsif` does **not** assign afterward |
 | `if` / `then` / `elsif` / `else` **expression** | Each condition and value arm is analyzed from the **same** pre-expression assigned set (sibling arms isolated). After the expression, the assigned set is **unchanged** (arms are expressions only in this slice — they do not assign) |
-| Loops | Not in this slice yet (roadmap step 19); reuse this same tracker API |
+| `while` | Condition at pre-loop; body from pre-loop; **after = pre-loop** (body assigns do not escape; zero-trip path). No back-edge credit |
+| `for` | Bounds/step at pre-loop (integral, assignable to INDEX’s concrete integer type); body sees **INDEX marked assigned**; **after = pre-loop** |
+| `do`/`while` | Body from pre-loop; condition after body; **after = after body** (runs ≥1) |
+| `repeat`/`until` | Body from pre-loop; condition after body; **after = after body** |
+| `forever` | Body from pre-loop; **after = pre-loop** (no normal exit) |
 
 ## Types (`Lovelace_Type`)
 

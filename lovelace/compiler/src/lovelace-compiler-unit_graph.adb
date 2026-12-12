@@ -240,6 +240,9 @@ package body Lovelace.Compiler.Unit_Graph is
                  (Ast.Else_Body (The_Statement), Into);
             end if;
 
+         when Ast.Loop_Statement        =>
+            Append_Usings_From_Statement (Ast.Loop_Body (The_Statement), Into);
+
          when Ast.Call | Ast.Assignment =>
             null;
       end case;
@@ -294,7 +297,9 @@ package body Lovelace.Compiler.Unit_Graph is
 
       for Sub_Index in 1 .. Ast.Subroutine_Count (The_Module) loop
          Append_Usings_From_Statement
-           (Ast.Get_Body_Statement (Ast.Get_Subroutine (The_Module, Sub_Index)), Result);
+           (Ast.Get_Body_Statement
+              (Ast.Get_Subroutine (The_Module, Sub_Index)),
+            Result);
       end loop;
 
       return Result;

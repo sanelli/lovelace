@@ -57,6 +57,14 @@ package Lovelace.Compiler.Tokens is
    --  @enum Is_Keyword is (unit / ordinary subroutine introducer)
    --  @enum Function_Keyword function
    --  @enum Returns_Keyword returns (function return type clause)
+   --  @enum While_Keyword while (`while` â¦ `do`, and second word of `do`/`while`)
+   --  @enum For_Keyword for (`for INDEX between â¦`)
+   --  @enum Do_Keyword do (`while` â¦ `do`, and `do`/`while`)
+   --  @enum Repeat_Keyword repeat (`repeat`/`until`)
+   --  @enum Until_Keyword until (`repeat`/`until`)
+   --  @enum Forever_Keyword forever
+   --  @enum With_Keyword with (`with step` on `for`)
+   --  @enum Step_Keyword step (`with step` on `for`)
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -87,7 +95,15 @@ package Lovelace.Compiler.Tokens is
       Cast_Keyword,
       Is_Keyword,
       Function_Keyword,
-      Returns_Keyword);
+      Returns_Keyword,
+      While_Keyword,
+      For_Keyword,
+      Do_Keyword,
+      Repeat_Keyword,
+      Until_Keyword,
+      Forever_Keyword,
+      With_Keyword,
+      Step_Keyword);
 
    --  Which punctuation token was matched.
    --  @enum Semicolon ;

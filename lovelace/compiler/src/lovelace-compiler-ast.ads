@@ -147,9 +147,11 @@ package Lovelace.Compiler.Ast is
    --  @field Target_Type Cast target type when Kind is Cast_Expression (unused otherwise).
    type Expression is record
       Kind        : Expression_Kind := Integer_Literal;
-      Lexeme      : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.Null_Unbounded_String;
+      Lexeme      : Ada.Strings.Unbounded.Unbounded_String :=
+        Ada.Strings.Unbounded.Null_Unbounded_String;
       Span        : Source.Source_Span :=
-        (First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1));
+        (First => (Byte_Index => 1, Line => 1, Column => 1),
+         Last  => (Byte_Index => 1, Line => 1, Column => 1));
       Filename    : Source.Filename_Option := Source.Absent_Filename;
       Unary_Op    : Unary_Operator := Unary_Plus;
       Binary_Op   : Binary_Operator := Add;
@@ -166,7 +168,9 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional filename.
    --  @return Expression with Kind Integer_Literal.
    function Make_Integer_Literal
-     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+     (Lexeme   : String;
+      Span     : Source.Source_Span;
+      Filename : Source.Filename_Option) return Expression;
 
    --  Build a leaf boolean-literal expression.
    --  @param Lexeme `true` or `false`.
@@ -174,7 +178,9 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional filename.
    --  @return Expression with Kind Boolean_Literal.
    function Make_Boolean_Literal
-     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+     (Lexeme   : String;
+      Span     : Source.Source_Span;
+      Filename : Source.Filename_Option) return Expression;
 
    --  Build a leaf name-reference expression.
    --  @param Lexeme Identifier spelling.
@@ -182,7 +188,9 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional filename.
    --  @return Expression with Kind Name_Reference.
    function Make_Name_Reference
-     (Lexeme : String; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+     (Lexeme   : String;
+      Span     : Source.Source_Span;
+      Filename : Source.Filename_Option) return Expression;
 
    --  Build a unary expression node (heaps a copy of Operand).
    --  @param Operator Unary operator.
@@ -191,8 +199,10 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional filename.
    --  @return Expression with Kind Unary_Expression.
    function Make_Unary_Expression
-     (Operator : Unary_Operator; Operand : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option)
-      return Expression;
+     (Operator : Unary_Operator;
+      Operand  : Expression;
+      Span     : Source.Source_Span;
+      Filename : Source.Filename_Option) return Expression;
 
    --  Build a binary expression node (heaps copies of Left and Right).
    --  @param Operator Binary operator.
@@ -200,7 +210,8 @@ package Lovelace.Compiler.Ast is
    --  @param Right Right operand.
    --  @return Expression with Kind Binary_Expression (span from Left through Right).
    function Make_Binary_Expression
-     (Operator : Binary_Operator; Left : Expression; Right : Expression) return Expression;
+     (Operator : Binary_Operator; Left : Expression; Right : Expression)
+      return Expression;
 
    --  Build a parenthesized group (heaps a copy of Inner).
    --  @param Inner Inner expression.
@@ -208,14 +219,18 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional filename.
    --  @return Expression with Kind Group_Expression.
    function Make_Group_Expression
-     (Inner : Expression; Span : Source.Source_Span; Filename : Source.Filename_Option) return Expression;
+     (Inner    : Expression;
+      Span     : Source.Source_Span;
+      Filename : Source.Filename_Option) return Expression;
 
    --  Build `Value between Low and High` (heaps copies of all three children).
    --  @param Value Subject expression (`X`).
    --  @param Low Lower bound (`Y`).
    --  @param High Upper bound (`Z`).
    --  @return Expression with Kind Between_Expression (span from Value through High).
-   function Make_Between_Expression (Value : Expression; Low : Expression; High : Expression) return Expression;
+   function Make_Between_Expression
+     (Value : Expression; Low : Expression; High : Expression)
+      return Expression;
 
    --  Empty elsif expression arm list.
    --  @return Sequence with no elements.
@@ -225,7 +240,10 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Sequence to extend.
    --  @param Condition Elsif condition expression.
    --  @param Then_Arm Value expression for this arm.
-   procedure Append (Sequence : in out Elsif_Expression_Sequence; Condition : Expression; Then_Arm : Expression);
+   procedure Append
+     (Sequence  : in out Elsif_Expression_Sequence;
+      Condition : Expression;
+      Then_Arm  : Expression);
 
    --  Number of elsif expression arms in Sequence.
    --  @param Sequence Elsif expression list.
@@ -236,13 +254,17 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Elsif expression list.
    --  @param Index 1-based index.
    --  @return Condition expression.
-   function Elsif_Expression_Condition (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression;
+   function Elsif_Expression_Condition
+     (Sequence : Elsif_Expression_Sequence; Index : Positive)
+      return Expression;
 
    --  Then-arm value of the elsif expression arm at Index (1 .. Length (Sequence)).
    --  @param Sequence Elsif expression list.
    --  @param Index 1-based index.
    --  @return Then-arm expression.
-   function Elsif_Expression_Then (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression;
+   function Elsif_Expression_Then
+     (Sequence : Elsif_Expression_Sequence; Index : Positive)
+      return Expression;
 
    --  Build `if Condition then Then_Arm { elsif ... } else Else_Arm` (heaps children).
    --  @param Condition Boolean condition.
@@ -264,8 +286,10 @@ package Lovelace.Compiler.Ast is
       Filename    : Source.Filename_Option) return Expression;
 
    function Make_If_Expression
-     (Condition : Expression; Then_Arm : Expression; Elsifs : Elsif_Expression_Sequence; Else_Arm : Expression)
-      return Expression;
+     (Condition : Expression;
+      Then_Arm  : Expression;
+      Elsifs    : Elsif_Expression_Sequence;
+      Else_Arm  : Expression) return Expression;
 
    --  Optional expression (ordinary function body).
    --  @disc Present True when Value is stored; False when absent.
@@ -327,12 +351,23 @@ package Lovelace.Compiler.Ast is
    --  @enum Assignment `LHS1, ... := RHS1, ...;` (n >= 1).
    --  @enum Nested_Block Nested `{ using } [declare...] begin ... end;` block statement.
    --  @enum If_Statement `if` / `then` / `elsif` / `else` statement (no `end if`).
-   type Statement_Kind is (Call, Assignment, Nested_Block, If_Statement);
+   --  @enum Loop_Statement `while` / `for` / `do`/`while` / `repeat`/`until` / `forever`.
+   type Statement_Kind is
+     (Call, Assignment, Nested_Block, If_Statement, Loop_Statement);
+
+   --  Which loop form a Loop_Statement carries.
+   --  @enum While_Loop `while CONDITION do BODY`
+   --  @enum For_Loop `for INDEX between FROM and TO [with step STEP] BODY`
+   --  @enum Do_While_Loop `do BODY while CONDITION;`
+   --  @enum Repeat_Until_Loop `repeat BODY until CONDITION;`
+   --  @enum Forever_Loop `forever BODY`
+   type Loop_Kind is
+     (While_Loop, For_Loop, Do_While_Loop, Repeat_Until_Loop, Forever_Loop);
 
    --  One `begin`...`end` block with optional usings/locals (may nest via Nested_Block).
    type Block is private;
 
-   --  One statement in a block body (call, assignment, nested block, or if).
+   --  One statement in a block body (call, assignment, nested block, if, or loop).
    type Statement is private;
 
    --  Ordered list of statements in a block body.
@@ -399,7 +434,8 @@ package Lovelace.Compiler.Ast is
    --  Append The_Parameter to the end of Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Parameter Parameter to append.
-   procedure Append (Sequence : in out Parameter_Sequence; The_Parameter : Parameter);
+   procedure Append
+     (Sequence : in out Parameter_Sequence; The_Parameter : Parameter);
 
    --  Number of parameters in Sequence.
    --  @param Sequence Parameter list.
@@ -410,7 +446,8 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Parameter list.
    --  @param Index 1-based index.
    --  @return Parameter at Index.
-   function Element (Sequence : Parameter_Sequence; Index : Positive) return Parameter;
+   function Element
+     (Sequence : Parameter_Sequence; Index : Positive) return Parameter;
 
    --  Empty block (no locals, no statements).
    --  @return Block with empty locals and statements.
@@ -422,7 +459,9 @@ package Lovelace.Compiler.Ast is
    --  @param Statements Ordered statement list (may be empty).
    --  @return Block value.
    function Create_Block
-     (Usings : Using_Sequence; Locals : Local_Sequence; Statements : Statement_Sequence) return Block;
+     (Usings     : Using_Sequence;
+      Locals     : Local_Sequence;
+      Statements : Statement_Sequence) return Block;
 
    --  Usings declared on The_Block (block preamble only; not unit-leading).
    --  @param The_Block Block to query.
@@ -447,7 +486,8 @@ package Lovelace.Compiler.Ast is
    --  Build an assignment statement.
    --  @param The_Assignment Assignment payload.
    --  @return Statement with Kind Assignment.
-   function Make_Assignment_Statement (The_Assignment : Assignment_Statement) return Statement;
+   function Make_Assignment_Statement
+     (The_Assignment : Assignment_Statement) return Statement;
 
    --  Build a nested-block statement.
    --  @param The_Block Nested block.
@@ -466,7 +506,10 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Sequence to extend.
    --  @param Condition Elsif condition expression.
    --  @param Arm_Body Arm body statement.
-   procedure Append (Sequence : in out Elsif_Sequence; Condition : Expression; Arm_Body : Statement);
+   procedure Append
+     (Sequence  : in out Elsif_Sequence;
+      Condition : Expression;
+      Arm_Body  : Statement);
 
    --  Number of elsif arms in Sequence.
    --  @param Sequence Elsif list.
@@ -477,20 +520,24 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Elsif list.
    --  @param Index 1-based index.
    --  @return Condition expression.
-   function Elsif_Condition (Sequence : Elsif_Sequence; Index : Positive) return Expression;
+   function Elsif_Condition
+     (Sequence : Elsif_Sequence; Index : Positive) return Expression;
 
    --  Body of the elsif arm at Index (1 .. Length (Sequence)).
    --  @param Sequence Elsif list.
    --  @param Index 1-based index.
    --  @return Body statement.
-   function Elsif_Body (Sequence : Elsif_Sequence; Index : Positive) return Statement;
+   function Elsif_Body
+     (Sequence : Elsif_Sequence; Index : Positive) return Statement;
 
    --  Build `if Condition then Then_Body` with optional elsif arms and no else (heaps Then_Body).
    --  @param Condition Boolean condition.
    --  @param Then_Body Then-arm statement.
    --  @param Elsifs Ordered elsif arms (may be empty).
    --  @return Statement with Kind If_Statement and no else arm.
-   function Make_If_Statement (Condition : Expression; Then_Body : Statement; Elsifs : Elsif_Sequence) return Statement;
+   function Make_If_Statement
+     (Condition : Expression; Then_Body : Statement; Elsifs : Elsif_Sequence)
+      return Statement;
 
    --  Build `if Condition then Then_Body ... else Else_Body` (heaps Then_Body and Else_Body).
    --  @param Condition Boolean condition.
@@ -499,11 +546,14 @@ package Lovelace.Compiler.Ast is
    --  @param Else_Body Else-arm statement.
    --  @return Statement with Kind If_Statement and an else arm.
    function Make_If_Statement
-     (Condition : Expression; Then_Body : Statement; Elsifs : Elsif_Sequence; Else_Body : Statement) return Statement;
+     (Condition : Expression;
+      Then_Body : Statement;
+      Elsifs    : Elsif_Sequence;
+      Else_Body : Statement) return Statement;
 
    --  Kind of The_Statement.
    --  @param The_Statement Statement to query.
-   --  @return Call, Assignment, Nested_Block, or If_Statement.
+   --  @return Call, Assignment, Nested_Block, If_Statement, or Loop_Statement.
    function Kind (The_Statement : Statement) return Statement_Kind;
 
    --  Call payload; requires Kind (The_Statement) = Call.
@@ -514,7 +564,8 @@ package Lovelace.Compiler.Ast is
    --  Assignment payload; requires Kind (The_Statement) = Assignment.
    --  @param The_Statement Assignment statement.
    --  @return Assignment_Statement.
-   function Assignment_Of (The_Statement : Statement) return Assignment_Statement;
+   function Assignment_Of
+     (The_Statement : Statement) return Assignment_Statement;
 
    --  Nested block; requires Kind (The_Statement) = Nested_Block.
    --  @param The_Statement Nested-block statement.
@@ -546,6 +597,81 @@ package Lovelace.Compiler.Ast is
    --  @return Else-arm statement.
    function Else_Body (The_Statement : Statement) return Statement;
 
+   --  Build `while Condition do Body` (heaps Body).
+   --  @param Condition Boolean condition.
+   --  @param The_Body Loop body statement.
+   --  @return Statement with Kind Loop_Statement / While_Loop.
+   function Make_While_Statement
+     (Condition : Expression; The_Body : Statement) return Statement;
+
+   --  Build `do Body while Condition;` (heaps Body).
+   --  @param The_Body Loop body statement.
+   --  @param Condition Boolean condition.
+   --  @return Statement with Kind Loop_Statement / Do_While_Loop.
+   function Make_Do_While_Statement
+     (The_Body : Statement; Condition : Expression) return Statement;
+
+   --  Build `repeat Body until Condition;` (heaps Body).
+   --  @param The_Body Loop body statement.
+   --  @param Condition Boolean condition.
+   --  @return Statement with Kind Loop_Statement / Repeat_Until_Loop.
+   function Make_Repeat_Until_Statement
+     (The_Body : Statement; Condition : Expression) return Statement;
+
+   --  Build `forever Body` (heaps Body).
+   --  @param The_Body Loop body statement.
+   --  @return Statement with Kind Loop_Statement / Forever_Loop.
+   function Make_Forever_Statement (The_Body : Statement) return Statement;
+
+   --  Build `for Index between From and To [with step Step] Body` (heaps Body).
+   --  @param Index Existing integral variable (name + span + filename).
+   --  @param From Inclusive start expression.
+   --  @param To Inclusive end expression.
+   --  @param Step Optional step (`Present` False => default +1 at later phases).
+   --  @param The_Body Loop body statement.
+   --  @return Statement with Kind Loop_Statement / For_Loop.
+   function Make_For_Statement
+     (Index    : Assignment_Target;
+      From     : Expression;
+      To       : Expression;
+      Step     : Expression_Option;
+      The_Body : Statement) return Statement;
+
+   --  Loop form; requires Kind (The_Statement) = Loop_Statement.
+   --  @param The_Statement Loop statement.
+   --  @return Loop_Kind discriminant.
+   function Loop_Kind_Of (The_Statement : Statement) return Loop_Kind;
+
+   --  Loop body; requires Kind = Loop_Statement.
+   --  @param The_Statement Loop statement.
+   --  @return Body statement.
+   function Loop_Body (The_Statement : Statement) return Statement;
+
+   --  Loop condition; requires While_Loop, Do_While_Loop, or Repeat_Until_Loop.
+   --  @param The_Statement Condition-bearing loop.
+   --  @return Condition expression.
+   function Loop_Condition (The_Statement : Statement) return Expression;
+
+   --  `for` index target; requires For_Loop.
+   --  @param The_Statement For loop.
+   --  @return Index name + span + filename.
+   function For_Index (The_Statement : Statement) return Assignment_Target;
+
+   --  `for` FROM expression; requires For_Loop.
+   --  @param The_Statement For loop.
+   --  @return From expression.
+   function For_From (The_Statement : Statement) return Expression;
+
+   --  `for` TO expression; requires For_Loop.
+   --  @param The_Statement For loop.
+   --  @return To expression.
+   function For_To (The_Statement : Statement) return Expression;
+
+   --  Optional `for` STEP; requires For_Loop.
+   --  @param The_Statement For loop.
+   --  @return Step option (absent => default +1 later).
+   function For_Step (The_Statement : Statement) return Expression_Option;
+
    --  Empty expression sequence.
    --  @return Sequence with no elements.
    function Empty_Expression_Sequence return Expression_Sequence;
@@ -553,7 +679,8 @@ package Lovelace.Compiler.Ast is
    --  Append The_Expression to the end of Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Expression Expression to append.
-   procedure Append (Sequence : in out Expression_Sequence; The_Expression : Expression);
+   procedure Append
+     (Sequence : in out Expression_Sequence; The_Expression : Expression);
 
    --  Number of expressions in Sequence.
    --  @param Sequence Expression list.
@@ -564,7 +691,8 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Expression list.
    --  @param Index 1-based index.
    --  @return Expression at Index.
-   function Element (Sequence : Expression_Sequence; Index : Positive) return Expression;
+   function Element
+     (Sequence : Expression_Sequence; Index : Positive) return Expression;
 
    --  Empty assignment-target sequence.
    --  @return Sequence with no elements.
@@ -573,7 +701,9 @@ package Lovelace.Compiler.Ast is
    --  Append The_Target to the end of Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Target Assignment target to append.
-   procedure Append (Sequence : in out Assignment_Target_Sequence; The_Target : Assignment_Target);
+   procedure Append
+     (Sequence   : in out Assignment_Target_Sequence;
+      The_Target : Assignment_Target);
 
    --  Number of targets in Sequence.
    --  @param Sequence Assignment-target list.
@@ -584,7 +714,9 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Assignment-target list.
    --  @param Index 1-based index.
    --  @return Target at Index.
-   function Element (Sequence : Assignment_Target_Sequence; Index : Positive) return Assignment_Target;
+   function Element
+     (Sequence : Assignment_Target_Sequence; Index : Positive)
+      return Assignment_Target;
 
    --  Empty statement sequence (no statements).
    --  @return Sequence with length 0.
@@ -593,7 +725,8 @@ package Lovelace.Compiler.Ast is
    --  Append The_Statement to the end of Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Statement Statement to append.
-   procedure Append (Sequence : in out Statement_Sequence; The_Statement : Statement);
+   procedure Append
+     (Sequence : in out Statement_Sequence; The_Statement : Statement);
 
    --  Number of statements in The_Body.
    --  @param The_Body Statement list.
@@ -604,7 +737,8 @@ package Lovelace.Compiler.Ast is
    --  @param The_Body Statement list.
    --  @param Index 1-based index.
    --  @return Statement at Index.
-   function Element (The_Body : Statement_Sequence; Index : Positive) return Statement;
+   function Element
+     (The_Body : Statement_Sequence; Index : Positive) return Statement;
 
    --  Build a subroutine with the given metadata, parameters, and body.
    --  Full_Name is Module_Name & "." & Name.
@@ -631,7 +765,8 @@ package Lovelace.Compiler.Ast is
       Parameters      : Parameter_Sequence;
       The_Body        : Statement;
       Native          : Native_Binding_Option;
-      Body_Expression : Expression_Option := (Present => False)) return Subroutine;
+      Body_Expression : Expression_Option := (Present => False))
+      return Subroutine;
 
    --  UTF-8 unqualified name of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -651,7 +786,8 @@ package Lovelace.Compiler.Ast is
    --  Optional filename associated with the subroutine name.
    --  @param The_Subroutine Subroutine to query.
    --  @return Filename option from construction.
-   function Filename (The_Subroutine : Subroutine) return Source.Filename_Option;
+   function Filename
+     (The_Subroutine : Subroutine) return Source.Filename_Option;
 
    --  Source span of the whole procedure declaration (header through final `;`).
    --  @param The_Subroutine Subroutine to query.
@@ -666,7 +802,8 @@ package Lovelace.Compiler.Ast is
    --  Return type expression of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
    --  @return Frontend type expression.
-   function Return_Type (The_Subroutine : Subroutine) return Types.Type_Expression;
+   function Return_Type
+     (The_Subroutine : Subroutine) return Types.Type_Expression;
 
    --  Parameters of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -706,7 +843,8 @@ package Lovelace.Compiler.Ast is
    --  Append The_Subroutine to the end of Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Subroutine Subroutine to append.
-   procedure Append (Sequence : in out Subroutine_Sequence; The_Subroutine : Subroutine);
+   procedure Append
+     (Sequence : in out Subroutine_Sequence; The_Subroutine : Subroutine);
 
    --  Number of subroutines in Sequence.
    --  @param Sequence Subroutine list.
@@ -717,7 +855,8 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Subroutine list.
    --  @param Index 1-based index.
    --  @return Subroutine at Index.
-   function Element (Sequence : Subroutine_Sequence; Index : Positive) return Subroutine;
+   function Element
+     (Sequence : Subroutine_Sequence; Index : Positive) return Subroutine;
 
    --  Empty using sequence.
    --  @return Sequence with no elements.
@@ -726,7 +865,8 @@ package Lovelace.Compiler.Ast is
    --  Append The_Using to the end of Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Using Using declaration to append.
-   procedure Append (Sequence : in out Using_Sequence; The_Using : Using_Declaration);
+   procedure Append
+     (Sequence : in out Using_Sequence; The_Using : Using_Declaration);
 
    --  Number of usings in Sequence.
    --  @param Sequence Using list.
@@ -737,7 +877,8 @@ package Lovelace.Compiler.Ast is
    --  @param Sequence Using list.
    --  @param Index 1-based index.
    --  @return Using at Index.
-   function Element (Sequence : Using_Sequence; Index : Positive) return Using_Declaration;
+   function Element
+     (Sequence : Using_Sequence; Index : Positive) return Using_Declaration;
 
    --  Build a module with Name, Kind, Usings, and Subroutines (may be empty).
    --  @param Name UTF-8 module name (may be dotted for Module_Unit).
@@ -803,7 +944,8 @@ package Lovelace.Compiler.Ast is
    --  @param The_Module Module to query.
    --  @param Index 1-based index.
    --  @return Using at Index.
-   function Get_Using (The_Module : Module; Index : Positive) return Using_Declaration;
+   function Get_Using
+     (The_Module : Module; Index : Positive) return Using_Declaration;
 
    --  Number of subroutines in The_Module.
    --  @param The_Module Module to query.
@@ -814,11 +956,15 @@ package Lovelace.Compiler.Ast is
    --  @param The_Module Module to query.
    --  @param Index 1-based index.
    --  @return Subroutine at Index.
-   function Get_Subroutine (The_Module : Module; Index : Positive) return Subroutine;
+   function Get_Subroutine
+     (The_Module : Module; Index : Positive) return Subroutine;
 
 private
 
-   package Parameter_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Parameter);
+   package Parameter_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Parameter);
 
    type Parameter_Sequence is record
       Items : Parameter_Vectors.Vector;
@@ -832,20 +978,27 @@ private
    end record;
 
    package Elsif_Expression_Vectors is new
-     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Elsif_Expression_Clause);
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Elsif_Expression_Clause);
 
    type Elsif_Expression_Sequence is record
       Items : Elsif_Expression_Vectors.Vector;
    end record;
 
-   package Expression_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Expression);
+   package Expression_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Expression);
 
    type Expression_Sequence is record
       Items : Expression_Vectors.Vector;
    end record;
 
    package Assignment_Target_Vectors is new
-     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Assignment_Target);
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Assignment_Target);
 
    type Assignment_Target_Sequence is record
       Items : Assignment_Target_Vectors.Vector;
@@ -862,10 +1015,33 @@ private
       Arm_Body  : Statement_Node_Access;
    end record;
 
-   package Elsif_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Elsif_Clause);
+   package Elsif_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Elsif_Clause);
 
    type Elsif_Sequence is record
       Items : Elsif_Vectors.Vector;
+   end record;
+
+   type Loop_Data (Kind : Loop_Kind := While_Loop);
+   type Loop_Data_Access is access Loop_Data;
+
+   type Loop_Data (Kind : Loop_Kind := While_Loop) is record
+      The_Body : Statement_Node_Access;
+      case Kind is
+         when While_Loop | Do_While_Loop | Repeat_Until_Loop =>
+            The_Condition : Expression;
+
+         when For_Loop =>
+            The_Index : Assignment_Target;
+            The_From  : Expression;
+            The_To    : Expression;
+            The_Step  : Expression_Option;
+
+         when Forever_Loop =>
+            null;
+      end case;
    end record;
 
    type Statement_Node (Kind_Value : Statement_Kind := Call) is record
@@ -884,6 +1060,9 @@ private
             The_Then_Body : Statement_Node_Access;
             The_Elsifs    : Elsif_Sequence;
             The_Else_Body : Statement_Node_Access;
+
+         when Loop_Statement =>
+            The_Loop : Loop_Data_Access;
       end case;
    end record;
 
@@ -892,7 +1071,10 @@ private
       Data : Statement_Node_Access := null;
    end record;
 
-   package Statement_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Statement);
+   package Statement_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Statement);
 
    type Statement_Sequence is record
       Items : Statement_Vectors.Vector;
@@ -918,13 +1100,19 @@ private
       Expression_Value  : Expression_Option := (Present => False);
    end record;
 
-   package Subroutine_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Subroutine);
+   package Subroutine_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Subroutine);
 
    type Subroutine_Sequence is record
       Items : Subroutine_Vectors.Vector;
    end record;
 
-   package Using_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Using_Declaration);
+   package Using_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Using_Declaration);
 
    type Using_Sequence is record
       Items : Using_Vectors.Vector;

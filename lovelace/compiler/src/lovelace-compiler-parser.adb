@@ -522,7 +522,15 @@ package body Lovelace.Compiler.Parser is
       Tokens.Cast_Keyword      => "keyword ""cast""     ",
       Tokens.Is_Keyword        => "keyword ""is""       ",
       Tokens.Function_Keyword  => "keyword ""function"" ",
-      Tokens.Returns_Keyword   => "keyword ""returns""  "];
+      Tokens.Returns_Keyword   => "keyword ""returns""  ",
+      Tokens.While_Keyword     => "keyword ""while""    ",
+      Tokens.For_Keyword       => "keyword ""for""      ",
+      Tokens.Do_Keyword        => "keyword ""do""       ",
+      Tokens.Repeat_Keyword    => "keyword ""repeat""   ",
+      Tokens.Until_Keyword     => "keyword ""until""    ",
+      Tokens.Forever_Keyword   => "keyword ""forever""  ",
+      Tokens.With_Keyword      => "keyword ""with""     ",
+      Tokens.Step_Keyword      => "keyword ""step""     "];
 
    Punctuation_Descriptions : constant array (Tokens.Punctuation_Subtype) of String (1 .. 17) :=
      [Tokens.Semicolon         => "punctuation "";""  ",
@@ -2380,6 +2388,268 @@ package body Lovelace.Compiler.Parser is
          return (Ok => True);
       end Parse_If_Statement;
 
+      function Parse_Loop_Arm_Body (The_Body : out Ast.Statement) return Step_Result;
+      --  Loop bodies are a single statement (same as if arms).
+
+      function Parse_Loop_Arm_Body (The_Body : out Ast.Statement) return Step_Result is
+      begin
+         return Parse_If_Arm_Body (The_Body);
+      end Parse_Loop_Arm_Body;
+
+      function Parse_While_Statement (The_Statement : out Ast.Statement) return Step_Result is
+         Condition : Ast.Expression;
+         Arm       : Ast.Statement;
+         Loop_Step : Step_Result;
+      begin
+         The_Statement :=
+           Ast.Make_Call_Statement
+             ((Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
+               Name_Span   => Origin_Span,
+               Filename    => Source.Absent_Filename,
+               Arguments   => Ast.Empty_Expression_Sequence));
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.While_Keyword, Label => "while");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Expression (The_Cursor, Source_Text, Condition);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Do_Keyword, Label => "do");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Loop_Arm_Body (Arm);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         The_Statement := Ast.Make_While_Statement (Condition, Arm);
+         return (Ok => True);
+      end Parse_While_Statement;
+
+      function Parse_Do_While_Statement (The_Statement : out Ast.Statement) return Step_Result is
+         Condition : Ast.Expression;
+         Arm       : Ast.Statement;
+         Loop_Step : Step_Result;
+      begin
+         The_Statement :=
+           Ast.Make_Call_Statement
+             ((Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
+               Name_Span   => Origin_Span,
+               Filename    => Source.Absent_Filename,
+               Arguments   => Ast.Empty_Expression_Sequence));
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Do_Keyword, Label => "do");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Loop_Arm_Body (Arm);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.While_Keyword, Label => "while");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Expression (The_Cursor, Source_Text, Condition);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step :=
+           Expect_Punctuation
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         The_Statement := Ast.Make_Do_While_Statement (Arm, Condition);
+         return (Ok => True);
+      end Parse_Do_While_Statement;
+
+      function Parse_Forever_Statement (The_Statement : out Ast.Statement) return Step_Result is
+         Arm       : Ast.Statement;
+         Loop_Step : Step_Result;
+      begin
+         The_Statement :=
+           Ast.Make_Call_Statement
+             ((Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
+               Name_Span   => Origin_Span,
+               Filename    => Source.Absent_Filename,
+               Arguments   => Ast.Empty_Expression_Sequence));
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Forever_Keyword, Label => "forever");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Loop_Arm_Body (Arm);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         The_Statement := Ast.Make_Forever_Statement (Arm);
+         return (Ok => True);
+      end Parse_Forever_Statement;
+
+      function Parse_For_Statement (The_Statement : out Ast.Statement) return Step_Result is
+         Index_Token : Tokens.Token := Dummy_Identifier;
+         Index       : Ast.Assignment_Target;
+         From_Expr   : Ast.Expression;
+         To_Expr     : Ast.Expression;
+         Step_Expr   : Ast.Expression_Option := (Present => False);
+         Arm         : Ast.Statement;
+         Loop_Step   : Step_Result;
+      begin
+         The_Statement :=
+           Ast.Make_Call_Statement
+             ((Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
+               Name_Span   => Origin_Span,
+               Filename    => Source.Absent_Filename,
+               Arguments   => Ast.Empty_Expression_Sequence));
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.For_Keyword, Label => "for");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Expect_Identifier (The_Cursor => The_Cursor, Source_Text => Source_Text);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+         Index_Token :=
+           (Kind     => Tokens.Identifier,
+            Span     => The_Cursor.Last_Consumed_Span,
+            Filename => The_Cursor.Last_Consumed_Filename);
+         Index :=
+           (Name      => Ada.Strings.Unbounded.To_Unbounded_String (Tokens.Lexeme (Source_Text, Index_Token)),
+            Name_Span => Index_Token.Span,
+            Filename  => Index_Token.Filename);
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Between_Keyword, Label => "between");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Additive_Expression (The_Cursor, Source_Text, From_Expr);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.And_Keyword, Label => "and");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Additive_Expression (The_Cursor, Source_Text, To_Expr);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         if not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.With_Keyword) then
+            declare
+               Step_Value : Ast.Expression;
+            begin
+               Loop_Step :=
+                 Expect_Keyword
+                   (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.With_Keyword, Label => "with");
+               if not Loop_Step.Ok then
+                  return Loop_Step;
+               end if;
+               Loop_Step :=
+                 Expect_Keyword
+                   (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Step_Keyword, Label => "step");
+               if not Loop_Step.Ok then
+                  return Loop_Step;
+               end if;
+               Loop_Step := Parse_Additive_Expression (The_Cursor, Source_Text, Step_Value);
+               if not Loop_Step.Ok then
+                  return Loop_Step;
+               end if;
+               Step_Expr := (Present => True, Value => Step_Value);
+            end;
+         end if;
+
+         Loop_Step := Parse_Loop_Arm_Body (Arm);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         The_Statement := Ast.Make_For_Statement (Index, From_Expr, To_Expr, Step_Expr, Arm);
+         return (Ok => True);
+      end Parse_For_Statement;
+
+      function Parse_Repeat_Until_Statement (The_Statement : out Ast.Statement) return Step_Result is
+         Condition : Ast.Expression;
+         Arm       : Ast.Statement;
+         Loop_Step : Step_Result;
+      begin
+         The_Statement :=
+           Ast.Make_Call_Statement
+             ((Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
+               Name_Span   => Origin_Span,
+               Filename    => Source.Absent_Filename,
+               Arguments   => Ast.Empty_Expression_Sequence));
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Repeat_Keyword, Label => "repeat");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Loop_Arm_Body (Arm);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Until_Keyword, Label => "until");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step := Parse_Expression (The_Cursor, Source_Text, Condition);
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         Loop_Step :=
+           Expect_Punctuation
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+         if not Loop_Step.Ok then
+            return Loop_Step;
+         end if;
+
+         The_Statement := Ast.Make_Repeat_Until_Statement (Arm, Condition);
+         return (Ok => True);
+      end Parse_Repeat_Until_Statement;
+
       function Starts_Assignment return Boolean;
       --  True when the next statement is `id := ...` or `id , ... := ...`.
 
@@ -2420,6 +2690,26 @@ package body Lovelace.Compiler.Parser is
          --  The enclosing Parse_Statement already rejected At_End.
          if Is_Keyword (Peek (The_Cursor), Tokens.If_Keyword) then
             return Parse_If_Statement (The_Statement);
+         end if;
+
+         if Is_Keyword (Peek (The_Cursor), Tokens.While_Keyword) then
+            return Parse_While_Statement (The_Statement);
+         end if;
+
+         if Is_Keyword (Peek (The_Cursor), Tokens.For_Keyword) then
+            return Parse_For_Statement (The_Statement);
+         end if;
+
+         if Is_Keyword (Peek (The_Cursor), Tokens.Do_Keyword) then
+            return Parse_Do_While_Statement (The_Statement);
+         end if;
+
+         if Is_Keyword (Peek (The_Cursor), Tokens.Repeat_Keyword) then
+            return Parse_Repeat_Until_Statement (The_Statement);
+         end if;
+
+         if Is_Keyword (Peek (The_Cursor), Tokens.Forever_Keyword) then
+            return Parse_Forever_Statement (The_Statement);
          end if;
 
          if Starts_Block_Statement then
