@@ -27,12 +27,21 @@ package body Lovelace.Compiler.Tests.Ast is
    function Int_Expr (Lexeme : String) return Ast.Expression
    is (Ast.Make_Integer_Literal (Lexeme, Dummy_Span, Source.Absent_Filename));
 
-   function Assign_Stmt (Target : String) return Ast.Statement
-   is (Ast.Make_Assignment_Statement
-         ((Target_Name => Ada.Strings.Unbounded.To_Unbounded_String (Target),
-           Name_Span   => Dummy_Span,
-           Filename    => Source.Absent_Filename,
-           Value       => Int_Expr ("1"))));
+   function Assign_Stmt (Target : String) return Ast.Statement;
+   --  Single-target assignment of literal 1 used by if-statement AST tests.
+
+   function Assign_Stmt (Target : String) return Ast.Statement is
+      Targets : Ast.Assignment_Target_Sequence := Ast.Empty_Assignment_Target_Sequence;
+      Values  : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+   begin
+      Ast.Append
+        (Targets,
+         (Name      => Ada.Strings.Unbounded.To_Unbounded_String (Target),
+          Name_Span => Dummy_Span,
+          Filename  => Source.Absent_Filename));
+      Ast.Append (Values, Int_Expr ("1"));
+      return Ast.Make_Assignment_Statement ((Targets => Targets, Values => Values));
+   end Assign_Stmt;
 
    procedure Test_Cast_Expression_Accessors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
@@ -80,14 +89,16 @@ package body Lovelace.Compiler.Tests.Ast is
       AUnit.Assertions.Assert
         (Ada.Strings.Unbounded.To_String (Ast.If_Condition (No_Else).Lexeme) = "C", "no-else condition");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Assignment_Of (Ast.Then_Body (No_Else)).Target_Name) = "X",
+        (Ada.Strings.Unbounded.To_String (Ast.Element (Ast.Assignment_Of (Ast.Then_Body (No_Else)).Targets, 1).Name)
+         = "X",
          "no-else then");
       AUnit.Assertions.Assert (Ast.Length (Ast.Elsifs (No_Else)) = 1, "no-else elsif count");
       AUnit.Assertions.Assert
         (Ada.Strings.Unbounded.To_String (Ast.Elsif_Condition (Ast.Elsifs (No_Else), 1).Lexeme) = "E",
          "no-else elsif cond");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Assignment_Of (Ast.Elsif_Body (Ast.Elsifs (No_Else), 1)).Target_Name)
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Element (Ast.Assignment_Of (Ast.Elsif_Body (Ast.Elsifs (No_Else), 1)).Targets, 1).Name)
          = "Y",
          "no-else elsif body");
 
@@ -95,7 +106,8 @@ package body Lovelace.Compiler.Tests.Ast is
         Ast.Make_If_Statement (Name_Expr ("C"), Assign_Stmt ("X"), Ast.Empty_Elsif_Sequence, Assign_Stmt ("Z"));
       AUnit.Assertions.Assert (Ast.Has_Else (With_Else), "with-else Has_Else");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Assignment_Of (Ast.Else_Body (With_Else)).Target_Name) = "Z",
+        (Ada.Strings.Unbounded.To_String (Ast.Element (Ast.Assignment_Of (Ast.Else_Body (With_Else)).Targets, 1).Name)
+         = "Z",
          "with-else body");
       AUnit.Assertions.Assert (Ast.Length (Ast.Elsifs (With_Else)) = 0, "with-else no elsifs");
    end Test_If_Statement_Accessors;

@@ -48,7 +48,7 @@ Smoke snippets (highlighting only; not a compiler test suite):
 
 | Path | Covers |
 | --- | --- |
-| [`fixtures/love/surface.love`](fixtures/love/surface.love) | Comments, directives, `@version` / `@intrinsic` / `@native`, literals, `declare` / `:=` / `using`, boolean, statement + expression `if` / `elsif` / `else` |
+| [`fixtures/love/surface.love`](fixtures/love/surface.love) | Comments, directives, `@version` / `@intrinsic` / `@native`, literals, `declare` / `:=` / multi-assign / `using`, boolean, statement + expression `if` / `elsif` / `else` |
 | [`fixtures/love/emoji.love`](fixtures/love/emoji.love) | Emoji / Unicode identifiers |
 | [`fixtures/tlir/empty.tlir`](fixtures/tlir/empty.tlir) | Empty-module writer golden |
 | [`fixtures/tlir/surface.tlir`](fixtures/tlir/surface.tlir) | `index`, flags, locals, stack ops including void and valued `if` |

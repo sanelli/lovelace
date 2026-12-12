@@ -138,6 +138,12 @@ package body Lovelace.Compiler.Ir_Generator is
      (The_Expression : Ast.Expression; Locals : Local_Map) return Lovelace_Types.Lovelace_Type;
    --  Join then / elsif / else arm types for an If_Expression.
 
+   function Lower_Assignment
+     (The_Assignment : Ast.Assignment_Statement;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine) return Generate_Result;
+   --  Lower each Targets(i) := Values(i) pair in order (Local_Set per pair).
+
    function Lower_Between_Expression
      (The_Expression : Ast.Expression; Locals : Local_Map; Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
@@ -746,6 +752,43 @@ package body Lovelace.Compiler.Ir_Generator is
       return Outcome.The_Type;
    end If_Expression_Type;
 
+   function Lower_Assignment
+     (The_Assignment : Ast.Assignment_Statement;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine) return Generate_Result
+   is
+      Rhs_Result : Generate_Result;
+   begin
+      for Index in 1 .. Ast.Length (The_Assignment.Targets) loop
+         declare
+            The_Target  : constant Ast.Assignment_Target := Ast.Element (The_Assignment.Targets, Index);
+            Target_Name : constant String := Ada.Strings.Unbounded.To_String (The_Target.Name);
+            Slot        : Positive;
+            Target_Type : Lovelace_Types.Lovelace_Type;
+         begin
+            if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
+               return
+                 Failure
+                   (Internal_Error,
+                    The_Target.Name_Span,
+                    "assignment target '" & Target_Name & "' was not resolved by semantic analysis");
+            end if;
+
+            Rhs_Result :=
+              Lower_Expression (Ast.Element (The_Assignment.Values, Index), Locals, Lir_Subroutine, Target_Type);
+            if not Rhs_Result.Ok then
+               return Rhs_Result;
+            end if;
+
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => Interfaces.Unsigned_32 (Slot)));
+         end;
+      end loop;
+
+      return Success;
+   end Lower_Assignment;
+
    function Lower_Between_Expression
      (The_Expression : Ast.Expression; Locals : Local_Map; Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
@@ -1310,33 +1353,7 @@ package body Lovelace.Compiler.Ir_Generator is
                  Lir_Subroutine => Lir_Subroutine);
 
          when Ast.Assignment   =>
-            declare
-               The_Assignment : constant Ast.Assignment_Statement := Ast.Assignment_Of (The_Statement);
-               Target_Name    : constant String := Ada.Strings.Unbounded.To_String (The_Assignment.Target_Name);
-               Slot           : Positive;
-               Target_Type    : Lovelace_Types.Lovelace_Type;
-               Rhs_Result     : Generate_Result;
-            begin
-               if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
-                  return
-                    Failure
-                      (Internal_Error,
-                       The_Assignment.Name_Span,
-                       "assignment target '" & Target_Name & "' was not resolved by semantic analysis");
-               end if;
-
-               Rhs_Result := Lower_Expression (The_Assignment.Value, Locals, Lir_Subroutine, Target_Type);
-               case Rhs_Result.Ok is
-                  when False =>
-                     return Rhs_Result;
-
-                  when True  =>
-                     Lovelace.Lir.Subroutines.Append_Instruction
-                       (Lir_Subroutine,
-                        (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => Interfaces.Unsigned_32 (Slot)));
-                     return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
-               end case;
-            end;
+            return Lower_Assignment (Ast.Assignment_Of (The_Statement), Locals, Lir_Subroutine);
 
          when Ast.Nested_Block =>
             return

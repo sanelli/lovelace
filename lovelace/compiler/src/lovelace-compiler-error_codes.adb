@@ -37,7 +37,8 @@ package body Lovelace.Compiler.Error_Codes is
       Ambiguous_Call                 => "LV00033",
       Invalid_Module_Version         => "LV00034",
       Redundant_Cast                 => "LV00035",
-      Export_On_Program_Local        => "LV00036"];
+      Export_On_Program_Local        => "LV00036",
+      Assignment_Arity_Mismatch      => "LV00037"];
 
    function Default_Severity (Code : Error_Code) return Severity is
    begin
@@ -45,7 +46,7 @@ package body Lovelace.Compiler.Error_Codes is
          when Unused_Variable | Unused_Assignment | Unused_Using | Redundant_Cast =>
             return Warning;
 
-         when others                                                             =>
+         when others                                                              =>
             return Error;
       end case;
    end Default_Severity;

@@ -719,6 +719,30 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Count_Code (Cascade.Errors, Compiler_Semantics.Use_Before_Assignment) = 1, "cascade: actual still checked");
    end Test_Missing_And_Not_Exported_Callees;
 
+   procedure Test_Multi_Assignment (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Clean_Multi    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B, C : integer; begin A, B := 1, 2; C := A; C := B; end.", "multi clean");
+      Sequential_Ok  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A, B : integer; begin A, B := 1, A; end.", "multi sequential DA");
+      Sequential_Bad : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A, B : integer; begin A, B := B, 1; end.", "multi read unassigned first");
+      Type_Bad       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A, B : integer; begin A, B := 1, true; end.", "multi type mismatch");
+      Dup_Lhs        : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A, B : integer; begin A, A := 1, 2; B := A; end.", "multi duplicate lhs");
+      Unresolved_Lhs : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A : integer; begin A, Missing := 1, 2; end.", "multi unresolved lhs");
+   begin
+      Assert_Clean (Clean_Multi, "multi clean");
+      Assert_Clean (Sequential_Ok, "multi sequential DA");
+      Assert_Only_Error (Sequential_Bad, Compiler_Semantics.Use_Before_Assignment, "multi read unassigned first");
+      Assert_Only_Error (Type_Bad, Compiler_Semantics.Type_Mismatch, "multi type mismatch");
+      Assert_Clean (Dup_Lhs, "multi duplicate lhs");
+      Assert_Only_Error (Unresolved_Lhs, Compiler_Semantics.Unresolved_Name, "multi unresolved lhs");
+   end Test_Multi_Assignment;
+
    procedure Test_Overload_Resolve (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Overloads       : constant String :=

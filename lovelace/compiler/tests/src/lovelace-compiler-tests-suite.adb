@@ -383,6 +383,9 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Ir_Generator.Test_Module_Procedure_Parameters'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: multi-assignment", Lovelace.Compiler.Tests.Ir_Generator.Test_Multi_Assignment'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: native binding", Lovelace.Compiler.Tests.Ir_Generator.Test_Native_Binding'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
@@ -667,6 +670,9 @@ package body Lovelace.Compiler.Tests.Suite is
         (Semantics_Caller.Create
            ("semantics: missing and non-exported callees",
             Lovelace.Compiler.Tests.Semantics.Test_Missing_And_Not_Exported_Callees'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: multi-assignment", Lovelace.Compiler.Tests.Semantics.Test_Multi_Assignment'Access));
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: warnings do not fail", Lovelace.Compiler.Tests.Semantics.Test_Warnings_Do_Not_Fail'Access));

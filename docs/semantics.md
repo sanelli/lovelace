@@ -112,6 +112,22 @@ Same-unit calls do **not** mark usings used. Unqualified calls stay illegal at p
 
 Samples: [`samples/overload/`](../samples/overload/) (same-module `Overload.love`; cross-module `OverloadCaller.love` + `OverloadLib.love`).
 
+## Assignment (`:=`)
+
+Single and multi-assignment share one AST shape: parallel **Targets** and **Values** (lengths equal and ≥ 1 after a successful parse; arity mismatch is a parse error `Assignment_Arity_Mismatch` / `LV00037`).
+
+```text
+LHS₁, LHS₂, … , LHSₙ := RHS₁, RHS₂, … , RHSₙ ;
+```
+
+| Rule | Decision |
+| --- | --- |
+| Sugar | Exactly `LHS₁ := RHS₁; … ; LHSₙ := RHSₙ;` **in order** — each RHS is analyzed (and later lowered) against its LHS **before** the next pair |
+| Not parallel eval | Not “evaluate all RHS then store”; later pairs see DA / unused effects of earlier pairs |
+| Duplicate LHS | Allowed (sequential sugar), e.g. `A, A := 1, 2` leaves `A` assigned from the second store |
+| Types | Each pair uses the same assignability rules as a single `:=` (`Type_Mismatch` / `LV00027` per mismatched pair) |
+| Bare `:= E;` | Not an ordinary assignment — reserved for value-yielding / function / program result forms (later roadmap steps) |
+
 ## Definite assignment
 
 One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-line code and nested blocks that always run update the bit in place. Branching uses `Snapshot` / `Restore` / `Intersect`.
@@ -119,12 +135,12 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 | Rule | Decision |
 | --- | --- |
 | Parameters | **Assigned** at procedure entry |
-| Locals | Start **unassigned**; `LHS := …` marks that name assigned afterward |
+| Locals | Start **unassigned**; each `LHS := …` (including each multi-assign pair in order) marks that name assigned afterward |
 | Read of unassigned local | `Use_Before_Assignment` (`LV00026`) — RHS, call actual, condition, … |
 | Nested block | Assignments inside remain assigned after the nested `end` (block always executes) |
 | `if` / `elsif` / `else` **statement** | Each arm starts from the **same** pre-`if` assigned set (sibling arms do not see each other’s writes). After the `if`, a name is assigned iff it is assigned on **every completing branch** (`then` + each `elsif` + `else` when present). **Missing `else`** = implicit empty branch → assign-only-in-`then`/`elsif` does **not** assign afterward |
 | `if` / `then` / `elsif` / `else` **expression** | Each condition and value arm is analyzed from the **same** pre-expression assigned set (sibling arms isolated). After the expression, the assigned set is **unchanged** (arms are expressions only in this slice — they do not assign) |
-| Loops | Not in this slice yet (roadmap step 16); reuse this same tracker API |
+| Loops | Not in this slice yet (roadmap step 19); reuse this same tracker API |
 
 ## Types (`Lovelace_Type`)
 
@@ -134,7 +150,7 @@ Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with
 
 ### Assignability (this slice)
 
-`:=` uses `Typecheck.Is_Assignable` / `Check_Assignable`. Mismatch → `Type_Mismatch` (`LV00027`). Call actuals use the same assignability rules inside overload resolve; when no overload matches → `Unresolved_Call` (`LV00014`), not a separate `Type_Mismatch` on the call.
+Each `:=` pair (single or multi) uses `Typecheck.Is_Assignable` / `Check_Assignable`. Mismatch → `Type_Mismatch` (`LV00027`). Call actuals use the same assignability rules inside overload resolve; when no overload matches → `Unresolved_Call` (`LV00014`), not a separate `Type_Mismatch` on the call.
 
 | Target | Source | Result |
 | --- | --- | --- |

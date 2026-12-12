@@ -22,6 +22,7 @@ package Lovelace.Compiler.Parser is
    --  @enum Invalid_Flavor_Condition `#if`/`#elsif` flavor string is not wasi/native/web.
    --  @enum Invalid_Module_Version `@version("...")` string is not a valid module version.
    --  @enum Export_On_Program_Local `export` on a program-local subroutine.
+   --  @enum Assignment_Arity_Mismatch Multi-assignment LHS count differs from RHS count.
    type Parser_Error_Code is
      (Internal_Error,
       Unexpected_End_Of_Input,
@@ -30,7 +31,8 @@ package Lovelace.Compiler.Parser is
       Name_Clash,
       Invalid_Flavor_Condition,
       Invalid_Module_Version,
-      Export_On_Program_Local);
+      Export_On_Program_Local,
+      Assignment_Arity_Mismatch);
 
    --  One located parser diagnostic.
    --  @field Code Predefined parser error code.

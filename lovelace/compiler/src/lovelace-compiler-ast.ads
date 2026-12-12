@@ -295,16 +295,25 @@ package Lovelace.Compiler.Ast is
       Arguments   : Expression_Sequence;
    end record;
 
-   --  One assignment statement `Name := Expression;`.
-   --  @field Target_Name UTF-8 LHS identifier.
+   --  One LHS target in an assignment (`Name` or one of several in a multi-assign).
+   --  @field Name UTF-8 LHS identifier.
    --  @field Name_Span Source span of the LHS name.
    --  @field Filename Optional shared filename from the name token.
-   --  @field Value RHS expression.
+   type Assignment_Target is record
+      Name      : Ada.Strings.Unbounded.Unbounded_String;
+      Name_Span : Source.Source_Span;
+      Filename  : Source.Filename_Option;
+   end record;
+
+   --  Ordered LHS targets of an assignment (length >= 1 after a successful parse).
+   type Assignment_Target_Sequence is private;
+
+   --  One assignment statement `LHS1, ... := RHS1, ...;` (n >= 1; parallel Targets / Values).
+   --  @field Targets Ordered LHS identifiers (name + span + filename).
+   --  @field Values Ordered RHS expressions (`Expression_Sequence`); same length as Targets.
    type Assignment_Statement is record
-      Target_Name : Ada.Strings.Unbounded.Unbounded_String;
-      Name_Span   : Source.Source_Span;
-      Filename    : Source.Filename_Option;
-      Value       : Expression;
+      Targets : Assignment_Target_Sequence;
+      Values  : Expression_Sequence;
    end record;
 
    --  One local variable declaration (same shape as a parameter: name + type).
@@ -315,7 +324,7 @@ package Lovelace.Compiler.Ast is
 
    --  Statement kind in a block body.
    --  @enum Call Qualified call with optional expression arguments.
-   --  @enum Assignment `Name := Expression;`.
+   --  @enum Assignment `LHS1, ... := RHS1, ...;` (n >= 1).
    --  @enum Nested_Block Nested `{ using } [declare...] begin ... end;` block statement.
    --  @enum If_Statement `if` / `then` / `elsif` / `else` statement (no `end if`).
    type Statement_Kind is (Call, Assignment, Nested_Block, If_Statement);
@@ -556,6 +565,26 @@ package Lovelace.Compiler.Ast is
    --  @param Index 1-based index.
    --  @return Expression at Index.
    function Element (Sequence : Expression_Sequence; Index : Positive) return Expression;
+
+   --  Empty assignment-target sequence.
+   --  @return Sequence with no elements.
+   function Empty_Assignment_Target_Sequence return Assignment_Target_Sequence;
+
+   --  Append The_Target to the end of Sequence.
+   --  @param Sequence Sequence to extend.
+   --  @param The_Target Assignment target to append.
+   procedure Append (Sequence : in out Assignment_Target_Sequence; The_Target : Assignment_Target);
+
+   --  Number of targets in Sequence.
+   --  @param Sequence Assignment-target list.
+   --  @return Element count.
+   function Length (Sequence : Assignment_Target_Sequence) return Natural;
+
+   --  Target at Index (1 .. Length (Sequence)).
+   --  @param Sequence Assignment-target list.
+   --  @param Index 1-based index.
+   --  @return Target at Index.
+   function Element (Sequence : Assignment_Target_Sequence; Index : Positive) return Assignment_Target;
 
    --  Empty statement sequence (no statements).
    --  @return Sequence with length 0.
@@ -813,6 +842,13 @@ private
 
    type Expression_Sequence is record
       Items : Expression_Vectors.Vector;
+   end record;
+
+   package Assignment_Target_Vectors is new
+     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Assignment_Target);
+
+   type Assignment_Target_Sequence is record
+      Items : Assignment_Target_Vectors.Vector;
    end record;
 
    type Block_Data;
