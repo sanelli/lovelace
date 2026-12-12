@@ -9,10 +9,10 @@ package Lovelace.Compiler.Intrinsics is
 
    --  Known compiler-synthesized intrinsic bodies.
    --  @enum Print_Integer_Stdout Decimal ASCII + WASI 0.3 stdout write for
-   --  `augusta.std.io.print(integer)`.
+   --  `std.io.print(integer)`.
    type Intrinsic_Kind is (Print_Integer_Stdout);
 
-   --  Optional Intrinsic_Kind (table miss â absent).
+   --  Optional Intrinsic_Kind (table miss -> absent).
    --  @disc Present True when Kind is set.
    --  @field Kind Matched intrinsic when Present is True.
    type Intrinsic_Kind_Option (Present : Boolean := False) is record
@@ -26,7 +26,7 @@ package Lovelace.Compiler.Intrinsics is
    end record;
 
    --  Match a LIR signature against the closed intrinsic table.
-   --  @param Module_Name Enclosing module name (e.g. augusta.std.io).
+   --  @param Module_Name Enclosing module name (e.g. std.io).
    --  @param Subroutine_Name Unqualified procedure name.
    --  @param Return_Type LIR return type.
    --  @param Parameters LIR parameter list.
@@ -44,8 +44,8 @@ package Lovelace.Compiler.Intrinsics is
    function Match_Intrinsic (Module_Name : String; The_Subroutine : Ast.Subroutine) return Intrinsic_Kind_Option;
 
    --  Split a flattened LIR subroutine name into module + unqualified name.
-   --  Dotted Lir_Name â module is the prefix, name is the last segment.
-   --  Undotted â module is Root_Module_Name and name is Lir_Name.
+   --  Dotted Lir_Name -> module is the prefix, name is the last segment.
+   --  Undotted -> module is Root_Module_Name and name is Lir_Name.
    --  @param Root_Module_Name LIR module name (root compilation unit).
    --  @param Lir_Name Signature name as stored in LIR.
    --  @param Module_Name Out: owning module name.

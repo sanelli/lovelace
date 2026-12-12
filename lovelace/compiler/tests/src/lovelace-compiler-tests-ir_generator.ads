@@ -27,7 +27,7 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Call_Expression_Actuals (The_Test : in out Fixture);
 
-   --  Canonical program Hello; begin end. lowers to matching LIR structure and origins.
+   --  Canonical program Hello is begin end. lowers to matching LIR structure and origins.
    --  @param The_Test Unused fixture.
    procedure Test_Canonical_Multiline (The_Test : in out Fixture);
 
@@ -39,7 +39,7 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Dotted_Module_Name (The_Test : in out Fixture);
 
-   --  Empty module Empty; end. lowers to a LIR module with no subroutines.
+   --  Empty module Empty is end. lowers to a LIR module with no subroutines.
    --  @param The_Test Unused fixture.
    procedure Test_Empty_Module (The_Test : in out Fixture);
 
@@ -108,5 +108,9 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  Same-unit calls (integer + boolean literals) lower; unresolved calls are not an IR decision (Internal_Error).
    --  @param The_Test Unused fixture.
    procedure Test_Same_Unit_Calls (The_Test : in out Fixture);
+
+   --  Single-statement procedure bodies lower; ordinary functions map Return_Type with an empty body (no call ABI).
+   --  @param The_Test Unused fixture.
+   procedure Test_Statement_And_Function_Bodies (The_Test : in out Fixture);
 
 end Lovelace.Compiler.Tests.Ir_Generator;

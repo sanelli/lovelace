@@ -267,6 +267,19 @@ package Lovelace.Compiler.Ast is
      (Condition : Expression; Then_Arm : Expression; Elsifs : Elsif_Expression_Sequence; Else_Arm : Expression)
       return Expression;
 
+   --  Optional expression (ordinary function body).
+   --  @disc Present True when Value is stored; False when absent.
+   --  @field Value Expression when Present is True.
+   type Expression_Option (Present : Boolean := False) is record
+      case Present is
+         when True =>
+            Value : Expression;
+
+         when False =>
+            null;
+      end case;
+   end record;
+
    --  Ordered list of expressions (call actuals).
    type Expression_Sequence is private;
 
@@ -342,8 +355,8 @@ package Lovelace.Compiler.Ast is
    type Module is private;
 
    --  Which surface form produced this compilation-unit AST.
-   --  @enum Program_Unit Source used program IDENTIFIER; begin ... end.
-   --  @enum Module_Unit Source used module qualified_identifier; end.
+   --  @enum Program_Unit Source used program IDENTIFIER is ... begin ... end.
+   --  @enum Module_Unit Source used module qualified_identifier is ... end.
    type Unit_Kind is (Program_Unit, Module_Unit);
 
    --  True when Flags includes Export_Flag.
@@ -431,6 +444,10 @@ package Lovelace.Compiler.Ast is
    --  @param The_Block Nested block.
    --  @return Statement with Kind Nested_Block.
    function Make_Nested_Block_Statement (The_Block : Block) return Statement;
+
+   --  Empty body statement for intrinsic / native / function subroutines.
+   --  @return Nested_Block statement wrapping Empty_Block.
+   function Empty_Body_Statement return Statement;
 
    --  Empty elsif arm list.
    --  @return Sequence with no elements.
@@ -568,22 +585,24 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional shared filename from the name token.
    --  @param Span Source span covering the whole procedure declaration.
    --  @param Flags Flag bits (export, entrypoint, and others).
-   --  @param Return_Type Frontend return type expression.
+   --  @param Return_Type Frontend return type expression (Unit for procedures).
    --  @param Parameters Ordered parameter list.
-   --  @param The_Body Block body (may be empty; must be empty when intrinsic/native).
+   --  @param The_Body Statement body (Empty_Body_Statement when intrinsic/native/function).
    --  @param Native Optional `@native("library", "function")` binding.
+   --  @param Body_Expression Expression body of an ordinary function (absent otherwise).
    --  @return Subroutine value.
    function Create_Subroutine
-     (Name        : String;
-      Module_Name : String;
-      Name_Span   : Source.Source_Span;
-      Filename    : Source.Filename_Option;
-      Span        : Source.Source_Span;
-      Flags       : Subroutine_Flags;
-      Return_Type : Types.Type_Expression;
-      Parameters  : Parameter_Sequence;
-      The_Body    : Block;
-      Native      : Native_Binding_Option) return Subroutine;
+     (Name            : String;
+      Module_Name     : String;
+      Name_Span       : Source.Source_Span;
+      Filename        : Source.Filename_Option;
+      Span            : Source.Source_Span;
+      Flags           : Subroutine_Flags;
+      Return_Type     : Types.Type_Expression;
+      Parameters      : Parameter_Sequence;
+      The_Body        : Statement;
+      Native          : Native_Binding_Option;
+      Body_Expression : Expression_Option := (Present => False)) return Subroutine;
 
    --  UTF-8 unqualified name of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -625,10 +644,26 @@ package Lovelace.Compiler.Ast is
    --  @return Parameter sequence.
    function Parameters (The_Subroutine : Subroutine) return Parameter_Sequence;
 
-   --  Block body of The_Subroutine.
+   --  Statement body of The_Subroutine (a Nested_Block for block bodies and the program entrypoint).
    --  @param The_Subroutine Subroutine to query.
-   --  @return Body block (locals + statements).
+   --  @return Body statement.
+   function Get_Body_Statement (The_Subroutine : Subroutine) return Statement;
+
+   --  Block of a Nested_Block body (precondition: Kind (Get_Body_Statement (...)) = Nested_Block).
+   --  Convenience for tests and callers that only handle begin/end bodies.
+   --  @param The_Subroutine Subroutine whose body is a nested block.
+   --  @return Inner block.
    function Get_Body (The_Subroutine : Subroutine) return Block;
+
+   --  True when The_Subroutine is an ordinary function with an expression body.
+   --  @param The_Subroutine Subroutine to query.
+   --  @return True iff an expression body is stored.
+   function Has_Expression_Body (The_Subroutine : Subroutine) return Boolean;
+
+   --  Expression body; requires Has_Expression_Body (The_Subroutine).
+   --  @param The_Subroutine Subroutine to query.
+   --  @return Body expression.
+   function Expression_Body (The_Subroutine : Subroutine) return Expression;
 
    --  Optional native binding of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -842,8 +877,9 @@ private
       Flags_Value       : Subroutine_Flags := 0;
       Return_Type_Value : Types.Type_Expression := Types.Unit_Type;
       Parameters_Value  : Parameter_Sequence;
-      Body_Value        : Block;
+      Body_Value        : Statement;
       Native_Value      : Native_Binding_Option := (Present => False);
+      Expression_Value  : Expression_Option := (Present => False);
    end record;
 
    package Subroutine_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Subroutine);

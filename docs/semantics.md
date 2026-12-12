@@ -35,7 +35,22 @@ The environment is a **scope stack** (innermost first on lookup). Entity kinds t
 | Local | Block `declare` | Expression / `:=` LHS |
 | Parameter | Subroutine header | Expression / `:=` LHS (assigned on entry) |
 | Module | `using M;` (unit-leading or block) | Call module prefix |
-| Subroutine | Unit procedure list | Same-unit call resolve |
+| Subroutine | Unit procedure / function list | Same-unit call resolve |
+
+Each subroutine is analyzed in its **own** pushed scope (parameters + body). Nested `declare` / block `using` push further frames that pop at `end`.
+
+### Program-local subroutines and declare isolation
+
+Programs may declare program-local procedures/functions **before** the optional program `declare` / `begin`…`end.` body ([compilation-unit-grammar.md](compilation-unit-grammar.md)). Isolation rules:
+
+| Rule | Behavior |
+| --- | --- |
+| Program `declare` locals | Bound only while analyzing the **entrypoint** body block — not visible to program-local subroutines |
+| Program-local params / body locals | Visible only inside that subroutine |
+| Unit-leading `using` + sibling subroutine names | Visible to every subroutine in the unit (including program-locals and the entrypoint) |
+| Cross-subroutine locals | A program-local **cannot** read or assign a program `declare` name → `Unresolved_Name` (`LV00031`) |
+
+Shadowing remains a **parser** hard error (`Name_Clash` / `LV00011`); semantics does not “allow” innermost-wins for Lovelace source names.
 
 ### Using visibility
 
@@ -56,6 +71,16 @@ Call sites use the environment **at the call**, not only unit-leading usings. Le
 - Identifier expressions and `:=` LHS resolve through `Lookup_Variable` (locals + parameters).
 - Unknown / out-of-scope name → `Unresolved_Name` (`LV00031`).
 - Shadowing of locals/parameters is rejected at parse (`LV00011`).
+
+### Procedure and function bodies
+
+| Form | Semantics |
+| --- | --- |
+| Ordinary `procedure … is STATEMENT ;` | Analyze the statement (call, assignment, `if`, or nested `using`/`declare`/`begin`/`end` block) |
+| Ordinary `function … returns TYPE is EXPRESSION ;` | Analyze the expression; require assignability to `Return_Type` (`Type_Mismatch` / `LV00027` otherwise). Parameters are in scope and definitely assigned |
+| `@intrinsic` / `@native` | Signature only — empty body; no expression walk |
+
+Function **calls as expressions** / multi-`returns` / valued ABI are out of this slice (roadmap step **21**). Calls remain statement-only.
 
 ## Call-target resolve
 

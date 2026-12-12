@@ -8,18 +8,28 @@ Lexical tokens come from [token-grammar.md](token-grammar.md). Whitespace betwee
 compilation_unit     = { using_declaration } , [ version_attribute ] , ( program_unit | module_unit ) ;
 version_attribute    = "@version" , "(" , string_literal , ")" ;
 using_declaration    = "using" , qualified_identifier , ";" ;
-program_unit         = program_header , block , "." ;
-program_header       = "program" , identifier , ";" ;
-module_unit          = module_header , { module_declaration } , "end" , "." ;
-module_header        = "module" , qualified_identifier , ";" ;
-module_declaration   = procedure_declaration | flavor_conditional ;
+program_unit         = "program" , identifier , "is" ,
+                       { program_local_subroutine } , block , "." ;
+program_local_subroutine = procedure_declaration | function_declaration ;
+(* program-local: no export — Export_On_Program_Local / LV00036 *)
+module_unit          = "module" , qualified_identifier , "is" ,
+                       { module_declaration } , "end" , "." ;
+module_declaration   = procedure_declaration | function_declaration | flavor_conditional ;
 qualified_identifier = identifier , { "." , identifier } ;
 
-procedure_declaration = ordinary_procedure | native_procedure ;
+procedure_declaration = ordinary_procedure | attributed_procedure ;
 ordinary_procedure    = [ "export" ] , "procedure" , identifier ,
-                        "(" , [ parameter_list ] , ")" , ";" , block , ";" ;
-native_procedure      = [ "export" ] , native_clause , "procedure" , identifier ,
+                        "(" , [ parameter_list ] , ")" , "is" , statement ;
+(* statement already ends with ";" *)
+attributed_procedure  = [ "export" ] , native_clause , "procedure" , identifier ,
                         "(" , [ parameter_list ] , ")" , ";" ;
+(* @intrinsic / @native: signature only — no "is" body *)
+function_declaration  = ordinary_function | attributed_function ;
+ordinary_function     = [ "export" ] , "function" , identifier ,
+                        "(" , [ parameter_list ] , ")" , "returns" , type_name ,
+                        "is" , expression , ";" ;
+attributed_function   = [ "export" ] , native_clause , "function" , identifier ,
+                        "(" , [ parameter_list ] , ")" , "returns" , type_name , ";" ;
 native_clause         = "@native" , "(" , string_literal , "," , string_literal , ")"
                       | "@intrinsic" ;
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;
@@ -112,35 +122,35 @@ Examples (all valid when tokenized then parsed):
 
 | Source | Notes |
 | --- | --- |
-| `program Hello; begin end.` | Canonical program |
-| `program P; declare X : integer; begin end.` | Optional non-empty `declare` before `begin` |
-| `program P; begin declare Y : boolean; begin end; end.` | Nested `block_statement` (`end;`) |
-| `using augusta.std.io; program Hello; begin end.` | Leading using before program |
-| `program P; begin using Lib; declare X : integer; begin X := 1; end; end.` | Block-scoped using then declare |
-| `program P; declare X : integer; begin X := 7; end.` | Assignment |
-| `program P; declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
-| `program P; declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |
-| `program P; declare X, A, B : integer; begin X := A mod B; end.` | `mod` / `rem` are keywords |
-| `program P; declare F : boolean; X : integer; begin X := 5; F := X between 1 and 10; end.` | `between` form |
-| `program P; declare F : boolean; begin F := true or false and not true; end.` | `and` binds tighter than `or`; `not` is unary |
-| `module C; procedure S(V : integer); begin end; procedure R(); begin C.S(1+2); end; end.` | Call actual is a general expression |
-| `program IDENTIFIER;begin end.` | No space after `;` |
-| `    program   X ; begin end .  ` | Arbitrary spaces |
-| `module Empty; end.` | Canonical empty module |
-| `using Lib.A; module Host; end.` | Leading using before module |
-| `module Foo.Bar; end.` | Dotted module name |
-| `module MyModule; procedure Whatever(x : integer; y, z : float<32>); begin end; end.` | Module procedure with Ada-style params |
-| `module Lib; export procedure Print(Value : integer); begin end; end.` | Exported module procedure (`Export_Flag`) |
-| `module Lib; export @intrinsic procedure print(value : integer); end.` | Intrinsic (`Intrinsic_Flag`; no `begin`…`end`; IR matches closed table) |
-| `module Lib; export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `begin`…`end`) |
-| `module Calls; procedure Sink(V : integer); begin end; procedure Run(); begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
-| `module Bools; procedure Sink(F : boolean); begin end; procedure Run(); begin Bools.Sink(true); end; end.` | `boolean` param + `true`/`false` args |
-| `module FlavorSelect; #if $flavor = "wasi" procedure WasiOnly(); begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
+| `program Hello is begin end.` | Canonical program |
+| `program P is declare X : integer; begin end.` | Optional non-empty `declare` before `begin` |
+| `program P is begin declare Y : boolean; begin end; end.` | Nested `block_statement` (`end;`) |
+| `using std.io; program Hello is begin end.` | Leading using before program |
+| `program P is begin using Lib; declare X : integer; begin X := 1; end; end.` | Block-scoped using then declare |
+| `program P is declare X : integer; begin X := 7; end.` | Assignment |
+| `program P is declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
+| `program P is declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |
+| `program P is declare X, A, B : integer; begin X := A mod B; end.` | `mod` / `rem` are keywords |
+| `program P is declare F : boolean; X : integer; begin X := 5; F := X between 1 and 10; end.` | `between` form |
+| `program P is declare F : boolean; begin F := true or false and not true; end.` | `and` binds tighter than `or`; `not` is unary |
+| `module C is procedure S(V : integer) is begin end; procedure R() is begin C.S(1+2); end; end.` | Call actual is a general expression |
+| `program IDENTIFIER is begin end.` | No space after `is` |
+| `    program   X is begin end .  ` | Arbitrary spaces |
+| `module Empty is end.` | Canonical empty module |
+| `using Lib.A; module Host is end.` | Leading using before module |
+| `module Foo.Bar is end.` | Dotted module name |
+| `module MyModule is procedure Whatever(x : integer; y, z : float<32>) is begin end; end.` | Module procedure with Ada-style params |
+| `module Lib is export procedure Print(Value : integer) is begin end; end.` | Exported module procedure (`Export_Flag`) |
+| `module Lib is export @intrinsic procedure print(value : integer); end.` | Intrinsic (`Intrinsic_Flag`; no `is` body; IR matches closed table) |
+| `module Lib is export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `is` body) |
+| `module Calls is procedure Sink(V : integer) is begin end; procedure Run() is begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
+| `module Bools is procedure Sink(F : boolean) is begin end; procedure Run() is begin Bools.Sink(true); end; end.` | `boolean` param + `true`/`false` args |
+| `module FlavorSelect is #if $flavor = "wasi" procedure WasiOnly() is begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
 
 Usings may be **file-leading** (before `program` / `module`) **or** at the start of a **block** (before optional `declare` / `begin`). Duplicate using names and self-using (using name equals the unit name), or a nested using that shadows an enclosing using, are `Name_Clash` ([`LV00011`](diagnostics.md)). Sibling nested blocks may each `using M;`. `using … as …` is reserved and not parsed. Lexeme `import` is not a keyword — writing `import M;` fails as `Unexpected_Token`.
 
-Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module …; begin end.` (modules have no unit-level `begin`), procedures inside `program` units, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), chained comparisons (`1 < 2 < 3`), float relational/arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types is allowed (overload). Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
+Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module … is begin end.` (modules have no unit-level `begin`), `export` on program-local procedures, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), chained comparisons (`1 < 2 < 3`), float relational/arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types is allowed (overload). Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
 
 **Scopes:** each block’s usings and `declare` push names for that block only (visible inward, not outward). Nested blocks must not shadow enclosing usings/locals/parameters or clash with the unit name / subroutine names in the same unit. Sibling nested blocks may reuse the same local or using name. Semantic resolve / DA / types / unused: [semantics.md](semantics.md).
 
-The `.love` basename (excluding the extension) must equal the program or module name, including dots for modules (`Foo.Bar.love` ↔ `module Foo.Bar;`). See [cli.md](cli.md) and [`LV00009`](diagnostics.md).
+The `.love` basename (excluding the extension) must equal the program or module name, including dots for modules (`Foo.Bar.love` ↔ `module Foo.Bar is`). See [cli.md](cli.md) and [`LV00009`](diagnostics.md).

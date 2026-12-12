@@ -23,6 +23,10 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Glued_Punctuation (The_Test : in out Fixture);
 
+   --  Keywords `is`, `function`, `returns`; case and longer identifiers stay identifiers.
+   --  @param The_Test Unused fixture.
+   procedure Test_Is_Function_Returns_Keywords (The_Test : in out Fixture);
+
    --  Program, Module, and BEGIN are identifiers, not keywords.
    --  @param The_Test Unused fixture.
    procedure Test_Keyword_Case (The_Test : in out Fixture);

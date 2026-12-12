@@ -19,11 +19,11 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Type (The_Test : in out Fixture);
 
-   --  Canonical module Empty; end.
+   --  Canonical module Empty is end.
    --  @param The_Test Unused fixture.
    procedure Test_Canonical_Module (The_Test : in out Fixture);
 
-   --  Canonical multiline program Hello; begin end.
+   --  Canonical multiline program Hello is begin end.
    --  @param The_Test Unused fixture.
    procedure Test_Canonical_Multiline (The_Test : in out Fixture);
 
@@ -194,6 +194,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  Truncated units, procedures, types, native bindings, and `@version` attributes.
    --  @param The_Test Unused fixture.
    procedure Test_Incomplete_Input (The_Test : in out Fixture);
+
+   --  `is` structure: reject old headers; program-local; LV00036; functions; no shadowing.
+   --  @param The_Test Unused fixture.
+   procedure Test_Is_Structure (The_Test : in out Fixture);
 
    --  Parameter, procedure, local, and block-using names that clash with enclosing names.
    --  @param The_Test Unused fixture.

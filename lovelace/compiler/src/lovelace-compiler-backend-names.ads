@@ -1,4 +1,4 @@
---  Component Model package identities: lovelace:<seg>[/<seg>â¦]@<version>.
+--  Component Model package identities: lovelace:<seg>[/<seg>...]@<version>.
 
 package Lovelace.Compiler.Backend.Names is
 
@@ -11,10 +11,10 @@ package Lovelace.Compiler.Backend.Names is
    --  @return Non-empty sanitized id.
    function Sanitize_Segment (Segment : String) return String;
 
-   --  Component / import identity: namespace:first[/restâ¦]@version.
+   --  Component / import identity: namespace:first[/rest...]@version.
    --  Dots in Module_Name split segments; each is sanitized; the first becomes
    --  the package name and any further segments are '/' path parts (interface).
-   --  Example: "augusta.std.io" + "1.0.0" -> "lovelace:augusta/std/io@1.0.0".
+   --  Example: "std.io" + "1.0.0" -> "lovelace:std/io@1.0.0".
    --  Example: "Assignment" + "0.0.1" -> "lovelace:assignment@0.0.1".
    --  @param Module_Name LIR / source module name (may be dotted).
    --  @param Version Module version string (already validated upstream).
@@ -23,7 +23,7 @@ package Lovelace.Compiler.Backend.Names is
 
    --  WIT `package` declaration name (namespace:id@version). WIT package lines
    --  cannot contain '/'; multi-segment names use '-' between sanitized segments.
-   --  Example: "augusta.std.io" + "1.0.0" -> "lovelace:augusta-std-io@1.0.0".
+   --  Example: "std.io" + "1.0.0" -> "lovelace:std-io@1.0.0".
    --  Single-segment names match Component_Identity without a path.
    --  @param Module_Name LIR / source module name (may be dotted).
    --  @param Version Module version string.

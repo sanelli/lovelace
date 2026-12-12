@@ -66,15 +66,17 @@ package body Lovelace.Compiler.Parser is
       Version      : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.Null_Unbounded_String;
    end record;
 
-   --  Parsed pieces of a procedure declaration before the AST node is built.
+   --  Parsed pieces of a procedure / function declaration before the AST node is built.
    type Procedure_Header is record
-      Decl_First : Source.Source_Position := Origin_Span.First;
-      Flags      : Ast.Subroutine_Flags := 0;
-      Native     : Ast.Native_Binding_Option := (Present => False);
-      Name       : Ada.Strings.Unbounded.Unbounded_String;
-      Name_Span  : Source.Source_Span := Origin_Span;
-      Filename   : Source.Filename_Option := Source.Absent_Filename;
-      Parameters : Ast.Parameter_Sequence := Ast.Empty_Parameter_Sequence;
+      Decl_First  : Source.Source_Position := Origin_Span.First;
+      Flags       : Ast.Subroutine_Flags := 0;
+      Native      : Ast.Native_Binding_Option := (Present => False);
+      Is_Function : Boolean := False;
+      Name        : Ada.Strings.Unbounded.Unbounded_String;
+      Name_Span   : Source.Source_Span := Origin_Span;
+      Filename    : Source.Filename_Option := Source.Absent_Filename;
+      Parameters  : Ast.Parameter_Sequence := Ast.Empty_Parameter_Sequence;
+      Return_Type : Types.Type_Expression := Types.Unit_Type;
    end record;
 
    --  Identifier collected in a parameter group before its type is known.
@@ -140,6 +142,14 @@ package body Lovelace.Compiler.Parser is
       Subroutines    : Ast.Subroutine_Sequence;
       Scope          : in out Scope_Stack;
       The_Body       : out Ast.Block) return Step_Result;
+   function Parse_Statement
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Unit_Name      : String;
+      Procedure_Name : String;
+      Subroutines    : Ast.Subroutine_Sequence;
+      Scope          : in out Scope_Stack;
+      The_Statement  : out Ast.Statement) return Step_Result;
    function Parse_Call_Statement
      (The_Cursor : in out Cursor; Source_Text : String; The_Statement : out Ast.Statement) return Step_Result;
    function Parse_Compilation_Unit
@@ -229,7 +239,11 @@ package body Lovelace.Compiler.Parser is
    function Parse_Type_Name
      (The_Cursor : in out Cursor; Source_Text : String; The_Type : out Types.Type_Expression) return Step_Result;
    procedure Append_Procedure
-     (The_Cursor : Cursor; The_Unit : in out Unit_Parse; Header : Procedure_Header; The_Body : Ast.Block);
+     (The_Cursor      : Cursor;
+      The_Unit        : in out Unit_Parse;
+      Header          : Procedure_Header;
+      The_Body        : Ast.Statement;
+      Body_Expression : Ast.Expression_Option := (Present => False));
    function Check_Signature_Unique (The_Unit : Unit_Parse; Header : Procedure_Header) return Step_Result;
    procedure Parse_Export_Prefix
      (The_Cursor : in out Cursor; Source_Text : String; Flags : in out Ast.Subroutine_Flags);
@@ -250,6 +264,16 @@ package body Lovelace.Compiler.Parser is
       The_Unit          : in out Unit_Parse;
       Keep_Declarations : Boolean;
       Header            : Procedure_Header) return Step_Result;
+   function Parse_Function_Body
+     (The_Cursor        : in out Cursor;
+      Source_Text       : String;
+      The_Unit          : in out Unit_Parse;
+      Keep_Declarations : Boolean;
+      Header            : Procedure_Header) return Step_Result;
+   function Parse_Program_Local_Section
+     (The_Cursor : in out Cursor; Source_Text : String; The_Unit : in out Unit_Parse) return Step_Result;
+   function Parse_Return_Clause
+     (The_Cursor : in out Cursor; Source_Text : String; Header : in out Procedure_Header) return Step_Result;
    function Parse_Procedure_Markers
      (The_Cursor : in out Cursor; Source_Text : String; Header : in out Procedure_Header) return Step_Result;
    function Parse_Procedure_Name
@@ -271,8 +295,11 @@ package body Lovelace.Compiler.Parser is
       Keep_Declarations : Boolean;
       Header            : in out Procedure_Header) return Step_Result;
    function Parse_Procedure_Stub
-     (The_Cursor : Cursor; The_Unit : in out Unit_Parse; Keep_Declarations : Boolean; Header : Procedure_Header)
-      return Step_Result;
+     (The_Cursor        : in out Cursor;
+      Source_Text       : String;
+      The_Unit          : in out Unit_Parse;
+      Keep_Declarations : Boolean;
+      Header            : Procedure_Header) return Step_Result;
    function Parse_String_Argument
      (The_Cursor : in out Cursor; Source_Text : String; Value : out Ada.Strings.Unbounded.Unbounded_String)
       return Step_Result;
@@ -324,6 +351,8 @@ package body Lovelace.Compiler.Parser is
       return Step_Result;
    function Peek (The_Cursor : Cursor) return Tokens.Token;
    function Reject_Self_Usings (The_Unit : Unit_Parse) return Step_Result;
+   function Starts_Subroutine (Source_Text : String; The_Token : Tokens.Token) return Boolean;
+   --  True when The_Token begins a subroutine declaration after an optional "export".
    function Step_End_Of_Input (The_Cursor : Cursor; Detail : String) return Step_Result;
    function String_Literal_Content (Source_Text : String; The_Token : Tokens.Token) return String;
    function Subroutine_Name_Exists (Subroutines : Ast.Subroutine_Sequence; Name : String) return Boolean;
@@ -372,7 +401,11 @@ package body Lovelace.Compiler.Parser is
 
    --  Records the finished procedure in The_Unit.Subroutines.
    procedure Append_Procedure
-     (The_Cursor : Cursor; The_Unit : in out Unit_Parse; Header : Procedure_Header; The_Body : Ast.Block)
+     (The_Cursor      : Cursor;
+      The_Unit        : in out Unit_Parse;
+      Header          : Procedure_Header;
+      The_Body        : Ast.Statement;
+      Body_Expression : Ast.Expression_Option := (Present => False))
    is
       Decl_Span : constant Source.Source_Span :=
         (First => Header.Decl_First, Last => The_Cursor.Last_Consumed_Span.Last);
@@ -381,16 +414,17 @@ package body Lovelace.Compiler.Parser is
         (Sequence       => The_Unit.Subroutines,
          The_Subroutine =>
            Ast.Create_Subroutine
-             (Name        => Ada.Strings.Unbounded.To_String (Header.Name),
-              Module_Name => Ada.Strings.Unbounded.To_String (The_Unit.Module_Name),
-              Name_Span   => Header.Name_Span,
-              Filename    => Header.Filename,
-              Span        => Decl_Span,
-              Flags       => Header.Flags,
-              Return_Type => Types.Unit_Type,
-              Parameters  => Header.Parameters,
-              The_Body    => The_Body,
-              Native      => Header.Native));
+             (Name            => Ada.Strings.Unbounded.To_String (Header.Name),
+              Module_Name     => Ada.Strings.Unbounded.To_String (The_Unit.Module_Name),
+              Name_Span       => Header.Name_Span,
+              Filename        => Header.Filename,
+              Span            => Decl_Span,
+              Flags           => Header.Flags,
+              Return_Type     => Header.Return_Type,
+              Parameters      => Header.Parameters,
+              The_Body        => The_Body,
+              Native          => Header.Native,
+              Body_Expression => Body_Expression));
    end Append_Procedure;
 
    function At_End (The_Cursor : Cursor) return Boolean is
@@ -485,7 +519,10 @@ package body Lovelace.Compiler.Parser is
       Tokens.Elsif_Keyword     => "keyword ""elsif""    ",
       Tokens.Then_Keyword      => "keyword ""then""     ",
       Tokens.Else_Keyword      => "keyword ""else""     ",
-      Tokens.Cast_Keyword      => "keyword ""cast""     "];
+      Tokens.Cast_Keyword      => "keyword ""cast""     ",
+      Tokens.Is_Keyword        => "keyword ""is""       ",
+      Tokens.Function_Keyword  => "keyword ""function"" ",
+      Tokens.Returns_Keyword   => "keyword ""returns""  "];
 
    Punctuation_Descriptions : constant array (Tokens.Punctuation_Subtype) of String (1 .. 17) :=
      [Tokens.Semicolon         => "punctuation "";""  ",
@@ -1983,11 +2020,141 @@ package body Lovelace.Compiler.Parser is
          end;
       end Parse_Block_Using;
 
-      function Parse_Statement (The_Statement : out Ast.Statement) return Step_Result;
+      --  { using }
+      function Parse_Using_Part return Step_Result is
+         Result : Step_Result := (Ok => True);
+      begin
+         while Result.Ok and then not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Using_Keyword)
+         loop
+            Result := Parse_Block_Using;
+         end loop;
+
+         return Result;
+      end Parse_Using_Part;
+
+      --  variable_declaration , { variable_declaration } after "declare".
+      function Parse_Declare_Body return Step_Result is
+         Result : Step_Result := (Ok => True);
+      begin
+         if At_End (The_Cursor) then
+            return
+              Step_End_Of_Input (The_Cursor, "expected variable declaration after ""declare"", found end of input");
+         end if;
+
+         if Is_Keyword (Peek (The_Cursor), Tokens.Begin_Keyword) then
+            declare
+               Current : constant Tokens.Token := Peek (The_Cursor);
+            begin
+               return
+                 Make_Failure
+                   (Code     => Unexpected_Token,
+                    Span     => Current.Span,
+                    Filename => Current.Filename,
+                    Detail   => "declare requires at least one variable declaration");
+            end;
+         end if;
+
+         loop
+            Result := Parse_Variable_Declaration;
+            exit when
+              not Result.Ok or else At_End (The_Cursor) or else Is_Keyword (Peek (The_Cursor), Tokens.Begin_Keyword);
+         end loop;
+
+         return Result;
+      end Parse_Declare_Body;
+
+      --  [ "declare" , variable_declaration , { variable_declaration } ]
+      function Parse_Declare_Part return Step_Result is
+      begin
+         if not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Declare_Keyword) then
+            Advance (The_Cursor);
+            return Parse_Declare_Body;
+         end if;
+
+         return (Ok => True);
+      end Parse_Declare_Part;
+
+      --  { statement } up to (not including) "end".
+      function Parse_Statement_Part return Step_Result is
+         Result : Step_Result := (Ok => True);
+      begin
+         while Result.Ok
+           and then not At_End (The_Cursor)
+           and then not Is_Keyword (Peek (The_Cursor), Tokens.End_Keyword)
+         loop
+            declare
+               The_Statement : Ast.Statement;
+            begin
+               Result :=
+                 Parse_Statement
+                   (The_Cursor     => The_Cursor,
+                    Source_Text    => Source_Text,
+                    Unit_Name      => Unit_Name,
+                    Procedure_Name => Procedure_Name,
+                    Subroutines    => Subroutines,
+                    Scope          => Scope,
+                    The_Statement  => The_Statement);
+
+               if Result.Ok then
+                  Ast.Append (Sequence => Statements, The_Statement => The_Statement);
+               end if;
+            end;
+         end loop;
+
+         return Result;
+      end Parse_Statement_Part;
+
+   begin
+      The_Body := Ast.Empty_Block;
+      Scope_Push (Scope);
+
+      --  block = { using } , [ "declare" , variable_declaration , { variable_declaration } ] , "begin" , ...
+      Step := Parse_Using_Part;
+
+      if Step.Ok then
+         Step := Parse_Declare_Part;
+      end if;
+
+      if Step.Ok then
+         Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Begin_Keyword, Label => "begin");
+      end if;
+
+      if Step.Ok then
+         Step := Parse_Statement_Part;
+      end if;
+
+      if Step.Ok then
+         Step :=
+           Expect_Keyword
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.End_Keyword, Label => "end");
+      end if;
+
+      Scope_Pop (Scope);
+
+      if Step.Ok then
+         The_Body := Ast.Create_Block (Usings => Usings, Locals => Locals, Statements => Statements);
+      end if;
+
+      return Step;
+   end Parse_Block;
+
+   --  One statement (call, assignment, nested block, or if) in the given scope.
+   function Parse_Statement
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Unit_Name      : String;
+      Procedure_Name : String;
+      Subroutines    : Ast.Subroutine_Sequence;
+      Scope          : in out Scope_Stack;
+      The_Statement  : out Ast.Statement) return Step_Result
+   is
+      Step : Step_Result;
 
       function Parse_If_Arm_Body (The_Body : out Ast.Statement) return Step_Result is
       begin
-         return Parse_Statement (The_Body);
+         return Parse_Statement (The_Cursor, Source_Text, Unit_Name, Procedure_Name, Subroutines, Scope, The_Body);
       end Parse_If_Arm_Body;
 
       function Parse_Elsif_Arms (Elsifs : in out Ast.Elsif_Sequence) return Step_Result is
@@ -2139,7 +2306,7 @@ package body Lovelace.Compiler.Parser is
          return (Ok => True);
       end Parse_If_Statement;
 
-      function Parse_Statement (The_Statement : out Ast.Statement) return Step_Result is
+      function Parse_Any_Statement (The_Statement : out Ast.Statement) return Step_Result is
          Nested : Ast.Block;
       begin
          The_Statement :=
@@ -2149,7 +2316,7 @@ package body Lovelace.Compiler.Parser is
                Filename    => Source.Absent_Filename,
                Arguments   => Ast.Empty_Expression_Sequence));
 
-         --  Parse_Statement_Part only calls this when not At_End.
+         --  The enclosing Parse_Statement already rejected At_End.
          declare
             Current : constant Tokens.Token := Peek (The_Cursor);
          begin
@@ -2202,119 +2369,16 @@ package body Lovelace.Compiler.Parser is
 
          return
            Parse_Call_Statement (The_Cursor => The_Cursor, Source_Text => Source_Text, The_Statement => The_Statement);
-      end Parse_Statement;
-
-      --  { using }
-      function Parse_Using_Part return Step_Result is
-         Result : Step_Result := (Ok => True);
-      begin
-         while Result.Ok and then not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Using_Keyword)
-         loop
-            Result := Parse_Block_Using;
-         end loop;
-
-         return Result;
-      end Parse_Using_Part;
-
-      --  variable_declaration , { variable_declaration } after "declare".
-      function Parse_Declare_Body return Step_Result is
-         Result : Step_Result := (Ok => True);
-      begin
-         if At_End (The_Cursor) then
-            return
-              Step_End_Of_Input (The_Cursor, "expected variable declaration after ""declare"", found end of input");
-         end if;
-
-         if Is_Keyword (Peek (The_Cursor), Tokens.Begin_Keyword) then
-            declare
-               Current : constant Tokens.Token := Peek (The_Cursor);
-            begin
-               return
-                 Make_Failure
-                   (Code     => Unexpected_Token,
-                    Span     => Current.Span,
-                    Filename => Current.Filename,
-                    Detail   => "declare requires at least one variable declaration");
-            end;
-         end if;
-
-         loop
-            Result := Parse_Variable_Declaration;
-            exit when
-              not Result.Ok or else At_End (The_Cursor) or else Is_Keyword (Peek (The_Cursor), Tokens.Begin_Keyword);
-         end loop;
-
-         return Result;
-      end Parse_Declare_Body;
-
-      --  [ "declare" , variable_declaration , { variable_declaration } ]
-      function Parse_Declare_Part return Step_Result is
-      begin
-         if not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Declare_Keyword) then
-            Advance (The_Cursor);
-            return Parse_Declare_Body;
-         end if;
-
-         return (Ok => True);
-      end Parse_Declare_Part;
-
-      --  { statement } up to (not including) "end".
-      function Parse_Statement_Part return Step_Result is
-         Result : Step_Result := (Ok => True);
-      begin
-         while Result.Ok
-           and then not At_End (The_Cursor)
-           and then not Is_Keyword (Peek (The_Cursor), Tokens.End_Keyword)
-         loop
-            declare
-               The_Statement : Ast.Statement;
-            begin
-               Result := Parse_Statement (The_Statement);
-
-               if Result.Ok then
-                  Ast.Append (Sequence => Statements, The_Statement => The_Statement);
-               end if;
-            end;
-         end loop;
-
-         return Result;
-      end Parse_Statement_Part;
+      end Parse_Any_Statement;
 
    begin
-      The_Body := Ast.Empty_Block;
-      Scope_Push (Scope);
-
-      --  block = { using } , [ "declare" , variable_declaration , { variable_declaration } ] , "begin" , ...
-      Step := Parse_Using_Part;
-
-      if Step.Ok then
-         Step := Parse_Declare_Part;
+      if At_End (The_Cursor) then
+         The_Statement := Ast.Empty_Body_Statement;
+         return Step_End_Of_Input (The_Cursor, "expected statement, found end of input");
       end if;
 
-      if Step.Ok then
-         Step :=
-           Expect_Keyword
-             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Begin_Keyword, Label => "begin");
-      end if;
-
-      if Step.Ok then
-         Step := Parse_Statement_Part;
-      end if;
-
-      if Step.Ok then
-         Step :=
-           Expect_Keyword
-             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.End_Keyword, Label => "end");
-      end if;
-
-      Scope_Pop (Scope);
-
-      if Step.Ok then
-         The_Body := Ast.Create_Block (Usings => Usings, Locals => Locals, Statements => Statements);
-      end if;
-
-      return Step;
-   end Parse_Block;
+      return Parse_Any_Statement (The_Statement);
+   end Parse_Statement;
 
    pragma Style_Checks (On);
 
@@ -2686,6 +2750,39 @@ package body Lovelace.Compiler.Parser is
       end case;
    end Parse_Float_Type;
 
+   --  "is" expression ";" for an ordinary function (after "returns" type_name).
+   function Parse_Function_Body
+     (The_Cursor        : in out Cursor;
+      Source_Text       : String;
+      The_Unit          : in out Unit_Parse;
+      Keep_Declarations : Boolean;
+      Header            : Procedure_Header) return Step_Result
+   is
+      Value : Ast.Expression;
+      Step  : Step_Result;
+   begin
+      Step :=
+        Expect_Keyword
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Is_Keyword, Label => "is");
+
+      if Step.Ok then
+         Step := Parse_Expression (The_Cursor, Source_Text, Value);
+      end if;
+
+      if Step.Ok then
+         Step :=
+           Expect_Punctuation
+             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+      end if;
+
+      if Step.Ok and then Keep_Declarations then
+         Append_Procedure
+           (The_Cursor, The_Unit, Header, Ast.Empty_Body_Statement, (Present => True, Value => Value));
+      end if;
+
+      return Step;
+   end Parse_Function_Body;
+
    --  Optional "<" size ">" after "integer"; defaults to 32 bits.
    function Parse_Integer_Size_Clause
      (The_Cursor : in out Cursor; Source_Text : String; The_Size : out Types.Integer_Size) return Step_Result
@@ -2806,11 +2903,7 @@ package body Lovelace.Compiler.Parser is
                  Keep_Declarations => Keep_Declarations);
          end if;
 
-         if Is_Keyword (Current, Tokens.Export_Keyword)
-           or else Is_Keyword (Current, Tokens.Procedure_Keyword)
-           or else Is_Identifier_Lexeme (Source_Text, Current, "@intrinsic")
-           or else Is_Identifier_Lexeme (Source_Text, Current, "@native")
-         then
+         if Is_Keyword (Current, Tokens.Export_Keyword) or else Starts_Subroutine (Source_Text, Current) then
             return
               Parse_Procedure_Declaration
                 (The_Cursor        => The_Cursor,
@@ -2825,7 +2918,7 @@ package body Lovelace.Compiler.Parser is
               Span     => Current.Span,
               Filename => Current.Filename,
               Detail   =>
-                "expected ""export"", ""@intrinsic"", ""@native"", procedure, or ""#if"", found "
+                "expected ""export"", ""@intrinsic"", ""@native"", procedure, function, or ""#if"", found "
                 & Describe_Token (Source_Text, Current));
       end;
    end Parse_Module_Declaration;
@@ -2893,7 +2986,7 @@ package body Lovelace.Compiler.Parser is
          Program_Body => Ast.Empty_Block,
          Version      => Ada.Strings.Unbounded.Null_Unbounded_String);
 
-      --  module_unit = "module" , qualified_identifier , ";" , { module_declaration } , "end" , "."
+      --  module_unit = "module" , qualified_identifier , "is" , { module_declaration } , "end" , "."
       Step :=
         Expect_Keyword
           (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Module_Keyword, Label => "module");
@@ -2921,8 +3014,8 @@ package body Lovelace.Compiler.Parser is
       end case;
 
       Step :=
-        Expect_Punctuation
-          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+        Expect_Keyword
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Is_Keyword, Label => "is");
       case Step.Ok is
          when False =>
             return Step;
@@ -3188,7 +3281,7 @@ package body Lovelace.Compiler.Parser is
       return Step;
    end Parse_Pending_Names;
 
-   --  block ";" for an ordinary procedure.
+   --  "is" statement for an ordinary procedure (the statement carries its own ";").
    function Parse_Procedure_Body
      (The_Cursor        : in out Cursor;
       Source_Text       : String;
@@ -3196,10 +3289,17 @@ package body Lovelace.Compiler.Parser is
       Keep_Declarations : Boolean;
       Header            : Procedure_Header) return Step_Result
    is
-      The_Body : Ast.Block;
+      The_Body : Ast.Statement := Ast.Empty_Body_Statement;
       Scope    : Scope_Stack;
       Step     : Step_Result;
    begin
+      Step :=
+        Expect_Keyword
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Is_Keyword, Label => "is");
+      if not Step.Ok then
+         return Step;
+      end if;
+
       Scope_Push (Scope);
       Bind_Unit_Usings (Scope, The_Unit.Usings);
       for Param_Index in 1 .. Ast.Length (Header.Parameters) loop
@@ -3211,21 +3311,15 @@ package body Lovelace.Compiler.Parser is
       end loop;
 
       Step :=
-        Parse_Block
+        Parse_Statement
           (The_Cursor     => The_Cursor,
            Source_Text    => Source_Text,
            Unit_Name      => Ada.Strings.Unbounded.To_String (The_Unit.Module_Name),
            Procedure_Name => Ada.Strings.Unbounded.To_String (Header.Name),
            Subroutines    => The_Unit.Subroutines,
            Scope          => Scope,
-           The_Body       => The_Body);
+           The_Statement  => The_Body);
       Scope_Pop (Scope);
-
-      if Step.Ok then
-         Step :=
-           Expect_Punctuation
-             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
-      end if;
 
       if Step.Ok and then Keep_Declarations then
          Append_Procedure (The_Cursor, The_Unit, Header, The_Body);
@@ -3241,9 +3335,10 @@ package body Lovelace.Compiler.Parser is
       Header : Procedure_Header;
       Step   : Step_Result;
    begin
-      --  ordinary:   [ export ] procedure ... ; begin ... end ;
-      --  intrinsic:  [ export ] @intrinsic procedure ... ;
-      --  native FFI: [ export ] @native ( string , string ) procedure ... ;
+      --  ordinary:   [ export ] procedure ... ( ... ) is statement
+      --              [ export ] function ... ( ... ) returns type_name is expression ;
+      --  intrinsic:  [ export ] @intrinsic ( procedure | function ) ... ;
+      --  native FFI: [ export ] @native ( string , string ) ( procedure | function ) ... ;
       --  Caller already rejected At_End; record the declaration start span.
       declare
          First_Token : constant Tokens.Token := Peek (The_Cursor);
@@ -3300,7 +3395,7 @@ package body Lovelace.Compiler.Parser is
       return Step;
    end Parse_Procedure_Markers;
 
-   --  "procedure" identifier; rejects a name equal to the module name.
+   --  ( "procedure" | "function" ) identifier; rejects a name equal to the module name.
    function Parse_Procedure_Name
      (The_Cursor        : in out Cursor;
       Source_Text       : String;
@@ -3311,12 +3406,18 @@ package body Lovelace.Compiler.Parser is
       Name_Token : Tokens.Token := Dummy_Identifier;
       Step       : Step_Result;
    begin
-      Step :=
-        Expect_Keyword
-          (The_Cursor  => The_Cursor,
-           Source_Text => Source_Text,
-           Expected    => Tokens.Procedure_Keyword,
-           Label       => "procedure");
+      if not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Function_Keyword) then
+         Advance (The_Cursor);
+         Header.Is_Function := True;
+         Step := (Ok => True);
+      else
+         Step :=
+           Expect_Keyword
+             (The_Cursor  => The_Cursor,
+              Source_Text => Source_Text,
+              Expected    => Tokens.Procedure_Keyword,
+              Label       => "procedure");
+      end if;
 
       if Step.Ok then
          Step := Expect_Identifier (The_Cursor => The_Cursor, Source_Text => Source_Text);
@@ -3338,7 +3439,8 @@ package body Lovelace.Compiler.Parser is
                  Span     => Name_Token.Span,
                  Filename => Name_Token.Filename,
                  Detail   =>
-                   "procedure name """
+                   (if Header.Is_Function then "function" else "procedure")
+                   & " name """
                    & Ada.Strings.Unbounded.To_String (Header.Name)
                    & """ conflicts with the module name");
          end if;
@@ -3356,13 +3458,17 @@ package body Lovelace.Compiler.Parser is
       Header            : Procedure_Header) return Step_Result is
    begin
       if Ast.Has_Intrinsic (Header.Flags) or else Ast.Has_Native (Header.Flags) then
-         return Parse_Procedure_Stub (The_Cursor, The_Unit, Keep_Declarations, Header);
+         return Parse_Procedure_Stub (The_Cursor, Source_Text, The_Unit, Keep_Declarations, Header);
+      end if;
+
+      if Header.Is_Function then
+         return Parse_Function_Body (The_Cursor, Source_Text, The_Unit, Keep_Declarations, Header);
       end if;
 
       return Parse_Procedure_Body (The_Cursor, Source_Text, The_Unit, Keep_Declarations, Header);
    end Parse_Procedure_Remainder;
 
-   --  "(" parameters ")" ";" after the procedure name.
+   --  "(" parameters ")" [ "returns" type_name ] after the procedure / function name.
    function Parse_Procedure_Signature
      (The_Cursor        : in out Cursor;
       Source_Text       : String;
@@ -3390,26 +3496,75 @@ package body Lovelace.Compiler.Parser is
          Step := Check_Signature_Unique (The_Unit, Header);
       end if;
 
-      if Step.Ok then
-         Step :=
-           Expect_Punctuation
-             (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+      if Step.Ok and then Header.Is_Function then
+         Step := Parse_Return_Clause (The_Cursor, Source_Text, Header);
       end if;
 
       return Step;
    end Parse_Procedure_Signature;
 
-   --  Body-less procedure (@intrinsic / @native): nothing follows the signature.
+   --  Body-less subroutine (@intrinsic / @native): only ";" follows the signature; "is" is rejected.
    function Parse_Procedure_Stub
-     (The_Cursor : Cursor; The_Unit : in out Unit_Parse; Keep_Declarations : Boolean; Header : Procedure_Header)
-      return Step_Result is
+     (The_Cursor        : in out Cursor;
+      Source_Text       : String;
+      The_Unit          : in out Unit_Parse;
+      Keep_Declarations : Boolean;
+      Header            : Procedure_Header) return Step_Result
+   is
+      Step : Step_Result;
    begin
-      if Keep_Declarations then
-         Append_Procedure (The_Cursor, The_Unit, Header, Ast.Empty_Block);
+      if not At_End (The_Cursor) and then Is_Keyword (Peek (The_Cursor), Tokens.Is_Keyword) then
+         declare
+            Current : constant Tokens.Token := Peek (The_Cursor);
+         begin
+            return
+              Make_Failure
+                (Code     => Unexpected_Token,
+                 Span     => Current.Span,
+                 Filename => Current.Filename,
+                 Detail   =>
+                   """@intrinsic"" / ""@native"" subroutines are signature-only and must not have ""is"" body");
+         end;
       end if;
 
-      return (Ok => True);
+      Step :=
+        Expect_Punctuation
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+
+      if Step.Ok and then Keep_Declarations then
+         Append_Procedure (The_Cursor, The_Unit, Header, Ast.Empty_Body_Statement);
+      end if;
+
+      return Step;
    end Parse_Procedure_Stub;
+
+   --  { program_local_subroutine } after "program NAME is"; "export" is rejected (LV00036).
+   function Parse_Program_Local_Section
+     (The_Cursor : in out Cursor; Source_Text : String; The_Unit : in out Unit_Parse) return Step_Result
+   is
+      Step : Step_Result := (Ok => True);
+   begin
+      while Step.Ok and then not At_End (The_Cursor) loop
+         declare
+            Current : constant Tokens.Token := Peek (The_Cursor);
+         begin
+            if Is_Keyword (Current, Tokens.Export_Keyword) then
+               return
+                 Make_Failure
+                   (Code     => Export_On_Program_Local,
+                    Span     => Current.Span,
+                    Filename => Current.Filename,
+                    Detail   => "program-local subroutines cannot be exported");
+            end if;
+
+            exit when not Starts_Subroutine (Source_Text, Current);
+
+            Step := Parse_Procedure_Declaration (The_Cursor, Source_Text, The_Unit, Keep_Declarations => True);
+         end;
+      end loop;
+
+      return Step;
+   end Parse_Program_Local_Section;
 
    function Parse_Program_Unit
      (The_Cursor : in out Cursor; Source_Text : String; Unit_Usings : Ast.Using_Sequence; The_Unit : out Unit_Parse)
@@ -3429,7 +3584,7 @@ package body Lovelace.Compiler.Parser is
          Program_Body => Ast.Empty_Block,
          Version      => Ada.Strings.Unbounded.Null_Unbounded_String);
 
-      --  program_unit = "program" , identifier , ";" , block , "."
+      --  program_unit = "program" , identifier , "is" , { program_local_subroutine } , block , "."
       Step :=
         Expect_Keyword
           (The_Cursor  => The_Cursor,
@@ -3461,8 +3616,13 @@ package body Lovelace.Compiler.Parser is
       The_Unit.Filename := Name_Token.Filename;
 
       Step :=
-        Expect_Punctuation
-          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+        Expect_Keyword
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Is_Keyword, Label => "is");
+
+      if Step.Ok then
+         Step := Parse_Program_Local_Section (The_Cursor, Source_Text, The_Unit);
+      end if;
+
       case Step.Ok is
          when False =>
             return Step;
@@ -3481,7 +3641,7 @@ package body Lovelace.Compiler.Parser is
               Source_Text    => Source_Text,
               Unit_Name      => Ada.Strings.Unbounded.To_String (The_Unit.Module_Name),
               Procedure_Name => "",
-              Subroutines    => Ast.Empty_Subroutine_Sequence,
+              Subroutines    => The_Unit.Subroutines,
               Scope          => Scope,
               The_Body       => The_Unit.Program_Body);
       end;
@@ -3574,6 +3734,26 @@ package body Lovelace.Compiler.Parser is
    end Parse_Qualified_Identifier;
 
    --  Optional "signed" / "unsigned" before "integer"; defaults to signed.
+   --  "returns" type_name after a function's parameter list.
+   function Parse_Return_Clause
+     (The_Cursor : in out Cursor; Source_Text : String; Header : in out Procedure_Header) return Step_Result
+   is
+      Step : Step_Result;
+   begin
+      Step :=
+        Expect_Keyword
+          (The_Cursor  => The_Cursor,
+           Source_Text => Source_Text,
+           Expected    => Tokens.Returns_Keyword,
+           Label       => "returns");
+
+      if Step.Ok then
+         Step := Parse_Type_Name (The_Cursor => The_Cursor, Source_Text => Source_Text, The_Type => Header.Return_Type);
+      end if;
+
+      return Step;
+   end Parse_Return_Clause;
+
    procedure Parse_Signedness_Prefix (The_Cursor : in out Cursor; The_Signedness : out Types.Signedness) is
    begin
       The_Signedness := Types.Signed;
@@ -3744,6 +3924,15 @@ package body Lovelace.Compiler.Parser is
       return (Ok => True);
    end Reject_Self_Usings;
 
+   function Starts_Subroutine (Source_Text : String; The_Token : Tokens.Token) return Boolean is
+   begin
+      return
+        Is_Keyword (The_Token, Tokens.Procedure_Keyword)
+        or else Is_Keyword (The_Token, Tokens.Function_Keyword)
+        or else Is_Identifier_Lexeme (Source_Text, The_Token, "@intrinsic")
+        or else Is_Identifier_Lexeme (Source_Text, The_Token, "@native");
+   end Starts_Subroutine;
+
    function Step_End_Of_Input (The_Cursor : Cursor; Detail : String) return Step_Result is
    begin
       if The_Cursor.Has_Consumed then
@@ -3836,11 +4025,15 @@ package body Lovelace.Compiler.Parser is
                     Flags       => Ast.Export_Flag or Ast.Entrypoint_Flag,
                     Return_Type => Types.Unit_Type,
                     Parameters  => Ast.Empty_Parameter_Sequence,
-                    The_Body    => The_Unit.Program_Body,
+                    The_Body    => Ast.Make_Nested_Block_Statement (The_Unit.Program_Body),
                     Native      => (Present => False));
                The_Module     : Ast.Module;
             begin
+               --  Entrypoint first, then program-local subroutines in source order.
                Ast.Append (Sequence => Subroutines, The_Subroutine => The_Subroutine);
+               for Index in 1 .. Ast.Length (The_Unit.Subroutines) loop
+                  Ast.Append (Sequence => Subroutines, The_Subroutine => Ast.Element (The_Unit.Subroutines, Index));
+               end loop;
                The_Module :=
                  Ast.Create_Module
                    (Name        => Module_Name,

@@ -16,9 +16,9 @@ Roadmap [1.002](roadmap/1.002-roadmap-replace-synthesized-print.md) macro step 9
 
 | Path | Feature |
 | --- | --- |
-| [`samples/io/Io.love`](../samples/io/Io.love) | Program + Augusta print: `@version`, emoji local, `:=`, arithmetic (incl. `integer<64>` / `integer<8>` / `unsigned integer<8>` / `float` via `cast<>`), comparisons / `between` on mixed widths, boolean ops, digit separators / bases, nested `declare`, `if` / `elsif` / `else` statements (nested + block arm) and expressions (assignment RHS, call actual, nested/`elsif`, parenthesized under `or`), digit-like `cast<unsigned integer<8>>(… rem 10)`, qualified call with expression actual |
-| [`samples/module/ModuleDemo.love`](../samples/module/ModuleDemo.love) | Program: `using Lib` / `using pkg.Util`, qualified calls, nested block `using` + declare + Augusta print |
-| [`samples/module/Lib.love`](../samples/module/Lib.love) | Exported `Pass(integer)` forwarding to Augusta print |
+| [`samples/io/Io.love`](../samples/io/Io.love) | Program + `std.io.print`: `@version`, emoji local, `:=`, arithmetic (incl. `integer<64>` / `integer<8>` / `unsigned integer<8>` / `float` via `cast<>`), comparisons / `between` on mixed widths, boolean ops, digit separators / bases, nested `declare`, `if` / `elsif` / `else` statements (nested + block arm) and expressions (assignment RHS, call actual, nested/`elsif`, parenthesized under `or`), digit-like `cast<unsigned integer<8>>(… rem 10)`, qualified call with expression actual |
+| [`samples/module/ModuleDemo.love`](../samples/module/ModuleDemo.love) | Program: `using Lib` / `using pkg.Util`, program-local `Show` (`using std.io` in its body), qualified calls |
+| [`samples/module/Lib.love`](../samples/module/Lib.love) | Exported `Pass(integer)` forwarding to `std.io.print` |
 | [`samples/module/pkg/Util.love`](../samples/module/pkg/Util.love) | Dotted module `pkg.Util` with exported `Sink` |
 | [`samples/module/ExportDemo.love`](../samples/module/ExportDemo.love) | `export` vs internal procedures, sized formals, same-module qualified call |
 | [`samples/overload/Overload.love`](../samples/overload/Overload.love) | Same-module overload: `Sink(integer)` / `Sink(boolean)` / `Sink(integer<8>)` |

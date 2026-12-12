@@ -8,6 +8,6 @@ Native Ada backing lives in [`../libaugusta/`](../libaugusta/); web JS glue in [
 
 | File | Module | Role |
 | --- | --- | --- |
-| [`augusta.std.io.love`](augusta.std.io.love) | `augusta.std.io` | Console I/O. Exports `print(value : integer)`. Under `--flavor wasi` (default), `print` is a temporary `@intrinsic` synthesized by the backend. `--flavor native` and `--flavor web` provide empty stubs until those flavors are implemented. |
+| [`std.io.love`](std.io.love) | `std.io` | Console I/O. Exports `print(value : integer)`. Under `--flavor wasi` (default), `print` is a temporary `@intrinsic` synthesized by the backend. `--flavor native` and `--flavor web` provide empty stubs until those flavors are implemented. |
 
 More Augusta packages will land here as the language and stdlib grow.

@@ -9,7 +9,8 @@ token         = keyword | identifier | punctuation | integer_literal
 keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | "using"
               | "procedure" | "integer" | "float" | "signed" | "unsigned"
               | "boolean" | "true" | "false" | "mod" | "rem" | "and" | "between"
-              | "or" | "not" | "then" | "else" | "if" | "elsif" | "cast" ;
+              | "or" | "not" | "then" | "else" | "if" | "elsif" | "cast"
+              | "is" | "function" | "returns" ;
 punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
               | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
               | "+" | "-" | "*" | "/" ;
@@ -76,9 +77,9 @@ Examples:
 | `program begin end.` | `program` `begin` `end` `.` |
 | `declare X : integer;` | `declare` `X` `:` `integer` `;` |
 | `X := 7;` | `X` `:=` `7` `;` |
-| `module Foo.Bar; end.` | `module` `Foo` `.` `Bar` `;` `end` `.` |
-| `procedure P(x : integer);` | `procedure` `P` `(` `x` `:` `integer` `)` `;` |
-| `export procedure Print(Value : integer);` | `export` `procedure` `Print` `(` `Value` `:` `integer` `)` `;` |
+| `module Foo.Bar is end.` | `module` `Foo` `.` `Bar` `is` `end` `.` |
+| `procedure P(x : integer) is begin end;` | `procedure` `P` `(` `x` `:` `integer` `)` `is` `begin` `end` `;` |
+| `export procedure Print(Value : integer) is begin end;` | `export` `procedure` `Print` `(` `Value` `:` `integer` `)` `is` `begin` `end` `;` |
 | `export @intrinsic procedure print(value : integer);` | `export` `@intrinsic` `procedure` … |
 | `export @native("libx", "print_fn") procedure print(value : integer);` | `export` `@native` `(` `"libx"` `,` `"print_fn"` `)` `procedure` … |
 | `using Foo.Bar;` | `using` `Foo` `.` `Bar` `;` |

@@ -1,4 +1,4 @@
-module augusta.std.io;
+module std.io is
 
 #if $flavor = "wasi"
 
@@ -8,13 +8,13 @@ export @intrinsic procedure print(value : integer);
 
 #elsif $flavor = "native"
 
-export procedure print(value : integer);
+export procedure print(value : integer) is
 begin
 end;
 
 #elsif $flavor = "web"
 
-export procedure print(value : integer);
+export procedure print(value : integer) is
 begin
 end;
 

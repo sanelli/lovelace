@@ -1,6 +1,6 @@
-module pkg.Util;
+module pkg.Util is
 
-export procedure Sink(value : integer);
+export procedure Sink(value : integer) is
 begin
 end;
 

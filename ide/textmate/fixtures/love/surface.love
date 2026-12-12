@@ -2,7 +2,7 @@
 using Other.Mod;
 
 { Block comment: braces inside "strings" are not comments. }
-module TextMate.Surface;
+module TextMate.Surface is
 
 #if $flavor = "wasi"
 
@@ -14,13 +14,13 @@ export @native("libx", "sink_fn") procedure sink(value : integer);
 
 #else
 
-export procedure sink(value : integer);
+export procedure sink(value : integer) is
 begin
 end;
 
 #end
 
-export procedure demo(flag : boolean);
+export procedure demo(flag : boolean) is
 declare
    N : integer;
    F : float;

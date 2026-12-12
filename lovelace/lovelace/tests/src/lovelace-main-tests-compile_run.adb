@@ -46,7 +46,7 @@ package body Lovelace.Main.Tests.Compile_Run is
    --  Write Lines (already containing LF separators) to Path.
 
    function Minimal_Source return String;
-   --  program Minimal; begin end.
+   --  program Minimal is begin end.
 
    procedure Write_Minimal (Work : String);
    --  Create Work/Minimal.love.
@@ -114,7 +114,7 @@ package body Lovelace.Main.Tests.Compile_Run is
    end Make_Args;
 
    function Minimal_Source return String
-   is ("program " & Minimal_Name & ";" & ASCII.LF & "begin" & ASCII.LF & "end." & ASCII.LF);
+   is ("program " & Minimal_Name & " is" & ASCII.LF & "begin" & ASCII.LF & "end." & ASCII.LF);
 
    function Obj_File (Work : String; Name : String) return String
    is (Ada.Directories.Compose (Ada.Directories.Compose (Out_Dir (Work), "obj"), Name));
@@ -175,8 +175,7 @@ package body Lovelace.Main.Tests.Compile_Run is
       AUnit.Assertions.Assert (First.Ok, "first compile succeeds");
 
       --  Replace LIR with a module Validate accepts but Emit rejects (non-Unit export).
-      Modules.Append_Subroutine
-        (Bad, Subroutines.Create (The_Signature => Sig, Flags => Subroutines.Export_Flag));
+      Modules.Append_Subroutine (Bad, Subroutines.Create (The_Signature => Sig, Flags => Subroutines.Export_Flag));
       Written := Lovelace.Lir.Binary.Write (Bad, Lir_Path);
       AUnit.Assertions.Assert (Written.Ok, "write unsupported-type lir");
       if Ada.Directories.Exists (Bin_File (Work, "Minimal.wasm")) then
@@ -192,8 +191,7 @@ package body Lovelace.Main.Tests.Compile_Run is
       Second := Run_Compile (Work, Make_Args (Source_Path (Work), "--output-folder", Out_Dir (Work)));
       AUnit.Assertions.Assert (not Second.Ok, "backend emit failure fails");
       AUnit.Assertions.Assert
-        (Contains (Ada.Strings.Unbounded.To_String (Second.Stderr), "[LV"),
-         "reports located backend diagnostic");
+        (Contains (Ada.Strings.Unbounded.To_String (Second.Stderr), "[LV"), "reports located backend diagnostic");
       Remove (Work);
    end Test_Backend_Emit_Failure;
 
@@ -323,7 +321,7 @@ package body Lovelace.Main.Tests.Compile_Run is
    begin
       Write_Source
         (Path,
-         "module Lib;"
+         "module Lib is"
          & ASCII.LF
          & "export @intrinsic procedure print(value : integer);"
          & ASCII.LF
@@ -429,7 +427,7 @@ package body Lovelace.Main.Tests.Compile_Run is
       Result : Run_Result;
    begin
       Write_Source
-        (Path, "using Missing;" & ASCII.LF & "program LoadFail;" & ASCII.LF & "begin" & ASCII.LF & "end." & ASCII.LF);
+        (Path, "using Missing;" & ASCII.LF & "program LoadFail is" & ASCII.LF & "begin" & ASCII.LF & "end." & ASCII.LF);
       Result := Run_Compile (Work, Make_Args (Path, "--force", "--output-folder", Out_Dir (Work)));
       AUnit.Assertions.Assert (not Result.Ok, "load error fails");
       AUnit.Assertions.Assert
@@ -446,13 +444,9 @@ package body Lovelace.Main.Tests.Compile_Run is
    begin
       Write_Source
         (Lib,
-         "module Lib;"
+         "module Lib is"
          & ASCII.LF
-         & "export procedure Sink(Value : integer);"
-         & ASCII.LF
-         & "begin"
-         & ASCII.LF
-         & "end;"
+         & "export procedure Sink(Value : integer) is begin end;"
          & ASCII.LF
          & "end."
          & ASCII.LF);
@@ -460,7 +454,7 @@ package body Lovelace.Main.Tests.Compile_Run is
         (Path,
          "using Lib;"
          & ASCII.LF
-         & "program Caller;"
+         & "program Caller is"
          & ASCII.LF
          & "begin"
          & ASCII.LF
@@ -625,7 +619,7 @@ package body Lovelace.Main.Tests.Compile_Run is
       Path   : constant String := Ada.Directories.Compose (Work, "BadParse.love");
       Result : Run_Result;
    begin
-      Write_Source (Path, "program BadParse;" & ASCII.LF & "begin begin" & ASCII.LF);
+      Write_Source (Path, "program BadParse is" & ASCII.LF & "begin begin" & ASCII.LF);
       Result := Run_Compile (Work, Make_Args (Path, "--force", "--output-folder", Out_Dir (Work)));
       AUnit.Assertions.Assert (not Result.Ok, "parse error fails");
       AUnit.Assertions.Assert
@@ -641,7 +635,7 @@ package body Lovelace.Main.Tests.Compile_Run is
    begin
       Write_Source
         (Path,
-         "program TypeBad;"
+         "program TypeBad is"
          & ASCII.LF
          & "declare"
          & ASCII.LF
@@ -709,7 +703,7 @@ package body Lovelace.Main.Tests.Compile_Run is
       Path   : constant String := Ada.Directories.Compose (Work, "TokErr.love");
       Result : Run_Result;
    begin
-      Write_Source (Path, "program TokErr;" & ASCII.LF & "begin" & ASCII.LF & "   $" & ASCII.LF & "end." & ASCII.LF);
+      Write_Source (Path, "program TokErr is" & ASCII.LF & "begin" & ASCII.LF & "   $" & ASCII.LF & "end." & ASCII.LF);
       Result := Run_Compile (Work, Make_Args (Path, "--force", "--output-folder", Out_Dir (Work)));
       AUnit.Assertions.Assert (not Result.Ok, "tokenize error fails");
       AUnit.Assertions.Assert
@@ -825,13 +819,11 @@ package body Lovelace.Main.Tests.Compile_Run is
       First :=
         Run_Compile
           (Work,
-           Make_Args
-             (Source_Path (Work), "--force", "--output-format", "wat", "--output-folder", Out_Dir (Work)));
+           Make_Args (Source_Path (Work), "--force", "--output-format", "wat", "--output-folder", Out_Dir (Work)));
       AUnit.Assertions.Assert (First.Ok, "first wat compile succeeds");
 
       --  Replace LIR with a module Validate accepts but Emit_Wat rejects (non-Unit export).
-      Modules.Append_Subroutine
-        (Bad, Subroutines.Create (The_Signature => Sig, Flags => Subroutines.Export_Flag));
+      Modules.Append_Subroutine (Bad, Subroutines.Create (The_Signature => Sig, Flags => Subroutines.Export_Flag));
       Written := Lovelace.Lir.Binary.Write (Bad, Lir_Path);
       AUnit.Assertions.Assert (Written.Ok, "write unsupported-type lir");
       if Ada.Directories.Exists (Bin_File (Work, "Minimal.wat")) then
@@ -842,12 +834,10 @@ package body Lovelace.Main.Tests.Compile_Run is
       end if;
 
       Second :=
-        Run_Compile
-          (Work, Make_Args (Source_Path (Work), "--output-format", "wat", "--output-folder", Out_Dir (Work)));
+        Run_Compile (Work, Make_Args (Source_Path (Work), "--output-format", "wat", "--output-folder", Out_Dir (Work)));
       AUnit.Assertions.Assert (not Second.Ok, "wat emit failure fails");
       AUnit.Assertions.Assert
-        (Contains (Ada.Strings.Unbounded.To_String (Second.Stderr), "[LV"),
-         "reports located wat backend diagnostic");
+        (Contains (Ada.Strings.Unbounded.To_String (Second.Stderr), "[LV"), "reports located wat backend diagnostic");
       Remove (Work);
    end Test_Wat_Emit_Failure;
 
@@ -948,7 +938,7 @@ package body Lovelace.Main.Tests.Compile_Run is
    begin
       Write_Source
         (Ada.Directories.Compose (Work, "WarnUnused.love"),
-         "program WarnUnused;"
+         "program WarnUnused is"
          & ASCII.LF
          & "declare"
          & ASCII.LF

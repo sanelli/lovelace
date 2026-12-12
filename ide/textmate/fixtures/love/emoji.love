@@ -1,7 +1,5 @@
 { Emoji / Unicode identifier smoke for TextMate. }
-module 🛸;
+module 🛸 is
 
-export procedure 🚀;
-begin
-end;
+export procedure 🚀 is begin end;
 end.
