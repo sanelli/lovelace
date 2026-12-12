@@ -108,7 +108,9 @@ Keywords are case-sensitive. The unit terminator after a unit-level `end` is onl
 
 **If expression:** `if` condition `then` value { `elsif` condition `then` value } `else` value. Else is required. Parsed only in expression positions (assignment RHS, call actuals, conditions, arms). AST kind `If_Expression` (Left=condition, Operand=then, Right=else, Elsifs=elsif value arms). Distinct from statement `If_Statement`.
 
-**Block / locals / usings:** each block holds ordered using list, local list (name + type + span), and statements (`Call`, `Assignment`, `Nested_Block`, or `If_Statement`). Nested structure is AST-only; IR flattens locals later ([ir-generator.md](ir-generator.md)). Unit graph collects **all** usings (unit-leading and nested, including usings inside `if` arms).
+**Loop statement:** one AST kind `Loop_Statement` with `Loop_Kind` = `While_Loop` | `For_Loop` | `Do_While_Loop` | `Repeat_Until_Loop` | `Forever_Loop`. Shared body statement; condition for while / do-while / repeat-until; `for` carries INDEX target + FROM / TO / optional STEP (additive expressions). First token disambiguates `do`/`while` vs `while` … `do`.
+
+**Block / locals / usings:** each block holds ordered using list, local list (name + type + span), and statements (`Call`, `Assignment`, `Nested_Block`, `If_Statement`, or `Loop_Statement`). Nested structure is AST-only; IR flattens locals later ([ir-generator.md](ir-generator.md)). Unit graph collects **all** usings (unit-leading and nested, including usings inside `if` / loop bodies).
 
 ### Name rules
 

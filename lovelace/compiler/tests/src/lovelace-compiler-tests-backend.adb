@@ -1066,6 +1066,78 @@ package body Lovelace.Compiler.Tests.Backend is
                   "block/end_loop mismatch");
          end case;
       end;
+
+      declare
+         End_Block_Module : Modules.Module := Modules.Create ("StrayEndBlock");
+         End_Block_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         End_Block_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (End_Block_Sub, (Operation => Lovelace.Lir.Opcodes.End_Block));
+         Modules.Append_Subroutine (End_Block_Module, End_Block_Sub);
+         End_Block_Wat := Wat_Backend.Emit_Wat (End_Block_Module);
+         AUnit.Assertions.Assert
+           (not End_Block_Wat.Ok, "stray end_block: expected failure");
+      end;
+
+      declare
+         Loop_End_Block : Modules.Module := Modules.Create ("LoopEndBlock");
+         Loop_Sub       : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Loop_Wat       : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Loop_Sub, (Operation => Lovelace.Lir.Opcodes.Begin_Loop));
+         Subroutines.Append_Instruction
+           (Loop_Sub, (Operation => Lovelace.Lir.Opcodes.End_Block));
+         Modules.Append_Subroutine (Loop_End_Block, Loop_Sub);
+         Loop_Wat := Wat_Backend.Emit_Wat (Loop_End_Block);
+         AUnit.Assertions.Assert
+           (not Loop_Wat.Ok, "loop/end_block mismatch: expected failure");
+      end;
+
+      declare
+         Deep_Module : Modules.Module := Modules.Create ("DeepBr");
+         Deep_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Deep_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Deep_Sub, (Operation => Lovelace.Lir.Opcodes.Begin_Loop));
+         Subroutines.Append_Instruction
+           (Deep_Sub,
+            (Operation => Lovelace.Lir.Opcodes.Br, Label_Depth => 5));
+         Subroutines.Append_Instruction
+           (Deep_Sub, (Operation => Lovelace.Lir.Opcodes.End_Loop));
+         Modules.Append_Subroutine (Deep_Module, Deep_Sub);
+         Deep_Wat := Wat_Backend.Emit_Wat (Deep_Module);
+         AUnit.Assertions.Assert
+           (not Deep_Wat.Ok, "br depth past stack: expected failure");
+      end;
+
+      declare
+         Deep_If_Module : Modules.Module := Modules.Create ("DeepBrIf");
+         Deep_If_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Deep_If_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Deep_If_Sub, (Operation => Lovelace.Lir.Opcodes.Begin_Loop));
+         Subroutines.Append_Instruction
+           (Deep_If_Sub,
+            (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
+             Immediate_I32 => 1));
+         Subroutines.Append_Instruction
+           (Deep_If_Sub,
+            (Operation => Lovelace.Lir.Opcodes.Br_If, Label_Depth => 3));
+         Subroutines.Append_Instruction
+           (Deep_If_Sub, (Operation => Lovelace.Lir.Opcodes.End_Loop));
+         Modules.Append_Subroutine (Deep_If_Module, Deep_If_Sub);
+         Deep_If_Wat := Wat_Backend.Emit_Wat (Deep_If_Module);
+         AUnit.Assertions.Assert
+           (not Deep_If_Wat.Ok, "br_if depth past stack: expected failure");
+      end;
    end Test_Loop_Body;
 
    procedure Test_Module_Dependency (The_Test : in out Fixture) is

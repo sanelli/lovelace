@@ -221,10 +221,14 @@ Statement-form `if` / `then` / `elsif` / `else` (optional `else`; no `end if`) i
 
 Expression-form `if` / `then` / { `elsif` / `then` } / `else` (**`else` required**; lowest precedence; short-circuit evaluation). Each condition must be assignable to **`boolean`**. Value arms are joined with **`Typecheck.Check_Join`**: Unknown cascades; two `Integer_Literal` arms stay literal class; otherwise mutual `Check_Assignable` (literal range-fit into concrete integer); incompatible arms → `Type_Mismatch` (`LV00027`). DA: each condition/arm from the pre-expression set; assigned set restored afterward. IR lowers nested `If_Result_*` / `Else_Result` / `End_If_Result`; the backend emits valued Wasm `if (result T)` / `else` / `end` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
 
+## Loop statements
+
+Statement-form `while` / `for … between` / `do`/`while` / `repeat`/`until` / `forever` (roadmap 1.002 step **19**). Conditions for `while` / `do`/`while` / `repeat`/`until` must be assignable to **`boolean`**. `for` INDEX is an existing integral variable; FROM / TO / STEP (default `+1`) must be assignable to INDEX’s concrete integer type. Path-sensitive DA uses the loop table above (no back-edge credit). IR lowers to `Block` / `Begin_Loop` / `End_*` / `Br` / `Br_If`; the backend emits Wasm `block` / `loop` / `end` / `br` / `br_if` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
+
 ## Out of scope (here)
 
-- Loop statements / path-sensitive DA for loops (roadmap step 16+)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
+- Value-yielding blocks / loops (roadmap step **20**); exotic loop flavors → [2.001](roadmap/2.001-roadmap-more-language-features.md)
 
 Those extend this API rather than inventing parallel checkers (see roadmap 1.002 / 2.001).

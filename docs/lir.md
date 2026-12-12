@@ -175,6 +175,12 @@ Opcodes in this slice (words are contiguous `0`–`107`; `32`+ added for full nu
 | `F32_Demote_F64` | `105` | `(f32.demote_f64)` | none (overflow → ±Inf, no trap) |
 | `Unreachable` | `106` | `(unreachable)` | none (trap; failed `cast<>` range check) |
 | `Eqz_I64` | `107` | `(i64.eqz)` | none |
+| `Block` | `108` | `(block)` | none (open void `block` / break target) |
+| `Begin_Loop` | `109` | `(loop)` | none (open void `loop` / continue target; Ada `Loop` is reserved) |
+| `End_Block` | `110` | `(end_block)` | none |
+| `End_Loop` | `111` | `(end_loop)` | none |
+| `Br` | `112` | `(br N)` | u32 relative label depth (0 = innermost) |
+| `Br_If` | `113` | `(br_if N)` | u32 relative label depth; pops i32 and branches if ≠ 0 |
 
 `Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)).
 

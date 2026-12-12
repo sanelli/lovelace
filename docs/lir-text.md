@@ -180,6 +180,12 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(f32.demote_f64)` | `F32_Demote_F64` |
 | `(unreachable)` | `Unreachable` |
 | `(i64.eqz)` | `Eqz_I64` |
+| `(block)` | `Block` |
+| `(loop)` | `Begin_Loop` |
+| `(end_block)` | `End_Block` |
+| `(end_loop)` | `End_Loop` |
+| `(br N)` | `Br` (decimal u32 depth) |
+| `(br_if N)` | `Br_If` (decimal u32 depth) |
 
 ## Quoted strings
 

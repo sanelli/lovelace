@@ -1603,8 +1603,7 @@ package body Lovelace.Compiler.Ir_Generator is
       procedure Append_Br (Depth : Interfaces.Unsigned_32) is
       begin
          Subroutines.Append_Instruction
-           (Lir_Subroutine,
-            (Operation => Opcodes.Br, Label_Depth => Depth));
+           (Lir_Subroutine, (Operation => Opcodes.Br, Label_Depth => Depth));
       end Append_Br;
 
       procedure Append_Br_If (Depth : Interfaces.Unsigned_32) is
@@ -1655,9 +1654,13 @@ package body Lovelace.Compiler.Ir_Generator is
            Lower_Statement
              (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
       begin
-         if not Body_Result.Ok then
-            return Body_Result;
-         end if;
+         case Body_Result.Ok is
+            when False =>
+               return Body_Result;
+
+            when True  =>
+               null;
+         end case;
          Append_Br (0);
          return Success;
       end Lower_Body_Then_Continue;
@@ -1667,9 +1670,13 @@ package body Lovelace.Compiler.Ir_Generator is
            Lower_Expression
              (Ast.Loop_Condition (The_Statement), Locals, Lir_Subroutine);
       begin
-         if not Cond_Result.Ok then
-            return Cond_Result;
-         end if;
+         case Cond_Result.Ok is
+            when False =>
+               return Cond_Result;
+
+            when True  =>
+               null;
+         end case;
          Append_Nullary (Opcodes.Eqz_I32);
          Append_Br_If (1);
          return Success;
@@ -1691,8 +1698,7 @@ package body Lovelace.Compiler.Ir_Generator is
          Eval_Result  : Generate_Result;
          Body_Result  : Generate_Result;
 
-         function Alloc_Temp
-           (Suffix : String) return Interfaces.Unsigned_32;
+         function Alloc_Temp (Suffix : String) return Interfaces.Unsigned_32;
          --  Append a synthetic for.* local; bump Locals.Next_Slot when needed.
 
          procedure Emit_Continue_Test;
@@ -1702,20 +1708,16 @@ package body Lovelace.Compiler.Ir_Generator is
          procedure Local_Get (Slot : Interfaces.Unsigned_32);
          procedure Local_Set (Slot : Interfaces.Unsigned_32);
 
-         function Alloc_Temp
-           (Suffix : String) return Interfaces.Unsigned_32
-         is
+         function Alloc_Temp (Suffix : String) return Interfaces.Unsigned_32 is
             Slot       : constant Positive :=
               Numeric.Next_Local_Slot (Lir_Subroutine);
             Slot_Image : constant String :=
-              Ada.Strings.Fixed.Trim
-                (Positive'Image (Slot), Ada.Strings.Left);
+              Ada.Strings.Fixed.Trim (Positive'Image (Slot), Ada.Strings.Left);
          begin
             Subroutines.Append_Local
               (Lir_Subroutine, "for." & Suffix & "." & Slot_Image, Storage);
-            if Locals.Next_Slot <= Slot then
-               Locals.Next_Slot := Slot + 1;
-            end if;
+            --  Slot is the next free LIR index; keep the binder map in sync.
+            Locals.Next_Slot := Slot + 1;
             return Interfaces.Unsigned_32 (Slot);
          end Alloc_Temp;
 
@@ -1727,8 +1729,7 @@ package body Lovelace.Compiler.Ir_Generator is
               (Lir_Subroutine, Index_Type, Ast.Greater_Equal);
             Local_Get (Interfaces.Unsigned_32 (Index_Slot));
             Local_Get (To_Slot);
-            Numeric.Append_Binary
-              (Lir_Subroutine, Index_Type, Ast.Less_Equal);
+            Numeric.Append_Binary (Lir_Subroutine, Index_Type, Ast.Less_Equal);
             Append_Nullary (Opcodes.And_I32);
 
             Local_Get (Step_Slot);
@@ -1759,20 +1760,27 @@ package body Lovelace.Compiler.Ir_Generator is
                (Operation => Opcodes.Local_Set, Local_Index => Slot));
          end Local_Set;
       begin
-         if not Find_Local (Locals, Index_Name, Index_Slot, Index_Type) then
-            return
-              Failure
-                (Internal_Error,
-                 Index_Target.Name_Span,
-                 "for index '"
-                 & Index_Name
-                 & "' was not resolved by semantic analysis");
-         end if;
+         case Find_Local (Locals, Index_Name, Index_Slot, Index_Type) is
+            when False =>
+               return
+                 Failure
+                   (Internal_Error,
+                    Index_Target.Name_Span,
+                    "for index '"
+                    & Index_Name
+                    & "' was not resolved by semantic analysis");
 
-         Storage :=
-           (if Index_Type.Class = Lovelace_Types.Integer_Class
-            then Map_Value_Type (Index_Type.Expression)
-            else Lovelace.Lir.Types.I32);
+            when True  =>
+               null;
+         end case;
+
+         case Index_Type.Class = Lovelace_Types.Integer_Class is
+            when True  =>
+               Storage := Map_Value_Type (Index_Type.Expression);
+
+            when False =>
+               Storage := Lovelace.Lir.Types.I32;
+         end case;
 
          From_Slot := Alloc_Temp ("from");
          To_Slot := Alloc_Temp ("to");
@@ -1784,26 +1792,38 @@ package body Lovelace.Compiler.Ir_Generator is
               Locals,
               Lir_Subroutine,
               Index_Type);
-         if not Eval_Result.Ok then
-            return Eval_Result;
-         end if;
+         case Eval_Result.Ok is
+            when False =>
+               return Eval_Result;
+
+            when True  =>
+               null;
+         end case;
          Local_Set (From_Slot);
 
          Eval_Result :=
            Lower_Expression
              (Ast.For_To (The_Statement), Locals, Lir_Subroutine, Index_Type);
-         if not Eval_Result.Ok then
-            return Eval_Result;
-         end if;
+         case Eval_Result.Ok is
+            when False =>
+               return Eval_Result;
+
+            when True  =>
+               null;
+         end case;
          Local_Set (To_Slot);
 
          if Step_Opt.Present then
             Eval_Result :=
               Lower_Expression
                 (Step_Opt.Value, Locals, Lir_Subroutine, Index_Type);
-            if not Eval_Result.Ok then
-               return Eval_Result;
-            end if;
+            case Eval_Result.Ok is
+               when False =>
+                  return Eval_Result;
+
+               when True  =>
+                  null;
+            end case;
          else
             Numeric.Append_Integer_Constant (Lir_Subroutine, Index_Type, 1);
          end if;
@@ -1819,9 +1839,13 @@ package body Lovelace.Compiler.Ir_Generator is
          Body_Result :=
            Lower_Statement
              (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
-         if not Body_Result.Ok then
-            return Body_Result;
-         end if;
+         case Body_Result.Ok is
+            when False =>
+               return Body_Result;
+
+            when True  =>
+               null;
+         end case;
 
          Local_Get (Interfaces.Unsigned_32 (Index_Slot));
          Local_Get (Step_Slot);
@@ -1840,13 +1864,21 @@ package body Lovelace.Compiler.Ir_Generator is
          Append_Nullary (Opcodes.Block);
          Append_Nullary (Opcodes.Begin_Loop);
          Exit_Result := Lower_Condition_Then_Exit;
-         if not Exit_Result.Ok then
-            return Exit_Result;
-         end if;
+         case Exit_Result.Ok is
+            when False =>
+               return Exit_Result;
+
+            when True  =>
+               null;
+         end case;
          Cont_Result := Lower_Body_Then_Continue;
-         if not Cont_Result.Ok then
-            return Cont_Result;
-         end if;
+         case Cont_Result.Ok is
+            when False =>
+               return Cont_Result;
+
+            when True  =>
+               null;
+         end case;
          Append_Nullary (Opcodes.End_Loop);
          Append_Nullary (Opcodes.End_Block);
          return Success;
@@ -1869,17 +1901,25 @@ package body Lovelace.Compiler.Ir_Generator is
                     Symbols,
                     Locals,
                     Lir_Subroutine);
-               if not Body_Result.Ok then
-                  return Body_Result;
-               end if;
+               case Body_Result.Ok is
+                  when False =>
+                     return Body_Result;
+
+                  when True  =>
+                     null;
+               end case;
                Cond_Result :=
                  Lower_Expression
                    (Ast.Loop_Condition (The_Statement),
                     Locals,
                     Lir_Subroutine);
-               if not Cond_Result.Ok then
-                  return Cond_Result;
-               end if;
+               case Cond_Result.Ok is
+                  when False =>
+                     return Cond_Result;
+
+                  when True  =>
+                     null;
+               end case;
                Append_Br_If (0);
                Append_Nullary (Opcodes.End_Loop);
                Append_Nullary (Opcodes.End_Block);
@@ -1899,17 +1939,25 @@ package body Lovelace.Compiler.Ir_Generator is
                     Symbols,
                     Locals,
                     Lir_Subroutine);
-               if not Body_Result.Ok then
-                  return Body_Result;
-               end if;
+               case Body_Result.Ok is
+                  when False =>
+                     return Body_Result;
+
+                  when True  =>
+                     null;
+               end case;
                Cond_Result :=
                  Lower_Expression
                    (Ast.Loop_Condition (The_Statement),
                     Locals,
                     Lir_Subroutine);
-               if not Cond_Result.Ok then
-                  return Cond_Result;
-               end if;
+               case Cond_Result.Ok is
+                  when False =>
+                     return Cond_Result;
+
+                  when True  =>
+                     null;
+               end case;
                Append_Nullary (Opcodes.Eqz_I32);
                Append_Br_If (0);
                Append_Nullary (Opcodes.End_Loop);
@@ -1923,9 +1971,13 @@ package body Lovelace.Compiler.Ir_Generator is
             begin
                Append_Nullary (Opcodes.Begin_Loop);
                Cont_Result := Lower_Body_Then_Continue;
-               if not Cont_Result.Ok then
-                  return Cont_Result;
-               end if;
+               case Cont_Result.Ok is
+                  when False =>
+                     return Cont_Result;
+
+                  when True  =>
+                     null;
+               end case;
                Append_Nullary (Opcodes.End_Loop);
                return Success;
             end;

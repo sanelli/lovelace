@@ -49,6 +49,16 @@ begin
       N := N;
    N := if 🚀 then N elsif false then 0 else N;
    🚀 := 🚀 or (if N > 0 then false else true);
+   while 🚀 do
+      N := N;
+   for N between 1 and 0 with step 1
+      N := N;
+   do
+      N := N;
+   while false;
+   repeat
+      N := N;
+   until true;
    Other.Mod.sink(if 🚀 then N + 1 else 0);
 end;
 end.

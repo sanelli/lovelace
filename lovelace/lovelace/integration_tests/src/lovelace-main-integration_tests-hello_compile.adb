@@ -85,6 +85,16 @@ package body Lovelace.Main.Integration_Tests.Hello_Compile is
          Unit_Name   => "Io",
          Fragment    => "if (result i32)",
          Message     => "Io valued if");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "Io",
+         Fragment    => "block",
+         Message     => "Io loop block");
+      Helpers.Assert_Wat_Contains
+        (Output_Root => Output_Root,
+         Unit_Name   => "Io",
+         Fragment    => "loop",
+         Message     => "Io loop");
 
       Helpers.Validate_Unit_Artifacts
         (Output_Root => Output_Root,

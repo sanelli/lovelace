@@ -62,11 +62,11 @@
         },
         {
           "name": "keyword.operator.word.lovelace",
-          "match": "\\b(?:mod|rem|and|or|not|then|else|between|cast)\\b"
+          "match": "\\b(?:mod|rem|and|or|not|then|else|between|cast|with|step)\\b"
         },
         {
           "name": "keyword.control.lovelace",
-          "match": "\\b(?:program|module|begin|end|declare|export|using|procedure|function|returns|is|if|elsif)\\b"
+          "match": "\\b(?:program|module|begin|end|declare|export|using|procedure|function|returns|is|if|elsif|while|for|do|repeat|until|forever)\\b"
         }
       ]
     },

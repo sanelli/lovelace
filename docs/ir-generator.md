@@ -71,7 +71,7 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | `@native("lib", "fn")` binding | LIR `Set_Native_Binding` (empty instruction body; no statement lower; no closed-set check) |
 | `@intrinsic` | LIR `Set_Intrinsic` after closed-table match (empty body; no statement lower) |
 | Empty statement body | empty instruction sequence (no `noop`) |
-| Procedure `is STATEMENT` (call / assignment / `if` / nested block) | Lower that one statement (nested block reuses the block local-flattening path) |
+| Procedure `is STATEMENT` (call / assignment / `if` / loop / nested block) | Lower that one statement (nested block reuses the block local-flattening path) |
 | Ordinary function `returns TYPE is EXPRESSION` | Signature `Return_Type` mapped; **empty** instruction body — no valued return / call ABI yet (roadmap step **21**) |
 | Program entrypoint | Outer `begin`…`end` wrapped as a `Nested_Block` statement (same flattening path) |
 | Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear) |
@@ -91,6 +91,11 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Short-circuit `and then` / `or else` | Left; `And_Then_I32` / `Or_Else_I32`; right; `End_Short_Circuit` (backend expands to Wasm `if`) |
 | `if` / `elsif` / `else` statement | Condition; `If_I32`; then statement; optional `Else_Branch` + elsif nest / else; `End_If`. Each `elsif` becomes a nested `if` in the else arm |
 | `if` / `elsif` / `else` expression | Condition; `If_Result_*` from the joined arm storage (boolean / 8–32-bit integer → `If_Result_I32`; 64-bit integer → `If_Result_I64`; float width → `F32` / `F64`); then expression; `Else_Result` + elsif nest / else; `End_If_Result`. Each `elsif` nests as else-of-if; literal arms bind to the join type. Unit / unknown join → `Internal_Error` |
+| `while E do S` | `Block`; `Begin_Loop`; `E`; `Eqz_I32`; `Br_If` 1; `S`; `Br` 0; `End_Loop`; `End_Block` |
+| `do S while E;` | `Block`; `Begin_Loop`; `S`; `E`; `Br_If` 0; `End_Loop`; `End_Block` |
+| `repeat S until E;` | `Block`; `Begin_Loop`; `S`; `E`; `Eqz_I32`; `Br_If` 0; `End_Loop`; `End_Block` |
+| `forever S` | `Begin_Loop`; `S`; `Br` 0; `End_Loop` |
+| `for INDEX between …` | Evaluate FROM / TO / STEP (default `+1`) into synthetic `for.from.*` / `for.to.*` / `for.step.*` locals; `INDEX := FROM`; then while-shaped continue test `(STEP >= 0 and INDEX <= TO) or (STEP < 0 and INDEX >= TO)` with `Eqz` / `Br_If` 1; body; `INDEX := INDEX + STEP`; `Br` 0; close loop/block |
 | Group `( … )` | Recurse into operand |
 | Same-unit / cross-module `MODULE.SUBROUTINE(…)` | Lower each actual expression, then `Call` (1-based subroutine index); overload already selected by semantics |
 | Procedure LIR name | Always `Module.Proc` (root and dependencies). Overloads **share** the name; distinction is the index (see LIR/TLIR `(index)` / binary preamble). Non-root units also set `from-dependency` |

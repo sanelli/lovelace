@@ -602,84 +602,95 @@ package body Lovelace.Compiler.Semantics is
            Ada.Strings.Unbounded.To_String (Index.Name);
          Target     : constant Environment.Lookup_Result :=
            Environment.Lookup_Variable (The_Context.Scope, Index_Name);
-         From_Type  : Lovelace_Types.Lovelace_Type;
-         To_Type    : Lovelace_Types.Lovelace_Type;
-         Step_Type  : Lovelace_Types.Lovelace_Type;
-         Check      : Typecheck.Assign_Result;
+         Bound_Type : Lovelace_Types.Lovelace_Type;
          Step_Opt   : constant Ast.Expression_Option :=
            Ast.For_Step (The_Statement);
-      begin
-         if not Target.Found then
-            Add_Error
-              (The_Context,
-               Unresolved_Name,
-               Index.Name_Span,
-               "'"
-               & Index_Name
-               & "' does not name a visible local or parameter");
-         elsif Target.Value.Value_Type.Class /= Lovelace_Types.Integer_Class
-           and then Target.Value.Value_Type.Class
-                    /= Lovelace_Types.Unknown_Class
-         then
-            Add_Error
-              (The_Context,
-               Type_Mismatch,
-               Index.Name_Span,
-               "for index '"
-               & Index_Name
-               & "' must have a concrete integral type");
-         end if;
 
-         Analyze_Expression
-           (The_Context, Ast.For_From (The_Statement), From_Type);
-         if Target.Found then
-            Check :=
-              Typecheck.Check_Assignable (Target.Value.Value_Type, From_Type);
-            if not Check.Ok then
-               Add_Error
-                 (The_Context,
-                  Type_Mismatch,
-                  Ast.For_From (The_Statement).Span,
-                  "for from: "
-                  & Ada.Strings.Unbounded.To_String (Check.Detail));
-            end if;
-         end if;
+         procedure Check_Bound
+           (The_Expression : Ast.Expression; Label : String);
+         --  Analyze The_Expression and require assignability to INDEX when found.
 
-         Analyze_Expression (The_Context, Ast.For_To (The_Statement), To_Type);
-         if Target.Found then
-            Check :=
-              Typecheck.Check_Assignable (Target.Value.Value_Type, To_Type);
-            if not Check.Ok then
-               Add_Error
-                 (The_Context,
-                  Type_Mismatch,
-                  Ast.For_To (The_Statement).Span,
-                  "for to: " & Ada.Strings.Unbounded.To_String (Check.Detail));
-            end if;
-         end if;
+         procedure Resolve_Index;
+         --  Diagnose missing / non-integral for INDEX.
 
-         if Step_Opt.Present then
-            Analyze_Expression (The_Context, Step_Opt.Value, Step_Type);
-            if Target.Found then
-               Check :=
-                 Typecheck.Check_Assignable
-                   (Target.Value.Value_Type, Step_Type);
-               if not Check.Ok then
+         procedure Check_Bound
+           (The_Expression : Ast.Expression; Label : String)
+         is
+            Check : Typecheck.Assign_Result;
+         begin
+            Analyze_Expression (The_Context, The_Expression, Bound_Type);
+            case Target.Found is
+               when False =>
+                  null;
+
+               when True  =>
+                  Check :=
+                    Typecheck.Check_Assignable
+                      (Target.Value.Value_Type, Bound_Type);
+                  case Check.Ok is
+                     when False =>
+                        Add_Error
+                          (The_Context,
+                           Type_Mismatch,
+                           The_Expression.Span,
+                           Label
+                           & Ada.Strings.Unbounded.To_String (Check.Detail));
+
+                     when True  =>
+                        null;
+                  end case;
+            end case;
+         end Check_Bound;
+
+         procedure Resolve_Index is
+         begin
+            case Target.Found is
+               when False =>
                   Add_Error
                     (The_Context,
-                     Type_Mismatch,
-                     Step_Opt.Value.Span,
-                     "for step: "
-                     & Ada.Strings.Unbounded.To_String (Check.Detail));
-               end if;
-            end if;
-         end if;
+                     Unresolved_Name,
+                     Index.Name_Span,
+                     "'"
+                     & Index_Name
+                     & "' does not name a visible local or parameter");
+
+               when True  =>
+                  if Target.Value.Value_Type.Class
+                    /= Lovelace_Types.Integer_Class
+                    and then Target.Value.Value_Type.Class
+                             /= Lovelace_Types.Unknown_Class
+                  then
+                     Add_Error
+                       (The_Context,
+                        Type_Mismatch,
+                        Index.Name_Span,
+                        "for index '"
+                        & Index_Name
+                        & "' must have a concrete integral type");
+                  end if;
+            end case;
+         end Resolve_Index;
+      begin
+         Resolve_Index;
+         Check_Bound (Ast.For_From (The_Statement), "for from: ");
+         Check_Bound (Ast.For_To (The_Statement), "for to: ");
+         case Step_Opt.Present is
+            when False =>
+               null;
+
+            when True  =>
+               Check_Bound (Step_Opt.Value, "for step: ");
+         end case;
 
          Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
-         if Target.Found then
-            Definite_Assignment.Mark_Assigned
-              (The_Context.Assigned, Target.Value.Variable_Id);
-         end if;
+         case Target.Found is
+            when False =>
+               null;
+
+            when True  =>
+               Definite_Assignment.Mark_Assigned
+                 (The_Context.Assigned, Target.Value.Variable_Id);
+         end case;
          Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
          Definite_Assignment.Restore (The_Context.Assigned, Pre);
       end Analyze_For_Loop;

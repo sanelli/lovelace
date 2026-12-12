@@ -1005,6 +1005,33 @@ package body Lovelace.Compiler.Tests.Semantics is
           ("program P is declare F : boolean; begin "
            & "for F between true and false F := true; end.",
            "non-integral for index");
+      Missing_Idx  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : integer; begin A := 1; B := 2; "
+           & "for Missing between A and B A := A; end.",
+           "unresolved for index");
+      Bad_From     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare I, B : integer; F : boolean; begin "
+           & "F := true; B := 2; for I between F and B I := I; end.",
+           "for from type mismatch");
+      Bad_To       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare I, A : integer; F : boolean; begin "
+           & "A := 1; F := true; for I between A and F I := I; end.",
+           "for to type mismatch");
+      For_Step_Ok  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare I, A, B, S : integer; begin "
+           & "A := 1; B := 3; S := 1; "
+           & "for I between A and B with step S I := I; end.",
+           "for with step");
+      Bad_Step     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare I, A, B : integer; F : boolean; begin "
+           & "A := 1; B := 3; F := true; "
+           & "for I between A and B with step F I := I; end.",
+           "for step type mismatch");
    begin
       Assert_Only_Error
         (While_Escape,
@@ -1027,6 +1054,17 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Bad_For_Type,
          Compiler_Semantics.Type_Mismatch,
          "non-integral for index");
+      Assert_Only_Error
+        (Missing_Idx,
+         Compiler_Semantics.Unresolved_Name,
+         "unresolved for index");
+      Assert_Only_Error
+        (Bad_From, Compiler_Semantics.Type_Mismatch, "for from type mismatch");
+      Assert_Only_Error
+        (Bad_To, Compiler_Semantics.Type_Mismatch, "for to type mismatch");
+      Assert_Clean (For_Step_Ok, "for with step");
+      Assert_Only_Error
+        (Bad_Step, Compiler_Semantics.Type_Mismatch, "for step type mismatch");
    end Test_Loop_Definite_Assignment;
 
    procedure Test_Missing_And_Not_Exported_Callees (The_Test : in out Fixture)
