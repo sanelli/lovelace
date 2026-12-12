@@ -879,12 +879,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       procedure Append_Local (Locals : in out Ast.Local_Sequence; Name : String; Typ : Types.Type_Expression);
       --  Append a typed local.
 
-      function Assign_If (Target : String; Value : Ast.Expression) return Ast.Statement
-      is (Ast.Make_Assignment_Statement
-            ((Target_Name => U.To_Unbounded_String (Target),
-              Name_Span   => Origin,
-              Filename    => Source.Absent_Filename,
-              Value       => Value)));
+      function Assign_If (Target : String; Value : Ast.Expression) return Ast.Statement;
+      --  Build Target := Value as a multi-capable assignment statement.
 
       function Bool_Lit (Lexeme : String) return Ast.Expression
       is (Ast.Make_Boolean_Literal (Lexeme, Origin, Source.Absent_Filename));
@@ -932,6 +928,16 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Filename       => Source.Absent_Filename,
              Parameter_Type => Typ));
       end Append_Local;
+
+      function Assign_If (Target : String; Value : Ast.Expression) return Ast.Statement is
+         Targets : Ast.Assignment_Target_Sequence := Ast.Empty_Assignment_Target_Sequence;
+         Values  : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+      begin
+         Ast.Append
+           (Targets, (Name => U.To_Unbounded_String (Target), Name_Span => Origin, Filename => Source.Absent_Filename));
+         Ast.Append (Values, Value);
+         return Ast.Make_Assignment_Statement ((Targets => Targets, Values => Values));
+      end Assign_If;
 
       procedure Generate_If_Assign
         (Locals : Ast.Local_Sequence; Target : String; Value : Ast.Expression; Message : String; Expect_Ok : Boolean)
@@ -1734,18 +1740,22 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Name_Span      => Origin,
              Filename       => Source.Absent_Filename,
              Parameter_Type => Types.Integer_Type (Types.Signed, Types.Bits_32)));
-         Ast.Append
-           (Stmts,
-            Ast.Make_Assignment_Statement
-              ((Target_Name => U.To_Unbounded_String ("Missing"),
-                Name_Span   => Origin,
-                Filename    => Source.Absent_Filename,
-                Value       =>
-                  (Kind     => Ast.Integer_Literal,
-                   Lexeme   => U.To_Unbounded_String ("1"),
-                   Span     => Origin,
-                   Filename => Source.Absent_Filename,
-                   others   => <>))));
+         declare
+            Missing_Targets : Ast.Assignment_Target_Sequence := Ast.Empty_Assignment_Target_Sequence;
+            Missing_Values  : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+         begin
+            Ast.Append
+              (Missing_Targets,
+               (Name => U.To_Unbounded_String ("Missing"), Name_Span => Origin, Filename => Source.Absent_Filename));
+            Ast.Append
+              (Missing_Values,
+               (Kind     => Ast.Integer_Literal,
+                Lexeme   => U.To_Unbounded_String ("1"),
+                Span     => Origin,
+                Filename => Source.Absent_Filename,
+                others   => <>));
+            Ast.Append (Stmts, Ast.Make_Assignment_Statement ((Targets => Missing_Targets, Values => Missing_Values)));
+         end;
          Run_Block := Ast.Create_Block (Usings => Ast.Empty_Using_Sequence, Locals => Locals, Statements => Stmts);
          Ast.Append (Run_Subs, Make_Sub ("Run", "Host", Ast.Export_Flag, Sub_Body => Run_Block));
          Host := Make_Module ("Host", Run_Subs);

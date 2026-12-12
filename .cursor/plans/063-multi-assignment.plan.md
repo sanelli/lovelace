@@ -13,16 +13,16 @@ todos:
     status: completed
   - id: "4"
     content: "4. Update 1.002 roadmap step 18: lock LV00037, parallel AST lists, sequential pairs; mark In progress."
-    status: in_progress
+    status: completed
   - id: "5"
     content: "5. AST: Assignment Targets + Values sequences; migrate call sites; gnatformat."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. Parser: multi LHS/RHS; LV00037 on arity mismatch; AUnit."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Diagnostics: wire LV00037 (error_codes, reporting, docs, AUnit label)."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Semantics: analyze pairs in order; AUnit; semantics.md."
     status: pending

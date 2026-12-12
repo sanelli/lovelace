@@ -26,14 +26,15 @@ package body Lovelace.Compiler.Reporting is
       Semantics.Redundant_Cast        => Error_Codes.Redundant_Cast];
 
    Parser_Map : constant array (Parser.Parser_Error_Code) of Error_Codes.Error_Code :=
-     [Parser.Internal_Error           => Error_Codes.Internal_Error,
-      Parser.Unexpected_End_Of_Input  => Error_Codes.Unexpected_End_Of_Input,
-      Parser.Unexpected_Token         => Error_Codes.Unexpected_Token,
-      Parser.Unexpected_Trailing      => Error_Codes.Unexpected_Trailing,
-      Parser.Name_Clash               => Error_Codes.Name_Clash,
-      Parser.Invalid_Flavor_Condition => Error_Codes.Invalid_Flavor_Condition,
-      Parser.Invalid_Module_Version   => Error_Codes.Invalid_Module_Version,
-      Parser.Export_On_Program_Local  => Error_Codes.Export_On_Program_Local];
+     [Parser.Internal_Error            => Error_Codes.Internal_Error,
+      Parser.Unexpected_End_Of_Input   => Error_Codes.Unexpected_End_Of_Input,
+      Parser.Unexpected_Token          => Error_Codes.Unexpected_Token,
+      Parser.Unexpected_Trailing       => Error_Codes.Unexpected_Trailing,
+      Parser.Name_Clash                => Error_Codes.Name_Clash,
+      Parser.Invalid_Flavor_Condition  => Error_Codes.Invalid_Flavor_Condition,
+      Parser.Invalid_Module_Version    => Error_Codes.Invalid_Module_Version,
+      Parser.Export_On_Program_Local   => Error_Codes.Export_On_Program_Local,
+      Parser.Assignment_Arity_Mismatch => Error_Codes.Assignment_Arity_Mismatch];
 
    Tokenizer_Map : constant array (Tokenizer.Tokenizer_Error_Code) of Error_Codes.Error_Code :=
      [Tokenizer.Internal_Error              => Error_Codes.Internal_Error,

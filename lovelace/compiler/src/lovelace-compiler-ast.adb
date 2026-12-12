@@ -2,12 +2,10 @@ package body Lovelace.Compiler.Ast is
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
    function Elsif_Expression_Vector_Element
-     (Container : Elsif_Expression_Vectors.Vector; Index : Positive)
-      return Elsif_Expression_Clause
-     renames Elsif_Expression_Vectors.Element;
-   function Elsif_Vector_Element
-     (Container : Elsif_Vectors.Vector; Index : Positive) return Elsif_Clause
-     renames Elsif_Vectors.Element;
+     (Container : Elsif_Expression_Vectors.Vector; Index : Positive) return Elsif_Expression_Clause
+   renames Elsif_Expression_Vectors.Element;
+   function Elsif_Vector_Element (Container : Elsif_Vectors.Vector; Index : Positive) return Elsif_Clause
+   renames Elsif_Vectors.Element;
 
    procedure Append (Sequence : in out Parameter_Sequence; The_Parameter : Parameter) is
    begin
@@ -17,6 +15,11 @@ package body Lovelace.Compiler.Ast is
    procedure Append (Sequence : in out Expression_Sequence; The_Expression : Expression) is
    begin
       Sequence.Items.Append (The_Expression);
+   end Append;
+
+   procedure Append (Sequence : in out Assignment_Target_Sequence; The_Target : Assignment_Target) is
+   begin
+      Sequence.Items.Append (The_Target);
    end Append;
 
    procedure Append (Sequence : in out Statement_Sequence; The_Statement : Statement) is
@@ -124,6 +127,11 @@ package body Lovelace.Compiler.Ast is
       return Sequence.Items.Element (Index);
    end Element;
 
+   function Element (Sequence : Assignment_Target_Sequence; Index : Positive) return Assignment_Target is
+   begin
+      return Sequence.Items.Element (Index);
+   end Element;
+
    function Element (The_Body : Statement_Sequence; Index : Positive) return Statement is
    begin
       return The_Body.Items.Element (Index);
@@ -156,20 +164,14 @@ package body Lovelace.Compiler.Ast is
       return Clause.Condition;
    end Elsif_Condition;
 
-   function Elsif_Expression_Condition
-     (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression
-   is
-      Clause : constant Elsif_Expression_Clause :=
-        Elsif_Expression_Vector_Element (Sequence.Items, Index);
+   function Elsif_Expression_Condition (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression is
+      Clause : constant Elsif_Expression_Clause := Elsif_Expression_Vector_Element (Sequence.Items, Index);
    begin
       return Clause.Condition.all;
    end Elsif_Expression_Condition;
 
-   function Elsif_Expression_Then
-     (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression
-   is
-      Clause : constant Elsif_Expression_Clause :=
-        Elsif_Expression_Vector_Element (Sequence.Items, Index);
+   function Elsif_Expression_Then (Sequence : Elsif_Expression_Sequence; Index : Positive) return Expression is
+      Clause : constant Elsif_Expression_Clause := Elsif_Expression_Vector_Element (Sequence.Items, Index);
    begin
       return Clause.Then_Arm.all;
    end Elsif_Expression_Then;
@@ -178,6 +180,11 @@ package body Lovelace.Compiler.Ast is
    begin
       return The_Statement.Data.The_Elsifs;
    end Elsifs;
+
+   function Empty_Assignment_Target_Sequence return Assignment_Target_Sequence is
+   begin
+      return (Items => Assignment_Target_Vectors.Empty_Vector);
+   end Empty_Assignment_Target_Sequence;
 
    function Empty_Block return Block is
    begin
@@ -340,6 +347,11 @@ package body Lovelace.Compiler.Ast is
    end Length;
 
    function Length (Sequence : Expression_Sequence) return Natural is
+   begin
+      return Natural (Sequence.Items.Length);
+   end Length;
+
+   function Length (Sequence : Assignment_Target_Sequence) return Natural is
    begin
       return Natural (Sequence.Items.Length);
    end Length;

@@ -103,6 +103,7 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00034` | Invalid_Module_Version | Parser / unit graph: `@version("…")` in a `.love` file or `.loveversion` is not `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]` (`.loveversion` that is unreadable reports `LV00010`) |
 | `LV00035` | Redundant_Cast | Warning: `cast<T>(E)` where `E` already has concrete type `T` |
 | `LV00036` | Export_On_Program_Local | Parser: `export` on a program-local subroutine |
+| `LV00037` | Assignment_Arity_Mismatch | Parser: multi-assignment LHS count differs from RHS count |
 
 Stage-local enums (tokenizer, parser, semantics, IR generator, unit graph, …) map to these labels at report time via `Lovelace.Compiler.Reporting` (unit-graph failures also expose `Unit_Graph.Surface_Error_Code`).
 

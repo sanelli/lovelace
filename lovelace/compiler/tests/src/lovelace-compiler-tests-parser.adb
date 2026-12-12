@@ -120,7 +120,7 @@ package body Lovelace.Compiler.Tests.Parser is
       begin
          AUnit.Assertions.Assert (Ast.Length (Statements) = 1, Message & ": one statement");
          AUnit.Assertions.Assert (Ast.Kind (Ast.Element (Statements, 1)) = Ast.Assignment, Message & ": assignment");
-         return Ast.Assignment_Of (Ast.Element (Statements, 1)).Value;
+         return Ast.Element (Ast.Assignment_Of (Ast.Element (Statements, 1)).Values, 1);
       end Assignment_Rhs;
 
       Precedence : constant Ast.Expression :=
@@ -192,16 +192,21 @@ package body Lovelace.Compiler.Tests.Parser is
          AUnit.Assertions.Assert (Ast.Length (Statements) = 4, "assignments: statement count");
          AUnit.Assertions.Assert (Ast.Kind (Ast.Element (Statements, 1)) = Ast.Assignment, "assignments: first kind");
          AUnit.Assertions.Assert
-           (Ada.Strings.Unbounded.To_String (Ast.Assignment_Of (Ast.Element (Statements, 1)).Target_Name) = "X",
+           (Ada.Strings.Unbounded.To_String
+              (Ast.Element (Ast.Assignment_Of (Ast.Element (Statements, 1)).Targets, 1).Name)
+            = "X",
             "assignments: first target");
          AUnit.Assertions.Assert
-           (Ast.Assignment_Of (Ast.Element (Statements, 1)).Value.Kind = Ast.Integer_Literal,
+           (Ast.Length (Ast.Assignment_Of (Ast.Element (Statements, 1)).Targets) = 1, "assignments: single lhs");
+         AUnit.Assertions.Assert
+           (Ast.Element (Ast.Assignment_Of (Ast.Element (Statements, 1)).Values, 1).Kind = Ast.Integer_Literal,
             "assignments: integer rhs");
          AUnit.Assertions.Assert
-           (Ast.Assignment_Of (Ast.Element (Statements, 2)).Value.Kind = Ast.Boolean_Literal,
+           (Ast.Element (Ast.Assignment_Of (Ast.Element (Statements, 2)).Values, 1).Kind = Ast.Boolean_Literal,
             "assignments: boolean rhs");
          AUnit.Assertions.Assert
-           (Ast.Assignment_Of (Ast.Element (Statements, 3)).Value.Kind = Ast.Name_Reference, "assignments: name rhs");
+           (Ast.Element (Ast.Assignment_Of (Ast.Element (Statements, 3)).Values, 1).Kind = Ast.Name_Reference,
+            "assignments: name rhs");
          AUnit.Assertions.Assert (Ast.Kind (Ast.Element (Statements, 4)) = Ast.Call, "assignments: call kind");
          AUnit.Assertions.Assert
            (Ast.Length (Ast.Call_Of (Ast.Element (Statements, 4)).Arguments) = 3, "assignments: call args");
@@ -216,6 +221,43 @@ package body Lovelace.Compiler.Tests.Parser is
       Support.Assert_Parser_Error_Count (Missing_Semi, 1, "assignment missing semicolon");
       Support.Assert_Parser_Error_Code
         (Missing_Semi, 1, Lovelace.Compiler.Parser.Unexpected_Token, "assignment missing semicolon code");
+
+      declare
+         Multi_Source : constant String :=
+           "program P is declare A, B, C : integer; begin A, B := 1, 2; C, C := 3, 4; end.";
+         Multi_Module : constant Ast.Module := Support.Must_Parse (Multi_Source, "multi-assign");
+         Statements   : constant Ast.Statement_Sequence :=
+           Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Multi_Module, 1)));
+         First        : constant Ast.Assignment_Statement := Ast.Assignment_Of (Ast.Element (Statements, 1));
+         Second       : constant Ast.Assignment_Statement := Ast.Assignment_Of (Ast.Element (Statements, 2));
+         Mismatch     : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+           Support.Must_Fail_Parse ("program P is declare A, B : integer; begin A, B := 1; end.", "multi-assign arity");
+         Too_Many_Rhs : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+           Support.Must_Fail_Parse
+             ("program P is declare A : integer; begin A := 1, 2; end.", "multi-assign extra rhs");
+      begin
+         AUnit.Assertions.Assert (Ast.Length (First.Targets) = 2, "multi-assign: lhs count");
+         AUnit.Assertions.Assert (Ast.Length (First.Values) = 2, "multi-assign: rhs count");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String (Ast.Element (First.Targets, 1).Name) = "A", "multi-assign: A");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String (Ast.Element (First.Targets, 2).Name) = "B", "multi-assign: B");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String (Ast.Element (First.Values, 1).Lexeme) = "1", "multi-assign: 1");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String (Ast.Element (First.Values, 2).Lexeme) = "2", "multi-assign: 2");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String (Ast.Element (Second.Targets, 1).Name) = "C", "multi-assign: dup C1");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String (Ast.Element (Second.Targets, 2).Name) = "C", "multi-assign: dup C2");
+
+         Support.Assert_Parser_Error_Count (Mismatch, 1, "multi-assign arity");
+         Support.Assert_Parser_Error_Code
+           (Mismatch, 1, Lovelace.Compiler.Parser.Assignment_Arity_Mismatch, "multi-assign arity code");
+         Support.Assert_Parser_Error_Count (Too_Many_Rhs, 1, "multi-assign extra rhs");
+         Support.Assert_Parser_Error_Code
+           (Too_Many_Rhs, 1, Lovelace.Compiler.Parser.Assignment_Arity_Mismatch, "multi-assign extra rhs code");
+      end;
    end Test_Assignment_Statements;
 
    procedure Test_Bad_Type_Size (The_Test : in out Fixture) is
@@ -335,7 +377,7 @@ package body Lovelace.Compiler.Tests.Parser is
       begin
          AUnit.Assertions.Assert (Ast.Length (Statements) = 1, Message & ": one statement");
          AUnit.Assertions.Assert (Ast.Kind (Ast.Element (Statements, 1)) = Ast.Assignment, Message & ": assignment");
-         return Ast.Assignment_Of (Ast.Element (Statements, 1)).Value;
+         return Ast.Element (Ast.Assignment_Of (Ast.Element (Statements, 1)).Values, 1);
       end Assignment_Rhs;
 
       And_Expr   : constant Ast.Expression :=
@@ -530,39 +572,45 @@ package body Lovelace.Compiler.Tests.Parser is
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Mul_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Binary_Expression, "cast*: binary");
-         AUnit.Assertions.Assert (Assign.Value.Binary_Op = Ast.Multiply, "cast*: *");
-         AUnit.Assertions.Assert (Assign.Value.Left.all.Kind = Ast.Cast_Expression, "cast*: left cast");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.Binary_Expression, "cast*: binary");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Binary_Op = Ast.Multiply, "cast*: *");
          AUnit.Assertions.Assert
-           (Assign.Value.Left.all.Target_Type.The_Signedness = Lovelace.Compiler.Types.Unsigned, "cast*: unsigned");
+           (Ast.Element (Assign.Values, 1).Left.all.Kind = Ast.Cast_Expression, "cast*: left cast");
          AUnit.Assertions.Assert
-           (Assign.Value.Left.all.Target_Type.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_8, "cast*: u8");
+           (Ast.Element (Assign.Values, 1).Left.all.Target_Type.The_Signedness = Lovelace.Compiler.Types.Unsigned,
+            "cast*: unsigned");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Values, 1).Left.all.Target_Type.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_8,
+            "cast*: u8");
       end;
 
       declare
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Neg_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Unary_Expression, "-cast: unary");
-         AUnit.Assertions.Assert (Assign.Value.Unary_Op = Ast.Unary_Minus, "-cast: minus");
-         AUnit.Assertions.Assert (Assign.Value.Operand.all.Kind = Ast.Cast_Expression, "-cast: cast");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.Unary_Expression, "-cast: unary");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Unary_Op = Ast.Unary_Minus, "-cast: minus");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Operand.all.Kind = Ast.Cast_Expression, "-cast: cast");
       end;
 
       declare
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Inner_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Cast_Expression, "cast-: cast");
-         AUnit.Assertions.Assert (Assign.Value.Operand.all.Kind = Ast.Unary_Expression, "cast-: unary operand");
-         AUnit.Assertions.Assert (Assign.Value.Operand.all.Unary_Op = Ast.Unary_Minus, "cast-: minus");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.Cast_Expression, "cast-: cast");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Values, 1).Operand.all.Kind = Ast.Unary_Expression, "cast-: unary operand");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Values, 1).Operand.all.Unary_Op = Ast.Unary_Minus, "cast-: minus");
       end;
 
       declare
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Nested_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Cast_Expression, "nested: outer");
-         AUnit.Assertions.Assert (Assign.Value.Operand.all.Kind = Ast.Cast_Expression, "nested: inner");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.Cast_Expression, "nested: outer");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Values, 1).Operand.all.Kind = Ast.Cast_Expression, "nested: inner");
       end;
 
       Assert_Parse_Error
@@ -658,7 +706,7 @@ package body Lovelace.Compiler.Tests.Parser is
       begin
          AUnit.Assertions.Assert (Ast.Length (Statements) = 1, Message & ": one statement");
          AUnit.Assertions.Assert (Ast.Kind (Ast.Element (Statements, 1)) = Ast.Assignment, Message & ": assignment");
-         return Ast.Assignment_Of (Ast.Element (Statements, 1)).Value;
+         return Ast.Element (Ast.Assignment_Of (Ast.Element (Statements, 1)).Values, 1);
       end Assignment_Rhs;
 
       Between    : constant Ast.Expression :=
@@ -1291,22 +1339,26 @@ package body Lovelace.Compiler.Tests.Parser is
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Simple_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.If_Expression, "if-expr simple: kind");
-         AUnit.Assertions.Assert (Ast.Length (Assign.Value.Elsifs) = 0, "if-expr simple: no elsif");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.If_Expression, "if-expr simple: kind");
+         AUnit.Assertions.Assert (Ast.Length (Ast.Element (Assign.Values, 1).Elsifs) = 0, "if-expr simple: no elsif");
          AUnit.Assertions.Assert
-           (Ada.Strings.Unbounded.To_String (Assign.Value.Operand.all.Lexeme) = "1", "if-expr simple: then");
+           (Ada.Strings.Unbounded.To_String (Ast.Element (Assign.Values, 1).Operand.all.Lexeme) = "1",
+            "if-expr simple: then");
          AUnit.Assertions.Assert
-           (Ada.Strings.Unbounded.To_String (Assign.Value.Right.all.Lexeme) = "2", "if-expr simple: else");
+           (Ada.Strings.Unbounded.To_String (Ast.Element (Assign.Values, 1).Right.all.Lexeme) = "2",
+            "if-expr simple: else");
       end;
 
       declare
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Elsif_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.If_Expression, "if-expr elsif: kind");
-         AUnit.Assertions.Assert (Ast.Length (Assign.Value.Elsifs) = 1, "if-expr elsif: count");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.If_Expression, "if-expr elsif: kind");
+         AUnit.Assertions.Assert (Ast.Length (Ast.Element (Assign.Values, 1).Elsifs) = 1, "if-expr elsif: count");
          AUnit.Assertions.Assert
-           (Ada.Strings.Unbounded.To_String (Ast.Elsif_Expression_Then (Assign.Value.Elsifs, 1).Lexeme) = "2",
+           (Ada.Strings.Unbounded.To_String
+              (Ast.Elsif_Expression_Then (Ast.Element (Assign.Values, 1).Elsifs, 1).Lexeme)
+            = "2",
             "if-expr elsif: arm");
       end;
 
@@ -1314,19 +1366,22 @@ package body Lovelace.Compiler.Tests.Parser is
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Nested_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.If_Expression, "if-expr nested: outer");
-         AUnit.Assertions.Assert (Assign.Value.Right.all.Kind = Ast.If_Expression, "if-expr nested: else is if");
-         AUnit.Assertions.Assert (Ast.Length (Assign.Value.Elsifs) = 0, "if-expr nested: no elsif");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.If_Expression, "if-expr nested: outer");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Values, 1).Right.all.Kind = Ast.If_Expression, "if-expr nested: else is if");
+         AUnit.Assertions.Assert (Ast.Length (Ast.Element (Assign.Values, 1).Elsifs) = 0, "if-expr nested: no elsif");
       end;
 
       declare
          Assign : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Paren_Module, 1))), 1));
       begin
-         AUnit.Assertions.Assert (Assign.Value.Kind = Ast.Binary_Expression, "if-expr or: binary");
-         AUnit.Assertions.Assert (Assign.Value.Binary_Op = Ast.Logical_Or, "if-expr or: or");
-         AUnit.Assertions.Assert (Assign.Value.Right.all.Kind = Ast.Group_Expression, "if-expr or: grouped");
-         AUnit.Assertions.Assert (Assign.Value.Right.all.Operand.all.Kind = Ast.If_Expression, "if-expr or: inner if");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Kind = Ast.Binary_Expression, "if-expr or: binary");
+         AUnit.Assertions.Assert (Ast.Element (Assign.Values, 1).Binary_Op = Ast.Logical_Or, "if-expr or: or");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Values, 1).Right.all.Kind = Ast.Group_Expression, "if-expr or: grouped");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Values, 1).Right.all.Operand.all.Kind = Ast.If_Expression, "if-expr or: inner if");
       end;
 
       Support.Assert_Parser_Error_Count (Missing_Else, 1, "if-expr missing else");
@@ -1405,7 +1460,8 @@ package body Lovelace.Compiler.Tests.Parser is
          AUnit.Assertions.Assert (Ast.Kind (Inner) = Ast.If_Statement, "if nested: inner kind");
          AUnit.Assertions.Assert (Ast.Has_Else (Inner), "if nested: else on inner");
          AUnit.Assertions.Assert
-           (Ada.Strings.Unbounded.To_String (Ast.Assignment_Of (Ast.Else_Body (Inner)).Target_Name) = "X",
+           (Ada.Strings.Unbounded.To_String (Ast.Element (Ast.Assignment_Of (Ast.Else_Body (Inner)).Targets, 1).Name)
+            = "X",
             "if nested: else assigns X");
       end;
 

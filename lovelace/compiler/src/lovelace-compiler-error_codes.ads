@@ -40,6 +40,7 @@ package Lovelace.Compiler.Error_Codes is
    --  MAJOR.MINOR.BUILD[-preview[.N]] (LV00034).
    --  @enum Redundant_Cast Warning: cast operand already has the target concrete type (LV00035).
    --  @enum Export_On_Program_Local Parser: `export` on a program-local subroutine (LV00036).
+   --  @enum Assignment_Arity_Mismatch Parser: multi-assignment LHS count â  RHS count (LV00037).
    type Error_Code is
      (Internal_Error,
       Unrecognized_Symbol,
@@ -76,7 +77,8 @@ package Lovelace.Compiler.Error_Codes is
       Ambiguous_Call,
       Invalid_Module_Version,
       Redundant_Cast,
-      Export_On_Program_Local);
+      Export_On_Program_Local,
+      Assignment_Arity_Mismatch);
 
    --  Diagnostic severity for Code (warnings include Unused_Variable / Unused_Assignment /
    --  Unused_Using / Redundant_Cast).

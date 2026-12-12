@@ -129,41 +129,46 @@ package body Lovelace.Compiler.Semantics is
    end Analyze;
 
    procedure Analyze_Assignment (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement) is
-      Target_Name : constant String := Ada.Strings.Unbounded.To_String (The_Assignment.Target_Name);
-      Value_Type  : Lovelace_Types.Lovelace_Type;
-   begin
-      --  Right-hand side is evaluated (and counted as reads) before the store.
-      Analyze_Expression (The_Context, The_Assignment.Value, Value_Type);
+      procedure Analyze_Pair (Index : Positive);
+      --  Typecheck and DA-mark one Targets(Index) := Values(Index) pair in order.
 
-      declare
-         Target : constant Environment.Lookup_Result := Environment.Lookup_Variable (The_Context.Scope, Target_Name);
+      procedure Analyze_Pair (Index : Positive) is
+         The_Target  : constant Ast.Assignment_Target := Ast.Element (The_Assignment.Targets, Index);
+         The_Value   : constant Ast.Expression := Ast.Element (The_Assignment.Values, Index);
+         Target_Name : constant String := Ada.Strings.Unbounded.To_String (The_Target.Name);
+         Value_Type  : Lovelace_Types.Lovelace_Type;
+         Target      : Environment.Lookup_Result;
+         Check       : Typecheck.Assign_Result;
       begin
+         --  Right-hand side is evaluated (and counted as reads) before the store.
+         Analyze_Expression (The_Context, The_Value, Value_Type);
+         Target := Environment.Lookup_Variable (The_Context.Scope, Target_Name);
          if not Target.Found then
             Add_Error
               (The_Context,
                Unresolved_Name,
-               The_Assignment.Name_Span,
+               The_Target.Name_Span,
                "'" & Target_Name & "' does not name a visible local or parameter");
             return;
          end if;
 
-         declare
-            Check : constant Typecheck.Assign_Result :=
-              Typecheck.Check_Assignable (Target.Value.Value_Type, Value_Type);
-         begin
-            if not Check.Ok then
-               Add_Error
-                 (The_Context,
-                  Type_Mismatch,
-                  The_Assignment.Value.Span,
-                  "assignment to '" & Target_Name & "': " & Ada.Strings.Unbounded.To_String (Check.Detail));
-            end if;
-         end;
+         Check := Typecheck.Check_Assignable (Target.Value.Value_Type, Value_Type);
+         if not Check.Ok then
+            Add_Error
+              (The_Context,
+               Type_Mismatch,
+               The_Value.Span,
+               "assignment to '" & Target_Name & "': " & Ada.Strings.Unbounded.To_String (Check.Detail));
+         end if;
 
          --  Assigned even after a mismatch so one error does not cascade into DA errors.
          Definite_Assignment.Mark_Assigned (The_Context.Assigned, Target.Value.Variable_Id);
-         Unused.Note_Store (The_Context.Usage, Target.Value.Variable_Id, The_Assignment.Name_Span);
-      end;
+         Unused.Note_Store (The_Context.Usage, Target.Value.Variable_Id, The_Target.Name_Span);
+      end Analyze_Pair;
+   begin
+      for Index in 1 .. Ast.Length (The_Assignment.Targets) loop
+         Analyze_Pair (Index);
+      end loop;
    end Analyze_Assignment;
 
    procedure Analyze_Between_Expression

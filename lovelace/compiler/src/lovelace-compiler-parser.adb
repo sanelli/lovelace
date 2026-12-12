@@ -1444,10 +1444,7 @@ package body Lovelace.Compiler.Parser is
 
       Step :=
         Expect_Punctuation
-          (The_Cursor  => The_Cursor,
-           Source_Text => Source_Text,
-           Expected    => Tokens.Left_Parenthesis,
-           Label       => "(");
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Left_Parenthesis, Label => "(");
       if not Step.Ok then
          return Step;
       end if;
@@ -1459,10 +1456,7 @@ package body Lovelace.Compiler.Parser is
 
       Step :=
         Expect_Punctuation
-          (The_Cursor  => The_Cursor,
-           Source_Text => Source_Text,
-           Expected    => Tokens.Right_Parenthesis,
-           Label       => ")");
+          (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Right_Parenthesis, Label => ")");
       if not Step.Ok then
          return Step;
       end if;
@@ -1548,9 +1542,83 @@ package body Lovelace.Compiler.Parser is
    function Parse_Assignment_Statement
      (The_Cursor : in out Cursor; Source_Text : String; The_Statement : out Ast.Statement) return Step_Result
    is
-      Name_Token     : Tokens.Token := Dummy_Identifier;
-      The_Expression : Ast.Expression;
-      Step           : Step_Result;
+      Targets         : Ast.Assignment_Target_Sequence := Ast.Empty_Assignment_Target_Sequence;
+      Values          : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+      Assign_Span     : Source.Source_Span := Origin_Span;
+      Assign_Filename : Source.Filename_Option := Source.Absent_Filename;
+      Step            : Step_Result;
+
+      function Parse_Lhs_List return Step_Result;
+      --  identifier { "," identifier } until ":=".
+
+      function Parse_Rhs_List return Step_Result;
+      --  expression { "," expression } until ";".
+
+      function Parse_Lhs_List return Step_Result is
+         Name_Token : Tokens.Token := Dummy_Identifier;
+         Lhs_Step   : Step_Result;
+      begin
+         loop
+            Lhs_Step := Expect_Identifier (The_Cursor => The_Cursor, Source_Text => Source_Text);
+            if not Lhs_Step.Ok then
+               return Lhs_Step;
+            end if;
+
+            Name_Token :=
+              (Kind     => Tokens.Identifier,
+               Span     => The_Cursor.Last_Consumed_Span,
+               Filename => The_Cursor.Last_Consumed_Filename);
+            Ast.Append
+              (Targets,
+               (Name      => Ada.Strings.Unbounded.To_Unbounded_String (Tokens.Lexeme (Source_Text, Name_Token)),
+                Name_Span => Name_Token.Span,
+                Filename  => Name_Token.Filename));
+
+            if At_End (The_Cursor) then
+               return Step_End_Of_Input (The_Cursor, "expected "","" or "":="", found end of input");
+            elsif Is_Punctuation (Peek (The_Cursor), Tokens.Comma) then
+               Advance (The_Cursor);
+            elsif Is_Punctuation (Peek (The_Cursor), Tokens.Colon_Equals) then
+               return (Ok => True);
+            else
+               return
+                 Make_Failure
+                   (Code     => Unexpected_Token,
+                    Span     => Peek (The_Cursor).Span,
+                    Filename => Peek (The_Cursor).Filename,
+                    Detail   => "expected "","" or "":="", found " & Describe_Token (Source_Text, Peek (The_Cursor)));
+            end if;
+         end loop;
+      end Parse_Lhs_List;
+
+      function Parse_Rhs_List return Step_Result is
+         The_Expression : Ast.Expression;
+         Rhs_Step       : Step_Result;
+      begin
+         loop
+            Rhs_Step := Parse_Expression (The_Cursor, Source_Text, The_Expression);
+            if not Rhs_Step.Ok then
+               return Rhs_Step;
+            end if;
+
+            Ast.Append (Values, The_Expression);
+
+            if At_End (The_Cursor) then
+               return Step_End_Of_Input (The_Cursor, "expected "","" or "";"", found end of input");
+            elsif Is_Punctuation (Peek (The_Cursor), Tokens.Comma) then
+               Advance (The_Cursor);
+            elsif Is_Punctuation (Peek (The_Cursor), Tokens.Semicolon) then
+               return (Ok => True);
+            else
+               return
+                 Make_Failure
+                   (Code     => Unexpected_Token,
+                    Span     => Peek (The_Cursor).Span,
+                    Filename => Peek (The_Cursor).Filename,
+                    Detail   => "expected "","" or "";"", found " & Describe_Token (Source_Text, Peek (The_Cursor)));
+            end if;
+         end loop;
+      end Parse_Rhs_List;
    begin
       The_Statement :=
         Ast.Make_Call_Statement
@@ -1559,55 +1627,49 @@ package body Lovelace.Compiler.Parser is
             Filename    => Source.Absent_Filename,
             Arguments   => Ast.Empty_Expression_Sequence));
 
-      --  assignment_statement = identifier , ":=" , expression , ";"
-      Step := Expect_Identifier (The_Cursor => The_Cursor, Source_Text => Source_Text);
-      case Step.Ok is
-         when False =>
-            return Step;
+      --  assignment_statement = identifier { "," identifier } ":=" expression { "," expression } ";"
+      Step := Parse_Lhs_List;
+      if not Step.Ok then
+         return Step;
+      end if;
 
-         when True  =>
-            Name_Token :=
-              (Kind     => Tokens.Identifier,
-               Span     => The_Cursor.Last_Consumed_Span,
-               Filename => The_Cursor.Last_Consumed_Filename);
-      end case;
-
+      Assign_Span := Peek (The_Cursor).Span;
+      Assign_Filename := Peek (The_Cursor).Filename;
       Step :=
         Expect_Punctuation
           (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Colon_Equals, Label => ":=");
-      case Step.Ok is
-         when False =>
-            return Step;
+      if not Step.Ok then
+         return Step;
+      end if;
 
-         when True  =>
-            null;
-      end case;
-
-      Step := Parse_Expression (The_Cursor, Source_Text, The_Expression);
-      case Step.Ok is
-         when False =>
-            return Step;
-
-         when True  =>
-            null;
-      end case;
+      Step := Parse_Rhs_List;
+      if not Step.Ok then
+         return Step;
+      end if;
 
       Step :=
         Expect_Punctuation
           (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
-      case Step.Ok is
-         when False =>
-            return Step;
+      if not Step.Ok then
+         return Step;
+      end if;
 
-         when True  =>
-            The_Statement :=
-              Ast.Make_Assignment_Statement
-                ((Target_Name => Ada.Strings.Unbounded.To_Unbounded_String (Tokens.Lexeme (Source_Text, Name_Token)),
-                  Name_Span   => Name_Token.Span,
-                  Filename    => Name_Token.Filename,
-                  Value       => The_Expression));
-            return (Ok => True);
-      end case;
+      if Ast.Length (Targets) /= Ast.Length (Values) then
+         return
+           Make_Failure
+             (Code     => Assignment_Arity_Mismatch,
+              Span     => Assign_Span,
+              Filename => Assign_Filename,
+              Detail   =>
+                "assignment arity mismatch: "
+                & Natural'Image (Ast.Length (Targets))
+                & " left-hand side(s) and"
+                & Natural'Image (Ast.Length (Values))
+                & " right-hand side(s)");
+      end if;
+
+      The_Statement := Ast.Make_Assignment_Statement ((Targets => Targets, Values => Values));
+      return (Ok => True);
    end Parse_Assignment_Statement;
 
    function Parse_Using_Declaration
@@ -2359,7 +2421,8 @@ package body Lovelace.Compiler.Parser is
 
             if Current.Kind = Tokens.Identifier
               and then Has_Token_At (The_Cursor, 1)
-              and then Is_Punctuation (Peek_At (The_Cursor, 1), Tokens.Colon_Equals)
+              and then (Is_Punctuation (Peek_At (The_Cursor, 1), Tokens.Colon_Equals)
+                        or else Is_Punctuation (Peek_At (The_Cursor, 1), Tokens.Comma))
             then
                return
                  Parse_Assignment_Statement
@@ -2776,8 +2839,7 @@ package body Lovelace.Compiler.Parser is
       end if;
 
       if Step.Ok and then Keep_Declarations then
-         Append_Procedure
-           (The_Cursor, The_Unit, Header, Ast.Empty_Body_Statement, (Present => True, Value => Value));
+         Append_Procedure (The_Cursor, The_Unit, Header, Ast.Empty_Body_Statement, (Present => True, Value => Value));
       end if;
 
       return Step;
