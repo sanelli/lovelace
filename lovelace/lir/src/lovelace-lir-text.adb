@@ -77,7 +77,8 @@ package body Lovelace.Lir.Text is
    function Derived_Token (Operation : Opcodes.Opcode) return String;
    --  Wasm-style `type.op` token derived from the opcode name (Div_U_I32 ->
    --  i32.div_u, I32_Wrap_I64 -> i32.wrap_i64).
-   function Hex_Bits (Value : Interfaces.Unsigned_64; Width : Positive) return String;
+   function Hex_Bits
+     (Value : Interfaces.Unsigned_64; Width : Positive) return String;
    --  "0x" followed by exactly Width upper-case hex digits of Value.
    function Hex_Digits (Scalar : Natural) return String;
    function Indent (Level : Natural) return String;
@@ -86,7 +87,11 @@ package body Lovelace.Lir.Text is
    function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Compare_Token (Operation : Opcodes.Opcode) return String;
    --  Text token for void / valued structured-if opcodes.
-   function Stack_Structured_If_Token (Operation : Opcodes.Opcode) return String;
+   function Stack_Structured_If_Token
+     (Operation : Opcodes.Opcode) return String;
+   function Structure_Control_Token
+     (Item : Instructions.Instruction) return String;
+   --  Text form for Block / Begin_Loop / End_* / Br / Br_If.
    --  Text form for Add/Sub/Mul/Div_S/Rem_S/Mod nullary opcodes.
    function Type_Token (The_Type : Types.Value_Type) return String;
    function Unsigned_Image (Value : Interfaces.Unsigned_32) return String;
@@ -513,7 +518,8 @@ package body Lovelace.Lir.Text is
               & "))";
 
          when Opcodes.Constant_F64 =>
-            return "(f64.const (bits " & Hex_Bits (Item.Immediate_F64, 16) & "))";
+            return
+              "(f64.const (bits " & Hex_Bits (Item.Immediate_F64, 16) & "))";
 
          when Opcodes.Constant_I32 =>
             return Constant_Token (Item.Immediate_I32);
@@ -556,7 +562,8 @@ package body Lovelace.Lir.Text is
         & ")";
    end Derived_Token;
 
-   function Hex_Bits (Value : Interfaces.Unsigned_64; Width : Positive) return String
+   function Hex_Bits
+     (Value : Interfaces.Unsigned_64; Width : Positive) return String
    is
       Hex     : constant String := "0123456789ABCDEF";
       Result  : String (1 .. Width);
@@ -601,22 +608,22 @@ package body Lovelace.Lir.Text is
    is
    begin
       case Item.Operation is
-         when Opcodes.No_Operation =>
+         when Opcodes.No_Operation                 =>
             return "(noop)";
 
          when Opcodes.Constant_I32
             | Opcodes.Constant_I64
             | Opcodes.Constant_F32
-            | Opcodes.Constant_F64 =>
+            | Opcodes.Constant_F64                 =>
             return Constant_Instruction_Token (Item);
 
-         when Opcodes.Call         =>
+         when Opcodes.Call                         =>
             return "(call " & Unsigned_Image (Item.Target_Index) & ")";
 
-         when Opcodes.Local_Get    =>
+         when Opcodes.Local_Get                    =>
             return "(local.get " & Unsigned_Image (Item.Local_Index) & ")";
 
-         when Opcodes.Local_Set    =>
+         when Opcodes.Local_Set                    =>
             return "(local.set " & Unsigned_Image (Item.Local_Index) & ")";
 
          when Opcodes.Add_I32
@@ -624,7 +631,7 @@ package body Lovelace.Lir.Text is
             | Opcodes.Mul_I32
             | Opcodes.Div_S_I32
             | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32      =>
+            | Opcodes.Mod_I32                      =>
             return Stack_Arithmetic_Token (Item.Operation);
 
          when Opcodes.Eq_I32
@@ -634,7 +641,7 @@ package body Lovelace.Lir.Text is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32      =>
+            | Opcodes.And_I32                      =>
             return Stack_Compare_Token (Item.Operation);
 
          when Opcodes.Or_I32
@@ -649,11 +656,19 @@ package body Lovelace.Lir.Text is
             | Opcodes.If_Result_F32
             | Opcodes.If_Result_F64
             | Opcodes.Else_Result
-            | Opcodes.End_If_Result =>
+            | Opcodes.End_If_Result                =>
             return Stack_Boolean_Token (Item.Operation);
 
          when Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 =>
             return Derived_Token (Item.Operation);
+
+         when Opcodes.Block
+            | Opcodes.Begin_Loop
+            | Opcodes.End_Block
+            | Opcodes.End_Loop
+            | Opcodes.Br
+            | Opcodes.Br_If                        =>
+            return Structure_Control_Token (Item);
       end case;
    end Instruction_Token;
 
@@ -762,7 +777,8 @@ package body Lovelace.Lir.Text is
       end case;
    end Stack_Compare_Token;
 
-   function Stack_Structured_If_Token (Operation : Opcodes.Opcode) return String is
+   function Stack_Structured_If_Token
+     (Operation : Opcodes.Opcode) return String is
    begin
       case Operation is
          when Opcodes.If_I32        =>
@@ -793,6 +809,33 @@ package body Lovelace.Lir.Text is
             return "(noop)";
       end case;
    end Stack_Structured_If_Token;
+
+   function Structure_Control_Token
+     (Item : Instructions.Instruction) return String is
+   begin
+      case Item.Operation is
+         when Opcodes.Block      =>
+            return "(block)";
+
+         when Opcodes.Begin_Loop =>
+            return "(loop)";
+
+         when Opcodes.End_Block  =>
+            return "(end_block)";
+
+         when Opcodes.End_Loop   =>
+            return "(end_loop)";
+
+         when Opcodes.Br         =>
+            return "(br " & Unsigned_Image (Item.Label_Depth) & ")";
+
+         when Opcodes.Br_If      =>
+            return "(br_if " & Unsigned_Image (Item.Label_Depth) & ")";
+
+         when others             =>
+            return "(noop)";
+      end case;
+   end Structure_Control_Token;
 
    function To_Text (The_Module : Modules.Module) return To_Text_Result is
       Validation : constant Errors.Validation_Results.Result :=

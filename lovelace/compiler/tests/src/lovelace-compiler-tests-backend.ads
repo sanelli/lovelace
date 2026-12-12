@@ -85,6 +85,10 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Local_Get_Set_Body (The_Test : in out Fixture);
 
+   --  Block / Begin_Loop / Br / Br_If lower to Wasm `block` / `loop` / `br` / `br_if`; unbalanced fail.
+   --  @param The_Test Unused fixture.
+   procedure Test_Loop_Body (The_Test : in out Fixture);
+
    --  Module dependency is copied into the lowered model / WAT identity.
    --  @param The_Test Unused fixture.
    procedure Test_Module_Dependency (The_Test : in out Fixture);

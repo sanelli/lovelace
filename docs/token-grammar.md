@@ -10,7 +10,8 @@ keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | 
               | "procedure" | "integer" | "float" | "signed" | "unsigned"
               | "boolean" | "true" | "false" | "mod" | "rem" | "and" | "between"
               | "or" | "not" | "then" | "else" | "if" | "elsif" | "cast"
-              | "is" | "function" | "returns" ;
+              | "is" | "function" | "returns"
+              | "while" | "for" | "do" | "repeat" | "until" | "forever" | "with" | "step" ;
 punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
               | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
               | "+" | "-" | "*" | "/" ;

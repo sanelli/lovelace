@@ -71,6 +71,17 @@ package body Lovelace.Lir.Tests.Text_Format is
             Subroutines.Append_Instruction (Caller, Item);
          end;
       end loop;
+      for Operation in Opcodes.Block .. Opcodes.End_Loop loop
+         declare
+            Item : Instructions.Instruction (Operation);
+         begin
+            Subroutines.Append_Instruction (Caller, Item);
+         end;
+      end loop;
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Br, Label_Depth => 2));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Br_If, Label_Depth => 1));
       Modules.Append_Subroutine (The_Module, Caller);
       declare
          Text : constant String :=
@@ -106,6 +117,12 @@ package body Lovelace.Lir.Tests.Text_Format is
            (Text, "(f32.demote_f64)", "f32.demote_f64");
          Support.Assert_Contains (Text, "(unreachable)", "unreachable");
          Support.Assert_Contains (Text, "(i64.eqz)", "i64.eqz");
+         Support.Assert_Contains (Text, "(block)", "block");
+         Support.Assert_Contains (Text, "(loop)", "loop");
+         Support.Assert_Contains (Text, "(end_block)", "end_block");
+         Support.Assert_Contains (Text, "(end_loop)", "end_loop");
+         Support.Assert_Contains (Text, "(br 2)", "br");
+         Support.Assert_Contains (Text, "(br_if 1)", "br_if");
       end;
    end Test_Numeric_Tokens;
 

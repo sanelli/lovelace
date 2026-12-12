@@ -270,6 +270,9 @@ package body Lovelace.Lir.Binary is
          when Opcodes.Local_Get | Opcodes.Local_Set =>
             Append_U32 (Buffer, Item.Local_Index);
 
+         when Opcodes.Br | Opcodes.Br_If            =>
+            Append_U32 (Buffer, Item.Label_Depth);
+
          when others                                =>
             null;
       end case;
@@ -517,6 +520,12 @@ package body Lovelace.Lir.Binary is
 
          when Opcodes.Local_Set    =>
             return (Operation => Opcodes.Local_Set, Local_Index => Low_Word);
+
+         when Opcodes.Br           =>
+            return (Operation => Opcodes.Br, Label_Depth => Low_Word);
+
+         when Opcodes.Br_If        =>
+            return (Operation => Opcodes.Br_If, Label_Depth => Low_Word);
 
          when others               =>
             return Build_Nullary_Instruction (Operation);

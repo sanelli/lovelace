@@ -89,6 +89,10 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Internal_Edges (The_Test : in out Fixture);
 
+   --  while/for/do-while/repeat-until/forever lower to Block/Begin_Loop/Br/Br_If shapes.
+   --  @param The_Test Unused fixture.
+   procedure Test_Loop_Statements (The_Test : in out Fixture);
+
    --  Module procedure parameters lower to named LIR signature entries with mapped types.
    --  @param The_Test Unused fixture.
    procedure Test_Module_Procedure_Parameters (The_Test : in out Fixture);

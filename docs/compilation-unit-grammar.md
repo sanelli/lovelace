@@ -35,7 +35,9 @@ native_clause         = "@native" , "(" , string_literal , "," , string_literal 
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;
 declare_part          = "declare" , variable_declaration , { variable_declaration } ;
 variable_declaration  = identifier , { "," , identifier } , ":" , type_name , ";" ;
-statement             = call_statement | assignment_statement | block_statement | if_statement ;
+statement             = call_statement | assignment_statement | block_statement | if_statement
+                      | while_statement | for_statement | do_while_statement
+                      | repeat_until_statement | forever_statement ;
 block_statement       = block , ";" ;
 assignment_statement  = identifier , { "," , identifier } , ":=" , expression , { "," , expression } , ";" ;
 (* LHS count must equal RHS count (n ≥ 1); mismatch → Assignment_Arity_Mismatch / LV00037.
@@ -46,6 +48,16 @@ if_statement          = "if" , expression , "then" , statement ,
                         [ "else" , statement ] ;
 (* each arm body is a full statement and ends with ";" — including before elsif/else; no end if;
    else/elsif bind to the closest open if/elsif *)
+while_statement       = "while" , expression , "do" , statement ;
+for_statement         = "for" , identifier , "between" , additive_expression , "and" , additive_expression ,
+                        [ "with" , "step" , additive_expression ] , statement ;
+(* FROM/TO/STEP stop before boolean `and`/`or` so the `and` separator stays unambiguous
+   (same additive band as `between` … `and` … in comparisons) *)
+do_while_statement    = "do" , statement , "while" , expression , ";" ;
+repeat_until_statement = "repeat" , statement , "until" , expression , ";" ;
+forever_statement     = "forever" , statement ;
+(* loop bodies are a single statement (often a block_statement); do/while and repeat/until
+   take an extra ";" after the condition *)
 callee_name           = identifier , "." , identifier , { "." , identifier } ;
 argument_list         = argument , { "," , argument } ;
 argument              = expression ;
@@ -131,6 +143,9 @@ Examples (all valid when tokenized then parsed):
 | `program P is begin using Lib; declare X : integer; begin X := 1; end; end.` | Block-scoped using then declare |
 | `program P is declare X : integer; begin X := 7; end.` | Assignment (n = 1) |
 | `program P is declare A, B : integer; begin A, B := 1, 2; end.` | Multi-assignment (sequential pairs) |
+| `program P is declare F : boolean; X : integer; begin F := true; while F do X := 1; end.` | `while` … `do` |
+| `program P is declare I, A, B : integer; begin A := 1; B := 2; for I between A and B I := I; end.` | `for` … `between` |
+| `program P is declare F : boolean; X : integer; begin do X := 1; while F; end.` | `do`/`while` |
 | `program P is declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
 | `program P is declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |
 | `program P is declare X, A, B : integer; begin X := A mod B; end.` | `mod` / `rem` are keywords |

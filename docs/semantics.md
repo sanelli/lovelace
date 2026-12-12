@@ -140,7 +140,11 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 | Nested block | Assignments inside remain assigned after the nested `end` (block always executes) |
 | `if` / `elsif` / `else` **statement** | Each arm starts from the **same** pre-`if` assigned set (sibling arms do not see each other’s writes). After the `if`, a name is assigned iff it is assigned on **every completing branch** (`then` + each `elsif` + `else` when present). **Missing `else`** = implicit empty branch → assign-only-in-`then`/`elsif` does **not** assign afterward |
 | `if` / `then` / `elsif` / `else` **expression** | Each condition and value arm is analyzed from the **same** pre-expression assigned set (sibling arms isolated). After the expression, the assigned set is **unchanged** (arms are expressions only in this slice — they do not assign) |
-| Loops | Not in this slice yet (roadmap step 19); reuse this same tracker API |
+| `while` | Condition at pre-loop; body from pre-loop; **after = pre-loop** (body assigns do not escape; zero-trip path). No back-edge credit |
+| `for` | Bounds/step at pre-loop (integral, assignable to INDEX’s concrete integer type); body sees **INDEX marked assigned**; **after = pre-loop** |
+| `do`/`while` | Body from pre-loop; condition after body; **after = after body** (runs ≥1) |
+| `repeat`/`until` | Body from pre-loop; condition after body; **after = after body** |
+| `forever` | Body from pre-loop; **after = pre-loop** (no normal exit) |
 
 ## Types (`Lovelace_Type`)
 
@@ -217,10 +221,14 @@ Statement-form `if` / `then` / `elsif` / `else` (optional `else`; no `end if`) i
 
 Expression-form `if` / `then` / { `elsif` / `then` } / `else` (**`else` required**; lowest precedence; short-circuit evaluation). Each condition must be assignable to **`boolean`**. Value arms are joined with **`Typecheck.Check_Join`**: Unknown cascades; two `Integer_Literal` arms stay literal class; otherwise mutual `Check_Assignable` (literal range-fit into concrete integer); incompatible arms → `Type_Mismatch` (`LV00027`). DA: each condition/arm from the pre-expression set; assigned set restored afterward. IR lowers nested `If_Result_*` / `Else_Result` / `End_If_Result`; the backend emits valued Wasm `if (result T)` / `else` / `end` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
 
+## Loop statements
+
+Statement-form `while` / `for … between` / `do`/`while` / `repeat`/`until` / `forever` (roadmap 1.002 step **19**). Conditions for `while` / `do`/`while` / `repeat`/`until` must be assignable to **`boolean`**. `for` INDEX is an existing integral variable; FROM / TO / STEP (default `+1`) must be assignable to INDEX’s concrete integer type. Path-sensitive DA uses the loop table above (no back-edge credit). IR lowers to `Block` / `Begin_Loop` / `End_*` / `Br` / `Br_If`; the backend emits Wasm `block` / `loop` / `end` / `br` / `br_if` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
+
 ## Out of scope (here)
 
-- Loop statements / path-sensitive DA for loops (roadmap step 16+)
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
+- Value-yielding blocks / loops (roadmap step **20**); exotic loop flavors → [2.001](roadmap/2.001-roadmap-more-language-features.md)
 
 Those extend this API rather than inventing parallel checkers (see roadmap 1.002 / 2.001).

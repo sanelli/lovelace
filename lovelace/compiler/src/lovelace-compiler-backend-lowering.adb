@@ -27,13 +27,17 @@ package body Lovelace.Compiler.Backend.Lowering is
    function Instruction_At
      (Sequence : Instructions.Instruction_Sequence; Index : Positive)
       return Instructions.Instruction
-     renames Instructions.Element;
+   renames Instructions.Element;
    function Unbounded_Text
      (Source : Ada.Strings.Unbounded.Unbounded_String) return String
    renames Ada.Strings.Unbounded.To_String;
 
    --  Pending short-circuit blocks (innermost last): True = And_Then_I32, False = Or_Else_I32.
    package Pending_Vectors is new
+     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
+
+   --  Open Block / Begin_Loop markers (innermost last): True = Block, False = Begin_Loop.
+   package Structure_Vectors is new
      Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
 
    type Direct_Entry is record
@@ -188,10 +192,17 @@ package body Lovelace.Compiler.Backend.Lowering is
       Precision : Interfaces.Integer_64;
    end record;
 
-   Facts_Of : constant array (Model.Core_Value_Type range Model.F32 .. Model.F64) of Float_Facts :=
-     [Model.F32 => (Plus_One => 16#3F80_0000#, Minus_One => 16#BF80_0000#, Precision => 24),
-      Model.F64 =>
-        (Plus_One => 16#3FF0_0000_0000_0000#, Minus_One => 16#BFF0_0000_0000_0000#, Precision => 53)];
+   Facts_Of :
+     constant array (Model.Core_Value_Type range Model.F32 .. Model.F64)
+     of Float_Facts :=
+       [Model.F32 =>
+          (Plus_One  => 16#3F80_0000#,
+           Minus_One => 16#BF80_0000#,
+           Precision => 24),
+        Model.F64 =>
+          (Plus_One  => 16#3FF0_0000_0000_0000#,
+           Minus_One => 16#BFF0_0000_0000_0000#,
+           Precision => 53)];
 
    use type Interfaces.Integer_64;
    use type Interfaces.Unsigned_32;
@@ -208,7 +219,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    --  Append the scratch locals the expanders in The_Instructions need; record their first indices.
 
    procedure Append_Constant
-     (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence);
+     (Item     : Instructions.Instruction;
+      Body_Out : in out Model.Instruction_Sequence);
    --  Lower Constant_I32 / I64 / F32 / F64.
 
    procedure Append_Convert_Ties_Away
@@ -225,11 +237,14 @@ package body Lovelace.Compiler.Backend.Lowering is
    --  f32.const / f64.const with an IEEE bit pattern.
 
    procedure Append_Kind
-     (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind);
+     (Body_Out : in out Model.Instruction_Sequence;
+      Kind     : Model.Core_Instruction_Kind);
    --  Append one immediate-free core instruction.
 
    procedure Append_Local
-     (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind; Index : Natural);
+     (Body_Out : in out Model.Instruction_Sequence;
+      Kind     : Model.Core_Instruction_Kind;
+      Index    : Natural);
    --  Append local.get / local.set Index.
 
    procedure Append_Magnitude_To_Float
@@ -247,7 +262,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    --  Expand Ada `mod` (sign follows divisor) on i32 / i64 from stack [a, b] using scratch locals.
 
    procedure Append_Reference
-     (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence);
+     (Item     : Instructions.Instruction;
+      Body_Out : in out Model.Instruction_Sequence);
    --  Lower Call / Local_Get / Local_Set (1-based LIR indices to Wasm indices).
 
    procedure Append_Spaceship_Ordered
@@ -257,7 +273,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    --  Expand spaceship as (a > b) - (a < b) for i64 / f32 / f64 (unordered floats give 0).
 
    procedure Append_Zero
-     (Body_Out : in out Model.Instruction_Sequence; Core_Type : Model.Core_Value_Type);
+     (Body_Out  : in out Model.Instruction_Sequence;
+      Core_Type : Model.Core_Value_Type);
    --  i32.const 0 or i64.const 0.
 
    procedure Lower_Expanded
@@ -267,7 +284,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    --  Lower opcodes that expand to several core instructions (mod, spaceship, ties-away converts).
 
    function Scratch_Type_Of
-     (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type) return Boolean;
+     (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type)
+      return Boolean;
    --  True when Operation needs scratch locals of Core_Type.
 
    procedure Append_Kebab_Byte
@@ -346,6 +364,13 @@ package body Lovelace.Compiler.Backend.Lowering is
       Balanced  : in out Boolean);
    --  Lower If_I32 / Else_Branch / End_If to void Wasm `if` / `else` / `end`.
 
+   procedure Lower_Structured_Loop
+     (Item     : Instructions.Instruction;
+      Body_Out : in out Model.Instruction_Sequence;
+      Open     : in out Structure_Vectors.Vector;
+      Balanced : in out Boolean);
+   --  Lower Block / Begin_Loop / End_* / Br / Br_If; track open structures for End matching.
+
    function Lower_Subroutine
      (The_Module       : Modules.Module;
       The_Model        : in out Model.Component_Model;
@@ -398,7 +423,8 @@ package body Lovelace.Compiler.Backend.Lowering is
       Local_Types      : in out Model.Core_Local_Sequence;
       Scratch          : out Scratch_Slots)
    is
-      Needed    : array (Model.Core_Value_Type) of Boolean := [others => False];
+      Needed    : array (Model.Core_Value_Type) of Boolean :=
+        [others => False];
       Core_Type : Model.Core_Value_Type;
    begin
       Scratch := [others => 0];
@@ -415,7 +441,8 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       for Slot_Type in Model.Core_Value_Type loop
          if Needed (Slot_Type) then
-            Scratch (Slot_Type) := Parameter_Count + Model.Length (Local_Types);
+            Scratch (Slot_Type) :=
+              Parameter_Count + Model.Length (Local_Types);
             for Unused in 1 .. Scratch_Width (Slot_Type) loop
                Model.Append (Local_Types, Slot_Type);
             end loop;
@@ -424,20 +451,31 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Allocate_Scratch;
 
    procedure Append_Constant
-     (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence) is
+     (Item     : Instructions.Instruction;
+      Body_Out : in out Model.Instruction_Sequence) is
    begin
       case Item.Operation is
          when Opcodes.Constant_I32 =>
-            Model.Append (Body_Out, (Kind => Model.I32_Constant, Value => Item.Immediate_I32));
+            Model.Append
+              (Body_Out,
+               (Kind => Model.I32_Constant, Value => Item.Immediate_I32));
 
          when Opcodes.Constant_I64 =>
-            Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Item.Immediate_I64));
+            Model.Append
+              (Body_Out,
+               (Kind => Model.I64_Constant, Value_I64 => Item.Immediate_I64));
 
          when Opcodes.Constant_F32 =>
-            Model.Append (Body_Out, (Kind => Model.F32_Constant, Value_F32_Bits => Item.Immediate_F32));
+            Model.Append
+              (Body_Out,
+               (Kind           => Model.F32_Constant,
+                Value_F32_Bits => Item.Immediate_F32));
 
          when Opcodes.Constant_F64 =>
-            Model.Append (Body_Out, (Kind => Model.F64_Constant, Value_F64_Bits => Item.Immediate_F64));
+            Model.Append
+              (Body_Out,
+               (Kind           => Model.F64_Constant,
+                Value_F64_Bits => Item.Immediate_F64));
 
          when others               =>
             null;
@@ -453,7 +491,9 @@ package body Lovelace.Compiler.Backend.Lowering is
       Magnitude : constant Natural := Base + 1;
       Shift     : constant Natural := Base + 2;
       Target    : constant Model.Core_Value_Type :=
-        (if Operation in Opcodes.F64_Convert_I64_S .. Opcodes.F64_Convert_I64_U then Model.F64 else Model.F32);
+        (if Operation in Opcodes.F64_Convert_I64_S .. Opcodes.F64_Convert_I64_U
+         then Model.F64
+         else Model.F32);
       Signed    : constant Boolean :=
         Operation = Opcodes.F32_Convert_I32_S
         or else Operation = Opcodes.F32_Convert_I64_S
@@ -506,9 +546,12 @@ package body Lovelace.Compiler.Backend.Lowering is
    begin
       if Target = Model.F32 then
          Model.Append
-           (Body_Out, (Kind => Model.F32_Constant, Value_F32_Bits => Interfaces.Unsigned_32 (Bits)));
+           (Body_Out,
+            (Kind           => Model.F32_Constant,
+             Value_F32_Bits => Interfaces.Unsigned_32 (Bits)));
       else
-         Model.Append (Body_Out, (Kind => Model.F64_Constant, Value_F64_Bits => Bits));
+         Model.Append
+           (Body_Out, (Kind => Model.F64_Constant, Value_F64_Bits => Bits));
       end if;
    end Append_Float_Constant;
 
@@ -529,7 +572,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Append_Kebab_Byte;
 
    procedure Append_Kind
-     (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind)
+     (Body_Out : in out Model.Instruction_Sequence;
+      Kind     : Model.Core_Instruction_Kind)
    is
       Item : Model.Core_Instruction (Kind);
    begin
@@ -537,12 +581,16 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Append_Kind;
 
    procedure Append_Local
-     (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind; Index : Natural) is
+     (Body_Out : in out Model.Instruction_Sequence;
+      Kind     : Model.Core_Instruction_Kind;
+      Index    : Natural) is
    begin
       if Kind = Model.Local_Set then
-         Model.Append (Body_Out, (Kind => Model.Local_Set, Local_Index => Index));
+         Model.Append
+           (Body_Out, (Kind => Model.Local_Set, Local_Index => Index));
       else
-         Model.Append (Body_Out, (Kind => Model.Local_Get, Local_Index => Index));
+         Model.Append
+           (Body_Out, (Kind => Model.Local_Get, Local_Index => Index));
       end if;
    end Append_Local;
 
@@ -552,13 +600,15 @@ package body Lovelace.Compiler.Backend.Lowering is
       Magnitude : Natural;
       Shift     : Natural)
    is
-      Kinds      : constant Typed_Kinds := Kinds_Of (Target);
-      Exact_Clz  : constant Interfaces.Integer_64 := 64 - Facts_Of (Target).Precision;
+      Kinds     : constant Typed_Kinds := Kinds_Of (Target);
+      Exact_Clz : constant Interfaces.Integer_64 :=
+        64 - Facts_Of (Target).Precision;
    begin
       --  At most Precision significant bits (clz >= 64 - Precision): the convert is exact.
       Append_Local (Body_Out, Model.Local_Get, Magnitude);
       Append_Kind (Body_Out, Model.I64_Clz);
-      Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
+      Model.Append
+        (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
       Append_Kind (Body_Out, Model.I64_Ge_U);
       Append_Kind (Body_Out, Kinds.If_Result);
       Append_Local (Body_Out, Model.Local_Get, Magnitude);
@@ -566,7 +616,8 @@ package body Lovelace.Compiler.Backend.Lowering is
       Append_Kind (Body_Out, Model.Else_Op);
 
       --  Shift := bits dropped; keep one extra bit, add one, drop it: round half up on |n|.
-      Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
+      Model.Append
+        (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
       Append_Local (Body_Out, Model.Local_Get, Magnitude);
       Append_Kind (Body_Out, Model.I64_Clz);
       Append_Kind (Body_Out, Model.I64_Sub);
@@ -630,17 +681,23 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Append_Mod;
 
    procedure Append_Reference
-     (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence) is
+     (Item     : Instructions.Instruction;
+      Body_Out : in out Model.Instruction_Sequence) is
    begin
       case Item.Operation is
          when Opcodes.Call      =>
-            Model.Append (Body_Out, (Kind => Model.Call_Function, Target_Index => Positive (Item.Target_Index)));
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Positive (Item.Target_Index)));
 
          when Opcodes.Local_Get =>
-            Append_Local (Body_Out, Model.Local_Get, Natural (Item.Local_Index) - 1);
+            Append_Local
+              (Body_Out, Model.Local_Get, Natural (Item.Local_Index) - 1);
 
          when Opcodes.Local_Set =>
-            Append_Local (Body_Out, Model.Local_Set, Natural (Item.Local_Index) - 1);
+            Append_Local
+              (Body_Out, Model.Local_Set, Natural (Item.Local_Index) - 1);
 
          when others            =>
             null;
@@ -697,7 +754,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Append_Start_Function;
 
    procedure Append_Zero
-     (Body_Out : in out Model.Instruction_Sequence; Core_Type : Model.Core_Value_Type) is
+     (Body_Out  : in out Model.Instruction_Sequence;
+      Core_Type : Model.Core_Value_Type) is
    begin
       if Core_Type = Model.I64 then
          Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => 0));
@@ -843,25 +901,38 @@ package body Lovelace.Compiler.Backend.Lowering is
    begin
       case Operation is
          when Opcodes.Mod_I32       =>
-            Append_Mod (Body_Out, Model.I32, Scratch (Model.I32), Scratch (Model.I32) + 1);
+            Append_Mod
+              (Body_Out,
+               Model.I32,
+               Scratch (Model.I32),
+               Scratch (Model.I32) + 1);
 
          when Opcodes.Spaceship_I32 =>
-            Append_Spaceship_Ordered (Body_Out, Model.I32, Scratch (Model.I32));
+            Append_Spaceship_Ordered
+              (Body_Out, Model.I32, Scratch (Model.I32));
 
          when Opcodes.Mod_I64       =>
-            Append_Mod (Body_Out, Model.I64, Scratch (Model.I64), Scratch (Model.I64) + 1);
+            Append_Mod
+              (Body_Out,
+               Model.I64,
+               Scratch (Model.I64),
+               Scratch (Model.I64) + 1);
 
          when Opcodes.Spaceship_I64 =>
-            Append_Spaceship_Ordered (Body_Out, Model.I64, Scratch (Model.I64));
+            Append_Spaceship_Ordered
+              (Body_Out, Model.I64, Scratch (Model.I64));
 
          when Opcodes.Spaceship_F32 =>
-            Append_Spaceship_Ordered (Body_Out, Model.F32, Scratch (Model.F32));
+            Append_Spaceship_Ordered
+              (Body_Out, Model.F32, Scratch (Model.F32));
 
          when Opcodes.Spaceship_F64 =>
-            Append_Spaceship_Ordered (Body_Out, Model.F64, Scratch (Model.F64));
+            Append_Spaceship_Ordered
+              (Body_Out, Model.F64, Scratch (Model.F64));
 
          when others                =>
-            Append_Convert_Ties_Away (Operation, Body_Out, Scratch (Model.I64));
+            Append_Convert_Ties_Away
+              (Operation, Body_Out, Scratch (Model.I64));
       end case;
    end Lower_Expanded;
 
@@ -874,13 +945,16 @@ package body Lovelace.Compiler.Backend.Lowering is
    is
       Scratch       : Scratch_Slots;
       Pending       : Pending_Vectors.Vector;
+      Structures    : Structure_Vectors.Vector;
       If_Depth      : Natural := 0;
       Sc_Balanced   : Boolean := True;
       If_Balanced   : Boolean := True;
+      Loop_Balanced : Boolean := True;
    begin
       Body_Out := Model.Empty_Instructions;
 
-      Allocate_Scratch (The_Instructions, Parameter_Count, Local_Types, Scratch);
+      Allocate_Scratch
+        (The_Instructions, Parameter_Count, Local_Types, Scratch);
 
       for Index in 1 .. Instructions.Length (The_Instructions) loop
          --  LIR Validate already rejected zero Target_Index / Local_Index.
@@ -908,25 +982,50 @@ package body Lovelace.Compiler.Backend.Lowering is
                   Lower_Result_If
                     (Item.Operation, Body_Out, If_Depth, If_Balanced);
 
+               when Opcodes.Block
+                  | Opcodes.Begin_Loop
+                  | Opcodes.End_Block
+                  | Opcodes.End_Loop
+                  | Opcodes.Br
+                  | Opcodes.Br_If                                         =>
+                  Lower_Structured_Loop
+                    (Item, Body_Out, Structures, Loop_Balanced);
+
                when others                                                =>
                   Lower_One_Instruction (Item, Body_Out, Scratch);
             end case;
          end;
       end loop;
 
-      if not Sc_Balanced or else not Pending.Is_Empty then
-         Outcome :=
-           Failure
-             (Invalid_Module,
-              "unbalanced short-circuit delimiters in LIR subroutine body");
-      elsif not If_Balanced or else If_Depth /= 0 then
-         Outcome :=
-           Failure
-             (Invalid_Module,
-              "unbalanced if delimiters in LIR subroutine body");
-      else
-         Outcome := Success;
-      end if;
+      declare
+         function Balance_Outcome return Lower_Result;
+         --  Map short-circuit / if / block-loop balance flags to Outcome.
+
+         function Balance_Outcome return Lower_Result is
+         begin
+            if not Sc_Balanced or else not Pending.Is_Empty then
+               return
+                 Failure
+                   (Invalid_Module,
+                    "unbalanced short-circuit delimiters in LIR subroutine body");
+            end if;
+            if not If_Balanced or else If_Depth /= 0 then
+               return
+                 Failure
+                   (Invalid_Module,
+                    "unbalanced if delimiters in LIR subroutine body");
+            end if;
+            if not Loop_Balanced or else not Structures.Is_Empty then
+               return
+                 Failure
+                   (Invalid_Module,
+                    "unbalanced block/loop delimiters in LIR subroutine body");
+            end if;
+            return Success;
+         end Balance_Outcome;
+      begin
+         Outcome := Balance_Outcome;
+      end;
    end Lower_Instruction_Body;
 
    function Lower_Intrinsic_Body
@@ -981,10 +1080,13 @@ package body Lovelace.Compiler.Backend.Lowering is
       Scratch  : Scratch_Slots) is
    begin
       case Item.Operation is
-         when Opcodes.Constant_I32 | Opcodes.Constant_I64 | Opcodes.Constant_F32 | Opcodes.Constant_F64 =>
+         when Opcodes.Constant_I32
+            | Opcodes.Constant_I64
+            | Opcodes.Constant_F32
+            | Opcodes.Constant_F64                                 =>
             Append_Constant (Item, Body_Out);
 
-         when Opcodes.Call | Opcodes.Local_Get | Opcodes.Local_Set                                     =>
+         when Opcodes.Call | Opcodes.Local_Get | Opcodes.Local_Set =>
             Append_Reference (Item, Body_Out);
 
          when Opcodes.Mod_I32
@@ -998,10 +1100,10 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.F32_Convert_I64_S
             | Opcodes.F32_Convert_I64_U
             | Opcodes.F64_Convert_I64_S
-            | Opcodes.F64_Convert_I64_U                                                                =>
+            | Opcodes.F64_Convert_I64_U                            =>
             Lower_Expanded (Item.Operation, Body_Out, Scratch);
 
-         when others                                                                                   =>
+         when others                                               =>
             --  Structured delimiters are lowered by Lower_Short_Circuit / Lower_Structured_If /
             --  Lower_Result_If; No_Operation has no direct entry.
             if Direct_Kinds (Item.Operation).Present then
@@ -1109,6 +1211,67 @@ package body Lovelace.Compiler.Backend.Lowering is
             null;
       end case;
    end Lower_Structured_If;
+
+   procedure Lower_Structured_Loop
+     (Item     : Instructions.Instruction;
+      Body_Out : in out Model.Instruction_Sequence;
+      Open     : in out Structure_Vectors.Vector;
+      Balanced : in out Boolean)
+   is
+      procedure Close_Open (Expect_Block : Boolean);
+      --  Pop matching open structure or mark Balanced false.
+
+      procedure Emit_Branch (Conditional : Boolean);
+      --  Emit Br / Br_If when Label_Depth is in range.
+
+      procedure Close_Open (Expect_Block : Boolean) is
+      begin
+         if Open.Is_Empty or else Open.Last_Element /= Expect_Block then
+            Balanced := False;
+         else
+            Model.Append (Body_Out, (Kind => Model.End_Op));
+            Open.Delete_Last;
+         end if;
+      end Close_Open;
+
+      procedure Emit_Branch (Conditional : Boolean) is
+         Depth : constant Natural := Natural (Item.Label_Depth);
+      begin
+         if Depth >= Natural (Open.Length) then
+            Balanced := False;
+         elsif Conditional then
+            Model.Append
+              (Body_Out, (Kind => Model.Br_If, Label_Depth => Depth));
+         else
+            Model.Append (Body_Out, (Kind => Model.Br, Label_Depth => Depth));
+         end if;
+      end Emit_Branch;
+   begin
+      case Item.Operation is
+         when Opcodes.Block      =>
+            Model.Append (Body_Out, (Kind => Model.Block_Empty));
+            Open.Append (True);
+
+         when Opcodes.Begin_Loop =>
+            Model.Append (Body_Out, (Kind => Model.Loop_Empty));
+            Open.Append (False);
+
+         when Opcodes.End_Block  =>
+            Close_Open (Expect_Block => True);
+
+         when Opcodes.End_Loop   =>
+            Close_Open (Expect_Block => False);
+
+         when Opcodes.Br         =>
+            Emit_Branch (Conditional => False);
+
+         when Opcodes.Br_If      =>
+            Emit_Branch (Conditional => True);
+
+         when others             =>
+            null;
+      end case;
+   end Lower_Structured_Loop;
 
    function Lower_Subroutine
      (The_Module       : Modules.Module;
@@ -1374,7 +1537,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Record_Entrypoint;
 
    function Scratch_Type_Of
-     (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type) return Boolean is
+     (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type)
+      return Boolean is
    begin
       Core_Type := Model.I32;
       case Operation is
@@ -1391,13 +1555,13 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.F64_Convert_I64_U               =>
             Core_Type := Model.I64;
 
-         when Opcodes.Spaceship_F32                    =>
+         when Opcodes.Spaceship_F32                   =>
             Core_Type := Model.F32;
 
-         when Opcodes.Spaceship_F64                    =>
+         when Opcodes.Spaceship_F64                   =>
             Core_Type := Model.F64;
 
-         when others                                   =>
+         when others                                  =>
             return False;
       end case;
       return True;

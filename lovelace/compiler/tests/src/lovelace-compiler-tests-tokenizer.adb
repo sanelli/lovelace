@@ -238,16 +238,22 @@ package body Lovelace.Compiler.Tests.Tokenizer is
 
    procedure Test_Cast_Keyword (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Phrase   : constant String := "cast X";
-      Tokens_P : constant Tokens.Token_Sequence := Support.Must_Succeed (Phrase, "cast phrase");
-      Cast_Case : constant Tokens.Token_Sequence := Support.Must_Succeed ("Cast", "Cast ident");
-      Castx     : constant Tokens.Token_Sequence := Support.Must_Succeed ("castx", "castx");
+      Phrase    : constant String := "cast X";
+      Tokens_P  : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed (Phrase, "cast phrase");
+      Cast_Case : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("Cast", "Cast ident");
+      Castx     : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("castx", "castx");
    begin
       Support.Assert_Token_Count (Tokens_P, 2, "cast phrase");
-      Support.Assert_Keyword (Phrase, Tokens_P, 1, Tokens.Cast_Keyword, "cast");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 1, Tokens.Cast_Keyword, "cast");
       Support.Assert_Identifier (Phrase, Tokens_P, 2, "X", "X");
-      Support.Assert_Identifier ("Cast", Cast_Case, 1, "Cast", "Cast identifier");
-      Support.Assert_Identifier ("castx", Castx, 1, "castx", "castx identifier");
+      Support.Assert_Identifier
+        ("Cast", Cast_Case, 1, "Cast", "Cast identifier");
+      Support.Assert_Identifier
+        ("castx", Castx, 1, "castx", "castx identifier");
    end Test_Cast_Keyword;
 
    procedure Test_Clean_Begin (The_Test : in out Fixture) is
@@ -723,24 +729,37 @@ package body Lovelace.Compiler.Tests.Tokenizer is
    procedure Test_Is_Function_Returns_Keywords (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Phrase   : constant String := "is function returns";
-      Tokens_P : constant Tokens.Token_Sequence := Support.Must_Succeed (Phrase, "is function returns");
-      Is_Case  : constant Tokens.Token_Sequence := Support.Must_Succeed ("Is", "Is ident");
-      Fun_Case : constant Tokens.Token_Sequence := Support.Must_Succeed ("Function", "Function ident");
-      Ret_Case : constant Tokens.Token_Sequence := Support.Must_Succeed ("Returns", "Returns ident");
-      Isx      : constant Tokens.Token_Sequence := Support.Must_Succeed ("isx", "isx");
-      Funx     : constant Tokens.Token_Sequence := Support.Must_Succeed ("functionx", "functionx");
-      Retx     : constant Tokens.Token_Sequence := Support.Must_Succeed ("returnsx", "returnsx");
+      Tokens_P : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed (Phrase, "is function returns");
+      Is_Case  : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("Is", "Is ident");
+      Fun_Case : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("Function", "Function ident");
+      Ret_Case : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("Returns", "Returns ident");
+      Isx      : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("isx", "isx");
+      Funx     : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("functionx", "functionx");
+      Retx     : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("returnsx", "returnsx");
    begin
       Support.Assert_Token_Count (Tokens_P, 3, "is function returns");
       Support.Assert_Keyword (Phrase, Tokens_P, 1, Tokens.Is_Keyword, "is");
-      Support.Assert_Keyword (Phrase, Tokens_P, 2, Tokens.Function_Keyword, "function");
-      Support.Assert_Keyword (Phrase, Tokens_P, 3, Tokens.Returns_Keyword, "returns");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 2, Tokens.Function_Keyword, "function");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 3, Tokens.Returns_Keyword, "returns");
       Support.Assert_Identifier ("Is", Is_Case, 1, "Is", "Is identifier");
-      Support.Assert_Identifier ("Function", Fun_Case, 1, "Function", "Function identifier");
-      Support.Assert_Identifier ("Returns", Ret_Case, 1, "Returns", "Returns identifier");
+      Support.Assert_Identifier
+        ("Function", Fun_Case, 1, "Function", "Function identifier");
+      Support.Assert_Identifier
+        ("Returns", Ret_Case, 1, "Returns", "Returns identifier");
       Support.Assert_Identifier ("isx", Isx, 1, "isx", "isx identifier");
-      Support.Assert_Identifier ("functionx", Funx, 1, "functionx", "functionx identifier");
-      Support.Assert_Identifier ("returnsx", Retx, 1, "returnsx", "returnsx identifier");
+      Support.Assert_Identifier
+        ("functionx", Funx, 1, "functionx", "functionx identifier");
+      Support.Assert_Identifier
+        ("returnsx", Retx, 1, "returnsx", "returnsx identifier");
    end Test_Is_Function_Returns_Keywords;
 
    procedure Test_Keyword_Case (The_Test : in out Fixture) is
@@ -812,6 +831,38 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Support.Assert_Identifier
         (Two_Foo_Source, Two_Foo_Tokens, 2, "foo", "2foo ident");
    end Test_Leading_Digits;
+
+   procedure Test_Loop_Keywords (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Phrase     : constant String :=
+        "while for do repeat until forever with step";
+      Tokens_P   : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed (Phrase, "loop keywords");
+      While_Case : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("While", "While ident");
+      Foreverx   : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("foreverx", "foreverx");
+   begin
+      Support.Assert_Token_Count (Tokens_P, 8, "loop keywords");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 1, Tokens.While_Keyword, "while");
+      Support.Assert_Keyword (Phrase, Tokens_P, 2, Tokens.For_Keyword, "for");
+      Support.Assert_Keyword (Phrase, Tokens_P, 3, Tokens.Do_Keyword, "do");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 4, Tokens.Repeat_Keyword, "repeat");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 5, Tokens.Until_Keyword, "until");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 6, Tokens.Forever_Keyword, "forever");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 7, Tokens.With_Keyword, "with");
+      Support.Assert_Keyword
+        (Phrase, Tokens_P, 8, Tokens.Step_Keyword, "step");
+      Support.Assert_Identifier
+        ("While", While_Case, 1, "While", "While identifier");
+      Support.Assert_Identifier
+        ("foreverx", Foreverx, 1, "foreverx", "foreverx identifier");
+   end Test_Loop_Keywords;
 
    procedure Test_Module_Keyword (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

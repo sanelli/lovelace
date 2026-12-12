@@ -10,7 +10,8 @@ package body Lovelace.Compiler.Semantics is
    use type Environment.Entity_Kind;
    use type Lovelace_Types.Type_Class;
 
-   package Id_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Positive);
+   package Id_Vectors is new
+     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Positive);
 
    --  Mutable state threaded through one Analyze run.
    type Context is record
@@ -23,55 +24,91 @@ package body Lovelace.Compiler.Semantics is
    end record;
 
    procedure Add_Error
-     (The_Context : in out Context; Code : Semantics_Error_Code; Span : Source.Source_Span; Detail : String);
+     (The_Context : in out Context;
+      Code        : Semantics_Error_Code;
+      Span        : Source.Source_Span;
+      Detail      : String);
 
-   procedure Analyze_Assignment (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement);
+   procedure Analyze_Assignment
+     (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement);
 
    procedure Analyze_Between_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
    --  Typecheck `X between Y and Z`.
 
    procedure Analyze_Binary_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
    --  Typecheck a binary arithmetic or comparison expression.
 
-   procedure Analyze_Block (The_Context : in out Context; The_Block : Ast.Block);
+   procedure Analyze_Block
+     (The_Context : in out Context; The_Block : Ast.Block);
 
-   procedure Analyze_Call (The_Context : in out Context; The_Call : Ast.Call_Statement);
+   procedure Analyze_Boolean_Condition
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      Label          : String);
+   --  Analyze and require a boolean condition; Label prefixes Type_Mismatch detail.
+
+   procedure Analyze_Call
+     (The_Context : in out Context; The_Call : Ast.Call_Statement);
 
    procedure Analyze_Cast_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
    --  Typecheck `cast<TYPE>(EXPRESSION)` and warn on same-type no-ops.
 
    procedure Analyze_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
 
-   procedure Analyze_Expression_Body (The_Context : in out Context; The_Subroutine : Ast.Subroutine);
+   procedure Analyze_Expression_Body
+     (The_Context : in out Context; The_Subroutine : Ast.Subroutine);
    --  Typecheck an ordinary function's expression body against its Return_Type.
 
-   procedure Analyze_If_Condition (The_Context : in out Context; The_Expression : Ast.Expression);
+   procedure Analyze_If_Condition
+     (The_Context : in out Context; The_Expression : Ast.Expression);
    --  Analyze and require a boolean condition for `if` / `elsif`.
 
    procedure Analyze_If_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
    --  Type-join value arms and DA-isolate each condition/arm from Pre; restore Pre afterward.
 
-   procedure Analyze_If_Statement (The_Context : in out Context; The_Statement : Ast.Statement);
+   procedure Analyze_If_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement);
    --  Path-sensitive DA join across then / elsif / else arms.
 
+   procedure Analyze_Loop_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement);
+   --  Loop DA / types per roadmap step 19 locked table.
+
    procedure Analyze_Name_Reference
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
    --  Resolve a name, note unused/DA, and publish its Lovelace_Type.
 
-   procedure Analyze_Statement (The_Context : in out Context; The_Statement : Ast.Statement);
+   procedure Analyze_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement);
 
-   procedure Analyze_Subroutine (The_Context : in out Context; Subroutine_Index : Positive);
+   procedure Analyze_Subroutine
+     (The_Context : in out Context; Subroutine_Index : Positive);
 
    procedure Analyze_Unary_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
    --  Typecheck unary `+` / `-` / `not`.
 
-   procedure Analyze_Unit (The_Context : in out Context; Unit_Index : Positive);
+   procedure Analyze_Unit
+     (The_Context : in out Context; Unit_Index : Positive);
 
    procedure Apply_Type_Outcome
      (The_Context : in out Context;
@@ -81,17 +118,23 @@ package body Lovelace.Compiler.Semantics is
    --  Publish Outcome into The_Type or record Type_Mismatch.
 
    function Typecheck_Binary_Op
-     (Operator : Ast.Binary_Operator; Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type)
-      return Typecheck.Type_Result;
+     (Operator : Ast.Binary_Operator;
+      Left     : Lovelace_Types.Lovelace_Type;
+      Right    : Lovelace_Types.Lovelace_Type) return Typecheck.Type_Result;
    --  Dispatch arithmetic / comparison / spaceship typecheck.
 
-   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit;
+   function Unit_At
+     (Units : Unit_Graph.Compilation_Set; Index : Positive)
+      return Unit_Graph.Loaded_Unit;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
    procedure Emit_Unused_Usings (The_Context : in out Context);
 
    procedure Add_Error
-     (The_Context : in out Context; Code : Semantics_Error_Code; Span : Source.Source_Span; Detail : String)
+     (The_Context : in out Context;
+      Code        : Semantics_Error_Code;
+      Span        : Source.Source_Span;
+      Detail      : String)
    is
       Item : constant Diagnostic :=
         (Code       => Code,
@@ -106,7 +149,8 @@ package body Lovelace.Compiler.Semantics is
       end if;
    end Add_Error;
 
-   function Analyze (Units : Unit_Graph.Compilation_Set) return Analysis_Result is
+   function Analyze (Units : Unit_Graph.Compilation_Set) return Analysis_Result
+   is
       The_Context : Context;
    begin
       The_Context.Units := Units;
@@ -128,42 +172,56 @@ package body Lovelace.Compiler.Semantics is
       return Analyze (Units);
    end Analyze;
 
-   procedure Analyze_Assignment (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement) is
+   procedure Analyze_Assignment
+     (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement)
+   is
       procedure Analyze_Pair (Index : Positive);
       --  Typecheck and DA-mark one Targets(Index) := Values(Index) pair in order.
 
       procedure Analyze_Pair (Index : Positive) is
-         The_Target  : constant Ast.Assignment_Target := Ast.Element (The_Assignment.Targets, Index);
-         The_Value   : constant Ast.Expression := Ast.Element (The_Assignment.Values, Index);
-         Target_Name : constant String := Ada.Strings.Unbounded.To_String (The_Target.Name);
+         The_Target  : constant Ast.Assignment_Target :=
+           Ast.Element (The_Assignment.Targets, Index);
+         The_Value   : constant Ast.Expression :=
+           Ast.Element (The_Assignment.Values, Index);
+         Target_Name : constant String :=
+           Ada.Strings.Unbounded.To_String (The_Target.Name);
          Value_Type  : Lovelace_Types.Lovelace_Type;
          Target      : Environment.Lookup_Result;
          Check       : Typecheck.Assign_Result;
       begin
          --  Right-hand side is evaluated (and counted as reads) before the store.
          Analyze_Expression (The_Context, The_Value, Value_Type);
-         Target := Environment.Lookup_Variable (The_Context.Scope, Target_Name);
+         Target :=
+           Environment.Lookup_Variable (The_Context.Scope, Target_Name);
          if not Target.Found then
             Add_Error
               (The_Context,
                Unresolved_Name,
                The_Target.Name_Span,
-               "'" & Target_Name & "' does not name a visible local or parameter");
+               "'"
+               & Target_Name
+               & "' does not name a visible local or parameter");
             return;
          end if;
 
-         Check := Typecheck.Check_Assignable (Target.Value.Value_Type, Value_Type);
+         Check :=
+           Typecheck.Check_Assignable (Target.Value.Value_Type, Value_Type);
          if not Check.Ok then
             Add_Error
               (The_Context,
                Type_Mismatch,
                The_Value.Span,
-               "assignment to '" & Target_Name & "': " & Ada.Strings.Unbounded.To_String (Check.Detail));
+               "assignment to '"
+               & Target_Name
+               & "': "
+               & Ada.Strings.Unbounded.To_String (Check.Detail));
          end if;
 
          --  Assigned even after a mismatch so one error does not cascade into DA errors.
-         Definite_Assignment.Mark_Assigned (The_Context.Assigned, Target.Value.Variable_Id);
-         Unused.Note_Store (The_Context.Usage, Target.Value.Variable_Id, The_Target.Name_Span);
+         Definite_Assignment.Mark_Assigned
+           (The_Context.Assigned, Target.Value.Variable_Id);
+         Unused.Note_Store
+           (The_Context.Usage, Target.Value.Variable_Id, The_Target.Name_Span);
       end Analyze_Pair;
    begin
       for Index in 1 .. Ast.Length (The_Assignment.Targets) loop
@@ -172,7 +230,9 @@ package body Lovelace.Compiler.Semantics is
    end Analyze_Assignment;
 
    procedure Analyze_Between_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
    is
       Value_Type : Lovelace_Types.Lovelace_Type;
       Low_Type   : Lovelace_Types.Lovelace_Type;
@@ -182,11 +242,16 @@ package body Lovelace.Compiler.Semantics is
       Analyze_Expression (The_Context, The_Expression.Operand.all, Low_Type);
       Analyze_Expression (The_Context, The_Expression.Right.all, High_Type);
       Apply_Type_Outcome
-        (The_Context, The_Expression.Span, Typecheck.Check_Between (Value_Type, Low_Type, High_Type), The_Type);
+        (The_Context,
+         The_Expression.Span,
+         Typecheck.Check_Between (Value_Type, Low_Type, High_Type),
+         The_Type);
    end Analyze_Between_Expression;
 
    procedure Analyze_Binary_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
    is
       Left_Type  : Lovelace_Types.Lovelace_Type;
       Right_Type : Lovelace_Types.Lovelace_Type;
@@ -200,17 +265,21 @@ package body Lovelace.Compiler.Semantics is
          The_Type);
    end Analyze_Binary_Expression;
 
-   procedure Analyze_Block (The_Context : in out Context; The_Block : Ast.Block) is
+   procedure Analyze_Block
+     (The_Context : in out Context; The_Block : Ast.Block)
+   is
       Block_Usings : constant Ast.Using_Sequence := Ast.Usings (The_Block);
       Block_Locals : constant Ast.Local_Sequence := Ast.Locals (The_Block);
-      Body_Items   : constant Ast.Statement_Sequence := Ast.Statements (The_Block);
+      Body_Items   : constant Ast.Statement_Sequence :=
+        Ast.Statements (The_Block);
       Local_Ids    : Id_Vectors.Vector;
    begin
       Environment.Push_Scope (The_Context.Scope);
 
       for Index in 1 .. Ast.Length (Block_Usings) loop
          declare
-            The_Using : constant Ast.Using_Declaration := Ast.Element (Block_Usings, Index);
+            The_Using : constant Ast.Using_Declaration :=
+              Ast.Element (Block_Usings, Index);
          begin
             Environment.Declare_Entity
               (The_Context.Scope,
@@ -227,11 +296,13 @@ package body Lovelace.Compiler.Semantics is
 
       for Index in 1 .. Ast.Length (Block_Locals) loop
          declare
-            The_Local : constant Ast.Local_Variable := Ast.Element (Block_Locals, Index);
+            The_Local : constant Ast.Local_Variable :=
+              Ast.Element (Block_Locals, Index);
             Id        : Positive;
             Dummy     : Positive;
          begin
-            Definite_Assignment.Declare_Variable (The_Context.Assigned, Assigned => False, Id => Id);
+            Definite_Assignment.Declare_Variable
+              (The_Context.Assigned, Assigned => False, Id => Id);
             Unused.Declare_Variable
               (The_Context.Usage,
                Ada.Strings.Unbounded.To_String (The_Local.Parameter_Name),
@@ -244,7 +315,8 @@ package body Lovelace.Compiler.Semantics is
                (Kind             => Environment.Local_Entity,
                 Name             => The_Local.Parameter_Name,
                 Span             => The_Local.Name_Span,
-                Value_Type       => Lovelace_Types.From_Expression (The_Local.Parameter_Type),
+                Value_Type       =>
+                  Lovelace_Types.From_Expression (The_Local.Parameter_Type),
                 Variable_Id      => Id,
                 Unit_Index       => 0,
                 Subroutine_Index => 0,
@@ -264,8 +336,31 @@ package body Lovelace.Compiler.Semantics is
       Environment.Pop_Scope (The_Context.Scope);
    end Analyze_Block;
 
-   procedure Analyze_Call (The_Context : in out Context; The_Call : Ast.Call_Statement) is
-      Callee_Text    : constant String := Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
+   procedure Analyze_Boolean_Condition
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      Label          : String)
+   is
+      Cond_Type : Lovelace_Types.Lovelace_Type;
+      Check     : Typecheck.Assign_Result;
+   begin
+      Analyze_Expression (The_Context, The_Expression, Cond_Type);
+      Check :=
+        Typecheck.Check_Assignable (Lovelace_Types.Boolean_Type, Cond_Type);
+      if not Check.Ok then
+         Add_Error
+           (The_Context,
+            Type_Mismatch,
+            The_Expression.Span,
+            Label & ": " & Ada.Strings.Unbounded.To_String (Check.Detail));
+      end if;
+   end Analyze_Boolean_Condition;
+
+   procedure Analyze_Call
+     (The_Context : in out Context; The_Call : Ast.Call_Statement)
+   is
+      Callee_Text    : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
       Actual_Count   : constant Natural := Ast.Length (The_Call.Arguments);
       Actual_Types   : Resolve.Actual_Type_Sequence;
       Resolved       : Resolve.Resolve_Result;
@@ -276,7 +371,10 @@ package body Lovelace.Compiler.Semantics is
          declare
             Actual_Type : Lovelace_Types.Lovelace_Type;
          begin
-            Analyze_Expression (The_Context, Ast.Element (The_Call.Arguments, Index), Actual_Type);
+            Analyze_Expression
+              (The_Context,
+               Ast.Element (The_Call.Arguments, Index),
+               Actual_Type);
             if Actual_Type.Class = Lovelace_Types.Unknown_Class then
                Unknown_Actual := True;
             end if;
@@ -285,7 +383,12 @@ package body Lovelace.Compiler.Semantics is
       end loop;
 
       Resolved :=
-        Resolve.Resolve_Call (The_Context.Units, The_Context.Unit_Index, The_Context.Scope, Callee_Text, Actual_Types);
+        Resolve.Resolve_Call
+          (The_Context.Units,
+           The_Context.Unit_Index,
+           The_Context.Scope,
+           Callee_Text,
+           Actual_Types);
 
       --  Unknown actuals already have a diagnostic; Unknown matches every formal
       --  so resolve would otherwise cascade Ambiguous_Call / Unresolved_Call.
@@ -293,7 +396,10 @@ package body Lovelace.Compiler.Semantics is
          when False =>
             if not Unknown_Actual then
                Add_Error
-                 (The_Context, Resolved.Code, The_Call.Name_Span, Ada.Strings.Unbounded.To_String (Resolved.Detail));
+                 (The_Context,
+                  Resolved.Code,
+                  The_Call.Name_Span,
+                  Ada.Strings.Unbounded.To_String (Resolved.Detail));
             end if;
 
          when True  =>
@@ -302,17 +408,22 @@ package body Lovelace.Compiler.Semantics is
    end Analyze_Call;
 
    procedure Analyze_Cast_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
    is
       Operand_Type : Lovelace_Types.Lovelace_Type;
       Target_Type  : constant Lovelace_Types.Lovelace_Type :=
         Lovelace_Types.From_Expression (The_Expression.Target_Type);
       Outcome      : Typecheck.Type_Result;
    begin
-      Analyze_Expression (The_Context, The_Expression.Operand.all, Operand_Type);
+      Analyze_Expression
+        (The_Context, The_Expression.Operand.all, Operand_Type);
       Outcome := Typecheck.Check_Cast (Operand_Type, Target_Type);
       Apply_Type_Outcome (The_Context, The_Expression.Span, Outcome, The_Type);
-      if Outcome.Ok and then Typecheck.Is_Same_Concrete_Type (Operand_Type, Target_Type) then
+      if Outcome.Ok
+        and then Typecheck.Is_Same_Concrete_Type (Operand_Type, Target_Type)
+      then
          Add_Error
            (The_Context,
             Redundant_Cast,
@@ -326,19 +437,26 @@ package body Lovelace.Compiler.Semantics is
    end Analyze_Cast_Expression;
 
    procedure Analyze_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type) is
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type) is
    begin
       The_Type := Lovelace_Types.Unknown_Type;
 
       case The_Expression.Kind is
          when Ast.Integer_Literal | Ast.Boolean_Literal =>
-            Apply_Type_Outcome (The_Context, The_Expression.Span, Typecheck.Type_Of_Literal (The_Expression), The_Type);
+            Apply_Type_Outcome
+              (The_Context,
+               The_Expression.Span,
+               Typecheck.Type_Of_Literal (The_Expression),
+               The_Type);
 
          when Ast.Name_Reference                        =>
             Analyze_Name_Reference (The_Context, The_Expression, The_Type);
 
          when Ast.Group_Expression                      =>
-            Analyze_Expression (The_Context, The_Expression.Operand.all, The_Type);
+            Analyze_Expression
+              (The_Context, The_Expression.Operand.all, The_Type);
 
          when Ast.Unary_Expression                      =>
             Analyze_Unary_Expression (The_Context, The_Expression, The_Type);
@@ -357,10 +475,13 @@ package body Lovelace.Compiler.Semantics is
       end case;
    end Analyze_Expression;
 
-   procedure Analyze_Expression_Body (The_Context : in out Context; The_Subroutine : Ast.Subroutine) is
+   procedure Analyze_Expression_Body
+     (The_Context : in out Context; The_Subroutine : Ast.Subroutine)
+   is
       Expected  : constant Lovelace_Types.Lovelace_Type :=
         Lovelace_Types.From_Expression (Ast.Return_Type (The_Subroutine));
-      Body_Expr : constant Ast.Expression := Ast.Expression_Body (The_Subroutine);
+      Body_Expr : constant Ast.Expression :=
+        Ast.Expression_Body (The_Subroutine);
       Body_Type : Lovelace_Types.Lovelace_Type;
       Check     : Typecheck.Assign_Result;
    begin
@@ -371,32 +492,29 @@ package body Lovelace.Compiler.Semantics is
            (The_Context,
             Type_Mismatch,
             Body_Expr.Span,
-            "function '" & Ast.Name (The_Subroutine) & "' body: " & Ada.Strings.Unbounded.To_String (Check.Detail));
+            "function '"
+            & Ast.Name (The_Subroutine)
+            & "' body: "
+            & Ada.Strings.Unbounded.To_String (Check.Detail));
       end if;
    end Analyze_Expression_Body;
 
-   procedure Analyze_If_Condition (The_Context : in out Context; The_Expression : Ast.Expression) is
-      Cond_Type : Lovelace_Types.Lovelace_Type;
-      Check     : Typecheck.Assign_Result;
+   procedure Analyze_If_Condition
+     (The_Context : in out Context; The_Expression : Ast.Expression) is
    begin
-      Analyze_Expression (The_Context, The_Expression, Cond_Type);
-      Check := Typecheck.Check_Assignable (Lovelace_Types.Boolean_Type, Cond_Type);
-      if not Check.Ok then
-         Add_Error
-           (The_Context,
-            Type_Mismatch,
-            The_Expression.Span,
-            "if condition: " & Ada.Strings.Unbounded.To_String (Check.Detail));
-      end if;
+      Analyze_Boolean_Condition (The_Context, The_Expression, "if condition");
    end Analyze_If_Condition;
 
    procedure Analyze_If_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
    is
       Pre      : Definite_Assignment.Tracker;
       Join     : Lovelace_Types.Lovelace_Type;
       Arm_Type : Lovelace_Types.Lovelace_Type;
-      Elsifs   : constant Ast.Elsif_Expression_Sequence := The_Expression.Elsifs;
+      Elsifs   : constant Ast.Elsif_Expression_Sequence :=
+        The_Expression.Elsifs;
 
       procedure Analyze_Value_Arm (Arm : Ast.Expression);
       --  Restore Pre, analyze Arm, and join into Join.
@@ -405,7 +523,11 @@ package body Lovelace.Compiler.Semantics is
       begin
          Definite_Assignment.Restore (The_Context.Assigned, Pre);
          Analyze_Expression (The_Context, Arm, Arm_Type);
-         Apply_Type_Outcome (The_Context, The_Expression.Span, Typecheck.Check_Join (Join, Arm_Type), Join);
+         Apply_Type_Outcome
+           (The_Context,
+            The_Expression.Span,
+            Typecheck.Check_Join (Join, Arm_Type),
+            Join);
       end Analyze_Value_Arm;
 
    begin
@@ -419,7 +541,8 @@ package body Lovelace.Compiler.Semantics is
 
       for Index in 1 .. Ast.Length (Elsifs) loop
          Definite_Assignment.Restore (The_Context.Assigned, Pre);
-         Analyze_If_Condition (The_Context, Ast.Elsif_Expression_Condition (Elsifs, Index));
+         Analyze_If_Condition
+           (The_Context, Ast.Elsif_Expression_Condition (Elsifs, Index));
          Analyze_Value_Arm (Ast.Elsif_Expression_Then (Elsifs, Index));
       end loop;
 
@@ -429,7 +552,9 @@ package body Lovelace.Compiler.Semantics is
       The_Type := Join;
    end Analyze_If_Expression;
 
-   procedure Analyze_If_Statement (The_Context : in out Context; The_Statement : Ast.Statement) is
+   procedure Analyze_If_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement)
+   is
       Pre    : Definite_Assignment.Tracker;
       Join   : Definite_Assignment.Tracker;
       Post   : Definite_Assignment.Tracker;
@@ -443,7 +568,8 @@ package body Lovelace.Compiler.Semantics is
 
       for Index in 1 .. Ast.Length (Elsifs) loop
          Definite_Assignment.Restore (The_Context.Assigned, Pre);
-         Analyze_If_Condition (The_Context, Ast.Elsif_Condition (Elsifs, Index));
+         Analyze_If_Condition
+           (The_Context, Ast.Elsif_Condition (Elsifs, Index));
          Analyze_Statement (The_Context, Ast.Elsif_Body (Elsifs, Index));
          Post := Definite_Assignment.Snapshot (The_Context.Assigned);
          Definite_Assignment.Intersect (Join, Post);
@@ -461,11 +587,158 @@ package body Lovelace.Compiler.Semantics is
       Definite_Assignment.Restore (The_Context.Assigned, Join);
    end Analyze_If_Statement;
 
-   procedure Analyze_Name_Reference
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+   procedure Analyze_Loop_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement)
    is
-      Name   : constant String := Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
-      Entity : constant Environment.Lookup_Result := Environment.Lookup_Variable (The_Context.Scope, Name);
+      Pre : Definite_Assignment.Tracker;
+
+      procedure Analyze_For_Loop;
+      --  Bounds/step at Pre; body with INDEX marked assigned; restore Pre afterward.
+
+      procedure Analyze_For_Loop is
+         Index      : constant Ast.Assignment_Target :=
+           Ast.For_Index (The_Statement);
+         Index_Name : constant String :=
+           Ada.Strings.Unbounded.To_String (Index.Name);
+         Target     : constant Environment.Lookup_Result :=
+           Environment.Lookup_Variable (The_Context.Scope, Index_Name);
+         Bound_Type : Lovelace_Types.Lovelace_Type;
+         Step_Opt   : constant Ast.Expression_Option :=
+           Ast.For_Step (The_Statement);
+
+         procedure Check_Bound
+           (The_Expression : Ast.Expression; Label : String);
+         --  Analyze The_Expression and require assignability to INDEX when found.
+
+         procedure Resolve_Index;
+         --  Diagnose missing / non-integral for INDEX.
+
+         procedure Check_Bound
+           (The_Expression : Ast.Expression; Label : String)
+         is
+            Check : Typecheck.Assign_Result;
+         begin
+            Analyze_Expression (The_Context, The_Expression, Bound_Type);
+            case Target.Found is
+               when False =>
+                  null;
+
+               when True  =>
+                  Check :=
+                    Typecheck.Check_Assignable
+                      (Target.Value.Value_Type, Bound_Type);
+                  case Check.Ok is
+                     when False =>
+                        Add_Error
+                          (The_Context,
+                           Type_Mismatch,
+                           The_Expression.Span,
+                           Label
+                           & Ada.Strings.Unbounded.To_String (Check.Detail));
+
+                     when True  =>
+                        null;
+                  end case;
+            end case;
+         end Check_Bound;
+
+         procedure Resolve_Index is
+         begin
+            case Target.Found is
+               when False =>
+                  Add_Error
+                    (The_Context,
+                     Unresolved_Name,
+                     Index.Name_Span,
+                     "'"
+                     & Index_Name
+                     & "' does not name a visible local or parameter");
+
+               when True  =>
+                  if Target.Value.Value_Type.Class
+                    /= Lovelace_Types.Integer_Class
+                    and then Target.Value.Value_Type.Class
+                             /= Lovelace_Types.Unknown_Class
+                  then
+                     Add_Error
+                       (The_Context,
+                        Type_Mismatch,
+                        Index.Name_Span,
+                        "for index '"
+                        & Index_Name
+                        & "' must have a concrete integral type");
+                  end if;
+            end case;
+         end Resolve_Index;
+      begin
+         Resolve_Index;
+         Check_Bound (Ast.For_From (The_Statement), "for from: ");
+         Check_Bound (Ast.For_To (The_Statement), "for to: ");
+         case Step_Opt.Present is
+            when False =>
+               null;
+
+            when True  =>
+               Check_Bound (Step_Opt.Value, "for step: ");
+         end case;
+
+         Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
+         case Target.Found is
+            when False =>
+               null;
+
+            when True  =>
+               Definite_Assignment.Mark_Assigned
+                 (The_Context.Assigned, Target.Value.Variable_Id);
+         end case;
+         Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+         Definite_Assignment.Restore (The_Context.Assigned, Pre);
+      end Analyze_For_Loop;
+
+   begin
+      case Ast.Loop_Kind_Of (The_Statement) is
+         when Ast.While_Loop        =>
+            Analyze_Boolean_Condition
+              (The_Context,
+               Ast.Loop_Condition (The_Statement),
+               "while condition");
+            Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
+            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Definite_Assignment.Restore (The_Context.Assigned, Pre);
+
+         when Ast.Do_While_Loop     =>
+            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Analyze_Boolean_Condition
+              (The_Context,
+               Ast.Loop_Condition (The_Statement),
+               "do/while condition");
+
+         when Ast.Repeat_Until_Loop =>
+            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Analyze_Boolean_Condition
+              (The_Context,
+               Ast.Loop_Condition (The_Statement),
+               "until condition");
+
+         when Ast.Forever_Loop      =>
+            Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
+            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Definite_Assignment.Restore (The_Context.Assigned, Pre);
+
+         when Ast.For_Loop          =>
+            Analyze_For_Loop;
+      end case;
+   end Analyze_Loop_Statement;
+
+   procedure Analyze_Name_Reference
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
+   is
+      Name   : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+      Entity : constant Environment.Lookup_Result :=
+        Environment.Lookup_Variable (The_Context.Scope, Name);
    begin
       The_Type := Lovelace_Types.Unknown_Type;
       if not Entity.Found then
@@ -478,7 +751,9 @@ package body Lovelace.Compiler.Semantics is
       end if;
 
       Unused.Note_Read (The_Context.Usage, Entity.Value.Variable_Id);
-      if not Definite_Assignment.Is_Assigned (The_Context.Assigned, Entity.Value.Variable_Id) then
+      if not Definite_Assignment.Is_Assigned
+               (The_Context.Assigned, Entity.Value.Variable_Id)
+      then
          Add_Error
            (The_Context,
             Use_Before_Assignment,
@@ -488,29 +763,40 @@ package body Lovelace.Compiler.Semantics is
       The_Type := Entity.Value.Value_Type;
    end Analyze_Name_Reference;
 
-   procedure Analyze_Statement (The_Context : in out Context; The_Statement : Ast.Statement) is
+   procedure Analyze_Statement
+     (The_Context : in out Context; The_Statement : Ast.Statement) is
    begin
       case Ast.Kind (The_Statement) is
-         when Ast.Call         =>
+         when Ast.Call           =>
             Analyze_Call (The_Context, Ast.Call_Of (The_Statement));
 
-         when Ast.Assignment   =>
-            Analyze_Assignment (The_Context, Ast.Assignment_Of (The_Statement));
+         when Ast.Assignment     =>
+            Analyze_Assignment
+              (The_Context, Ast.Assignment_Of (The_Statement));
 
-         when Ast.Nested_Block =>
+         when Ast.Nested_Block   =>
             Analyze_Block (The_Context, Ast.Block_Of (The_Statement));
 
-         when Ast.If_Statement =>
+         when Ast.If_Statement   =>
             Analyze_If_Statement (The_Context, The_Statement);
+
+         when Ast.Loop_Statement =>
+            Analyze_Loop_Statement (The_Context, The_Statement);
       end case;
    end Analyze_Statement;
 
-   procedure Analyze_Subroutine (The_Context : in out Context; Subroutine_Index : Positive) is
-      Loaded_Unit    : constant Unit_Graph.Loaded_Unit := Unit_At (The_Context.Units, The_Context.Unit_Index);
+   procedure Analyze_Subroutine
+     (The_Context : in out Context; Subroutine_Index : Positive)
+   is
+      Loaded_Unit    : constant Unit_Graph.Loaded_Unit :=
+        Unit_At (The_Context.Units, The_Context.Unit_Index);
       The_Module     : constant Ast.Module := Loaded_Unit.The_Module;
-      The_Subroutine : constant Ast.Subroutine := Ast.Get_Subroutine (The_Module, Subroutine_Index);
-      Formals        : constant Ast.Parameter_Sequence := Ast.Parameters (The_Subroutine);
-      Errors_Before  : constant Natural := Natural (The_Context.Result.Errors.Length);
+      The_Subroutine : constant Ast.Subroutine :=
+        Ast.Get_Subroutine (The_Module, Subroutine_Index);
+      Formals        : constant Ast.Parameter_Sequence :=
+        Ast.Parameters (The_Subroutine);
+      Errors_Before  : constant Natural :=
+        Natural (The_Context.Result.Errors.Length);
    begin
       Definite_Assignment.Reset (The_Context.Assigned);
       Unused.Reset (The_Context.Usage);
@@ -522,7 +808,8 @@ package body Lovelace.Compiler.Semantics is
             Id     : Positive;
             Dummy  : Positive;
          begin
-            Definite_Assignment.Declare_Variable (The_Context.Assigned, Assigned => True, Id => Id);
+            Definite_Assignment.Declare_Variable
+              (The_Context.Assigned, Assigned => True, Id => Id);
             Unused.Declare_Variable
               (The_Context.Usage,
                Ada.Strings.Unbounded.To_String (Formal.Parameter_Name),
@@ -534,7 +821,8 @@ package body Lovelace.Compiler.Semantics is
                (Kind             => Environment.Parameter_Entity,
                 Name             => Formal.Parameter_Name,
                 Span             => Formal.Name_Span,
-                Value_Type       => Lovelace_Types.From_Expression (Formal.Parameter_Type),
+                Value_Type       =>
+                  Lovelace_Types.From_Expression (Formal.Parameter_Type),
                 Variable_Id      => Id,
                 Unit_Index       => 0,
                 Subroutine_Index => 0,
@@ -547,34 +835,50 @@ package body Lovelace.Compiler.Semantics is
       if Ast.Has_Expression_Body (The_Subroutine) then
          Analyze_Expression_Body (The_Context, The_Subroutine);
       else
-         Analyze_Statement (The_Context, Ast.Get_Body_Statement (The_Subroutine));
+         Analyze_Statement
+           (The_Context, Ast.Get_Body_Statement (The_Subroutine));
       end if;
       Environment.Pop_Scope (The_Context.Scope);
 
       --  Unused warnings only run once resolve / DA / types were clean for this subroutine.
       if Natural (The_Context.Result.Errors.Length) = Errors_Before then
-         Unused.Collect_Warnings (The_Context.Usage, The_Context.Unit_Index, The_Context.Result.Warnings);
+         Unused.Collect_Warnings
+           (The_Context.Usage,
+            The_Context.Unit_Index,
+            The_Context.Result.Warnings);
       end if;
    end Analyze_Subroutine;
 
    procedure Analyze_Unary_Expression
-     (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type)
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
    is
       Operand_Type : Lovelace_Types.Lovelace_Type;
    begin
-      Analyze_Expression (The_Context, The_Expression.Operand.all, Operand_Type);
+      Analyze_Expression
+        (The_Context, The_Expression.Operand.all, Operand_Type);
       case The_Expression.Unary_Op is
          when Ast.Unary_Plus | Ast.Unary_Minus =>
             Apply_Type_Outcome
-              (The_Context, The_Expression.Span, Typecheck.Check_Unary_Arithmetic (Operand_Type), The_Type);
+              (The_Context,
+               The_Expression.Span,
+               Typecheck.Check_Unary_Arithmetic (Operand_Type),
+               The_Type);
 
          when Ast.Unary_Not                    =>
-            Apply_Type_Outcome (The_Context, The_Expression.Span, Typecheck.Check_Unary_Not (Operand_Type), The_Type);
+            Apply_Type_Outcome
+              (The_Context,
+               The_Expression.Span,
+               Typecheck.Check_Unary_Not (Operand_Type),
+               The_Type);
       end case;
    end Analyze_Unary_Expression;
 
-   procedure Analyze_Unit (The_Context : in out Context; Unit_Index : Positive) is
-      Loaded_Unit : constant Unit_Graph.Loaded_Unit := Unit_At (The_Context.Units, Unit_Index);
+   procedure Analyze_Unit (The_Context : in out Context; Unit_Index : Positive)
+   is
+      Loaded_Unit : constant Unit_Graph.Loaded_Unit :=
+        Unit_At (The_Context.Units, Unit_Index);
       The_Module  : constant Ast.Module := Loaded_Unit.The_Module;
       Empty_Scope : Environment.Scope_Stack;
    begin
@@ -584,7 +888,8 @@ package body Lovelace.Compiler.Semantics is
 
       for Index in 1 .. Ast.Using_Count (The_Module) loop
          declare
-            The_Using : constant Ast.Using_Declaration := Ast.Get_Using (The_Module, Index);
+            The_Using : constant Ast.Using_Declaration :=
+              Ast.Get_Using (The_Module, Index);
          begin
             Environment.Declare_Entity
               (The_Context.Scope,
@@ -601,14 +906,19 @@ package body Lovelace.Compiler.Semantics is
 
       for Index in 1 .. Ast.Subroutine_Count (The_Module) loop
          declare
-            The_Subroutine : constant Ast.Subroutine := Ast.Get_Subroutine (The_Module, Index);
+            The_Subroutine : constant Ast.Subroutine :=
+              Ast.Get_Subroutine (The_Module, Index);
          begin
             Environment.Declare_Entity
               (The_Context.Scope,
                (Kind             => Environment.Subroutine_Entity,
-                Name             => Ada.Strings.Unbounded.To_Unbounded_String (Ast.Name (The_Subroutine)),
+                Name             =>
+                  Ada.Strings.Unbounded.To_Unbounded_String
+                    (Ast.Name (The_Subroutine)),
                 Span             => Ast.Name_Span (The_Subroutine),
-                Value_Type       => Lovelace_Types.From_Expression (Ast.Return_Type (The_Subroutine)),
+                Value_Type       =>
+                  Lovelace_Types.From_Expression
+                    (Ast.Return_Type (The_Subroutine)),
                 Variable_Id      => 0,
                 Unit_Index       => Unit_Index,
                 Subroutine_Index => Index,
@@ -634,7 +944,11 @@ package body Lovelace.Compiler.Semantics is
             The_Type := Outcome.The_Type;
 
          when False =>
-            Add_Error (The_Context, Type_Mismatch, Span, Ada.Strings.Unbounded.To_String (Outcome.Detail));
+            Add_Error
+              (The_Context,
+               Type_Mismatch,
+               Span,
+               Ada.Strings.Unbounded.To_String (Outcome.Detail));
             The_Type := Lovelace_Types.Unknown_Type;
       end case;
    end Apply_Type_Outcome;
@@ -643,14 +957,19 @@ package body Lovelace.Compiler.Semantics is
    begin
       for Index in 1 .. Environment.Innermost_Length (The_Context.Scope) loop
          declare
-            Binding : constant Environment.Entity := Environment.Innermost_Element (The_Context.Scope, Index);
+            Binding : constant Environment.Entity :=
+              Environment.Innermost_Element (The_Context.Scope, Index);
          begin
-            if Binding.Kind = Environment.Module_Entity and then not Binding.Used then
+            if Binding.Kind = Environment.Module_Entity
+              and then not Binding.Used
+            then
                Add_Error
                  (The_Context,
                   Unused_Using,
                   Binding.Span,
-                  "using '" & Ada.Strings.Unbounded.To_String (Binding.Name) & "' is unused");
+                  "using '"
+                  & Ada.Strings.Unbounded.To_String (Binding.Name)
+                  & "' is unused");
             end if;
          end;
       end loop;
@@ -659,10 +978,13 @@ package body Lovelace.Compiler.Semantics is
    function Is_Warning (Code : Semantics_Error_Code) return Boolean is
    begin
       case Code is
-         when Unused_Variable | Unused_Assignment | Unused_Using | Redundant_Cast =>
+         when Unused_Variable
+            | Unused_Assignment
+            | Unused_Using
+            | Redundant_Cast =>
             return True;
 
-         when others                                                              =>
+         when others         =>
             return False;
       end case;
    end Is_Warning;
@@ -673,28 +995,39 @@ package body Lovelace.Compiler.Semantics is
    end Succeeded;
 
    function Typecheck_Binary_Op
-     (Operator : Ast.Binary_Operator; Left : Lovelace_Types.Lovelace_Type; Right : Lovelace_Types.Lovelace_Type)
-      return Typecheck.Type_Result is
+     (Operator : Ast.Binary_Operator;
+      Left     : Lovelace_Types.Lovelace_Type;
+      Right    : Lovelace_Types.Lovelace_Type) return Typecheck.Type_Result is
    begin
       case Operator is
-         when Ast.Add | Ast.Subtract | Ast.Multiply | Ast.Divide | Ast.Modulo | Ast.Remainder =>
+         when Ast.Add
+            | Ast.Subtract
+            | Ast.Multiply
+            | Ast.Divide
+            | Ast.Modulo
+            | Ast.Remainder                                               =>
             return Typecheck.Check_Binary_Arithmetic (Left, Right, Operator);
 
-         when Ast.Spaceship                                                                   =>
+         when Ast.Spaceship                                               =>
             return Typecheck.Check_Spaceship (Left, Right);
 
-         when Ast.Equal | Ast.Not_Equal                                                       =>
+         when Ast.Equal | Ast.Not_Equal                                   =>
             return Typecheck.Check_Equality (Left, Right);
 
-         when Ast.Less | Ast.Less_Equal | Ast.Greater | Ast.Greater_Equal                     =>
+         when Ast.Less | Ast.Less_Equal | Ast.Greater | Ast.Greater_Equal =>
             return Typecheck.Check_Comparison (Left, Right);
 
-         when Ast.Logical_And | Ast.Logical_Or | Ast.Logical_And_Then | Ast.Logical_Or_Else   =>
+         when Ast.Logical_And
+            | Ast.Logical_Or
+            | Ast.Logical_And_Then
+            | Ast.Logical_Or_Else                                         =>
             return Typecheck.Check_Boolean_Binary (Left, Right);
       end case;
    end Typecheck_Binary_Op;
 
-   function Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit is
+   function Unit_At
+     (Units : Unit_Graph.Compilation_Set; Index : Positive)
+      return Unit_Graph.Loaded_Unit is
    begin
       return Units.Element (Index);
    end Unit_At;

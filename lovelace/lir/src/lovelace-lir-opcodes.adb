@@ -25,7 +25,7 @@ package body Lovelace.Lir.Opcodes is
          when Constant_I64 | Constant_F64                                 =>
             return 8;
 
-         when Constant_I32 | Constant_F32 | Call | Local_Get | Local_Set =>
+         when Constant_I32 | Constant_F32 | Call | Local_Get | Local_Set | Br | Br_If =>
             return 4;
 
          when others                                                       =>

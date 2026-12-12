@@ -115,6 +115,12 @@ package Lovelace.Lir.Opcodes is
    --  @enum F32_Demote_F64 Pop f64; push nearest f32 (overflow gives +/-Inf).
    --  @enum Unreachable Trap unconditionally (`unreachable`).
    --  @enum Eqz_I64 Pop one i64 value; push i32 1 if zero, else 0.
+   --  @enum Block Open void `block` (break / `br` target).
+   --  @enum Begin_Loop Open void `loop` (continue / `br` target; `Loop` is reserved).
+   --  @enum End_Block Close the innermost `Block`.
+   --  @enum End_Loop Close the innermost `Begin_Loop`.
+   --  @enum Br Unconditional branch; u32 relative label depth immediate.
+   --  @enum Br_If Pop i32; branch if nonzero; u32 relative label depth immediate.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -223,7 +229,13 @@ package Lovelace.Lir.Opcodes is
       F64_Promote_F32,
       F32_Demote_F64,
       Unreachable,
-      Eqz_I64);
+      Eqz_I64,
+      Block,
+      Begin_Loop,
+      End_Block,
+      End_Loop,
+      Br,
+      Br_If);
    for Opcode use
      (No_Operation      => 0,
       Constant_I32      => 1,
@@ -332,7 +344,13 @@ package Lovelace.Lir.Opcodes is
       F64_Promote_F32   => 104,
       F32_Demote_F64    => 105,
       Unreachable       => 106,
-      Eqz_I64           => 107);
+      Eqz_I64           => 107,
+      Block             => 108,
+      Begin_Loop        => 109,
+      End_Block         => 110,
+      End_Loop          => 111,
+      Br                => 112,
+      Br_If             => 113);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.

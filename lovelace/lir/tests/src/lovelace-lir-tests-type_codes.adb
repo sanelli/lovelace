@@ -212,7 +212,19 @@ package body Lovelace.Lir.Tests.Type_Codes is
       AUnit.Assertions.Assert
         (Opcodes.To_Word (Opcodes.Eqz_I64) = 107, "Eqz_I64 word");
       AUnit.Assertions.Assert
-        (not Opcodes.From_Word (108).Present, "word past the set");
+        (Opcodes.To_Word (Opcodes.Block) = 108, "Block word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Begin_Loop) = 109, "Begin_Loop word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.End_Block) = 110, "End_Block word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.End_Loop) = 111, "End_Loop word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Br) = 112, "Br word");
+      AUnit.Assertions.Assert
+        (Opcodes.To_Word (Opcodes.Br_If) = 113, "Br_If word");
+      AUnit.Assertions.Assert
+        (not Opcodes.From_Word (114).Present, "word past the set");
       AUnit.Assertions.Assert
         (Opcodes.Immediate_Length (Opcodes.Constant_I64) = 8, "i64 immediate");
       AUnit.Assertions.Assert
@@ -221,10 +233,19 @@ package body Lovelace.Lir.Tests.Type_Codes is
         (Opcodes.Immediate_Length (Opcodes.Constant_F32) = 4, "f32 immediate");
       AUnit.Assertions.Assert
         (Opcodes.Immediate_Length (Opcodes.Constant_F64) = 8, "f64 immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Br) = 4, "Br immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Br_If) = 4, "Br_If immediate");
       for Operation in Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 loop
          AUnit.Assertions.Assert
            (Opcodes.Immediate_Length (Operation) = 0,
             "nullary " & Opcodes.Opcode'Image (Operation));
+      end loop;
+      for Operation in Opcodes.Block .. Opcodes.End_Loop loop
+         AUnit.Assertions.Assert
+           (Opcodes.Immediate_Length (Operation) = 0,
+            "nullary control " & Opcodes.Opcode'Image (Operation));
       end loop;
    end Test_Numeric_Opcode_Words;
 

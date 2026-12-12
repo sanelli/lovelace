@@ -37,7 +37,8 @@ package Lovelace.Compiler.Tests.Semantics is
 
    --  If-expression DA: uses in arms see only Pre; assigned set unchanged after the expression.
    --  @param The_Test Unused fixture.
-   procedure Test_If_Expression_Definite_Assignment (The_Test : in out Fixture);
+   procedure Test_If_Expression_Definite_Assignment
+     (The_Test : in out Fixture);
 
    --  If-expression typing: Check_Join arm compatibility, boolean conditions, mismatches.
    --  @param The_Test Unused fixture.
@@ -46,6 +47,10 @@ package Lovelace.Compiler.Tests.Semantics is
    --  `is` structure: statement procedure bodies, function expression vs Return_Type, program-declare isolation.
    --  @param The_Test Unused fixture.
    procedure Test_Is_Structure_Bodies (The_Test : in out Fixture);
+
+   --  Loop DA / types: while/for zero-trip vs do/repeat >=1; boolean cond; integral for.
+   --  @param The_Test Unused fixture.
+   procedure Test_Loop_Definite_Assignment (The_Test : in out Fixture);
 
    --  Missing callees (LV00014), non-exported callees (LV00018), and missing using (LV00017).
    --  @param The_Test Unused fixture.

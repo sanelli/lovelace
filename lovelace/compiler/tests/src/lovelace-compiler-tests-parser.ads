@@ -199,6 +199,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Is_Structure (The_Test : in out Fixture);
 
+   --  Loop statements: while/for/do-while/repeat-until/forever; for with/without step.
+   --  @param The_Test Unused fixture.
+   procedure Test_Loop_Statements (The_Test : in out Fixture);
+
    --  Parameter, procedure, local, and block-using names that clash with enclosing names.
    --  @param The_Test Unused fixture.
    procedure Test_Name_Clashes (The_Test : in out Fixture);

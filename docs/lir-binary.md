@@ -234,6 +234,12 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `F32_Demote_F64` | `0x0069` | 0 | 2 bytes |
 | `Unreachable` | `0x006A` | 0 | 2 bytes |
 | `Eqz_I64` | `0x006B` | 0 | 2 bytes |
+| `Block` | `0x006C` | 0 | 2 bytes |
+| `Begin_Loop` | `0x006D` | 0 | 2 bytes |
+| `End_Block` | `0x006E` | 0 | 2 bytes |
+| `End_Loop` | `0x006F` | 0 | 2 bytes |
+| `Br` | `0x0070` | 4 | 6 bytes (u32 depth) |
+| `Br_If` | `0x0071` | 4 | 6 bytes (u32 depth) |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 

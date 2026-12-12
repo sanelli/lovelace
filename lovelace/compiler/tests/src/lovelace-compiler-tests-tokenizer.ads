@@ -59,6 +59,10 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Leading_Digits (The_Test : in out Fixture);
 
+   --  Loop keywords `while` / `for` / `do` / `repeat` / `until` / `forever` / `with` / `step`.
+   --  @param The_Test Unused fixture.
+   procedure Test_Loop_Keywords (The_Test : in out Fixture);
+
    --  module is the Module_Keyword token.
    --  @param The_Test Unused fixture.
    procedure Test_Module_Keyword (The_Test : in out Fixture);

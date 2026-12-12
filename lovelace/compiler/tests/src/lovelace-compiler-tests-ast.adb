@@ -14,12 +14,14 @@ package body Lovelace.Compiler.Tests.Ast is
 
    use type Ast.Expression_Kind;
    use type Ast.Statement_Kind;
+   use type Ast.Loop_Kind;
    use type Types.Type_Kind;
    use type Types.Integer_Size;
    use type Types.Signedness;
 
    function Dummy_Span return Source.Source_Span
-   is ((First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1)));
+   is ((First => (Byte_Index => 1, Line => 1, Column => 1),
+        Last  => (Byte_Index => 1, Line => 1, Column => 1)));
 
    function Name_Expr (Lexeme : String) return Ast.Expression
    is (Ast.Make_Name_Reference (Lexeme, Dummy_Span, Source.Absent_Filename));
@@ -31,7 +33,8 @@ package body Lovelace.Compiler.Tests.Ast is
    --  Single-target assignment of literal 1 used by if-statement AST tests.
 
    function Assign_Stmt (Target : String) return Ast.Statement is
-      Targets : Ast.Assignment_Target_Sequence := Ast.Empty_Assignment_Target_Sequence;
+      Targets : Ast.Assignment_Target_Sequence :=
+        Ast.Empty_Assignment_Target_Sequence;
       Values  : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
    begin
       Ast.Append
@@ -40,39 +43,63 @@ package body Lovelace.Compiler.Tests.Ast is
           Name_Span => Dummy_Span,
           Filename  => Source.Absent_Filename));
       Ast.Append (Values, Int_Expr ("1"));
-      return Ast.Make_Assignment_Statement ((Targets => Targets, Values => Values));
+      return
+        Ast.Make_Assignment_Statement ((Targets => Targets, Values => Values));
    end Assign_Stmt;
 
    procedure Test_Cast_Expression_Accessors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Target : constant Types.Type_Expression := Types.Integer_Type (Types.Unsigned, Types.Bits_8);
+      Target : constant Types.Type_Expression :=
+        Types.Integer_Type (Types.Unsigned, Types.Bits_8);
       Expr   : constant Ast.Expression :=
-        Ast.Make_Cast_Expression (Target, Int_Expr ("10"), Dummy_Span, Source.Absent_Filename);
+        Ast.Make_Cast_Expression
+          (Target, Int_Expr ("10"), Dummy_Span, Source.Absent_Filename);
    begin
-      AUnit.Assertions.Assert (Expr.Kind = Ast.Cast_Expression, "cast-expr kind");
-      AUnit.Assertions.Assert (Expr.Target_Type.Kind = Types.Integer_Kind, "cast-expr target kind");
-      AUnit.Assertions.Assert (Expr.Target_Type.The_Signedness = Types.Unsigned, "cast-expr unsigned");
-      AUnit.Assertions.Assert (Expr.Target_Type.Integer_Bit_Size = Types.Bits_8, "cast-expr bits 8");
-      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Expr.Operand.all.Lexeme) = "10", "cast-expr operand");
+      AUnit.Assertions.Assert
+        (Expr.Kind = Ast.Cast_Expression, "cast-expr kind");
+      AUnit.Assertions.Assert
+        (Expr.Target_Type.Kind = Types.Integer_Kind, "cast-expr target kind");
+      AUnit.Assertions.Assert
+        (Expr.Target_Type.The_Signedness = Types.Unsigned,
+         "cast-expr unsigned");
+      AUnit.Assertions.Assert
+        (Expr.Target_Type.Integer_Bit_Size = Types.Bits_8, "cast-expr bits 8");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String (Expr.Operand.all.Lexeme) = "10",
+         "cast-expr operand");
    end Test_Cast_Expression_Accessors;
 
    procedure Test_If_Expression_Accessors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Elsifs : Ast.Elsif_Expression_Sequence := Ast.Empty_Elsif_Expression_Sequence;
+      Elsifs : Ast.Elsif_Expression_Sequence :=
+        Ast.Empty_Elsif_Expression_Sequence;
       Expr   : Ast.Expression;
    begin
       Ast.Append (Elsifs, Name_Expr ("E"), Int_Expr ("2"));
-      Expr := Ast.Make_If_Expression (Name_Expr ("C"), Int_Expr ("1"), Elsifs, Int_Expr ("3"));
+      Expr :=
+        Ast.Make_If_Expression
+          (Name_Expr ("C"), Int_Expr ("1"), Elsifs, Int_Expr ("3"));
       AUnit.Assertions.Assert (Expr.Kind = Ast.If_Expression, "if-expr kind");
-      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Expr.Left.all.Lexeme) = "C", "if-expr condition");
-      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Expr.Operand.all.Lexeme) = "1", "if-expr then");
-      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Expr.Right.all.Lexeme) = "3", "if-expr else");
-      AUnit.Assertions.Assert (Ast.Length (Expr.Elsifs) = 1, "if-expr elsif count");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Elsif_Expression_Condition (Expr.Elsifs, 1).Lexeme) = "E",
+        (Ada.Strings.Unbounded.To_String (Expr.Left.all.Lexeme) = "C",
+         "if-expr condition");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String (Expr.Operand.all.Lexeme) = "1",
+         "if-expr then");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String (Expr.Right.all.Lexeme) = "3",
+         "if-expr else");
+      AUnit.Assertions.Assert
+        (Ast.Length (Expr.Elsifs) = 1, "if-expr elsif count");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Elsif_Expression_Condition (Expr.Elsifs, 1).Lexeme)
+         = "E",
          "if-expr elsif cond");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Elsif_Expression_Then (Expr.Elsifs, 1).Lexeme) = "2",
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Elsif_Expression_Then (Expr.Elsifs, 1).Lexeme)
+         = "2",
          "if-expr elsif then");
    end Test_If_Expression_Accessors;
 
@@ -83,42 +110,116 @@ package body Lovelace.Compiler.Tests.Ast is
       With_Else : Ast.Statement;
    begin
       Ast.Append (Elsifs, Name_Expr ("E"), Assign_Stmt ("Y"));
-      No_Else := Ast.Make_If_Statement (Name_Expr ("C"), Assign_Stmt ("X"), Elsifs);
-      AUnit.Assertions.Assert (Ast.Kind (No_Else) = Ast.If_Statement, "no-else kind");
+      No_Else :=
+        Ast.Make_If_Statement (Name_Expr ("C"), Assign_Stmt ("X"), Elsifs);
+      AUnit.Assertions.Assert
+        (Ast.Kind (No_Else) = Ast.If_Statement, "no-else kind");
       AUnit.Assertions.Assert (not Ast.Has_Else (No_Else), "no-else Has_Else");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.If_Condition (No_Else).Lexeme) = "C", "no-else condition");
+        (Ada.Strings.Unbounded.To_String (Ast.If_Condition (No_Else).Lexeme)
+         = "C",
+         "no-else condition");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Element (Ast.Assignment_Of (Ast.Then_Body (No_Else)).Targets, 1).Name)
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Element
+              (Ast.Assignment_Of (Ast.Then_Body (No_Else)).Targets, 1)
+              .Name)
          = "X",
          "no-else then");
-      AUnit.Assertions.Assert (Ast.Length (Ast.Elsifs (No_Else)) = 1, "no-else elsif count");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Elsif_Condition (Ast.Elsifs (No_Else), 1).Lexeme) = "E",
+        (Ast.Length (Ast.Elsifs (No_Else)) = 1, "no-else elsif count");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Elsif_Condition (Ast.Elsifs (No_Else), 1).Lexeme)
+         = "E",
          "no-else elsif cond");
       AUnit.Assertions.Assert
         (Ada.Strings.Unbounded.To_String
-           (Ast.Element (Ast.Assignment_Of (Ast.Elsif_Body (Ast.Elsifs (No_Else), 1)).Targets, 1).Name)
+           (Ast.Element
+              (Ast.Assignment_Of (Ast.Elsif_Body (Ast.Elsifs (No_Else), 1))
+                 .Targets,
+               1)
+              .Name)
          = "Y",
          "no-else elsif body");
 
       With_Else :=
-        Ast.Make_If_Statement (Name_Expr ("C"), Assign_Stmt ("X"), Ast.Empty_Elsif_Sequence, Assign_Stmt ("Z"));
+        Ast.Make_If_Statement
+          (Name_Expr ("C"),
+           Assign_Stmt ("X"),
+           Ast.Empty_Elsif_Sequence,
+           Assign_Stmt ("Z"));
       AUnit.Assertions.Assert (Ast.Has_Else (With_Else), "with-else Has_Else");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Ast.Element (Ast.Assignment_Of (Ast.Else_Body (With_Else)).Targets, 1).Name)
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Element
+              (Ast.Assignment_Of (Ast.Else_Body (With_Else)).Targets, 1)
+              .Name)
          = "Z",
          "with-else body");
-      AUnit.Assertions.Assert (Ast.Length (Ast.Elsifs (With_Else)) = 0, "with-else no elsifs");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Elsifs (With_Else)) = 0, "with-else no elsifs");
    end Test_If_Statement_Accessors;
+
+   procedure Test_Loop_Statement_Accessors (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      While_S : constant Ast.Statement :=
+        Ast.Make_While_Statement (Name_Expr ("C"), Assign_Stmt ("X"));
+      For_S   : constant Ast.Statement :=
+        Ast.Make_For_Statement
+          (Index    =>
+             (Name      => Ada.Strings.Unbounded.To_Unbounded_String ("I"),
+              Name_Span => Dummy_Span,
+              Filename  => Source.Absent_Filename),
+           From     => Name_Expr ("A"),
+           To       => Name_Expr ("B"),
+           Step     => (Present => False),
+           The_Body => Assign_Stmt ("X"));
+      Do_S    : constant Ast.Statement :=
+        Ast.Make_Do_While_Statement (Assign_Stmt ("X"), Name_Expr ("C"));
+      Rep_S   : constant Ast.Statement :=
+        Ast.Make_Repeat_Until_Statement (Assign_Stmt ("X"), Name_Expr ("C"));
+      Forever : constant Ast.Statement :=
+        Ast.Make_Forever_Statement (Assign_Stmt ("X"));
+   begin
+      AUnit.Assertions.Assert
+        (Ast.Kind (While_S) = Ast.Loop_Statement, "while kind");
+      AUnit.Assertions.Assert
+        (Ast.Loop_Kind_Of (While_S) = Ast.While_Loop, "while loop kind");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String (Ast.Loop_Condition (While_S).Lexeme)
+         = "C",
+         "while cond");
+      AUnit.Assertions.Assert
+        (Ast.Kind (Ast.Loop_Body (While_S)) = Ast.Assignment, "while body");
+
+      AUnit.Assertions.Assert
+        (Ast.Loop_Kind_Of (For_S) = Ast.For_Loop, "for loop kind");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String (Ast.For_Index (For_S).Name) = "I",
+         "for index");
+      AUnit.Assertions.Assert
+        (not Ast.For_Step (For_S).Present, "for no step");
+
+      AUnit.Assertions.Assert
+        (Ast.Loop_Kind_Of (Do_S) = Ast.Do_While_Loop, "do/while kind");
+      AUnit.Assertions.Assert
+        (Ast.Loop_Kind_Of (Rep_S) = Ast.Repeat_Until_Loop, "repeat kind");
+      AUnit.Assertions.Assert
+        (Ast.Loop_Kind_Of (Forever) = Ast.Forever_Loop, "forever kind");
+   end Test_Loop_Statement_Accessors;
 
    procedure Test_Null_Block_Accessors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Null_Block : Ast.Block;
    begin
-      AUnit.Assertions.Assert (Ast.Length (Ast.Locals (Null_Block)) = 0, "null locals empty");
-      AUnit.Assertions.Assert (Ast.Length (Ast.Statements (Null_Block)) = 0, "null statements empty");
-      AUnit.Assertions.Assert (Ast.Length (Ast.Usings (Null_Block)) = 0, "null usings empty");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Locals (Null_Block)) = 0, "null locals empty");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Statements (Null_Block)) = 0,
+         "null statements empty");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Usings (Null_Block)) = 0, "null usings empty");
    end Test_Null_Block_Accessors;
 
 end Lovelace.Compiler.Tests.Ast;

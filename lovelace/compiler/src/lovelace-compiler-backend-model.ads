@@ -131,6 +131,7 @@ package Lovelace.Compiler.Backend.Model is
       If_F64,
       Else_Op,
       End_Op,
+      Block_Empty,
       Loop_Empty,
       Br,
       Br_If);
