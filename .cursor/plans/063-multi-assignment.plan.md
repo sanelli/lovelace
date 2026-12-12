@@ -25,10 +25,10 @@ todos:
     status: completed
   - id: "8"
     content: "8. Semantics: analyze pairs in order; AUnit; semantics.md."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. IR: lower pairs in order; AUnit."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. Docs + TextMate + Io sample multi-assign (integration stdout if needed)."
     status: pending

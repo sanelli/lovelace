@@ -51,6 +51,10 @@ package Lovelace.Compiler.Tests.Semantics is
    --  @param The_Test Unused fixture.
    procedure Test_Missing_And_Not_Exported_Callees (The_Test : in out Fixture);
 
+   --  Multi-assignment: sequential pair typing / DA; duplicate LHS; arity already at parse.
+   --  @param The_Test Unused fixture.
+   procedure Test_Multi_Assignment (The_Test : in out Fixture);
+
    --  Overload resolve by parameter types; Ambiguous_Call; export visibility of overloads.
    --  @param The_Test Unused fixture.
    procedure Test_Overload_Resolve (The_Test : in out Fixture);

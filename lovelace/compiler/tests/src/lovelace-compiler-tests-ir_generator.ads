@@ -93,6 +93,10 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Module_Procedure_Parameters (The_Test : in out Fixture);
 
+   --  Multi-assignment A, B := 1, 2 lowers as const; Local_Set; const; Local_Set in order.
+   --  @param The_Test Unused fixture.
+   procedure Test_Multi_Assignment (The_Test : in out Fixture);
+
    --  native("wasi", "native-print-integer") lowers to LIR Native_Flag + binding; unknown keys fail.
    --  @param The_Test Unused fixture.
    procedure Test_Native_Binding (The_Test : in out Fixture);
