@@ -1581,12 +1581,16 @@ package body Lovelace.Compiler.Parser is
             elsif Is_Punctuation (Peek (The_Cursor), Tokens.Colon_Equals) then
                return (Ok => True);
             else
-               return
-                 Make_Failure
-                   (Code     => Unexpected_Token,
-                    Span     => Peek (The_Cursor).Span,
-                    Filename => Peek (The_Cursor).Filename,
-                    Detail   => "expected "","" or "":="", found " & Describe_Token (Source_Text, Peek (The_Cursor)));
+               declare
+                  Found : constant Tokens.Token := Peek (The_Cursor);
+               begin
+                  return
+                    Make_Failure
+                      (Code     => Unexpected_Token,
+                       Span     => Found.Span,
+                       Filename => Found.Filename,
+                       Detail   => "expected "","" or "":="", found " & Describe_Token (Source_Text, Found));
+               end;
             end if;
          end loop;
       end Parse_Lhs_List;
@@ -1610,12 +1614,16 @@ package body Lovelace.Compiler.Parser is
             elsif Is_Punctuation (Peek (The_Cursor), Tokens.Semicolon) then
                return (Ok => True);
             else
-               return
-                 Make_Failure
-                   (Code     => Unexpected_Token,
-                    Span     => Peek (The_Cursor).Span,
-                    Filename => Peek (The_Cursor).Filename,
-                    Detail   => "expected "","" or "";"", found " & Describe_Token (Source_Text, Peek (The_Cursor)));
+               declare
+                  Found : constant Tokens.Token := Peek (The_Cursor);
+               begin
+                  return
+                    Make_Failure
+                      (Code     => Unexpected_Token,
+                       Span     => Found.Span,
+                       Filename => Found.Filename,
+                       Detail   => "expected "","" or "";"", found " & Describe_Token (Source_Text, Found));
+               end;
             end if;
          end loop;
       end Parse_Rhs_List;
@@ -1633,8 +1641,12 @@ package body Lovelace.Compiler.Parser is
          return Step;
       end if;
 
-      Assign_Span := Peek (The_Cursor).Span;
-      Assign_Filename := Peek (The_Cursor).Filename;
+      declare
+         Assign_Token : constant Tokens.Token := Peek (The_Cursor);
+      begin
+         Assign_Span := Assign_Token.Span;
+         Assign_Filename := Assign_Token.Filename;
+      end;
       Step :=
         Expect_Punctuation
           (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Colon_Equals, Label => ":=");
