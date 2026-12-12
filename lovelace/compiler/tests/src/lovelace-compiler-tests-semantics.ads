@@ -15,7 +15,7 @@ package Lovelace.Compiler.Tests.Semantics is
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Typing (The_Test : in out Fixture);
 
-   --  `cast<>` matrix: legal widen/narrow/sign-change/float↔int, same-type Redundant_Cast, illegal pairs.
+   --  `cast<>` matrix: legal widen/narrow/sign-change/floatÃ¢ÂÂint, same-type Redundant_Cast, illegal pairs.
    --  @param The_Test Unused fixture.
    procedure Test_Cast_Typing (The_Test : in out Fixture);
 
@@ -42,6 +42,10 @@ package Lovelace.Compiler.Tests.Semantics is
    --  If-expression typing: Check_Join arm compatibility, boolean conditions, mismatches.
    --  @param The_Test Unused fixture.
    procedure Test_If_Expression_Typing (The_Test : in out Fixture);
+
+   --  `is` structure: statement procedure bodies, function expression vs Return_Type, program-declare isolation.
+   --  @param The_Test Unused fixture.
+   procedure Test_Is_Structure_Bodies (The_Test : in out Fixture);
 
    --  Missing callees (LV00014), non-exported callees (LV00018), and missing using (LV00017).
    --  @param The_Test Unused fixture.

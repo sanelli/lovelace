@@ -109,4 +109,8 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Same_Unit_Calls (The_Test : in out Fixture);
 
+   --  Single-statement procedure bodies lower; ordinary functions map Return_Type with an empty body (no call ABI).
+   --  @param The_Test Unused fixture.
+   procedure Test_Statement_And_Function_Bodies (The_Test : in out Fixture);
+
 end Lovelace.Compiler.Tests.Ir_Generator;

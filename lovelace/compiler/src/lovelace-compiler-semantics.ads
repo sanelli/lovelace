@@ -20,7 +20,7 @@ package Lovelace.Compiler.Semantics is
    --  @enum Call_Without_Using Callee module prefix is neither the unit itself nor in scope via using (LV00017).
    --  @enum Not_Exported Cross-module callee exists but lacks Export_Flag (LV00018).
    --  @enum Use_Before_Assignment Read of a local that is not definitely assigned (LV00026).
-   --  @enum Type_Mismatch Assignment or call actual is not assignable to the expected type (LV00027).
+   --  @enum Type_Mismatch Assignment, call actual, or function body is not assignable to the expected type (LV00027).
    --  @enum Unresolved_Name Identifier does not name a visible local or parameter (LV00031).
    --  @enum Ambiguous_Call Two or more overloads match a call equally (LV00033).
    --  @enum Unused_Variable Warning: local is never read (LV00028).

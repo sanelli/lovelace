@@ -46,6 +46,9 @@ package body Lovelace.Compiler.Semantics is
    procedure Analyze_Expression
      (The_Context : in out Context; The_Expression : Ast.Expression; The_Type : out Lovelace_Types.Lovelace_Type);
 
+   procedure Analyze_Expression_Body (The_Context : in out Context; The_Subroutine : Ast.Subroutine);
+   --  Typecheck an ordinary function's expression body against its Return_Type.
+
    procedure Analyze_If_Condition (The_Context : in out Context; The_Expression : Ast.Expression);
    --  Analyze and require a boolean condition for `if` / `elsif`.
 
@@ -349,6 +352,24 @@ package body Lovelace.Compiler.Semantics is
       end case;
    end Analyze_Expression;
 
+   procedure Analyze_Expression_Body (The_Context : in out Context; The_Subroutine : Ast.Subroutine) is
+      Expected  : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression (Ast.Return_Type (The_Subroutine));
+      Body_Expr : constant Ast.Expression := Ast.Expression_Body (The_Subroutine);
+      Body_Type : Lovelace_Types.Lovelace_Type;
+      Check     : Typecheck.Assign_Result;
+   begin
+      Analyze_Expression (The_Context, Body_Expr, Body_Type);
+      Check := Typecheck.Check_Assignable (Expected, Body_Type);
+      if not Check.Ok then
+         Add_Error
+           (The_Context,
+            Type_Mismatch,
+            Body_Expr.Span,
+            "function '" & Ast.Name (The_Subroutine) & "' body: " & Ada.Strings.Unbounded.To_String (Check.Detail));
+      end if;
+   end Analyze_Expression_Body;
+
    procedure Analyze_If_Condition (The_Context : in out Context; The_Expression : Ast.Expression) is
       Cond_Type : Lovelace_Types.Lovelace_Type;
       Check     : Typecheck.Assign_Result;
@@ -379,8 +400,7 @@ package body Lovelace.Compiler.Semantics is
       begin
          Definite_Assignment.Restore (The_Context.Assigned, Pre);
          Analyze_Expression (The_Context, Arm, Arm_Type);
-         Apply_Type_Outcome
-           (The_Context, The_Expression.Span, Typecheck.Check_Join (Join, Arm_Type), Join);
+         Apply_Type_Outcome (The_Context, The_Expression.Span, Typecheck.Check_Join (Join, Arm_Type), Join);
       end Analyze_Value_Arm;
 
    begin
@@ -517,7 +537,13 @@ package body Lovelace.Compiler.Semantics is
          end;
       end loop;
 
-      Analyze_Statement (The_Context, Ast.Get_Body_Statement (The_Subroutine));
+      --  Ordinary functions typecheck the expression body; procedures / intrinsic / native
+      --  walk the statement body (empty Nested_Block when there is no statement body).
+      if Ast.Has_Expression_Body (The_Subroutine) then
+         Analyze_Expression_Body (The_Context, The_Subroutine);
+      else
+         Analyze_Statement (The_Context, Ast.Get_Body_Statement (The_Subroutine));
+      end if;
       Environment.Pop_Scope (The_Context.Scope);
 
       --  Unused warnings only run once resolve / DA / types were clean for this subroutine.
@@ -538,8 +564,7 @@ package body Lovelace.Compiler.Semantics is
               (The_Context, The_Expression.Span, Typecheck.Check_Unary_Arithmetic (Operand_Type), The_Type);
 
          when Ast.Unary_Not                    =>
-            Apply_Type_Outcome
-              (The_Context, The_Expression.Span, Typecheck.Check_Unary_Not (Operand_Type), The_Type);
+            Apply_Type_Outcome (The_Context, The_Expression.Span, Typecheck.Check_Unary_Not (Operand_Type), The_Type);
       end case;
    end Analyze_Unary_Expression;
 
@@ -632,7 +657,7 @@ package body Lovelace.Compiler.Semantics is
          when Unused_Variable | Unused_Assignment | Unused_Using | Redundant_Cast =>
             return True;
 
-         when others                                                             =>
+         when others                                                              =>
             return False;
       end case;
    end Is_Warning;

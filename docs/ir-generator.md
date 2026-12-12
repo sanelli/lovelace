@@ -71,6 +71,9 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | `@native("lib", "fn")` binding | LIR `Set_Native_Binding` (empty instruction body; no statement lower; no closed-set check) |
 | `@intrinsic` | LIR `Set_Intrinsic` after closed-table match (empty body; no statement lower) |
 | Empty statement body | empty instruction sequence (no `noop`) |
+| Procedure `is STATEMENT` (call / assignment / `if` / nested block) | Lower that one statement (nested block reuses the block local-flattening path) |
+| Ordinary function `returns TYPE is EXPRESSION` | Signature `Return_Type` mapped; **empty** instruction body — no valued return / call ABI yet (roadmap step **21**) |
+| Program entrypoint | Outer `begin`…`end` wrapped as a `Nested_Block` statement (same flattening path) |
 | Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear) |
 | Assignment `id := expr` | Evaluate RHS then `Local_Set` (1-based; params first, then flattened locals) |
 | Identifier expression | `Local_Get` (same 1-based index map) |
