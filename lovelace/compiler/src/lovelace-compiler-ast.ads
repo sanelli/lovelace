@@ -305,10 +305,10 @@ package Lovelace.Compiler.Ast is
       Filename  : Source.Filename_Option;
    end record;
 
-   --  Ordered LHS targets of an assignment (length â¥ 1 after a successful parse).
+   --  Ordered LHS targets of an assignment (length >= 1 after a successful parse).
    type Assignment_Target_Sequence is private;
 
-   --  One assignment statement `LHSâ, â¦ := RHSâ, â¦;` (n â¥ 1; parallel Targets / Values).
+   --  One assignment statement `LHS1, ... := RHS1, ...;` (n >= 1; parallel Targets / Values).
    --  @field Targets Ordered LHS identifiers (name + span + filename).
    --  @field Values Ordered RHS expressions (`Expression_Sequence`); same length as Targets.
    type Assignment_Statement is record
@@ -324,7 +324,7 @@ package Lovelace.Compiler.Ast is
 
    --  Statement kind in a block body.
    --  @enum Call Qualified call with optional expression arguments.
-   --  @enum Assignment `LHSâ, â¦ := RHSâ, â¦;` (n â¥ 1).
+   --  @enum Assignment `LHS1, ... := RHS1, ...;` (n >= 1).
    --  @enum Nested_Block Nested `{ using } [declare...] begin ... end;` block statement.
    --  @enum If_Statement `if` / `then` / `elsif` / `else` statement (no `end if`).
    type Statement_Kind is (Call, Assignment, Nested_Block, If_Statement);

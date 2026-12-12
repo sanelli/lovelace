@@ -31,16 +31,16 @@ todos:
     status: completed
   - id: "10"
     content: "10. Docs + TextMate + Io sample multi-assign (integration stdout if needed)."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Mark roadmap step 18 Done."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Quality gates: run-tests.ps1; coverage; metrics; crap; check-encoding last."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Push and open PR closing #<n> only if gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 # Multi-assignment (roadmap 1.002 step 18)

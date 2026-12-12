@@ -37,7 +37,9 @@ declare_part          = "declare" , variable_declaration , { variable_declaratio
 variable_declaration  = identifier , { "," , identifier } , ":" , type_name , ";" ;
 statement             = call_statement | assignment_statement | block_statement | if_statement ;
 block_statement       = block , ";" ;
-assignment_statement  = identifier , ":=" , expression , ";" ;
+assignment_statement  = identifier , { "," , identifier } , ":=" , expression , { "," , expression } , ";" ;
+(* LHS count must equal RHS count (n ≥ 1); mismatch → Assignment_Arity_Mismatch / LV00037.
+   Sequential sugar: LHS₁ := RHS₁; … ; LHSₙ := RHSₙ; in order. Bare := E; is not this form. *)
 call_statement        = callee_name , "(" , [ argument_list ] , ")" , ";" ;
 if_statement          = "if" , expression , "then" , statement ,
                         { "elsif" , expression , "then" , statement } ,
@@ -127,7 +129,8 @@ Examples (all valid when tokenized then parsed):
 | `program P is begin declare Y : boolean; begin end; end.` | Nested `block_statement` (`end;`) |
 | `using std.io; program Hello is begin end.` | Leading using before program |
 | `program P is begin using Lib; declare X : integer; begin X := 1; end; end.` | Block-scoped using then declare |
-| `program P is declare X : integer; begin X := 7; end.` | Assignment |
+| `program P is declare X : integer; begin X := 7; end.` | Assignment (n = 1) |
+| `program P is declare A, B : integer; begin A, B := 1, 2; end.` | Multi-assignment (sequential pairs) |
 | `program P is declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
 | `program P is declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |
 | `program P is declare X, A, B : integer; begin X := A mod B; end.` | `mod` / `rem` are keywords |

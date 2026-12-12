@@ -2368,6 +2368,33 @@ package body Lovelace.Compiler.Parser is
          return (Ok => True);
       end Parse_If_Statement;
 
+      function Starts_Assignment return Boolean;
+      --  True when the next statement is `id := ...` or `id , ... := ...`.
+
+      function Starts_Block_Statement return Boolean;
+      --  True when the next statement opens with using / declare / begin.
+
+      function Starts_Assignment return Boolean is
+         Current : constant Tokens.Token := Peek (The_Cursor);
+      begin
+         if Current.Kind /= Tokens.Identifier or else not Has_Token_At (The_Cursor, 1) then
+            return False;
+         end if;
+         declare
+            Next : constant Tokens.Token := Peek_At (The_Cursor, 1);
+         begin
+            return Is_Punctuation (Next, Tokens.Colon_Equals) or else Is_Punctuation (Next, Tokens.Comma);
+         end;
+      end Starts_Assignment;
+
+      function Starts_Block_Statement return Boolean is
+         Current : constant Tokens.Token := Peek (The_Cursor);
+      begin
+         return Is_Keyword (Current, Tokens.Using_Keyword)
+           or else Is_Keyword (Current, Tokens.Declare_Keyword)
+           or else Is_Keyword (Current, Tokens.Begin_Keyword);
+      end Starts_Block_Statement;
+
       function Parse_Any_Statement (The_Statement : out Ast.Statement) return Step_Result is
          Nested : Ast.Block;
       begin
@@ -2379,56 +2406,45 @@ package body Lovelace.Compiler.Parser is
                Arguments   => Ast.Empty_Expression_Sequence));
 
          --  The enclosing Parse_Statement already rejected At_End.
-         declare
-            Current : constant Tokens.Token := Peek (The_Cursor);
-         begin
-            if Is_Keyword (Current, Tokens.If_Keyword) then
-               return Parse_If_Statement (The_Statement);
-            end if;
+         if Is_Keyword (Peek (The_Cursor), Tokens.If_Keyword) then
+            return Parse_If_Statement (The_Statement);
+         end if;
 
-            if Is_Keyword (Current, Tokens.Using_Keyword)
-              or else Is_Keyword (Current, Tokens.Declare_Keyword)
-              or else Is_Keyword (Current, Tokens.Begin_Keyword)
-            then
-               Step :=
-                 Parse_Block
-                   (The_Cursor     => The_Cursor,
-                    Source_Text    => Source_Text,
-                    Unit_Name      => Unit_Name,
-                    Procedure_Name => Procedure_Name,
-                    Subroutines    => Subroutines,
-                    Scope          => Scope,
-                    The_Body       => Nested);
-               case Step.Ok is
-                  when False =>
-                     return Step;
+         if Starts_Block_Statement then
+            Step :=
+              Parse_Block
+                (The_Cursor     => The_Cursor,
+                 Source_Text    => Source_Text,
+                 Unit_Name      => Unit_Name,
+                 Procedure_Name => Procedure_Name,
+                 Subroutines    => Subroutines,
+                 Scope          => Scope,
+                 The_Body       => Nested);
+            case Step.Ok is
+               when False =>
+                  return Step;
 
-                  when True  =>
-                     null;
-               end case;
-               Step :=
-                 Expect_Punctuation
-                   (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
-               case Step.Ok is
-                  when False =>
-                     return Step;
+               when True  =>
+                  null;
+            end case;
+            Step :=
+              Expect_Punctuation
+                (The_Cursor => The_Cursor, Source_Text => Source_Text, Expected => Tokens.Semicolon, Label => ";");
+            case Step.Ok is
+               when False =>
+                  return Step;
 
-                  when True  =>
-                     The_Statement := Ast.Make_Nested_Block_Statement (Nested);
-                     return (Ok => True);
-               end case;
-            end if;
+               when True  =>
+                  The_Statement := Ast.Make_Nested_Block_Statement (Nested);
+                  return (Ok => True);
+            end case;
+         end if;
 
-            if Current.Kind = Tokens.Identifier
-              and then Has_Token_At (The_Cursor, 1)
-              and then (Is_Punctuation (Peek_At (The_Cursor, 1), Tokens.Colon_Equals)
-                        or else Is_Punctuation (Peek_At (The_Cursor, 1), Tokens.Comma))
-            then
-               return
-                 Parse_Assignment_Statement
-                   (The_Cursor => The_Cursor, Source_Text => Source_Text, The_Statement => The_Statement);
-            end if;
-         end;
+         if Starts_Assignment then
+            return
+              Parse_Assignment_Statement
+                (The_Cursor => The_Cursor, Source_Text => Source_Text, The_Statement => The_Statement);
+         end if;
 
          return
            Parse_Call_Statement (The_Cursor => The_Cursor, Source_Text => Source_Text, The_Statement => The_Statement);

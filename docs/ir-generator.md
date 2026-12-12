@@ -75,7 +75,7 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Ordinary function `returns TYPE is EXPRESSION` | Signature `Return_Type` mapped; **empty** instruction body — no valued return / call ABI yet (roadmap step **21**) |
 | Program entrypoint | Outer `begin`…`end` wrapped as a `Nested_Block` statement (same flattening path) |
 | Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear) |
-| Assignment `id := expr` | Evaluate RHS then `Local_Set` (1-based; params first, then flattened locals) |
+| Assignment `LHS₁, … := RHS₁, …` | For each pair in order: evaluate RHS then `Local_Set` (1-based; params first, then flattened locals) |
 | Identifier expression | `Local_Get` (same 1-based index map) |
 | Boolean literal expression | `Constant_I32` 1 / 0 |
 | Integer literal expression | Bound to its context type (see [Numeric lowering](#numeric-lowering)): `Constant_I64` for 64-bit, else `Constant_I32` |

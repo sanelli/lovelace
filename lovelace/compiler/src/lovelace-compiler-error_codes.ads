@@ -40,7 +40,7 @@ package Lovelace.Compiler.Error_Codes is
    --  MAJOR.MINOR.BUILD[-preview[.N]] (LV00034).
    --  @enum Redundant_Cast Warning: cast operand already has the target concrete type (LV00035).
    --  @enum Export_On_Program_Local Parser: `export` on a program-local subroutine (LV00036).
-   --  @enum Assignment_Arity_Mismatch Parser: multi-assignment LHS count â  RHS count (LV00037).
+   --  @enum Assignment_Arity_Mismatch Parser: multi-assignment LHS count /= RHS count (LV00037).
    type Error_Code is
      (Internal_Error,
       Unrecognized_Symbol,
