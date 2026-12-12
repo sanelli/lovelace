@@ -27,14 +27,14 @@ todos:
     content: "8. Semantics + DA per locked table; AUnit; semantics.md."
     status: completed
   - id: "9"
-    content: "9. LIR opcodes Block/Loop/End_*/Br/Br_If (108-113); AUnit codecs."
-    status: pending
+    content: "9. LIR opcodes Block/Begin_Loop/End_*/Br/Br_If (108-113); AUnit codecs."
+    status: completed
   - id: "10"
     content: "10. IR lower five forms + for temps; AUnit."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Backend Wasm block/loop/br/br_if; AUnit."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Docs + TextMate + sample; 2.001 cross-ref tidy."
     status: pending
@@ -140,7 +140,7 @@ Document the table in [semantics.md](../../docs/semantics.md).
 | Opcode | Word | Immediates | Meaning |
 | --- | --- | --- | --- |
 | `Block` | 108 | 0 | Open void `block` (break target) |
-| `Loop` | 109 | 0 | Open void `loop` (continue target) |
+| `Begin_Loop` | 109 | 0 | Open void `loop` (continue target; Ada `Loop` is reserved) |
 | `End_Block` | 110 | 0 | Close innermost `Block` |
 | `End_Loop` | 111 | 0 | Close innermost `Loop` |
 | `Br` | 112 | u32 depth | Unconditional branch |
@@ -152,10 +152,10 @@ Depth is Wasm-relative (0 = innermost structured op). Wire binary/text codecs, v
 
 ```mermaid
 flowchart TD
-  whileForm["while E do S"] --> whileLir["block / loop / E / eqz / br_if 1 / S / br 0 / end / end"]
-  doWhile["do S while E"] --> doLir["block / loop / S / E / br_if 0 / end / end"]
-  repeatUntil["repeat S until E"] --> repLir["block / loop / S / E / eqz / br_if 0 / end / end"]
-  forever["forever S"] --> forLir["loop / S / br 0 / end"]
+  whileForm["while E do S"] --> whileLir["Block / Begin_Loop / E / eqz / br_if 1 / S / br 0 / End_Loop / End_Block"]
+  doWhile["do S while E"] --> doLir["Block / Begin_Loop / S / E / br_if 0 / End_Loop / End_Block"]
+  repeatUntil["repeat S until E"] --> repLir["Block / Begin_Loop / S / E / eqz / br_if 0 / End_Loop / End_Block"]
+  forever["forever S"] --> forLir["Begin_Loop / S / br 0 / End_Loop"]
   forForm["for INDEX between ..."] --> forExpand["temps + INDEX:=FROM + while-shaped range test + INDEX+=STEP"]
 ```
 

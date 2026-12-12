@@ -630,6 +630,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Ir_Generator.Test_Internal_Edges'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: loop statements",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_Loop_Statements'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: arithmetic expressions",
             Lovelace
               .Compiler
@@ -793,6 +797,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create
            ("backend: if result body",
             Lovelace.Compiler.Tests.Backend.Test_If_Result_Body'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: loop body",
+            Lovelace.Compiler.Tests.Backend.Test_Loop_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: comparison body",

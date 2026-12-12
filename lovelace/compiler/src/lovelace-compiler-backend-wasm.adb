@@ -144,6 +144,7 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.If_F64            => 16#04#,
       Model.Else_Op           => 16#05#,
       Model.End_Op            => 16#0B#,
+      Model.Block_Empty       => 16#02#,
       Model.Loop_Empty        => 16#03#,
       Model.Br                => 16#0C#,
       Model.Br_If             => 16#0D#];
@@ -469,7 +470,7 @@ package body Lovelace.Compiler.Backend.Wasm is
          when Model.I32_Store8 | Model.I32_Load8_U =>
             Append_Raw (Sequence, [0, 0]); -- align 0, offset 0
 
-         when Model.If_Empty | Model.Loop_Empty    =>
+         when Model.If_Empty | Model.Block_Empty | Model.Loop_Empty =>
             Append (Sequence, 16#40#); -- empty blocktype
 
          when Model.If_I32                         =>

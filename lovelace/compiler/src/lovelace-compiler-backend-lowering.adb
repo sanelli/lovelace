@@ -36,6 +36,10 @@ package body Lovelace.Compiler.Backend.Lowering is
    package Pending_Vectors is new
      Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
 
+   --  Open Block / Begin_Loop markers (innermost last): True = Block, False = Begin_Loop.
+   package Structure_Vectors is new
+     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
+
    type Direct_Entry is record
       Present : Boolean := False;
       Kind    : Model.Core_Instruction_Kind := Model.Unreachable;
@@ -345,6 +349,13 @@ package body Lovelace.Compiler.Backend.Lowering is
       If_Depth  : in out Natural;
       Balanced  : in out Boolean);
    --  Lower If_I32 / Else_Branch / End_If to void Wasm `if` / `else` / `end`.
+
+   procedure Lower_Structured_Loop
+     (Item      : Instructions.Instruction;
+      Body_Out  : in out Model.Instruction_Sequence;
+      Open      : in out Structure_Vectors.Vector;
+      Balanced  : in out Boolean);
+   --  Lower Block / Begin_Loop / End_* / Br / Br_If; track open structures for End matching.
 
    function Lower_Subroutine
      (The_Module       : Modules.Module;
@@ -874,9 +885,11 @@ package body Lovelace.Compiler.Backend.Lowering is
    is
       Scratch       : Scratch_Slots;
       Pending       : Pending_Vectors.Vector;
+      Structures    : Structure_Vectors.Vector;
       If_Depth      : Natural := 0;
       Sc_Balanced   : Boolean := True;
       If_Balanced   : Boolean := True;
+      Loop_Balanced : Boolean := True;
    begin
       Body_Out := Model.Empty_Instructions;
 
@@ -908,6 +921,15 @@ package body Lovelace.Compiler.Backend.Lowering is
                   Lower_Result_If
                     (Item.Operation, Body_Out, If_Depth, If_Balanced);
 
+               when Opcodes.Block
+                  | Opcodes.Begin_Loop
+                  | Opcodes.End_Block
+                  | Opcodes.End_Loop
+                  | Opcodes.Br
+                  | Opcodes.Br_If                                         =>
+                  Lower_Structured_Loop
+                    (Item, Body_Out, Structures, Loop_Balanced);
+
                when others                                                =>
                   Lower_One_Instruction (Item, Body_Out, Scratch);
             end case;
@@ -924,6 +946,11 @@ package body Lovelace.Compiler.Backend.Lowering is
            Failure
              (Invalid_Module,
               "unbalanced if delimiters in LIR subroutine body");
+      elsif not Loop_Balanced or else not Structures.Is_Empty then
+         Outcome :=
+           Failure
+             (Invalid_Module,
+              "unbalanced block/loop delimiters in LIR subroutine body");
       else
          Outcome := Success;
       end if;
@@ -1109,6 +1136,64 @@ package body Lovelace.Compiler.Backend.Lowering is
             null;
       end case;
    end Lower_Structured_If;
+
+   procedure Lower_Structured_Loop
+     (Item      : Instructions.Instruction;
+      Body_Out  : in out Model.Instruction_Sequence;
+      Open      : in out Structure_Vectors.Vector;
+      Balanced  : in out Boolean)
+   is
+      Depth : Natural;
+   begin
+      case Item.Operation is
+         when Opcodes.Block      =>
+            Model.Append (Body_Out, (Kind => Model.Block_Empty));
+            Open.Append (True);
+
+         when Opcodes.Begin_Loop =>
+            Model.Append (Body_Out, (Kind => Model.Loop_Empty));
+            Open.Append (False);
+
+         when Opcodes.End_Block  =>
+            if Open.Is_Empty or else not Open.Last_Element then
+               Balanced := False;
+            else
+               Model.Append (Body_Out, (Kind => Model.End_Op));
+               Open.Delete_Last;
+            end if;
+
+         when Opcodes.End_Loop   =>
+            if Open.Is_Empty or else Open.Last_Element then
+               Balanced := False;
+            else
+               Model.Append (Body_Out, (Kind => Model.End_Op));
+               Open.Delete_Last;
+            end if;
+
+         when Opcodes.Br         =>
+            Depth := Natural (Item.Label_Depth);
+            if Depth >= Natural (Open.Length) then
+               Balanced := False;
+            else
+               Model.Append
+                 (Body_Out,
+                  (Kind => Model.Br, Label_Depth => Depth));
+            end if;
+
+         when Opcodes.Br_If      =>
+            Depth := Natural (Item.Label_Depth);
+            if Depth >= Natural (Open.Length) then
+               Balanced := False;
+            else
+               Model.Append
+                 (Body_Out,
+                  (Kind => Model.Br_If, Label_Depth => Depth));
+            end if;
+
+         when others             =>
+            null;
+      end case;
+   end Lower_Structured_Loop;
 
    function Lower_Subroutine
      (The_Module       : Modules.Module;

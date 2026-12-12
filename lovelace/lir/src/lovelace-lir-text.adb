@@ -654,6 +654,24 @@ package body Lovelace.Lir.Text is
 
          when Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 =>
             return Derived_Token (Item.Operation);
+
+         when Opcodes.Block =>
+            return "(block)";
+
+         when Opcodes.Begin_Loop =>
+            return "(loop)";
+
+         when Opcodes.End_Block =>
+            return "(end_block)";
+
+         when Opcodes.End_Loop =>
+            return "(end_loop)";
+
+         when Opcodes.Br =>
+            return "(br " & Unsigned_Image (Item.Label_Depth) & ")";
+
+         when Opcodes.Br_If =>
+            return "(br_if " & Unsigned_Image (Item.Label_Depth) & ")";
       end case;
    end Instruction_Token;
 

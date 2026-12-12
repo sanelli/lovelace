@@ -957,6 +957,117 @@ package body Lovelace.Compiler.Tests.Backend is
       Assert_Contains (Ada.Strings.Unbounded.To_String (Emitted.Wat_Text), "local.get 0", "local.get 0-based");
    end Test_Local_Get_Set_Body;
 
+   procedure Test_Loop_Body (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module : Modules.Module := Modules.Create ("Loops");
+      The_Sub    : Subroutines.Subroutine :=
+        Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      Emitted    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction);
+      --  Append Item to The_Sub.
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction) is
+      begin
+         Subroutines.Append_Instruction (The_Sub, Item);
+      end Append_Op;
+   begin
+      --  block / loop / i32.const 1 / br_if 1 / br 0 / end / end
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Block));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Begin_Loop));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 1));
+      Append_Op
+        ((Operation => Lovelace.Lir.Opcodes.Br_If, Label_Depth => 1));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.Br, Label_Depth => 0));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.End_Loop));
+      Append_Op ((Operation => Lovelace.Lir.Opcodes.End_Block));
+      Modules.Append_Subroutine (The_Module, The_Sub);
+      Emitted := Must_Emit_Wat (The_Module, "loop body");
+
+      declare
+         Wat_Text : constant String :=
+           Ada.Strings.Unbounded.To_String (Emitted.Wat_Text);
+      begin
+         Assert_Contains (Wat_Text, "block", "block");
+         Assert_Contains (Wat_Text, "loop", "loop");
+         Assert_Contains (Wat_Text, "br_if 1", "br_if");
+         Assert_Contains (Wat_Text, "br 0", "br");
+         Assert_Contains (Wat_Text, "end", "end");
+      end;
+
+      declare
+         Wasm_Emitted : constant Lovelace.Compiler.Backend.Wasm_Emit_Result :=
+           Must_Emit_Wasm (The_Module, "loop body");
+      begin
+         AUnit.Assertions.Assert
+           (Lovelace.Compiler.Backend.Length (Wasm_Emitted.Wasm_Bytes) > 0,
+            "loop wasm: non-empty");
+      end;
+
+      declare
+         Bad_Module : Modules.Module := Modules.Create ("BadLoop");
+         Bad_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Bad_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Bad_Sub, (Operation => Lovelace.Lir.Opcodes.End_Loop));
+         Modules.Append_Subroutine (Bad_Module, Bad_Sub);
+         Bad_Wat := Wat_Backend.Emit_Wat (Bad_Module);
+         case Bad_Wat.Ok is
+            when True  =>
+               AUnit.Assertions.Assert
+                 (False, "unbalanced end_loop: expected failure");
+
+            when False =>
+               Assert_Contains
+                 (Ada.Strings.Unbounded.To_String (Bad_Wat.Error.Detail),
+                  "unbalanced block/loop",
+                  "unbalanced end_loop");
+         end case;
+      end;
+
+      declare
+         Open_Module : Modules.Module := Modules.Create ("OpenLoop");
+         Open_Sub    : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Open_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Open_Sub, (Operation => Lovelace.Lir.Opcodes.Begin_Loop));
+         Modules.Append_Subroutine (Open_Module, Open_Sub);
+         Open_Wat := Wat_Backend.Emit_Wat (Open_Module);
+         AUnit.Assertions.Assert
+           (not Open_Wat.Ok, "unclosed loop: expected failure");
+      end;
+
+      declare
+         Mismatch : Modules.Module := Modules.Create ("Mismatch");
+         Mis_Sub  : Subroutines.Subroutine :=
+           Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+         Mis_Wat  : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Subroutines.Append_Instruction
+           (Mis_Sub, (Operation => Lovelace.Lir.Opcodes.Block));
+         Subroutines.Append_Instruction
+           (Mis_Sub, (Operation => Lovelace.Lir.Opcodes.End_Loop));
+         Modules.Append_Subroutine (Mismatch, Mis_Sub);
+         Mis_Wat := Wat_Backend.Emit_Wat (Mismatch);
+         case Mis_Wat.Ok is
+            when True  =>
+               AUnit.Assertions.Assert
+                 (False, "block/end_loop mismatch: expected failure");
+
+            when False =>
+               Assert_Contains
+                 (Ada.Strings.Unbounded.To_String (Mis_Wat.Error.Detail),
+                  "unbalanced block/loop",
+                  "block/end_loop mismatch");
+         end case;
+      end;
+   end Test_Loop_Body;
+
    procedure Test_Module_Dependency (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       The_Module : Modules.Module := Modules.Create ("Host");

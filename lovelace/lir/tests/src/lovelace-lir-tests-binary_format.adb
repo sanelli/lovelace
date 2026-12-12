@@ -1179,7 +1179,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          "local.set past slots");
 
       Expect
-        (With_Instructions (One_Instruction (U16 (108))),
+        (With_Instructions (One_Instruction (U16 (114))),
          Errors.Unknown_Opcode,
          "opcode just past the set");
       Expect
@@ -1364,6 +1364,17 @@ package body Lovelace.Lir.Tests.Binary_Format is
             Subroutines.Append_Instruction (Caller, Item);
          end;
       end loop;
+      for Operation in Opcodes.Block .. Opcodes.End_Loop loop
+         declare
+            Item : Instructions.Instruction (Operation);
+         begin
+            Subroutines.Append_Instruction (Caller, Item);
+         end;
+      end loop;
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Br, Label_Depth => 1));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Br_If, Label_Depth => 0));
       Modules.Append_Subroutine (The_Module, Caller);
       Support.Assert_Binary_Round_Trip (The_Module, "numeric opcodes");
 
@@ -1377,7 +1388,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          Index       : Positive := 5;
       begin
          AUnit.Assertions.Assert
-           (Instructions.Length (Body_Instrs) = 4 + 73, "body length");
+           (Instructions.Length (Body_Instrs) = 4 + 73 + 4 + 2, "body length");
          AUnit.Assertions.Assert
            (Instructions.Element (Body_Instrs, 1).Immediate_I64
             = Interfaces.Integer_64'First,
@@ -1398,6 +1409,31 @@ package body Lovelace.Lir.Tests.Binary_Format is
                "opcode " & Opcodes.Opcode'Image (Operation));
             Index := Index + 1;
          end loop;
+         for Operation in Opcodes.Block .. Opcodes.End_Loop loop
+            AUnit.Assertions.Assert
+              (Instructions.Element (Body_Instrs, Index).Operation = Operation,
+               "control " & Opcodes.Opcode'Image (Operation));
+            Index := Index + 1;
+         end loop;
+         declare
+            Br_Item : constant Instructions.Instruction :=
+              Instructions.Element (Body_Instrs, Index);
+         begin
+            AUnit.Assertions.Assert
+              (Br_Item.Operation = Opcodes.Br
+               and then Br_Item.Label_Depth = 1,
+               "br depth");
+         end;
+         Index := Index + 1;
+         declare
+            Br_If_Item : constant Instructions.Instruction :=
+              Instructions.Element (Body_Instrs, Index);
+         begin
+            AUnit.Assertions.Assert
+              (Br_If_Item.Operation = Opcodes.Br_If
+               and then Br_If_Item.Label_Depth = 0,
+               "br_if depth");
+         end;
       end;
 
       declare

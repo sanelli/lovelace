@@ -15,6 +15,7 @@ package Lovelace.Lir.Instructions is
    --  @field Immediate_F64 IEEE-754 binary64 bit pattern for Constant_F64.
    --  @field Target_Index 1-based subroutine index for Call.
    --  @field Local_Index 1-based local slot for Local_Get / Local_Set (params then flattened locals).
+   --  @field Label_Depth Relative structured-control depth for Br / Br_If (0 = innermost).
    type Instruction (Operation : Opcodes.Opcode := Opcodes.No_Operation) is
    record
       case Operation is
@@ -35,6 +36,9 @@ package Lovelace.Lir.Instructions is
 
          when Opcodes.Local_Get | Opcodes.Local_Set =>
             Local_Index : Interfaces.Unsigned_32 := 0;
+
+         when Opcodes.Br | Opcodes.Br_If =>
+            Label_Depth : Interfaces.Unsigned_32 := 0;
 
          when others =>
             null;

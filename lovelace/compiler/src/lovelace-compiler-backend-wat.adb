@@ -163,6 +163,7 @@ package body Lovelace.Compiler.Backend.Wat is
       Model.If_F64            => M ("if (result f64)"),
       Model.Else_Op           => M ("else"),
       Model.End_Op            => M ("end"),
+      Model.Block_Empty       => M ("block"),
       Model.Loop_Empty        => M ("loop"),
       Model.Br                => M ("br"),
       Model.Br_If             => M ("br_if")];

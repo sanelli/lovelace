@@ -1796,6 +1796,215 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       end;
    end Test_Internal_Edges;
 
+   procedure Test_Loop_Statements (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      procedure Assert_Op
+        (The_Body : Lovelace.Lir.Instructions.Instruction_Sequence;
+         Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String);
+      --  Assert The_Body instruction Index has opcode Expected.
+
+      function Body_Of (Source_Text : String; Message : String)
+        return Lovelace.Lir.Instructions.Instruction_Sequence;
+      --  Parse/generate Source_Text and return the first subroutine body.
+
+      procedure Assert_Op
+        (The_Body : Lovelace.Lir.Instructions.Instruction_Sequence;
+         Index    : Positive;
+         Expected : Lovelace.Lir.Opcodes.Opcode;
+         Message  : String)
+      is
+         Item : constant Lovelace.Lir.Instructions.Instruction :=
+           Lovelace.Lir.Instructions.Element (The_Body, Index);
+      begin
+         AUnit.Assertions.Assert (Item.Operation = Expected, Message);
+      end Assert_Op;
+
+      function Body_Of (Source_Text : String; Message : String)
+        return Lovelace.Lir.Instructions.Instruction_Sequence
+      is
+         Ast_Module : constant Ast.Module :=
+           Support.Must_Parse (Source_Text, Message);
+         Lir_Module : constant Modules.Module :=
+           Support.Must_Generate (Ast_Module, Message);
+      begin
+         return
+           Subroutines.Get_Instructions
+             (Modules.Get_Subroutine (Lir_Module, 1));
+      end Body_Of;
+
+      While_Source   : constant String :=
+        "module W is"
+        & ASCII.LF
+        & "procedure Run() is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   while F do"
+        & ASCII.LF
+        & "      X := 1;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Forever_Source : constant String :=
+        "module Forever is"
+        & ASCII.LF
+        & "procedure Run() is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   forever"
+        & ASCII.LF
+        & "      X := 1;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Do_Source      : constant String :=
+        "module DoW is"
+        & ASCII.LF
+        & "procedure Run() is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := true;"
+        & ASCII.LF
+        & "   do"
+        & ASCII.LF
+        & "      X := 1;"
+        & ASCII.LF
+        & "   while F;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Until_Source   : constant String :=
+        "module Until is"
+        & ASCII.LF
+        & "procedure Run() is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : boolean;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   F := false;"
+        & ASCII.LF
+        & "   repeat"
+        & ASCII.LF
+        & "      X := 1;"
+        & ASCII.LF
+        & "   until F;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      For_Source     : constant String :=
+        "module ForLoop is"
+        & ASCII.LF
+        & "procedure Run() is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   I : integer;"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   for I between 1 and 3"
+        & ASCII.LF
+        & "      X := I;"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      While_Body     : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Body_Of (While_Source, "while");
+      Forever_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Body_Of (Forever_Source, "forever");
+      Do_Body        : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Body_Of (Do_Source, "do-while");
+      Until_Body     : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Body_Of (Until_Source, "repeat-until");
+      For_Body       : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Body_Of (For_Source, "for");
+   begin
+      --  F := true; then block / loop / get F / eqz / br_if 1 / const; set X / br 0 / end / end
+      Assert_Op (While_Body, 3, Lovelace.Lir.Opcodes.Block, "while: block");
+      Assert_Op (While_Body, 4, Lovelace.Lir.Opcodes.Begin_Loop, "while: loop");
+      Assert_Op (While_Body, 5, Lovelace.Lir.Opcodes.Local_Get, "while: cond");
+      Assert_Op (While_Body, 6, Lovelace.Lir.Opcodes.Eqz_I32, "while: eqz");
+      Assert_Op (While_Body, 7, Lovelace.Lir.Opcodes.Br_If, "while: br_if");
+      Assert_Op (While_Body, 10, Lovelace.Lir.Opcodes.Br, "while: br");
+      Assert_Op (While_Body, 11, Lovelace.Lir.Opcodes.End_Loop, "while: end_loop");
+      Assert_Op (While_Body, 12, Lovelace.Lir.Opcodes.End_Block, "while: end_block");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (While_Body) = 12, "while: length");
+
+      Assert_Op (Forever_Body, 1, Lovelace.Lir.Opcodes.Begin_Loop, "forever: loop");
+      Assert_Op (Forever_Body, 4, Lovelace.Lir.Opcodes.Br, "forever: br");
+      Assert_Op (Forever_Body, 5, Lovelace.Lir.Opcodes.End_Loop, "forever: end");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Forever_Body) = 5, "forever: length");
+
+      --  F := true; block / loop / body / get F / br_if 0 / end / end
+      Assert_Op (Do_Body, 3, Lovelace.Lir.Opcodes.Block, "do: block");
+      Assert_Op (Do_Body, 4, Lovelace.Lir.Opcodes.Begin_Loop, "do: loop");
+      Assert_Op (Do_Body, 8, Lovelace.Lir.Opcodes.Br_If, "do: br_if");
+      Assert_Op (Do_Body, 9, Lovelace.Lir.Opcodes.End_Loop, "do: end_loop");
+      Assert_Op (Do_Body, 10, Lovelace.Lir.Opcodes.End_Block, "do: end_block");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Do_Body) = 10, "do: length");
+
+      --  F := false; block / loop / body / get F / eqz / br_if 0 / end / end
+      Assert_Op (Until_Body, 3, Lovelace.Lir.Opcodes.Block, "until: block");
+      Assert_Op (Until_Body, 8, Lovelace.Lir.Opcodes.Eqz_I32, "until: eqz");
+      Assert_Op (Until_Body, 9, Lovelace.Lir.Opcodes.Br_If, "until: br_if");
+      Assert_Op
+        (Until_Body, 11, Lovelace.Lir.Opcodes.End_Block, "until: end_block");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Until_Body) = 11, "until: length");
+
+      --  for temps + INDEX:=FROM + block/loop/range-test/body/INDEX+=STEP/br/end/end
+      Assert_Op (For_Body, 1, Lovelace.Lir.Opcodes.Constant_I32, "for: from const");
+      Assert_Op (For_Body, 2, Lovelace.Lir.Opcodes.Local_Set, "for: from temp");
+      Assert_Op (For_Body, 6, Lovelace.Lir.Opcodes.Local_Set, "for: step temp");
+      Assert_Op (For_Body, 8, Lovelace.Lir.Opcodes.Local_Set, "for: index init");
+      Assert_Op (For_Body, 9, Lovelace.Lir.Opcodes.Block, "for: block");
+      Assert_Op (For_Body, 10, Lovelace.Lir.Opcodes.Begin_Loop, "for: loop");
+      Assert_Op (For_Body, 27, Lovelace.Lir.Opcodes.Br_If, "for: exit br_if");
+      Assert_Op (For_Body, 34, Lovelace.Lir.Opcodes.Br, "for: continue br");
+      Assert_Op (For_Body, 35, Lovelace.Lir.Opcodes.End_Loop, "for: end_loop");
+      Assert_Op (For_Body, 36, Lovelace.Lir.Opcodes.End_Block, "for: end_block");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (For_Body) = 36, "for: length");
+   end Test_Loop_Statements;
+
    procedure Test_Module_Procedure_Parameters (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text    : constant String :=

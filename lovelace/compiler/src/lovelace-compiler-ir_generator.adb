@@ -19,6 +19,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    use type Ada.Strings.Unbounded.Unbounded_String;
    use type Ast.Statement_Kind;
+   use type Ast.Loop_Kind;
    use type Ast.Unary_Operator;
    use type Lovelace.Compiler.Types.Type_Kind;
    use type Lovelace.Lir.Subroutines.Subroutine_Flags;
@@ -278,6 +279,14 @@ package body Lovelace.Compiler.Ir_Generator is
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result;
    --  Emit Constant_I32 for Boolean_Literal; Constant_I32 / I64 for Integer_Literal bound to Context.
 
+   function Lower_Loop_Statement
+     (The_Statement  : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Emit Block/Begin_Loop/Br/Br_If for while/for/do-while/repeat-until/forever.
+
    function Lower_Native_Subroutine
      (Symbol         : Flat_Symbol;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
@@ -302,7 +311,7 @@ package body Lovelace.Compiler.Ir_Generator is
       Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
-   --  Lower one statement (call, assignment, nested block, or if).
+   --  Lower one statement (call, assignment, nested block, if, or loop).
 
    function Lower_Statement_Body
      (The_Body       : Ast.Block;
@@ -1560,6 +1569,372 @@ package body Lovelace.Compiler.Ir_Generator is
       end case;
    end Lower_Literal_Expression;
 
+   function Lower_Loop_Statement
+     (The_Statement  : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      package Opcodes renames Lovelace.Lir.Opcodes;
+      package Subroutines renames Lovelace.Lir.Subroutines;
+
+      procedure Append_Br (Depth : Interfaces.Unsigned_32);
+      --  Append unconditional Br with relative label depth.
+
+      procedure Append_Br_If (Depth : Interfaces.Unsigned_32);
+      --  Append Br_If with relative label depth.
+
+      procedure Append_Nullary (Operation : Opcodes.Opcode);
+      --  Append a nullary opcode (defaults for unused discriminants).
+
+      function Lower_Body_Then_Continue return Generate_Result;
+      --  Lower body then Br 0.
+
+      function Lower_Condition_Then_Exit return Generate_Result;
+      --  Lower while-shaped exit: condition; Eqz_I32; Br_If 1.
+
+      function Lower_For_Loop return Generate_Result;
+      --  Temps + INDEX:=FROM + while-shaped range continue test + INDEX+=STEP.
+
+      function Lower_While_Shaped return Generate_Result;
+      --  block / loop / cond / eqz / br_if 1 / body / br 0 / end / end.
+
+      procedure Append_Br (Depth : Interfaces.Unsigned_32) is
+      begin
+         Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation => Opcodes.Br, Label_Depth => Depth));
+      end Append_Br;
+
+      procedure Append_Br_If (Depth : Interfaces.Unsigned_32) is
+      begin
+         Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation => Opcodes.Br_If, Label_Depth => Depth));
+      end Append_Br_If;
+
+      procedure Append_Nullary (Operation : Opcodes.Opcode) is
+      begin
+         case Operation is
+            when Opcodes.Block      =>
+               Subroutines.Append_Instruction
+                 (Lir_Subroutine, (Operation => Opcodes.Block));
+
+            when Opcodes.Begin_Loop =>
+               Subroutines.Append_Instruction
+                 (Lir_Subroutine, (Operation => Opcodes.Begin_Loop));
+
+            when Opcodes.End_Block  =>
+               Subroutines.Append_Instruction
+                 (Lir_Subroutine, (Operation => Opcodes.End_Block));
+
+            when Opcodes.End_Loop   =>
+               Subroutines.Append_Instruction
+                 (Lir_Subroutine, (Operation => Opcodes.End_Loop));
+
+            when Opcodes.Eqz_I32    =>
+               Subroutines.Append_Instruction
+                 (Lir_Subroutine, (Operation => Opcodes.Eqz_I32));
+
+            when Opcodes.And_I32    =>
+               Subroutines.Append_Instruction
+                 (Lir_Subroutine, (Operation => Opcodes.And_I32));
+
+            when Opcodes.Or_I32     =>
+               Subroutines.Append_Instruction
+                 (Lir_Subroutine, (Operation => Opcodes.Or_I32));
+
+            when others             =>
+               null;
+         end case;
+      end Append_Nullary;
+
+      function Lower_Body_Then_Continue return Generate_Result is
+         Body_Result : constant Generate_Result :=
+           Lower_Statement
+             (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
+      begin
+         if not Body_Result.Ok then
+            return Body_Result;
+         end if;
+         Append_Br (0);
+         return Success;
+      end Lower_Body_Then_Continue;
+
+      function Lower_Condition_Then_Exit return Generate_Result is
+         Cond_Result : constant Generate_Result :=
+           Lower_Expression
+             (Ast.Loop_Condition (The_Statement), Locals, Lir_Subroutine);
+      begin
+         if not Cond_Result.Ok then
+            return Cond_Result;
+         end if;
+         Append_Nullary (Opcodes.Eqz_I32);
+         Append_Br_If (1);
+         return Success;
+      end Lower_Condition_Then_Exit;
+
+      function Lower_For_Loop return Generate_Result is
+         Index_Target : constant Ast.Assignment_Target :=
+           Ast.For_Index (The_Statement);
+         Index_Name   : constant String :=
+           Ada.Strings.Unbounded.To_String (Index_Target.Name);
+         Index_Slot   : Positive;
+         Index_Type   : Lovelace_Types.Lovelace_Type;
+         Storage      : Lovelace.Lir.Types.Value_Type;
+         From_Slot    : Interfaces.Unsigned_32;
+         To_Slot      : Interfaces.Unsigned_32;
+         Step_Slot    : Interfaces.Unsigned_32;
+         Step_Opt     : constant Ast.Expression_Option :=
+           Ast.For_Step (The_Statement);
+         Eval_Result  : Generate_Result;
+         Body_Result  : Generate_Result;
+
+         function Alloc_Temp
+           (Suffix : String) return Interfaces.Unsigned_32;
+         --  Append a synthetic for.* local; bump Locals.Next_Slot when needed.
+
+         procedure Emit_Continue_Test;
+         --  continue = (STEP >= 0 and INDEX <= TO) or (STEP < 0 and INDEX >= TO);
+         --  then Eqz / Br_If 1 to exit when false.
+
+         procedure Local_Get (Slot : Interfaces.Unsigned_32);
+         procedure Local_Set (Slot : Interfaces.Unsigned_32);
+
+         function Alloc_Temp
+           (Suffix : String) return Interfaces.Unsigned_32
+         is
+            Slot       : constant Positive :=
+              Numeric.Next_Local_Slot (Lir_Subroutine);
+            Slot_Image : constant String :=
+              Ada.Strings.Fixed.Trim
+                (Positive'Image (Slot), Ada.Strings.Left);
+         begin
+            Subroutines.Append_Local
+              (Lir_Subroutine, "for." & Suffix & "." & Slot_Image, Storage);
+            if Locals.Next_Slot <= Slot then
+               Locals.Next_Slot := Slot + 1;
+            end if;
+            return Interfaces.Unsigned_32 (Slot);
+         end Alloc_Temp;
+
+         procedure Emit_Continue_Test is
+         begin
+            Local_Get (Step_Slot);
+            Numeric.Append_Integer_Constant (Lir_Subroutine, Index_Type, 0);
+            Numeric.Append_Binary
+              (Lir_Subroutine, Index_Type, Ast.Greater_Equal);
+            Local_Get (Interfaces.Unsigned_32 (Index_Slot));
+            Local_Get (To_Slot);
+            Numeric.Append_Binary
+              (Lir_Subroutine, Index_Type, Ast.Less_Equal);
+            Append_Nullary (Opcodes.And_I32);
+
+            Local_Get (Step_Slot);
+            Numeric.Append_Integer_Constant (Lir_Subroutine, Index_Type, 0);
+            Numeric.Append_Binary (Lir_Subroutine, Index_Type, Ast.Less);
+            Local_Get (Interfaces.Unsigned_32 (Index_Slot));
+            Local_Get (To_Slot);
+            Numeric.Append_Binary
+              (Lir_Subroutine, Index_Type, Ast.Greater_Equal);
+            Append_Nullary (Opcodes.And_I32);
+
+            Append_Nullary (Opcodes.Or_I32);
+            Append_Nullary (Opcodes.Eqz_I32);
+            Append_Br_If (1);
+         end Emit_Continue_Test;
+
+         procedure Local_Get (Slot : Interfaces.Unsigned_32) is
+         begin
+            Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation => Opcodes.Local_Get, Local_Index => Slot));
+         end Local_Get;
+
+         procedure Local_Set (Slot : Interfaces.Unsigned_32) is
+         begin
+            Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation => Opcodes.Local_Set, Local_Index => Slot));
+         end Local_Set;
+      begin
+         if not Find_Local (Locals, Index_Name, Index_Slot, Index_Type) then
+            return
+              Failure
+                (Internal_Error,
+                 Index_Target.Name_Span,
+                 "for index '"
+                 & Index_Name
+                 & "' was not resolved by semantic analysis");
+         end if;
+
+         Storage :=
+           (if Index_Type.Class = Lovelace_Types.Integer_Class
+            then Map_Value_Type (Index_Type.Expression)
+            else Lovelace.Lir.Types.I32);
+
+         From_Slot := Alloc_Temp ("from");
+         To_Slot := Alloc_Temp ("to");
+         Step_Slot := Alloc_Temp ("step");
+
+         Eval_Result :=
+           Lower_Expression
+             (Ast.For_From (The_Statement),
+              Locals,
+              Lir_Subroutine,
+              Index_Type);
+         if not Eval_Result.Ok then
+            return Eval_Result;
+         end if;
+         Local_Set (From_Slot);
+
+         Eval_Result :=
+           Lower_Expression
+             (Ast.For_To (The_Statement), Locals, Lir_Subroutine, Index_Type);
+         if not Eval_Result.Ok then
+            return Eval_Result;
+         end if;
+         Local_Set (To_Slot);
+
+         if Step_Opt.Present then
+            Eval_Result :=
+              Lower_Expression
+                (Step_Opt.Value, Locals, Lir_Subroutine, Index_Type);
+            if not Eval_Result.Ok then
+               return Eval_Result;
+            end if;
+         else
+            Numeric.Append_Integer_Constant (Lir_Subroutine, Index_Type, 1);
+         end if;
+         Local_Set (Step_Slot);
+
+         Local_Get (From_Slot);
+         Local_Set (Interfaces.Unsigned_32 (Index_Slot));
+
+         Append_Nullary (Opcodes.Block);
+         Append_Nullary (Opcodes.Begin_Loop);
+         Emit_Continue_Test;
+
+         Body_Result :=
+           Lower_Statement
+             (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
+         if not Body_Result.Ok then
+            return Body_Result;
+         end if;
+
+         Local_Get (Interfaces.Unsigned_32 (Index_Slot));
+         Local_Get (Step_Slot);
+         Numeric.Append_Binary (Lir_Subroutine, Index_Type, Ast.Add);
+         Local_Set (Interfaces.Unsigned_32 (Index_Slot));
+         Append_Br (0);
+         Append_Nullary (Opcodes.End_Loop);
+         Append_Nullary (Opcodes.End_Block);
+         return Success;
+      end Lower_For_Loop;
+
+      function Lower_While_Shaped return Generate_Result is
+         Exit_Result : Generate_Result;
+         Cont_Result : Generate_Result;
+      begin
+         Append_Nullary (Opcodes.Block);
+         Append_Nullary (Opcodes.Begin_Loop);
+         Exit_Result := Lower_Condition_Then_Exit;
+         if not Exit_Result.Ok then
+            return Exit_Result;
+         end if;
+         Cont_Result := Lower_Body_Then_Continue;
+         if not Cont_Result.Ok then
+            return Cont_Result;
+         end if;
+         Append_Nullary (Opcodes.End_Loop);
+         Append_Nullary (Opcodes.End_Block);
+         return Success;
+      end Lower_While_Shaped;
+   begin
+      case Ast.Loop_Kind_Of (The_Statement) is
+         when Ast.While_Loop        =>
+            return Lower_While_Shaped;
+
+         when Ast.Do_While_Loop     =>
+            declare
+               Body_Result : Generate_Result;
+               Cond_Result : Generate_Result;
+            begin
+               Append_Nullary (Opcodes.Block);
+               Append_Nullary (Opcodes.Begin_Loop);
+               Body_Result :=
+                 Lower_Statement
+                   (Ast.Loop_Body (The_Statement),
+                    Symbols,
+                    Locals,
+                    Lir_Subroutine);
+               if not Body_Result.Ok then
+                  return Body_Result;
+               end if;
+               Cond_Result :=
+                 Lower_Expression
+                   (Ast.Loop_Condition (The_Statement),
+                    Locals,
+                    Lir_Subroutine);
+               if not Cond_Result.Ok then
+                  return Cond_Result;
+               end if;
+               Append_Br_If (0);
+               Append_Nullary (Opcodes.End_Loop);
+               Append_Nullary (Opcodes.End_Block);
+               return Success;
+            end;
+
+         when Ast.Repeat_Until_Loop =>
+            declare
+               Body_Result : Generate_Result;
+               Cond_Result : Generate_Result;
+            begin
+               Append_Nullary (Opcodes.Block);
+               Append_Nullary (Opcodes.Begin_Loop);
+               Body_Result :=
+                 Lower_Statement
+                   (Ast.Loop_Body (The_Statement),
+                    Symbols,
+                    Locals,
+                    Lir_Subroutine);
+               if not Body_Result.Ok then
+                  return Body_Result;
+               end if;
+               Cond_Result :=
+                 Lower_Expression
+                   (Ast.Loop_Condition (The_Statement),
+                    Locals,
+                    Lir_Subroutine);
+               if not Cond_Result.Ok then
+                  return Cond_Result;
+               end if;
+               Append_Nullary (Opcodes.Eqz_I32);
+               Append_Br_If (0);
+               Append_Nullary (Opcodes.End_Loop);
+               Append_Nullary (Opcodes.End_Block);
+               return Success;
+            end;
+
+         when Ast.Forever_Loop      =>
+            declare
+               Cont_Result : Generate_Result;
+            begin
+               Append_Nullary (Opcodes.Begin_Loop);
+               Cont_Result := Lower_Body_Then_Continue;
+               if not Cont_Result.Ok then
+                  return Cont_Result;
+               end if;
+               Append_Nullary (Opcodes.End_Loop);
+               return Success;
+            end;
+
+         when Ast.For_Loop          =>
+            return Lower_For_Loop;
+      end case;
+   end Lower_Loop_Statement;
+
    function Lower_Native_Subroutine
      (Symbol         : Flat_Symbol;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
@@ -1716,11 +2091,8 @@ package body Lovelace.Compiler.Ir_Generator is
 
          when Ast.Loop_Statement =>
             return
-              Failure
-                (Internal_Error,
-                 (First => (Byte_Index => 1, Line => 1, Column => 1),
-                  Last  => (Byte_Index => 1, Line => 1, Column => 1)),
-                 "Loop_Statement IR lowering is not implemented yet");
+              Lower_Loop_Statement
+                (The_Statement, Symbols, Locals, Lir_Subroutine);
       end case;
    end Lower_Statement;
 
