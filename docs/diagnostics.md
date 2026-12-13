@@ -103,13 +103,17 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00034` | Invalid_Module_Version | Parser / unit graph: `@version("…")` in a `.love` file or `.loveversion` is not `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]` (`.loveversion` that is unreadable reports `LV00010`) |
 | `LV00035` | Redundant_Cast | Warning: `cast<T>(E)` where `E` already has concrete type `T` |
 | `LV00036` | Export_On_Program_Local | Parser: `export` on a program-local subroutine |
-| `LV00037` | Assignment_Arity_Mismatch | Parser: multi-assignment LHS count differs from RHS count |
+| `LV00037` | Assignment_Arity_Mismatch | Parser / semantics: multi-assignment LHS/RHS count mismatch, or single RHS is not a tuple of matching LHS arity |
+| `LV00038` | Illegal_Result_Assignment | Semantics: bare `:=` outside a nested block or loop body |
+| `LV00039` | Result_Arity_Mismatch | Semantics: disagreeing bare-`:=` arities in one value-yielding construct |
+| `LV00040` | Unused_Result | Warning: statement-form block/loop drops bare-`:=` result(s) |
+| `LV00041` | Forever_With_Result | Warning: `forever` contains bare `:=` (never yields) |
 
 Stage-local enums (tokenizer, parser, semantics, IR generator, unit graph, …) map to these labels at report time via `Lovelace.Compiler.Reporting` (unit-graph failures also expose `Unit_Graph.Surface_Error_Code`).
 
 ## Warnings
 
-Warning codes today: `Unused_Variable` (`LV00028`), `Unused_Assignment` (`LV00029`), `Unused_Using` (`LV00032`), `Redundant_Cast` (`LV00035`).
+Warning codes today: `Unused_Variable` (`LV00028`), `Unused_Assignment` (`LV00029`), `Unused_Using` (`LV00032`), `Redundant_Cast` (`LV00035`), `Unused_Result` (`LV00040`), `Forever_With_Result` (`LV00041`).
 
 **Priority:** if a local is never read → only **Unused_Variable** (even if assigned). If a local is read at least once → emit **Unused_Assignment** for any `:=` whose value is not read before overwrite/end. Parameters never get Unused_Variable. Unused_Using is independent. Full semantic rules: [semantics.md](semantics.md).
 

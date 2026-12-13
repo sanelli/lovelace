@@ -27,6 +27,16 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       Source : Lovelace_Types.Lovelace_Type) return Assign_Result;
    --  Assignability when Target is an integer type.
 
+   function Check_Tuple_Target
+     (Target : Lovelace_Types.Lovelace_Type;
+      Source : Lovelace_Types.Lovelace_Type) return Assign_Result;
+   --  Assignability when Target is a tuple type.
+
+   function Check_Tuple_Join
+     (Left  : Lovelace_Types.Lovelace_Type;
+      Right : Lovelace_Types.Lovelace_Type) return Type_Result;
+   --  Component-wise join of two tuple types of equal arity.
+
    function Failure (Detail : String) return Assign_Result;
 
    function Literal_Fits_Integer
@@ -99,29 +109,7 @@ package body Lovelace.Compiler.Semantics.Typecheck is
             return Check_Float_Target (Target, Source);
 
          when Lovelace_Types.Tuple_Class           =>
-            declare
-               Target_Count : constant Natural :=
-                 Lovelace_Types.Component_Count (Target);
-               Source_Count : constant Natural :=
-                 Lovelace_Types.Component_Count (Source);
-               Component_Ok : Assign_Result;
-            begin
-               if Source.Class /= Lovelace_Types.Tuple_Class
-                 or else Target_Count /= Source_Count
-               then
-                  return Mismatch (Target, Source);
-               end if;
-               for Index in 1 .. Target_Count loop
-                  Component_Ok :=
-                    Check_Assignable
-                      (Lovelace_Types.Component (Target, Index),
-                       Lovelace_Types.Component (Source, Index));
-                  if not Component_Ok.Ok then
-                     return Component_Ok;
-                  end if;
-               end loop;
-               return (Ok => True);
-            end;
+            return Check_Tuple_Target (Target, Source);
       end case;
    end Check_Assignable;
 
@@ -368,39 +356,7 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       if Left.Class = Lovelace_Types.Tuple_Class
         or else Right.Class = Lovelace_Types.Tuple_Class
       then
-         declare
-            Left_Count  : constant Natural :=
-              Lovelace_Types.Component_Count (Left);
-            Right_Count : constant Natural :=
-              Lovelace_Types.Component_Count (Right);
-            Joined      : Lovelace_Types.Component_Sequence :=
-              Lovelace_Types.Empty_Component_Sequence;
-            Arm         : Type_Result;
-         begin
-            if Left.Class /= Lovelace_Types.Tuple_Class
-              or else Right.Class /= Lovelace_Types.Tuple_Class
-              or else Left_Count /= Right_Count
-            then
-               return
-                 Type_Failure
-                   ("tuple types have incompatible arity or shape "
-                    & Lovelace_Types.Image (Left)
-                    & " and "
-                    & Lovelace_Types.Image (Right));
-            end if;
-            for Index in 1 .. Left_Count loop
-               Arm :=
-                 Check_Join
-                   (Lovelace_Types.Component (Left, Index),
-                    Lovelace_Types.Component (Right, Index));
-               if not Arm.Ok then
-                  return Arm;
-               end if;
-               Lovelace_Types.Append (Joined, Arm.The_Type);
-            end loop;
-            return
-              (Ok => True, The_Type => Lovelace_Types.Tuple_Type (Joined));
-         end;
+         return Check_Tuple_Join (Left, Right);
       end if;
 
       Left_Accepts_Right := Check_Assignable (Left, Right);
@@ -441,6 +397,65 @@ package body Lovelace.Compiler.Semantics.Typecheck is
 
       return (Ok => True, The_Type => Spaceship_Result_Type);
    end Check_Spaceship;
+
+   function Check_Tuple_Join
+     (Left  : Lovelace_Types.Lovelace_Type;
+      Right : Lovelace_Types.Lovelace_Type) return Type_Result
+   is
+      Left_Count  : constant Natural := Lovelace_Types.Component_Count (Left);
+      Right_Count : constant Natural := Lovelace_Types.Component_Count (Right);
+      Joined      : Lovelace_Types.Component_Sequence :=
+        Lovelace_Types.Empty_Component_Sequence;
+      Arm         : Type_Result;
+   begin
+      if Left.Class /= Lovelace_Types.Tuple_Class
+        or else Right.Class /= Lovelace_Types.Tuple_Class
+        or else Left_Count /= Right_Count
+      then
+         return
+           Type_Failure
+             ("tuple types have incompatible arity or shape "
+              & Lovelace_Types.Image (Left)
+              & " and "
+              & Lovelace_Types.Image (Right));
+      end if;
+      for Index in 1 .. Left_Count loop
+         Arm :=
+           Check_Join
+             (Lovelace_Types.Component (Left, Index),
+              Lovelace_Types.Component (Right, Index));
+         if not Arm.Ok then
+            return Arm;
+         end if;
+         Lovelace_Types.Append (Joined, Arm.The_Type);
+      end loop;
+      return (Ok => True, The_Type => Lovelace_Types.Tuple_Type (Joined));
+   end Check_Tuple_Join;
+
+   function Check_Tuple_Target
+     (Target : Lovelace_Types.Lovelace_Type;
+      Source : Lovelace_Types.Lovelace_Type) return Assign_Result
+   is
+      Target_Count : constant Natural := Lovelace_Types.Component_Count (Target);
+      Source_Count : constant Natural := Lovelace_Types.Component_Count (Source);
+      Component_Ok : Assign_Result;
+   begin
+      if Source.Class /= Lovelace_Types.Tuple_Class
+        or else Target_Count /= Source_Count
+      then
+         return Mismatch (Target, Source);
+      end if;
+      for Index in 1 .. Target_Count loop
+         Component_Ok :=
+           Check_Assignable
+             (Lovelace_Types.Component (Target, Index),
+              Lovelace_Types.Component (Source, Index));
+         if not Component_Ok.Ok then
+            return Component_Ok;
+         end if;
+      end loop;
+      return (Ok => True);
+   end Check_Tuple_Target;
 
    function Check_Unary_Arithmetic
      (Operand : Lovelace_Types.Lovelace_Type) return Type_Result is

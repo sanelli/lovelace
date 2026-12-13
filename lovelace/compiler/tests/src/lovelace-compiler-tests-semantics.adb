@@ -2045,6 +2045,55 @@ package body Lovelace.Compiler.Tests.Semantics is
          AUnit.Assertions.Assert
            (not Typecheck.Is_Assignable (Pair, Int_32),
             "tuple not assignable from scalar");
+         declare
+            Join_Scalar_Right : constant Typecheck.Type_Result :=
+              Typecheck.Check_Join (Pair, Int_32);
+            Join_Scalar_Left  : constant Typecheck.Type_Result :=
+              Typecheck.Check_Join (Int_32, Pair);
+         begin
+            AUnit.Assertions.Assert
+              (not Join_Scalar_Right.Ok, "join tuple with scalar fails");
+            AUnit.Assertions.Assert
+              (not Join_Scalar_Left.Ok, "join scalar with tuple fails");
+         end;
+         AUnit.Assertions.Assert
+           (Typecheck.Is_Same_Concrete_Type (Pair, Pair_Dup),
+            "same concrete tuple");
+         AUnit.Assertions.Assert
+           (not Typecheck.Is_Same_Concrete_Type (Pair, Mixed),
+            "mismatched tuple components differ");
+         AUnit.Assertions.Assert
+           (Lovelace_Types.Image (Pair) = "(integer, boolean)",
+            "tuple image");
+         declare
+            Triple_Components : Lovelace_Types.Component_Sequence :=
+              Lovelace_Types.Empty_Component_Sequence;
+            Triple            : Lovelace_Types.Lovelace_Type;
+            Too_Short         : Lovelace_Types.Lovelace_Type;
+            Missing           : Lovelace_Types.Lovelace_Type;
+         begin
+            Lovelace_Types.Append (Triple_Components, Int_32);
+            Lovelace_Types.Append (Triple_Components, Flag);
+            Lovelace_Types.Append (Triple_Components, Int_8);
+            Triple := Lovelace_Types.Tuple_Type (Triple_Components);
+            AUnit.Assertions.Assert
+              (not Typecheck.Is_Same_Concrete_Type (Pair, Triple),
+               "tuple arity mismatch is not same concrete");
+            Components := Lovelace_Types.Empty_Component_Sequence;
+            Lovelace_Types.Append (Components, Int_32);
+            Too_Short := Lovelace_Types.Tuple_Type (Components);
+            AUnit.Assertions.Assert
+              (Too_Short.Class = Lovelace_Types.Unknown_Class,
+               "tuple type needs at least two components");
+            AUnit.Assertions.Assert
+              (Lovelace_Types.Component (Int_32, 1).Class
+               = Lovelace_Types.Unknown_Class,
+               "component of non-tuple is unknown");
+            Missing := Lovelace_Types.Component (Pair, 99);
+            AUnit.Assertions.Assert
+              (Missing.Class = Lovelace_Types.Unknown_Class,
+               "out-of-range component is unknown");
+         end;
       end;
    end Test_Typecheck_Api;
 
@@ -2221,6 +2270,16 @@ package body Lovelace.Compiler.Tests.Semantics is
         Analyze_Text
           ("program P is declare X : integer; begin X := begin := 1; end; end.",
            "block expression consumer");
+      Multi_Site_Join   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin "
+           & "X := begin := 1; := 2; end; end.",
+           "matching result sites join");
+      Unit_Yield_Expr   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X, Y : integer; begin "
+           & "X := begin Y := 1; end; end.",
+           "unit-yielding block expression");
       Arity_Mismatch    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare X : integer; begin X := begin := 1; := 1, 2; end; end.",
@@ -2229,6 +2288,15 @@ package body Lovelace.Compiler.Tests.Semantics is
         Analyze_Text
           ("program P is declare A, B : integer; begin A, B := begin := 1, 2; end; end.",
            "tuple unpack from block expr");
+      Unpack_Arity_Bad  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B, C : integer; begin "
+           & "A, B, C := begin := 1, 2; end; end.",
+           "tuple unpack arity mismatch");
+      Unpack_Scalar_Bad : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : integer; begin A, B := 1; end.",
+           "scalar unpack arity mismatch");
    begin
       Assert_Only_Error
         (Illegal_Toplevel,
@@ -2257,6 +2325,12 @@ package body Lovelace.Compiler.Tests.Semantics is
          "forever: Unused_Result");
 
       Assert_Clean (Block_Expr_Clean, "block expression consumer");
+      Assert_Clean (Multi_Site_Join, "matching result sites join");
+
+      Assert_Only_Error
+        (Unit_Yield_Expr,
+         Compiler_Semantics.Type_Mismatch,
+         "unit-yielding block expression");
 
       Assert_Only_Error
         (Arity_Mismatch,
@@ -2264,6 +2338,16 @@ package body Lovelace.Compiler.Tests.Semantics is
          "result arity mismatch");
 
       Assert_Clean (Tuple_Unpack, "tuple unpack from block expr");
+
+      Assert_Only_Error
+        (Unpack_Arity_Bad,
+         Compiler_Semantics.Assignment_Arity_Mismatch,
+         "tuple unpack arity mismatch");
+
+      Assert_Only_Error
+        (Unpack_Scalar_Bad,
+         Compiler_Semantics.Assignment_Arity_Mismatch,
+         "scalar unpack arity mismatch");
    end Test_Value_Yielding_Blocks_Loops;
 
    procedure Test_Warnings_Do_Not_Fail (The_Test : in out Fixture) is

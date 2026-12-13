@@ -3235,6 +3235,25 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Tup_Src     : constant String :=
         "module Demo is procedure Run() is declare A, B : integer; begin "
         & "A, B := begin := 1, 2; end; end; end.";
+      Loop_Src    : constant String :=
+        "module Demo is procedure Run() is declare F : boolean; X : integer; begin "
+        & "F := true; X := while F do begin := 1; F := false; end; end; end.";
+      If_Src      : constant String :=
+        "module Demo is procedure Run() is declare X : integer; begin "
+        & "X := if true then begin := 1; end else begin := 2; end; end; end.";
+      Join_Src    : constant String :=
+        "module Demo is procedure Run() is declare X : integer; begin "
+        & "X := begin := 1; := 2; end; end; end.";
+      Nested_Loop_Src : constant String :=
+        "module Demo is procedure Run() is declare F : boolean; X : integer; begin "
+        & "F := true; X := begin := while F do begin := 1; F := false; end; end; "
+        & "end; end.";
+      Arity_Src   : constant String :=
+        "module Demo is procedure Run() is declare X : integer; begin "
+        & "X := begin := 1; := 1, 2; end; end; end.";
+      Unit_Src    : constant String :=
+        "module Demo is procedure Run() is declare X, Y : integer; begin "
+        & "X := begin Y := 1; end; end; end.";
       Expr_Lir    : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Expr_Src, "yielding expr"), "yielding expr");
@@ -3244,17 +3263,49 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Tup_Lir     : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Tup_Src, "yielding tuple"), "yielding tuple");
+      Loop_Lir    : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Loop_Src, "yielding loop"), "yielding loop");
+      If_Lir      : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (If_Src, "yielding if-arm"), "yielding if-arm");
+      Join_Lir    : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Join_Src, "yielding multi-site"),
+           "yielding multi-site");
+      Nested_Loop_Lir : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Nested_Loop_Src, "yielding nested loop"),
+           "yielding nested loop");
+      Arity_Err   : constant Ir_Gen.Ir_Generator_Error :=
+        Support.Must_Fail_Generate
+          (Support.Must_Parse (Arity_Src, "yielding arity mismatch ir"),
+           "yielding arity mismatch ir");
+      Unit_Lir    : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Unit_Src, "yielding unit expr ir"),
+           "yielding unit expr ir");
       Expr_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
         Subroutines.Get_Instructions (Modules.Get_Subroutine (Expr_Lir, 1));
       Drop_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
         Subroutines.Get_Instructions (Modules.Get_Subroutine (Drop_Lir, 1));
       Tup_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
         Subroutines.Get_Instructions (Modules.Get_Subroutine (Tup_Lir, 1));
+      Loop_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Loop_Lir, 1));
+      If_Body     : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (If_Lir, 1));
+      Join_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Join_Lir, 1));
+      Nested_Loop_Body : constant
+        Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions
+            (Modules.Get_Subroutine (Nested_Loop_Lir, 1));
       Expr_Locals : constant Natural :=
         Lovelace.Lir.Types.Length
           (Subroutines.Get_Locals (Modules.Get_Subroutine (Expr_Lir, 1)));
    begin
-      --  X := begin := 1; end;  Ã¢ÂÂ init result; store 1; get result; set X
+      --  X := begin := 1; end;  -> init result; store 1; get result; set X
       AUnit.Assertions.Assert (Expr_Locals = 2, "expr: X + result.1");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Length (Expr_Body) = 6, "expr: 6 ops");
@@ -3303,7 +3354,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          AUnit.Assertions.Assert (not Found_Get, "drop: no Local_Get");
       end;
 
-      --  A, B := begin := 1, 2; end;  Ã¢ÂÂ two result temps; loads; set B then A (LIFO).
+      --  A, B := begin := 1, 2; end;  -> two result temps; loads; set B then A (LIFO).
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Length (Tup_Body) = 12, "tuple: 12 ops");
       AUnit.Assertions.Assert
@@ -3322,6 +3373,49 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         (Op (Tup_Body, 12) = Lovelace.Lir.Opcodes.Local_Set
          and then Local (Tup_Body, 12) = 1,
          "tuple: set A second");
+
+      --  X := loop := 1; exit; end; — result temp around loop / exit.
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Loop_Body) >= 6, "loop: ops");
+      declare
+         Found_Block : Boolean := False;
+         Found_Get   : Boolean := False;
+      begin
+         for Index in 1 .. Lovelace.Lir.Instructions.Length (Loop_Body) loop
+            if Op (Loop_Body, Index) = Lovelace.Lir.Opcodes.Block then
+               Found_Block := True;
+            end if;
+            if Op (Loop_Body, Index) = Lovelace.Lir.Opcodes.Local_Get then
+               Found_Get := True;
+            end if;
+         end loop;
+         AUnit.Assertions.Assert (Found_Block, "loop: has Block");
+         AUnit.Assertions.Assert (Found_Get, "loop: loads result");
+      end;
+
+      --  If-expression arms are yielding blocks (exercises Expression_Type).
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (If_Body) >= 8, "if-arm: ops");
+      declare
+         Found_If : Boolean := False;
+      begin
+         for Index in 1 .. Lovelace.Lir.Instructions.Length (If_Body) loop
+            if Op (If_Body, Index) = Lovelace.Lir.Opcodes.If_Result_I32 then
+               Found_If := True;
+            end if;
+         end loop;
+         AUnit.Assertions.Assert (Found_If, "if-arm: valued if");
+      end;
+
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Join_Body) >= 8, "multi-site: ops");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Nested_Loop_Body) >= 8,
+         "nested loop: ops");
+      AUnit.Assertions.Assert
+        (Arity_Err.Code = Ir_Gen.Internal_Error, "arity mismatch ir");
+      AUnit.Assertions.Assert
+        (Modules.Subroutine_Count (Unit_Lir) >= 1, "unit expr ir");
    end Test_Value_Yielding_Blocks_Loops;
 
 end Lovelace.Compiler.Tests.Ir_Generator;

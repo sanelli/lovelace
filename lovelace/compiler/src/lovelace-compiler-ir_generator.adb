@@ -19,6 +19,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    use type Ada.Strings.Unbounded.Unbounded_String;
    use type Ast.Statement_Kind;
+   use type Ast.Expression_Kind;
    use type Ast.Loop_Kind;
    use type Ast.Unary_Operator;
    use type Lovelace.Compiler.Types.Type_Kind;
@@ -108,6 +109,11 @@ package body Lovelace.Compiler.Ir_Generator is
      Ada.Containers.Vectors
        (Index_Type   => Positive,
         Element_Type => Result_Slot);
+
+   function Result_Slot_At
+     (Sequence : Result_Slot_Vectors.Vector; Index : Positive)
+      return Result_Slot;
+   --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
    --  One yielding construct frame (inactive when the construct has no bare :=).
    type Yielding_Frame is record
@@ -231,6 +237,13 @@ package body Lovelace.Compiler.Ir_Generator is
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
 
+   function Lower_Name_Reference
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Local_Get for a resolved Name_Reference.
+
    function Lower_Result_Assignment
      (Values         : Ast.Expression_Sequence;
       Locals         : in out Local_Map;
@@ -245,6 +258,15 @@ package body Lovelace.Compiler.Ir_Generator is
    function Expression_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)
       return Lovelace_Types.Lovelace_Type;
+
+   function Literal_Expression_Type
+     (The_Expression : Ast.Expression) return Lovelace_Types.Lovelace_Type;
+   --  Type of Boolean_Literal / Integer_Literal (Unknown on failure).
+
+   function Name_Reference_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type;
+   --  Bound local type, or Unknown when unresolved.
 
    function Find_Local
      (The_Map : Local_Map; Name : String; Index : out Positive) return Boolean;
@@ -485,6 +507,13 @@ package body Lovelace.Compiler.Ir_Generator is
    begin
       return Sequence.Element (Index);
    end Actual_At;
+
+   function Result_Slot_At
+     (Sequence : Result_Slot_Vectors.Vector; Index : Positive)
+      return Result_Slot is
+   begin
+      return Sequence.Element (Index);
+   end Result_Slot_At;
 
    procedure Add_Dependencies
      (Lir_Module : in out Lovelace.Lir.Modules.Module;
@@ -760,36 +789,14 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Expression_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)
-      return Lovelace_Types.Lovelace_Type
-   is
-      Lexeme : constant String :=
-        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+      return Lovelace_Types.Lovelace_Type is
    begin
       case The_Expression.Kind is
          when Ast.Boolean_Literal | Ast.Integer_Literal  =>
-            declare
-               Typed : constant Typecheck.Type_Result :=
-                 Typecheck.Type_Of_Literal (The_Expression);
-            begin
-               case Typed.Ok is
-                  when True  =>
-                     return Typed.The_Type;
-
-                  when False =>
-                     return Lovelace_Types.Unknown_Type;
-               end case;
-            end;
+            return Literal_Expression_Type (The_Expression);
 
          when Ast.Name_Reference                         =>
-            declare
-               Slot       : Positive;
-               Value_Type : Lovelace_Types.Lovelace_Type;
-            begin
-               if Find_Local (Locals, Lexeme, Slot, Value_Type) then
-                  return Value_Type;
-               end if;
-               return Lovelace_Types.Unknown_Type;
-            end;
+            return Name_Reference_Type (The_Expression, Locals);
 
          when Ast.Group_Expression                       =>
             return Expression_Type (The_Expression.Operand.all, Locals);
@@ -1026,6 +1033,21 @@ package body Lovelace.Compiler.Ir_Generator is
       return Outcome.The_Type;
    end If_Expression_Type;
 
+   function Literal_Expression_Type
+     (The_Expression : Ast.Expression) return Lovelace_Types.Lovelace_Type
+   is
+      Typed : constant Typecheck.Type_Result :=
+        Typecheck.Type_Of_Literal (The_Expression);
+   begin
+      case Typed.Ok is
+         when True  =>
+            return Typed.The_Type;
+
+         when False =>
+            return Lovelace_Types.Unknown_Type;
+      end case;
+   end Literal_Expression_Type;
+
    function Lower_Assignment
      (The_Assignment : Ast.Assignment_Statement;
       Locals         : in out Local_Map;
@@ -1135,11 +1157,16 @@ package body Lovelace.Compiler.Ir_Generator is
          return Success;
       end if;
 
-      return
-        Failure
-          (Internal_Error,
-           Ast.Element (The_Assignment.Targets, 1).Name_Span,
-           "assignment arity was not resolved by semantic analysis");
+      declare
+         First_Target : constant Ast.Assignment_Target :=
+           Ast.Element (The_Assignment.Targets, 1);
+      begin
+         return
+           Failure
+             (Internal_Error,
+              First_Target.Name_Span,
+              "assignment arity was not resolved by semantic analysis");
+      end;
    end Lower_Assignment;
 
    function Lower_Between_Expression
@@ -1441,10 +1468,7 @@ package body Lovelace.Compiler.Ir_Generator is
       Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.Unknown_Type) return Generate_Result
-   is
-      Lexeme : constant String :=
-        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+        Lovelace_Types.Unknown_Type) return Generate_Result is
    begin
       case The_Expression.Kind is
          when Ast.Boolean_Literal | Ast.Integer_Literal =>
@@ -1453,26 +1477,8 @@ package body Lovelace.Compiler.Ir_Generator is
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
          when Ast.Name_Reference                        =>
-            declare
-               Slot : Positive;
-            begin
-               if not Find_Local (Locals, Lexeme, Slot) then
-                  return
-                    Failure
-                      (Internal_Error,
-                       The_Expression.Span,
-                       "identifier '"
-                       & Lexeme
-                       & "' was not resolved by semantic analysis");
-               end if;
-
-               Lovelace.Lir.Subroutines.Append_Instruction
-                 (Lir_Subroutine,
-                  (Operation   => Lovelace.Lir.Opcodes.Local_Get,
-                   Local_Index => Interfaces.Unsigned_32 (Slot)));
-               return
-                 (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
-            end;
+            return
+              Lower_Name_Reference (The_Expression, Locals, Lir_Subroutine);
 
          when Ast.Group_Expression                      =>
             return
@@ -1503,11 +1509,12 @@ package body Lovelace.Compiler.Ir_Generator is
             return
               Lower_Cast_Expression (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.Block_Expression                      =>
-            return
-              Lower_Block_Expression (The_Expression, Locals, Lir_Subroutine);
-
-         when Ast.Loop_Expression                       =>
+         when Ast.Block_Expression | Ast.Loop_Expression =>
+            if The_Expression.Kind = Ast.Block_Expression then
+               return
+                 Lower_Block_Expression
+                   (The_Expression, Locals, Lir_Subroutine);
+            end if;
             return
               Lower_Loop_Expression (The_Expression, Locals, Lir_Subroutine);
       end case;
@@ -2988,10 +2995,15 @@ package body Lovelace.Compiler.Ir_Generator is
       Locals.Yielding.Delete_Last;
       if Load_Values and then Frame.Active then
          for Index in 1 .. Natural (Frame.Slots.Length) loop
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine,
-               (Operation   => Lovelace.Lir.Opcodes.Local_Get,
-                Local_Index => Frame.Slots.Element (Index).Index));
+            declare
+               Slot : constant Result_Slot :=
+                 Result_Slot_At (Frame.Slots, Index);
+            begin
+               Lovelace.Lir.Subroutines.Append_Instruction
+                 (Lir_Subroutine,
+                  (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+                   Local_Index => Slot.Index));
+            end;
          end loop;
       end if;
    end Leave_Yielding;
@@ -3071,6 +3083,33 @@ package body Lovelace.Compiler.Ir_Generator is
       return Success;
    end Lower_Loop_Expression;
 
+   function Lower_Name_Reference
+     (The_Expression : Ast.Expression;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Lexeme : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+      Slot   : Positive;
+   begin
+      if not Find_Local (Locals, Lexeme, Slot) then
+         return
+           Failure
+             (Internal_Error,
+              The_Expression.Span,
+              "identifier '"
+              & Lexeme
+              & "' was not resolved by semantic analysis");
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Slot)));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+   end Lower_Name_Reference;
+
    function Lower_Result_Assignment
      (Values         : Ast.Expression_Sequence;
       Locals         : in out Local_Map;
@@ -3085,7 +3124,12 @@ package body Lovelace.Compiler.Ir_Generator is
          Last  => (Byte_Index => 1, Line => 1, Column => 1));
    begin
       if Count >= 1 then
-         Span := Ast.Element (Values, 1).Span;
+         declare
+            First_Value : constant Ast.Expression :=
+              Ast.Element (Values, 1);
+         begin
+            Span := First_Value.Span;
+         end;
       end if;
       if Natural (Locals.Yielding.Length) = 0 then
          return
@@ -3103,26 +3147,45 @@ package body Lovelace.Compiler.Ir_Generator is
               "result assignment arity does not match yielding frame");
       end if;
       for Index in 1 .. Count loop
-         Rhs :=
-           Lower_Expression
-             (Ast.Element (Values, Index),
-              Locals,
-              Lir_Subroutine,
-              Frame.Slots.Element (Index).Value_Type);
-         case Rhs.Ok is
-            when False =>
-               return Rhs;
+         declare
+            Slot : constant Result_Slot := Result_Slot_At (Frame.Slots, Index);
+         begin
+            Rhs :=
+              Lower_Expression
+                (Ast.Element (Values, Index),
+                 Locals,
+                 Lir_Subroutine,
+                 Slot.Value_Type);
+            case Rhs.Ok is
+               when False =>
+                  return Rhs;
 
-            when True  =>
-               null;
-         end case;
-         Lovelace.Lir.Subroutines.Append_Instruction
-           (Lir_Subroutine,
-            (Operation   => Lovelace.Lir.Opcodes.Local_Set,
-             Local_Index => Frame.Slots.Element (Index).Index));
+               when True  =>
+                  null;
+            end case;
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+                Local_Index => Slot.Index));
+         end;
       end loop;
       return Success;
    end Lower_Result_Assignment;
+
+   function Name_Reference_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type
+   is
+      Lexeme     : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+      Slot       : Positive;
+      Value_Type : Lovelace_Types.Lovelace_Type;
+   begin
+      if Find_Local (Locals, Lexeme, Slot, Value_Type) then
+         return Value_Type;
+      end if;
+      return Lovelace_Types.Unknown_Type;
+   end Name_Reference_Type;
 
    function Yielding_Expression_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)

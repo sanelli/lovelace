@@ -8,6 +8,12 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
 
    function Bits_Image (Size : Types.Integer_Size) return String;
 
+   function Integer_Class_Image (The_Type : Lovelace_Type) return String;
+   --  Image for Integer_Class (signedness + optional bit-size suffix).
+
+   function Tuple_Image (The_Type : Lovelace_Type) return String;
+   --  Image for Tuple_Class component sequence.
+
    procedure Append
      (Sequence : in out Component_Sequence; Component : Lovelace_Type) is
    begin
@@ -136,21 +142,7 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
               & Interfaces.Integer_32'Image (The_Type.Literal_Value);
 
          when Integer_Class         =>
-            declare
-               Sign : constant String :=
-                 (if The_Type.Expression.The_Signedness = Types.Unsigned
-                  then "unsigned "
-                  else "");
-               Size : constant String :=
-                 (if The_Type.Expression.Integer_Bit_Size = Types.Bits_32
-                  then ""
-                  else
-                    "<"
-                    & Bits_Image (The_Type.Expression.Integer_Bit_Size)
-                    & ">");
-            begin
-               return Sign & "integer" & Size;
-            end;
+            return Integer_Class_Image (The_Type);
 
          when Float_Class           =>
             return
@@ -159,29 +151,23 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
                else "float<32>");
 
          when Tuple_Class           =>
-            declare
-               Count : constant Natural := Component_Count (The_Type);
-            begin
-               if Count = 0 then
-                  return "tuple<>";
-               end if;
-               declare
-                  Buffer : Ada.Strings.Unbounded.Unbounded_String :=
-                    Ada.Strings.Unbounded.To_Unbounded_String ("(");
-               begin
-                  for Index in 1 .. Count loop
-                     if Index > 1 then
-                        Ada.Strings.Unbounded.Append (Buffer, ", ");
-                     end if;
-                     Ada.Strings.Unbounded.Append
-                       (Buffer, Image (Component (The_Type, Index)));
-                  end loop;
-                  Ada.Strings.Unbounded.Append (Buffer, ")");
-                  return Ada.Strings.Unbounded.To_String (Buffer);
-               end;
-            end;
+            return Tuple_Image (The_Type);
       end case;
    end Image;
+
+   function Integer_Class_Image (The_Type : Lovelace_Type) return String is
+      Sign : constant String :=
+        (if The_Type.Expression.The_Signedness = Types.Unsigned
+         then "unsigned "
+         else "");
+      Size : constant String :=
+        (if The_Type.Expression.Integer_Bit_Size = Types.Bits_32
+         then ""
+         else
+           "<" & Bits_Image (The_Type.Expression.Integer_Bit_Size) & ">");
+   begin
+      return Sign & "integer" & Size;
+   end Integer_Class_Image;
 
    function Integer_Literal_Type
      (Value : Interfaces.Integer_32) return Lovelace_Type is
@@ -207,6 +193,22 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
    begin
       return Natural (Sequence.Items.Length);
    end Length;
+
+   function Tuple_Image (The_Type : Lovelace_Type) return String is
+      Count  : constant Natural := Component_Count (The_Type);
+      Buffer : Ada.Strings.Unbounded.Unbounded_String :=
+        Ada.Strings.Unbounded.To_Unbounded_String ("(");
+   begin
+      for Index in 1 .. Count loop
+         if Index > 1 then
+            Ada.Strings.Unbounded.Append (Buffer, ", ");
+         end if;
+         Ada.Strings.Unbounded.Append
+           (Buffer, Image (Component (The_Type, Index)));
+      end loop;
+      Ada.Strings.Unbounded.Append (Buffer, ")");
+      return Ada.Strings.Unbounded.To_String (Buffer);
+   end Tuple_Image;
 
    function Tuple_Type (Components : Component_Sequence) return Lovelace_Type
    is

@@ -37,13 +37,13 @@ todos:
     status: completed
   - id: "12"
     content: "12. Docs + TextMate + sample; 2.001 cross-ref tidy."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Mark roadmap step 20 Done."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Quality gates: run-tests; coverage; metrics; crap; check-encoding last."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Push and open PR closing #<n> only if gates passed."
     status: pending
