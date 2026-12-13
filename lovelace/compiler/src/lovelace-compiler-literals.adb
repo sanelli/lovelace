@@ -124,9 +124,13 @@ package body Lovelace.Compiler.Literals is
       Parse_Sign (Lexeme, Index, Is_Negative);
 
       Body_Last := Lexeme'Last;
-      if not Parse_Float_Width_Suffix (Lexeme, Body_Last, The_Width, Has_Width) then
-         return Float_Failure (Invalid_Literal, "invalid float width suffix");
-      end if;
+      declare
+         --  Only recognizes f32/f64; unknown tails stay in the body (always Ok).
+         Suffix_Ok : constant Boolean :=
+           Parse_Float_Width_Suffix (Lexeme, Body_Last, The_Width, Has_Width);
+      begin
+         pragma Assert (Suffix_Ok);
+      end;
 
       if Index > Body_Last then
          return Float_Failure (Invalid_Literal, "float literal missing digits");

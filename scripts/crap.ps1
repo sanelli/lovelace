@@ -2,7 +2,7 @@
 # (roadmap 1.002 macro step 7 / #47).
 #
 # CRAP(m) = CC(m)^2 * (1 - cov(m)/100)^3 + CC(m)
-# Gate: every joined unit CRAP <= 30
+# Gates: every joined unit CRAP <= 30; average CRAP <= 4
 #
 # Join key: source basename + unit/scope name + start line
 #   metrics: .metrics/units.json (from scripts/metrics.ps1)
@@ -34,6 +34,7 @@ $SummaryPath = Join-Path $RepoRoot '.coverage' 'crap-summary.json'
 $ScoresPath = Join-Path $RepoRoot '.coverage' 'crap-scores.json'
 
 $CrapMaximum = 30
+$AverageCrapMaximum = 4
 
 function Write-Fail([string] $Message, [int] $Code) {
     Write-Error $Message
@@ -177,11 +178,12 @@ $Summary = [ordered]@{
     unmatched_count  = $Unmatched
     max_crap         = [math]::Round([double] $MaxCrap, 2)
     average_crap     = [math]::Round([double] $AvgCrap, 2)
-    crap_maximum     = $CrapMaximum
-    breach_count     = $Breaches.Count
-    gates_skipped    = [bool] $SkipGates
-    join_note        = 'Join key = lowercase(basename)|unit_name|line; Stmt fully_covered % from gnatcov scope_metric; unmatched → cov 0.'
-    worst            = @(
+    crap_maximum         = $CrapMaximum
+    average_crap_maximum = $AverageCrapMaximum
+    breach_count         = $Breaches.Count
+    gates_skipped        = [bool] $SkipGates
+    join_note            = 'Join key = lowercase(basename)|unit_name|line; Stmt fully_covered % from gnatcov scope_metric; unmatched → cov 0.'
+    worst                = @(
         $Scores | Sort-Object crap -Descending | Select-Object -First 20 |
             ForEach-Object {
                 [ordered]@{
@@ -208,7 +210,7 @@ Write-Host ''
 Write-Host 'CRAP summary'
 Write-Host ("  Units:          {0}  (unmatched coverage: {1})" -f $Scores.Count, $Unmatched)
 Write-Host ("  Max CRAP:       {0}  (gate <= {1})" -f $Summary.max_crap, $CrapMaximum)
-Write-Host ("  Average CRAP:   {0}" -f $Summary.average_crap)
+Write-Host ("  Average CRAP:   {0}  (gate <= {1})" -f $Summary.average_crap, $AverageCrapMaximum)
 Write-Host ("  Breaches:       {0}" -f $Breaches.Count)
 Write-Host '  Worst CRAP:'
 foreach ($Row in $Summary.worst | Select-Object -First 12) {
@@ -223,10 +225,20 @@ if ($SkipGates) {
     exit 0
 }
 
+$Failures = @()
 if ($Breaches.Count -gt 0) {
+    $Failures += ("{0} unit(s) with CRAP > {1} (max {2})" -f $Breaches.Count, $CrapMaximum, $Summary.max_crap)
+}
+if ([double] $Summary.average_crap -gt $AverageCrapMaximum) {
+    $Failures += ("average CRAP {0} > {1}" -f $Summary.average_crap, $AverageCrapMaximum)
+}
+
+if ($Failures.Count -gt 0) {
     Write-Host ''
     Write-Host 'CRAP gates FAILED:'
-    Write-Host ("  - {0} unit(s) with CRAP > {1} (max {2})" -f $Breaches.Count, $CrapMaximum, $Summary.max_crap)
+    foreach ($Failure in $Failures) {
+        Write-Host "  - $Failure"
+    }
     exit 1
 }
 

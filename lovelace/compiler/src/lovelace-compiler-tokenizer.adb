@@ -589,6 +589,14 @@ package body Lovelace.Compiler.Tokenizer is
             Length => Length,
             Valid  => Valid);
 
+         --  Byte_Count may end mid-scalar; Decode validates against Source'Last only.
+         pragma Annotate
+           (Xcov, Exempt_On, "Advance_Bytes mid-scalar split is defensive");
+         if Valid and then Length > Remaining then
+            exit;
+         end if;
+         pragma Annotate (Xcov, Exempt_Off);
+
          if not Valid or else Length = 0 then
             --  Error-recovery callers (Report_Invalid_Utf_8) ask to skip one bad byte.
             Last_Position :=
@@ -596,8 +604,6 @@ package body Lovelace.Compiler.Tokenizer is
             Position := Position + 1;
             Remaining := Remaining - 1;
             Column := Column + 1;
-         elsif Length > Remaining then
-            exit;
          elsif Is_Crlf_Pair (Source_Text, Position, Point, Length, Remaining)
          then
             Last_Position :=

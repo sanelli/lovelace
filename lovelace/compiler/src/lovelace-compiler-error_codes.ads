@@ -40,7 +40,11 @@ package Lovelace.Compiler.Error_Codes is
    --  MAJOR.MINOR.BUILD[-preview[.N]] (LV00034).
    --  @enum Redundant_Cast Warning: cast operand already has the target concrete type (LV00035).
    --  @enum Export_On_Program_Local Parser: `export` on a program-local subroutine (LV00036).
-   --  @enum Assignment_Arity_Mismatch Parser: multi-assignment LHS count /= RHS count (LV00037).
+   --  @enum Assignment_Arity_Mismatch LHS count /= RHS count, or single RHS not a tuple of LHS arity (LV00037).
+   --  @enum Illegal_Result_Assignment Semantics: bare `:=` outside a value-yielding block/loop (LV00038).
+   --  @enum Result_Arity_Mismatch Semantics: disagreeing bare-`:=` arities in one construct (LV00039).
+   --  @enum Unused_Result Warning: statement-context block/loop drops bare-`:=` result(s) (LV00040).
+   --  @enum Forever_With_Result Warning: `forever` contains bare `:=` (never yields) (LV00041).
    type Error_Code is
      (Internal_Error,
       Unrecognized_Symbol,
@@ -78,10 +82,14 @@ package Lovelace.Compiler.Error_Codes is
       Invalid_Module_Version,
       Redundant_Cast,
       Export_On_Program_Local,
-      Assignment_Arity_Mismatch);
+      Assignment_Arity_Mismatch,
+      Illegal_Result_Assignment,
+      Result_Arity_Mismatch,
+      Unused_Result,
+      Forever_With_Result);
 
    --  Diagnostic severity for Code (warnings include Unused_Variable / Unused_Assignment /
-   --  Unused_Using / Redundant_Cast).
+   --  Unused_Using / Redundant_Cast / Unused_Result / Forever_With_Result).
    --  @enum Error Fatal or hard diagnostic (default for almost all codes).
    --  @enum Warning Non-fatal; may be promoted or suppressed by the build CLI.
    type Severity is (Error, Warning);
@@ -100,6 +108,7 @@ package Lovelace.Compiler.Error_Codes is
    --  @param Text Label such as LV00028 (case-sensitive).
    --  @param Code Filled when Text matches a known label.
    --  @return True when Text is a known label.
-   function Try_From_Label (Text : String; Code : out Error_Code) return Boolean;
+   function Try_From_Label
+     (Text : String; Code : out Error_Code) return Boolean;
 
 end Lovelace.Compiler.Error_Codes;

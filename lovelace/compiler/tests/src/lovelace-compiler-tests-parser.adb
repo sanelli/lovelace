@@ -360,7 +360,7 @@ package body Lovelace.Compiler.Tests.Parser is
          Mismatch     :
            constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
              Support.Must_Fail_Parse
-               ("program P is declare A, B : integer; begin A, B := 1; end.",
+               ("program P is declare A, B, C : integer; begin A, B, C := 1, 2; end.",
                 "multi-assign arity");
          Too_Many_Rhs :
            constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
@@ -1721,6 +1721,15 @@ package body Lovelace.Compiler.Tests.Parser is
          Lovelace.Compiler.Parser.Invalid_Flavor_Condition,
          "invalid flavor code");
    end Test_Flavor_Invalid_Condition;
+
+   procedure Test_Flavor_Names (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+   begin
+      AUnit.Assertions.Assert (Flavor.Name (Flavor.Wasi) = "wasi", "Name wasi");
+      AUnit.Assertions.Assert
+        (Flavor.Name (Flavor.Native) = "native", "Name native");
+      AUnit.Assertions.Assert (Flavor.Name (Flavor.Web) = "web", "Name web");
+   end Test_Flavor_Names;
 
    procedure Test_Flavor_Nested (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
@@ -3221,6 +3230,115 @@ package body Lovelace.Compiler.Tests.Parser is
          "missing semicolon code");
    end Test_Qualified_Calls;
 
+   procedure Test_Result_Assignments (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Nested_Mod   : constant Ast.Module :=
+        Support.Must_Parse
+          ("program P is begin begin := 42; end; end.", "nested result");
+      Multi_Mod    : constant Ast.Module :=
+        Support.Must_Parse
+          ("program P is begin begin := 1, 2; end; end.", "multi result");
+      Top_Mod      : constant Ast.Module :=
+        Support.Must_Parse
+          ("program P is begin := 1; end.", "top-level result parses");
+      Loop_Mod     : constant Ast.Module :=
+        Support.Must_Parse
+          ("program P is declare F : boolean; begin F := true; "
+           & "while F do := 1; end.",
+           "loop body result");
+      Unpack_Mod   : constant Ast.Module :=
+        Support.Must_Parse
+          ("program P is declare A, B, T : integer; begin A, B := T; end.",
+           "single rhs unpack parses");
+      Missing_Expr : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("program P is begin begin := ; end; end.", "result missing rhs");
+      Missing_Semi : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("program P is begin begin := 1 end; end.", "result missing ;");
+
+      function First_Statement (The_Module : Ast.Module) return Ast.Statement;
+      --  First statement of the program body.
+
+      function First_Statement (The_Module : Ast.Module) return Ast.Statement
+      is
+      begin
+         return
+           Ast.Element
+             (Ast.Statements
+                (Ast.Get_Body (Ast.Get_Subroutine (The_Module, 1))),
+              1);
+      end First_Statement;
+   begin
+      declare
+         Outer : constant Ast.Statement := First_Statement (Nested_Mod);
+         Inner : constant Ast.Statement :=
+           Ast.Element (Ast.Statements (Ast.Block_Of (Outer)), 1);
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Kind (Outer) = Ast.Nested_Block, "nested result: outer");
+         AUnit.Assertions.Assert
+           (Ast.Kind (Inner) = Ast.Result_Assignment, "nested result: kind");
+         AUnit.Assertions.Assert
+           (Ast.Length (Ast.Result_Values (Inner)) = 1,
+            "nested result: one value");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String
+              (Ast.Element (Ast.Result_Values (Inner), 1).Lexeme)
+            = "42",
+            "nested result: 42");
+      end;
+      declare
+         Inner : constant Ast.Statement :=
+           Ast.Element
+             (Ast.Statements (Ast.Block_Of (First_Statement (Multi_Mod))), 1);
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Length (Ast.Result_Values (Inner)) = 2,
+            "multi result: two values");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String
+              (Ast.Element (Ast.Result_Values (Inner), 2).Lexeme)
+            = "2",
+            "multi result: second value");
+      end;
+      AUnit.Assertions.Assert
+        (Ast.Kind (First_Statement (Top_Mod)) = Ast.Result_Assignment,
+         "top-level result parses");
+      declare
+         Loop_Stmt : constant Ast.Statement :=
+           Ast.Element
+             (Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Loop_Mod, 1))),
+              2);
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Kind (Ast.Loop_Body (Loop_Stmt)) = Ast.Result_Assignment,
+            "loop body result");
+      end;
+      declare
+         Assign : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of (First_Statement (Unpack_Mod));
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Length (Assign.Targets) = 2, "unpack: two targets");
+         AUnit.Assertions.Assert
+           (Ast.Length (Assign.Values) = 1, "unpack: one value");
+      end;
+      Support.Assert_Parser_Error_Count
+        (Missing_Expr, 1, "result missing rhs");
+      Support.Assert_Parser_Error_Code
+        (Missing_Expr,
+         1,
+         Lovelace.Compiler.Parser.Unexpected_Token,
+         "result missing rhs code");
+      Support.Assert_Parser_Error_Count (Missing_Semi, 1, "result missing ;");
+      Support.Assert_Parser_Error_Code
+        (Missing_Semi,
+         1,
+         Lovelace.Compiler.Parser.Unexpected_Token,
+         "result missing ; code");
+   end Test_Result_Assignments;
+
    procedure Test_Trailing_And_Keyword_Case (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Trailing   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
@@ -3521,6 +3639,180 @@ package body Lovelace.Compiler.Tests.Parser is
          Lovelace.Compiler.Parser.Unexpected_Token,
          "using trailing dot code");
    end Test_Using_Declarations;
+
+   procedure Test_Value_Yielding_Expressions (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Block_Src    : constant String :=
+        "program P is declare X : integer; begin X := begin := 1; end; end.";
+      Declare_Src  : constant String :=
+        "program P is declare X : integer; begin "
+        & "X := declare T : integer; begin T := 1; := T + 1; end; end.";
+      Pair_Src     : constant String :=
+        "program P is declare A, B : integer; begin A, B := begin := 1, 2; end; end.";
+      While_Src    : constant String :=
+        "program P is declare F : boolean; Y : integer; begin F := true; "
+        & "Y := while F do begin := 1; F := false; end; end.";
+      For_Src      : constant String :=
+        "program P is declare I, Y : integer; begin Y := for I between 1 and 3 := I; end.";
+      Do_Src       : constant String :=
+        "program P is declare F : boolean; Y : integer; begin F := false; "
+        & "Y := do := 1; while F; end.";
+      Repeat_Src   : constant String :=
+        "program P is declare F : boolean; Y : integer; begin F := true; "
+        & "Y := repeat := 1; until F; end.";
+      Forever_Src  : constant String :=
+        "program P is declare Y : integer; begin Y := forever := 1; end.";
+      Nested_Src   : constant String :=
+        "program P is declare F : boolean; begin F := true; "
+        & "begin := while F do := 1; end; end.";
+      Function_Src : constant String :=
+        "module M is function F() returns integer is begin := 1; end; end.";
+      Block_Mod    : constant Ast.Module :=
+        Support.Must_Parse (Block_Src, "block expr");
+      Declare_Mod  : constant Ast.Module :=
+        Support.Must_Parse (Declare_Src, "block expr declare");
+      Pair_Mod     : constant Ast.Module :=
+        Support.Must_Parse (Pair_Src, "block expr pair");
+      While_Mod    : constant Ast.Module :=
+        Support.Must_Parse (While_Src, "while expr");
+      For_Mod      : constant Ast.Module :=
+        Support.Must_Parse (For_Src, "for expr");
+      Do_Mod       : constant Ast.Module :=
+        Support.Must_Parse (Do_Src, "do expr");
+      Repeat_Mod   : constant Ast.Module :=
+        Support.Must_Parse (Repeat_Src, "repeat expr");
+      Forever_Mod  : constant Ast.Module :=
+        Support.Must_Parse (Forever_Src, "forever expr");
+      Nested_Mod   : constant Ast.Module :=
+        Support.Must_Parse (Nested_Src, "loop expr in result");
+      Function_Mod : constant Ast.Module :=
+        Support.Must_Parse (Function_Src, "function block body");
+      Missing_Semi : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("program P is declare X : integer; begin X := begin := 1; end end.",
+           "block expr missing ;");
+      Local_Clash  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("program P is declare X : integer; begin "
+           & "X := declare X : integer; begin := 1; end; end.",
+           "block expr local clash");
+      Formal_Clash : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is function F(X : integer) returns integer is "
+           & "declare X : integer; begin := 1; end; end.",
+           "function block formal clash");
+
+      function Value_At
+        (The_Module : Ast.Module; Index : Positive) return Ast.Expression;
+      --  First RHS of the assignment at statement Index of the program body.
+
+      procedure Assert_Loop
+        (The_Module : Ast.Module;
+         Index      : Positive;
+         Expected   : Ast.Loop_Kind;
+         Message    : String);
+      --  RHS at statement Index is a Loop_Expression of kind Expected.
+
+      procedure Assert_Loop
+        (The_Module : Ast.Module;
+         Index      : Positive;
+         Expected   : Ast.Loop_Kind;
+         Message    : String)
+      is
+         Value : constant Ast.Expression := Value_At (The_Module, Index);
+      begin
+         AUnit.Assertions.Assert
+           (Value.Kind = Ast.Loop_Expression, Message & ": kind");
+         AUnit.Assertions.Assert
+           (Ast.Loop_Kind_Of (Ast.Loop_Of (Value)) = Expected,
+            Message & ": loop kind");
+      end Assert_Loop;
+
+      function Value_At
+        (The_Module : Ast.Module; Index : Positive) return Ast.Expression
+      is
+         Assign : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of
+             (Ast.Element
+                (Ast.Statements
+                   (Ast.Get_Body (Ast.Get_Subroutine (The_Module, 1))),
+                 Index));
+      begin
+         return Ast.Element (Assign.Values, 1);
+      end Value_At;
+   begin
+      declare
+         Value : constant Ast.Expression := Value_At (Block_Mod, 1);
+         Inner : constant Ast.Statement :=
+           Ast.Element (Ast.Statements (Ast.Block_Of (Value)), 1);
+      begin
+         AUnit.Assertions.Assert
+           (Value.Kind = Ast.Block_Expression, "block expr: kind");
+         AUnit.Assertions.Assert
+           (Ast.Kind (Inner) = Ast.Result_Assignment,
+            "block expr: result inside");
+         AUnit.Assertions.Assert
+           (Value.Span.First.Column = 46, "block expr: span starts at begin");
+      end;
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Locals (Ast.Block_Of (Value_At (Declare_Mod, 1))))
+         = 1,
+         "block expr declare: one local");
+      AUnit.Assertions.Assert
+        (Value_At (Pair_Mod, 1).Kind = Ast.Block_Expression,
+         "block expr pair: kind");
+      Assert_Loop (While_Mod, 2, Ast.While_Loop, "while expr");
+      Assert_Loop (For_Mod, 1, Ast.For_Loop, "for expr");
+      Assert_Loop (Do_Mod, 2, Ast.Do_While_Loop, "do expr");
+      Assert_Loop (Repeat_Mod, 2, Ast.Repeat_Until_Loop, "repeat expr");
+      Assert_Loop (Forever_Mod, 1, Ast.Forever_Loop, "forever expr");
+      declare
+         Outer  : constant Ast.Statement :=
+           Ast.Element
+             (Ast.Statements
+                (Ast.Get_Body (Ast.Get_Subroutine (Nested_Mod, 1))),
+              2);
+         Result : constant Ast.Statement :=
+           Ast.Element (Ast.Statements (Ast.Block_Of (Outer)), 1);
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Element (Ast.Result_Values (Result), 1).Kind
+            = Ast.Loop_Expression,
+            "loop expr in result: kind");
+      end;
+      declare
+         The_Function : constant Ast.Subroutine :=
+           Ast.Get_Subroutine (Function_Mod, 1);
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Has_Expression_Body (The_Function),
+            "function block body: expression body");
+         AUnit.Assertions.Assert
+           (Ast.Expression_Body (The_Function).Kind = Ast.Block_Expression,
+            "function block body: kind");
+      end;
+      Support.Assert_Parser_Error_Count
+        (Missing_Semi, 1, "block expr missing ;");
+      Support.Assert_Parser_Error_Code
+        (Missing_Semi,
+         1,
+         Lovelace.Compiler.Parser.Unexpected_Token,
+         "block expr missing ; code");
+      Support.Assert_Parser_Error_Count
+        (Local_Clash, 1, "block expr local clash");
+      Support.Assert_Parser_Error_Code
+        (Local_Clash,
+         1,
+         Lovelace.Compiler.Parser.Name_Clash,
+         "block expr local clash code");
+      Support.Assert_Parser_Error_Count
+        (Formal_Clash, 1, "function block formal clash");
+      Support.Assert_Parser_Error_Code
+        (Formal_Clash,
+         1,
+         Lovelace.Compiler.Parser.Name_Clash,
+         "function block formal clash code");
+   end Test_Value_Yielding_Expressions;
 
    procedure Test_Version_Attribute (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

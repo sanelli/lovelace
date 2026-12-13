@@ -49,6 +49,12 @@ begin
       N := N;
    N := if 🚀 then N elsif false then 0 else N;
    🚀 := 🚀 or (if N > 0 then false else true);
+   N := begin := N; end;
+   N, F := begin := 1, 2.0; end;
+   begin
+      := N;
+   end;
+   N := while false do begin := N; end;
    while 🚀 do
       N := N;
    for N between 1 and 0 with step 1

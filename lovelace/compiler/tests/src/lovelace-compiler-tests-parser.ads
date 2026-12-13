@@ -71,6 +71,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Invalid_Condition (The_Test : in out Fixture);
 
+   --  Flavor.Name returns wasi/native/web for each Flavor literal.
+   --  @param The_Test Unused fixture.
+   procedure Test_Flavor_Names (The_Test : in out Fixture);
+
    --  Nested `#if` keeps only the active nested arm.
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Nested (The_Test : in out Fixture);
@@ -214,6 +218,14 @@ package Lovelace.Compiler.Tests.Parser is
    --  Malformed procedure headers, parameter groups, and procedure bodies.
    --  @param The_Test Unused fixture.
    procedure Test_Procedure_Syntax_Errors (The_Test : in out Fixture);
+
+   --  Bare `:=` result assignments (single / multi, nested, top-level, loop body) and single-RHS unpack.
+   --  @param The_Test Unused fixture.
+   procedure Test_Result_Assignments (The_Test : in out Fixture);
+
+   --  Block and loop expressions as RHS / function body; shared `;` after a loop expression.
+   --  @param The_Test Unused fixture.
+   procedure Test_Value_Yielding_Expressions (The_Test : in out Fixture);
 
    --  Integer and float size clauses and malformed type names.
    --  @param The_Test Unused fixture.

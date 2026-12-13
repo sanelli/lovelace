@@ -139,16 +139,16 @@ $Rows = @(
     [pscustomobject]@{
         Metric     = 'Average CRAP'
         Value      = '{0}' -f $Crap.average_crap
-        Threshold  = '(info)'
-        Status     = '—'
-        Gated      = $false
+        Threshold  = '≤ {0}' -f $Crap.average_crap_maximum
+        Status     = (Get-StatusLowerIsBetter $Crap.average_crap $Crap.average_crap_maximum)
+        Gated      = $true
     },
     [pscustomobject]@{
         Metric     = 'Call-site coverage'
         Value      = $CallSiteValue
-        Threshold  = '(info)'
-        Status     = '—'
-        Gated      = $false
+        Threshold  = '≤ {0} uncovered' -f $Coverage.call_uncovered_maximum
+        Status     = (Get-StatusLowerIsBetter $Coverage.call_uncovered $Coverage.call_uncovered_maximum)
+        Gated      = $true
     }
 )
 

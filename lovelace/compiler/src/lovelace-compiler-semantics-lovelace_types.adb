@@ -1,3 +1,5 @@
+with Ada.Strings.Unbounded;
+
 package body Lovelace.Compiler.Semantics.Lovelace_Types is
 
    use type Types.Signedness;
@@ -5,6 +7,18 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
    use type Types.Float_Size;
 
    function Bits_Image (Size : Types.Integer_Size) return String;
+
+   function Integer_Class_Image (The_Type : Lovelace_Type) return String;
+   --  Image for Integer_Class (signedness + optional bit-size suffix).
+
+   function Tuple_Image (The_Type : Lovelace_Type) return String;
+   --  Image for Tuple_Class component sequence.
+
+   procedure Append
+     (Sequence : in out Component_Sequence; Component : Lovelace_Type) is
+   begin
+      Sequence.Items.Append (Component);
+   end Append;
 
    function Bits_Image (Size : Types.Integer_Size) return String is
    begin
@@ -25,23 +39,88 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
 
    function Boolean_Type return Lovelace_Type is
    begin
-      return (Class => Boolean_Class, Expression => Types.Boolean_Type, Literal_Value => 0);
+      return
+        (Class         => Boolean_Class,
+         Expression    => Types.Boolean_Type,
+         Literal_Value => 0,
+         Components    => null);
    end Boolean_Type;
 
-   function From_Expression (Expression : Types.Type_Expression) return Lovelace_Type is
+   function Component
+     (The_Type : Lovelace_Type; Index : Positive) return Lovelace_Type
+   is
+      Cursor : Component_Node_Access := The_Type.Components;
+      Step   : Positive := 1;
+   begin
+      if The_Type.Class /= Tuple_Class or else Cursor = null then
+         return Unknown_Type;
+      end if;
+      while Cursor /= null loop
+         if Step = Index then
+            return Cursor.Value;
+         end if;
+         Cursor := Cursor.Next;
+         Step := Step + 1;
+      end loop;
+      return Unknown_Type;
+   end Component;
+
+   function Component_Count (The_Type : Lovelace_Type) return Natural is
+      Cursor : Component_Node_Access := The_Type.Components;
+      Count  : Natural := 0;
+   begin
+      if The_Type.Class /= Tuple_Class then
+         return 0;
+      end if;
+      while Cursor /= null loop
+         Count := Count + 1;
+         Cursor := Cursor.Next;
+      end loop;
+      return Count;
+   end Component_Count;
+
+   function Element
+     (Sequence : Component_Sequence; Index : Positive) return Lovelace_Type is
+   begin
+      return Sequence.Items.Element (Index);
+   end Element;
+
+   function Empty_Component_Sequence return Component_Sequence is
+   begin
+      return (Items => Component_Vectors.Empty_Vector);
+   end Empty_Component_Sequence;
+
+   function From_Expression
+     (Expression : Types.Type_Expression) return Lovelace_Type is
    begin
       case Expression.Kind is
          when Types.Unit         =>
-            return (Class => Unit_Class, Expression => Expression, Literal_Value => 0);
+            return
+              (Class         => Unit_Class,
+               Expression    => Expression,
+               Literal_Value => 0,
+               Components    => null);
 
          when Types.Boolean_Kind =>
-            return (Class => Boolean_Class, Expression => Expression, Literal_Value => 0);
+            return
+              (Class         => Boolean_Class,
+               Expression    => Expression,
+               Literal_Value => 0,
+               Components    => null);
 
          when Types.Integer_Kind =>
-            return (Class => Integer_Class, Expression => Expression, Literal_Value => 0);
+            return
+              (Class         => Integer_Class,
+               Expression    => Expression,
+               Literal_Value => 0,
+               Components    => null);
 
          when Types.Float_Kind   =>
-            return (Class => Float_Class, Expression => Expression, Literal_Value => 0);
+            return
+              (Class         => Float_Class,
+               Expression    => Expression,
+               Literal_Value => 0,
+               Components    => null);
       end case;
    end From_Expression;
 
@@ -58,31 +137,46 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
             return "boolean";
 
          when Integer_Literal_Class =>
-            return "integer literal " & Interfaces.Integer_32'Image (The_Type.Literal_Value);
+            return
+              "integer literal "
+              & Interfaces.Integer_32'Image (The_Type.Literal_Value);
 
          when Integer_Class         =>
-            declare
-               Sign : constant String :=
-                 (if The_Type.Expression.The_Signedness = Types.Unsigned then "unsigned " else "");
-               Size : constant String :=
-                 (if The_Type.Expression.Integer_Bit_Size = Types.Bits_32
-                  then ""
-                  else "<" & Bits_Image (The_Type.Expression.Integer_Bit_Size) & ">");
-            begin
-               return Sign & "integer" & Size;
-            end;
+            return Integer_Class_Image (The_Type);
 
          when Float_Class           =>
-            return (if The_Type.Expression.Float_Bit_Size = Types.Bits_64 then "float<64>" else "float<32>");
+            return
+              (if The_Type.Expression.Float_Bit_Size = Types.Bits_64
+               then "float<64>"
+               else "float<32>");
+
+         when Tuple_Class           =>
+            return Tuple_Image (The_Type);
       end case;
    end Image;
 
-   function Integer_Literal_Type (Value : Interfaces.Integer_32) return Lovelace_Type is
+   function Integer_Class_Image (The_Type : Lovelace_Type) return String is
+      Sign : constant String :=
+        (if The_Type.Expression.The_Signedness = Types.Unsigned
+         then "unsigned "
+         else "");
+      Size : constant String :=
+        (if The_Type.Expression.Integer_Bit_Size = Types.Bits_32
+         then ""
+         else
+           "<" & Bits_Image (The_Type.Expression.Integer_Bit_Size) & ">");
+   begin
+      return Sign & "integer" & Size;
+   end Integer_Class_Image;
+
+   function Integer_Literal_Type
+     (Value : Interfaces.Integer_32) return Lovelace_Type is
    begin
       return
         (Class         => Integer_Literal_Class,
          Expression    => Types.Integer_Type (Types.Signed, Types.Bits_32),
-         Literal_Value => Value);
+         Literal_Value => Value,
+         Components    => null);
    end Integer_Literal_Type;
 
    function Is_Integral (The_Type : Lovelace_Type) return Boolean is
@@ -95,9 +189,61 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
       return Is_Integral (The_Type) or else The_Type.Class = Float_Class;
    end Is_Numeric;
 
+   function Length (Sequence : Component_Sequence) return Natural is
+   begin
+      return Natural (Sequence.Items.Length);
+   end Length;
+
+   function Tuple_Image (The_Type : Lovelace_Type) return String is
+      Count  : constant Natural := Component_Count (The_Type);
+      Buffer : Ada.Strings.Unbounded.Unbounded_String :=
+        Ada.Strings.Unbounded.To_Unbounded_String ("(");
+   begin
+      for Index in 1 .. Count loop
+         if Index > 1 then
+            Ada.Strings.Unbounded.Append (Buffer, ", ");
+         end if;
+         Ada.Strings.Unbounded.Append
+           (Buffer, Image (Component (The_Type, Index)));
+      end loop;
+      Ada.Strings.Unbounded.Append (Buffer, ")");
+      return Ada.Strings.Unbounded.To_String (Buffer);
+   end Tuple_Image;
+
+   function Tuple_Type (Components : Component_Sequence) return Lovelace_Type
+   is
+      Head    : Component_Node_Access := null;
+      Tail    : Component_Node_Access := null;
+      Current : Component_Node_Access;
+   begin
+      if Natural (Components.Items.Length) < 2 then
+         return Unknown_Type;
+      end if;
+      for Index in 1 .. Natural (Components.Items.Length) loop
+         Current :=
+           new Component_Node'
+             (Value => Components.Items.Element (Index), Next => null);
+         if Head = null then
+            Head := Current;
+         else
+            Tail.Next := Current;
+         end if;
+         Tail := Current;
+      end loop;
+      return
+        (Class         => Tuple_Class,
+         Expression    => Types.Unit_Type,
+         Literal_Value => 0,
+         Components    => Head);
+   end Tuple_Type;
+
    function Unknown_Type return Lovelace_Type is
    begin
-      return (Class => Unknown_Class, Expression => Types.Unit_Type, Literal_Value => 0);
+      return
+        (Class         => Unknown_Class,
+         Expression    => Types.Unit_Type,
+         Literal_Value => 0,
+         Components    => null);
    end Unknown_Type;
 
 end Lovelace.Compiler.Semantics.Lovelace_Types;

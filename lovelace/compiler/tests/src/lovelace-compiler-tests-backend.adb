@@ -4,6 +4,7 @@ with AUnit.Assertions;
 with Interfaces;
 
 with Lovelace.Compiler.Backend;
+with Lovelace.Compiler.Backend.Model;
 with Lovelace.Compiler.Backend.Names;
 with Lovelace.Compiler.Backend.Wasm;
 with Lovelace.Compiler.Backend.Wat;
@@ -439,10 +440,34 @@ package body Lovelace.Compiler.Tests.Backend is
       The_Module   : Modules.Module := Modules.Create ("Hello");
       Wat_Emitted  : Lovelace.Compiler.Backend.Wat_Emit_Result;
       Wasm_Emitted : Lovelace.Compiler.Backend.Wasm_Emit_Result;
+      Empty_Model  : constant Lovelace.Compiler.Backend.Model.Component_Model :=
+        Lovelace.Compiler.Backend.Model.Create ("Empty");
+      Run_Model    : Lovelace.Compiler.Backend.Model.Component_Model :=
+        Lovelace.Compiler.Backend.Model.Create ("RunHost");
    begin
       Modules.Append_Subroutine (The_Module, Make_Unit_Subroutine ("Hello", Subroutines.Entrypoint_Flag));
       Wat_Emitted := Must_Emit_Wat (The_Module, "entrypoint wat");
       Wasm_Emitted := Must_Emit_Wasm (The_Module, "entrypoint wasm");
+
+      AUnit.Assertions.Assert
+        (not Lovelace.Compiler.Backend.Model.Has_Run_Export (Empty_Model),
+         "empty model has no run export");
+      Lovelace.Compiler.Backend.Model.Append_Export
+        (Run_Model,
+         (Export_Name         => Ada.Strings.Unbounded.To_Unbounded_String ("aux"),
+          Core_Function_Index => 2,
+          Returns_Result      => False));
+      AUnit.Assertions.Assert
+        (not Lovelace.Compiler.Backend.Model.Has_Run_Export (Run_Model),
+         "non-result export is not a run export");
+      Lovelace.Compiler.Backend.Model.Append_Export
+        (Run_Model,
+         (Export_Name         => Ada.Strings.Unbounded.To_Unbounded_String ("run"),
+          Core_Function_Index => 1,
+          Returns_Result      => True));
+      AUnit.Assertions.Assert
+        (Lovelace.Compiler.Backend.Model.Has_Run_Export (Run_Model),
+         "run export model reports Has_Run_Export");
 
       Assert_Contains
         (Ada.Strings.Unbounded.To_String (Wat_Emitted.Wit_Text), "export wasi:cli/run@0.3.0;", "entrypoint wit run");
@@ -1320,28 +1345,63 @@ package body Lovelace.Compiler.Tests.Backend is
 
    procedure Test_Spaceship_Body (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
+      package Op renames Lovelace.Lir.Opcodes;
       The_Module : Modules.Module := Modules.Create ("Ship");
-      The_Sub    : Subroutines.Subroutine := Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      The_Sub    : Subroutines.Subroutine :=
+        Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
       Emitted    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction);
+      --  Append Item to The_Sub.
+
+      procedure Append_Op (Item : Lovelace.Lir.Instructions.Instruction) is
+      begin
+         Subroutines.Append_Instruction (The_Sub, Item);
+      end Append_Op;
    begin
       Subroutines.Append_Local (The_Sub, "X", Types.I32);
-      Subroutines.Append_Instruction
-        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => Interfaces.Integer_32'(1)));
-      Subroutines.Append_Instruction
-        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => Interfaces.Integer_32'(2)));
-      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Spaceship_I32));
-      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      Subroutines.Append_Local (The_Sub, "W", Types.I64);
+      Subroutines.Append_Local (The_Sub, "R", Types.F32);
+      Subroutines.Append_Local (The_Sub, "D", Types.F64);
+      --  X := 1 <=> 2 (i32 spaceship)
+      Append_Op ((Operation => Op.Constant_I32, Immediate_I32 => 1));
+      Append_Op ((Operation => Op.Constant_I32, Immediate_I32 => 2));
+      Append_Op ((Operation => Op.Spaceship_I32));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 1));
+      --  W := 5 mod 3 (i64 mod expand)
+      Append_Op ((Operation => Op.Constant_I64, Immediate_I64 => 5));
+      Append_Op ((Operation => Op.Constant_I64, Immediate_I64 => 3));
+      Append_Op ((Operation => Op.Mod_I64));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 2));
+      --  W := 1 <=> 2 (i64 spaceship)
+      Append_Op ((Operation => Op.Constant_I64, Immediate_I64 => 1));
+      Append_Op ((Operation => Op.Constant_I64, Immediate_I64 => 2));
+      Append_Op ((Operation => Op.Spaceship_I64));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 2));
+      --  R := 1.0 <=> 2.0; D := 1.0 <=> 2.0
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#3F80_0000#));
+      Append_Op ((Operation => Op.Constant_F32, Immediate_F32 => 16#4000_0000#));
+      Append_Op ((Operation => Op.Spaceship_F32));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 1));
+      Append_Op ((Operation => Op.Constant_F64, Immediate_F64 => 16#3FF0_0000_0000_0000#));
+      Append_Op ((Operation => Op.Constant_F64, Immediate_F64 => 16#4000_0000_0000_0000#));
+      Append_Op ((Operation => Op.Spaceship_F64));
+      Append_Op ((Operation => Op.Local_Set, Local_Index => 1));
       Modules.Append_Subroutine (The_Module, The_Sub);
       Emitted := Must_Emit_Wat (The_Module, "spaceship");
 
       declare
-         Wat_Text : constant String := Ada.Strings.Unbounded.To_String (Emitted.Wat_Text);
+         Wat_Text : constant String :=
+           Ada.Strings.Unbounded.To_String (Emitted.Wat_Text);
       begin
-         --  Spaceship expands as (a > b) - (a < b) with two scratch locals after X.
-         Assert_Contains (Wat_Text, "(local i32 i32 i32)", "spaceship scratch locals");
-         Assert_Contains (Wat_Text, "i32.gt_s", "spaceship greater test");
-         Assert_Contains (Wat_Text, "i32.lt_s", "spaceship less test");
-         Assert_Contains (Wat_Text, "i32.sub", "spaceship subtract");
+         --  Spaceship expands as (a > b) - (a < b) with scratch locals.
+         Assert_Contains (Wat_Text, "i32.gt_s", "spaceship i32 greater");
+         Assert_Contains (Wat_Text, "i32.lt_s", "spaceship i32 less");
+         Assert_Contains (Wat_Text, "i32.sub", "spaceship i32 subtract");
+         Assert_Contains (Wat_Text, "i64.rem_s", "mod i64 rem");
+         Assert_Contains (Wat_Text, "i64.gt_s", "spaceship i64 greater");
+         Assert_Contains (Wat_Text, "f32.gt", "spaceship f32 greater");
+         Assert_Contains (Wat_Text, "f64.gt", "spaceship f64 greater");
       end;
    end Test_Spaceship_Body;
 

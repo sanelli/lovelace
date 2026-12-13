@@ -222,4 +222,39 @@ package body Lovelace.Compiler.Tests.Ast is
         (Ast.Length (Ast.Usings (Null_Block)) = 0, "null usings empty");
    end Test_Null_Block_Accessors;
 
+   procedure Test_Result_And_Yielding_Accessors (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Values     : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+      Result     : Ast.Statement;
+      Block      : constant Ast.Block :=
+        Ast.Create_Block
+          (Ast.Empty_Using_Sequence, Ast.Empty_Local_Sequence, Ast.Empty_Body);
+      Block_Expr : Ast.Expression;
+      Loop_Stmt  : constant Ast.Statement :=
+        Ast.Make_Forever_Statement (Assign_Stmt ("X"));
+      Loop_Expr  : Ast.Expression;
+   begin
+      Ast.Append (Values, Int_Expr ("1"));
+      Ast.Append (Values, Int_Expr ("2"));
+      Result := Ast.Make_Result_Assignment_Statement (Values);
+      AUnit.Assertions.Assert
+        (Ast.Kind (Result) = Ast.Result_Assignment, "result kind");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Result_Values (Result)) = 2, "result arity");
+
+      Block_Expr := Ast.Make_Block_Expression (Block);
+      AUnit.Assertions.Assert
+        (Block_Expr.Kind = Ast.Block_Expression, "block expr kind");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Statements (Ast.Block_Of (Block_Expr))) = 0,
+         "block expr empty");
+
+      Loop_Expr := Ast.Make_Loop_Expression (Loop_Stmt);
+      AUnit.Assertions.Assert
+        (Loop_Expr.Kind = Ast.Loop_Expression, "loop expr kind");
+      AUnit.Assertions.Assert
+        (Ast.Loop_Kind_Of (Ast.Loop_Of (Loop_Expr)) = Ast.Forever_Loop,
+         "loop expr forever");
+   end Test_Result_And_Yielding_Accessors;
+
 end Lovelace.Compiler.Tests.Ast;

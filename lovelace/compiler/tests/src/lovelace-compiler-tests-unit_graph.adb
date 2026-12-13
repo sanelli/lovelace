@@ -358,21 +358,44 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
       pragma Unreferenced (The_Test);
       Root_Dir   : constant String := Temp_Dir ("nested");
       Lib_Path   : constant String := Paths.Join_Root (Root_Dir, "SomeMod.love");
-      Caller_Src : constant String :=
+      Else_Src : constant String :=
         "program Caller is"
         & ASCII.LF
         & "begin"
         & ASCII.LF
-        & "   using SomeMod;"
+        & "   if true then"
         & ASCII.LF
-        & "   begin"
+        & "      begin"
         & ASCII.LF
-        & "   end;"
+        & "      end;"
+        & ASCII.LF
+        & "   else"
+        & ASCII.LF
+        & "      using SomeMod;"
+        & ASCII.LF
+        & "      begin"
+        & ASCII.LF
+        & "      end;"
         & ASCII.LF
         & "end.";
-      Caller     : constant Ast.Module := Support.Must_Parse (Caller_Src, "parse nested using");
-      Roots      : Paths.Path_Sequence;
-      Result     : Graph.Load_Result;
+      Then_Src : constant String :=
+        "program ThenOnly is"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   if true then"
+        & ASCII.LF
+        & "      using SomeMod;"
+        & ASCII.LF
+        & "      begin"
+        & ASCII.LF
+        & "      end;"
+        & ASCII.LF
+        & "end.";
+      Caller   : constant Ast.Module := Support.Must_Parse (Else_Src, "parse nested using else");
+      Then_Only : constant Ast.Module := Support.Must_Parse (Then_Src, "parse nested using then");
+      Roots    : Paths.Path_Sequence;
+      Result   : Graph.Load_Result;
    begin
       Write_Text_File (Lib_Path, "module SomeMod is" & ASCII.LF & "end.");
       Roots.Append (Root_Dir);
@@ -380,15 +403,26 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
         Graph.Load
           (Root_Module      => Caller,
            Root_Source_Path => Paths.Join_Root (Root_Dir, "Caller.love"),
-           Root_Source_Text => Caller_Src,
+           Root_Source_Text => Else_Src,
            Search_Roots     => Roots,
            Active_Flavor    => Flavor.Default,
            Cli_Version      => (Present => False));
 
-      AUnit.Assertions.Assert (Result.Ok, "nested using load ok");
-      AUnit.Assertions.Assert (Natural (Result.Units.Length) = 2, "root + SomeMod");
-      AUnit.Assertions.Assert (Ast.Name (Result.Units.Element (1).The_Module) = "Caller", "root first");
-      AUnit.Assertions.Assert (Ast.Name (Result.Units.Element (2).The_Module) = "SomeMod", "SomeMod second");
+      AUnit.Assertions.Assert (Result.Ok, "nested using else load ok");
+      AUnit.Assertions.Assert (Natural (Result.Units.Length) = 2, "else: root + SomeMod");
+      AUnit.Assertions.Assert (Ast.Name (Result.Units.Element (1).The_Module) = "Caller", "else: root first");
+      AUnit.Assertions.Assert (Ast.Name (Result.Units.Element (2).The_Module) = "SomeMod", "else: SomeMod second");
+
+      Result :=
+        Graph.Load
+          (Root_Module      => Then_Only,
+           Root_Source_Path => Paths.Join_Root (Root_Dir, "ThenOnly.love"),
+           Root_Source_Text => Then_Src,
+           Search_Roots     => Roots,
+           Active_Flavor    => Flavor.Default,
+           Cli_Version      => (Present => False));
+      AUnit.Assertions.Assert (Result.Ok, "nested using then load ok");
+      AUnit.Assertions.Assert (Natural (Result.Units.Length) = 2, "then: root + SomeMod");
    end Test_Load_Nested_Using;
 
    procedure Test_Load_Shared_And_Transitive (The_Test : in out Fixture) is

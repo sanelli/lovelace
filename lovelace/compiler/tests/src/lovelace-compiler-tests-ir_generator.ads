@@ -121,4 +121,8 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Statement_And_Function_Bodies (The_Test : in out Fixture);
 
+   --  Value-yielding block/loop: result temps, stores, expression loads / statement drop, tuple unpack.
+   --  @param The_Test Unused fixture.
+   procedure Test_Value_Yielding_Blocks_Loops (The_Test : in out Fixture);
+
 end Lovelace.Compiler.Tests.Ir_Generator;

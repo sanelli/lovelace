@@ -27,6 +27,11 @@ package Lovelace.Compiler.Semantics is
    --  @enum Unused_Assignment Warning: store whose value is never read (LV00029).
    --  @enum Unused_Using Warning: a using was never required for call resolve (LV00032).
    --  @enum Redundant_Cast Warning: cast source already has the target concrete type (LV00035).
+   --  @enum Assignment_Arity_Mismatch `A, B := E` where E is not a tuple of matching arity (LV00037).
+   --  @enum Illegal_Result_Assignment Bare `:=` outside a value-yielding block/loop (LV00038).
+   --  @enum Result_Arity_Mismatch Disagreeing bare-`:=` arities in one construct (LV00039).
+   --  @enum Unused_Result Warning: statement-context block/loop drops bare-`:=` result(s) (LV00040).
+   --  @enum Forever_With_Result Warning: `forever` contains bare `:=` (LV00041).
    type Semantics_Error_Code is
      (Internal_Error,
       Unresolved_Call,
@@ -40,11 +45,16 @@ package Lovelace.Compiler.Semantics is
       Unused_Variable,
       Unused_Assignment,
       Unused_Using,
-      Redundant_Cast);
+      Redundant_Cast,
+      Assignment_Arity_Mismatch,
+      Illegal_Result_Assignment,
+      Result_Arity_Mismatch,
+      Unused_Result,
+      Forever_With_Result);
 
    --  True when Code is a warning code (explicit cases; not a contiguous subtype range).
    --  @param Code Semantic diagnostic kind.
-   --  @return True iff Code is Unused_Variable, Unused_Assignment, Unused_Using, or Redundant_Cast.
+   --  @return True iff Code is an unused / redundant / forever-result warning.
    function Is_Warning (Code : Semantics_Error_Code) return Boolean;
 
    --  One semantic diagnostic (error or warning, by Code).
@@ -59,7 +69,10 @@ package Lovelace.Compiler.Semantics is
       Unit_Index : Positive := 1;
    end record;
 
-   package Diagnostic_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Diagnostic);
+   package Diagnostic_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Diagnostic);
 
    --  Ordered list of diagnostics.
    subtype Diagnostic_Sequence is Diagnostic_Vectors.Vector;
@@ -80,7 +93,8 @@ package Lovelace.Compiler.Semantics is
    --  Analyse every unit in Units (root first) after parse and before IR.
    --  @param Units Compilation set from Unit_Graph.Load.
    --  @return Errors and warnings in deterministic order (unit order, then source order).
-   function Analyze (Units : Unit_Graph.Compilation_Set) return Analysis_Result;
+   function Analyze
+     (Units : Unit_Graph.Compilation_Set) return Analysis_Result;
 
    --  Analyse a single already-parsed unit (thin wrap over the multi-unit API).
    --  @param The_Module Frontend compilation-unit AST.

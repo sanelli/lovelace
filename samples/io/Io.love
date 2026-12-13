@@ -1,4 +1,4 @@
-{ IO showcase: @version, emoji, := / multi-assign, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else + loops, mixed widths, float arith, cast<>, Augusta print. }
+{ IO showcase: @version, emoji, := / multi-assign, value-yielding block, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else + loops, mixed widths, float arith, cast<>, Augusta print. }
 using std.io;
 @version("1.0.0")
 program Io is
@@ -30,6 +30,7 @@ begin
    Value := if Flag then Value elsif Value < 0 then 0 else 0;
    Value := if Flag then (if Value > 1_000 then Value else 0) else 0;
    Value := Value + cast<integer>(Digit) + cast<integer>(Narrow) + cast<integer>(Scale);
+   Value := begin := Value; end;
    I := 0;
    while I < 0 do
       I := I + 1;

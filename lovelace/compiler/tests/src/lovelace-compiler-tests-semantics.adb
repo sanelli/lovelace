@@ -1345,6 +1345,27 @@ package body Lovelace.Compiler.Tests.Semantics is
          = "LV00035",
          "LV00035");
       AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code
+              (Compiler_Semantics.Illegal_Result_Assignment))
+         = "LV00038",
+         "LV00038");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Result_Arity_Mismatch))
+         = "LV00039",
+         "LV00039");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Unused_Result))
+         = "LV00040",
+         "LV00040");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Forever_With_Result))
+         = "LV00041",
+         "LV00041");
+      AUnit.Assertions.Assert
         (Reporting.To_Error_Code (Compiler_Semantics.Internal_Error)
          = Error_Codes.Internal_Error,
          "internal error");
@@ -1355,8 +1376,19 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Compiler_Semantics.Is_Warning (Compiler_Semantics.Redundant_Cast),
          "Redundant_Cast is warning");
       AUnit.Assertions.Assert
+        (Compiler_Semantics.Is_Warning (Compiler_Semantics.Unused_Result),
+         "Unused_Result is warning");
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Is_Warning
+           (Compiler_Semantics.Forever_With_Result),
+         "Forever_With_Result is warning");
+      AUnit.Assertions.Assert
         (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Ambiguous_Call),
          "Ambiguous_Call is error");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning
+               (Compiler_Semantics.Illegal_Result_Assignment),
+         "Illegal_Result_Assignment is error");
 
       for Code in Compiler_Semantics.Semantics_Error_Code loop
          declare
@@ -1971,6 +2003,98 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Boolean_Result.Ok
          and then Boolean_Result.The_Type.Class = Lovelace_Types.Boolean_Class,
          "true is boolean");
+
+      declare
+         Components : Lovelace_Types.Component_Sequence :=
+           Lovelace_Types.Empty_Component_Sequence;
+         Pair       : Lovelace_Types.Lovelace_Type;
+         Pair_Dup   : Lovelace_Types.Lovelace_Type;
+         Mixed      : Lovelace_Types.Lovelace_Type;
+         Join_Ok    : Typecheck.Type_Result;
+         Join_Bad   : Typecheck.Type_Result;
+      begin
+         Lovelace_Types.Append (Components, Int_32);
+         Lovelace_Types.Append (Components, Flag);
+         Pair := Lovelace_Types.Tuple_Type (Components);
+         AUnit.Assertions.Assert
+           (Pair.Class = Lovelace_Types.Tuple_Class
+            and then Lovelace_Types.Component_Count (Pair) = 2,
+            "tuple (integer, boolean)");
+         AUnit.Assertions.Assert
+           (Typecheck.Is_Assignable (Pair, Pair), "tuple assignable to self");
+
+         Components := Lovelace_Types.Empty_Component_Sequence;
+         Lovelace_Types.Append (Components, Int_32);
+         Lovelace_Types.Append (Components, Flag);
+         Pair_Dup := Lovelace_Types.Tuple_Type (Components);
+         Join_Ok := Typecheck.Check_Join (Pair, Pair_Dup);
+         AUnit.Assertions.Assert
+           (Join_Ok.Ok
+            and then Join_Ok.The_Type.Class = Lovelace_Types.Tuple_Class,
+            "join equal tuples");
+
+         Components := Lovelace_Types.Empty_Component_Sequence;
+         Lovelace_Types.Append (Components, Int_32);
+         Lovelace_Types.Append (Components, Int_8);
+         Mixed := Lovelace_Types.Tuple_Type (Components);
+         AUnit.Assertions.Assert
+           (not Typecheck.Is_Assignable (Pair, Mixed),
+            "tuple arity/types must match for assignability");
+         Join_Bad := Typecheck.Check_Join (Pair, Mixed);
+         AUnit.Assertions.Assert (not Join_Bad.Ok, "join mismatched tuples");
+         AUnit.Assertions.Assert
+           (not Typecheck.Is_Assignable (Pair, Int_32),
+            "tuple not assignable from scalar");
+         declare
+            Join_Scalar_Right : constant Typecheck.Type_Result :=
+              Typecheck.Check_Join (Pair, Int_32);
+            Join_Scalar_Left  : constant Typecheck.Type_Result :=
+              Typecheck.Check_Join (Int_32, Pair);
+         begin
+            AUnit.Assertions.Assert
+              (not Join_Scalar_Right.Ok, "join tuple with scalar fails");
+            AUnit.Assertions.Assert
+              (not Join_Scalar_Left.Ok, "join scalar with tuple fails");
+         end;
+         AUnit.Assertions.Assert
+           (Typecheck.Is_Same_Concrete_Type (Pair, Pair_Dup),
+            "same concrete tuple");
+         AUnit.Assertions.Assert
+           (not Typecheck.Is_Same_Concrete_Type (Pair, Mixed),
+            "mismatched tuple components differ");
+         AUnit.Assertions.Assert
+           (Lovelace_Types.Image (Pair) = "(integer, boolean)",
+            "tuple image");
+         declare
+            Triple_Components : Lovelace_Types.Component_Sequence :=
+              Lovelace_Types.Empty_Component_Sequence;
+            Triple            : Lovelace_Types.Lovelace_Type;
+            Too_Short         : Lovelace_Types.Lovelace_Type;
+            Missing           : Lovelace_Types.Lovelace_Type;
+         begin
+            Lovelace_Types.Append (Triple_Components, Int_32);
+            Lovelace_Types.Append (Triple_Components, Flag);
+            Lovelace_Types.Append (Triple_Components, Int_8);
+            Triple := Lovelace_Types.Tuple_Type (Triple_Components);
+            AUnit.Assertions.Assert
+              (not Typecheck.Is_Same_Concrete_Type (Pair, Triple),
+               "tuple arity mismatch is not same concrete");
+            Components := Lovelace_Types.Empty_Component_Sequence;
+            Lovelace_Types.Append (Components, Int_32);
+            Too_Short := Lovelace_Types.Tuple_Type (Components);
+            AUnit.Assertions.Assert
+              (Too_Short.Class = Lovelace_Types.Unknown_Class,
+               "tuple type needs at least two components");
+            AUnit.Assertions.Assert
+              (Lovelace_Types.Component (Int_32, 1).Class
+               = Lovelace_Types.Unknown_Class,
+               "component of non-tuple is unknown");
+            Missing := Lovelace_Types.Component (Pair, 99);
+            AUnit.Assertions.Assert
+              (Missing.Class = Lovelace_Types.Unknown_Class,
+               "out-of-range component is unknown");
+         end;
+      end;
    end Test_Typecheck_Api;
 
    procedure Test_Unused_Priority (The_Test : in out Fixture) is
@@ -2128,6 +2252,103 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Count_Code (Same_Unit.Warnings, Compiler_Semantics.Unused_Using) = 1,
          "same-unit call does not mark using used");
    end Test_Unused_Using;
+
+   procedure Test_Value_Yielding_Blocks_Loops (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Illegal_Toplevel  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is begin := 1; end.", "illegal toplevel bare :=");
+      Unused_Stmt_Block : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is begin begin := 1; end; end.",
+           "statement block drops result");
+      Forever_Result    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is begin forever begin := 1; end; end.",
+           "forever with result");
+      Block_Expr_Clean  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin X := begin := 1; end; end.",
+           "block expression consumer");
+      Multi_Site_Join   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin "
+           & "X := begin := 1; := 2; end; end.",
+           "matching result sites join");
+      Unit_Yield_Expr   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X, Y : integer; begin "
+           & "X := begin Y := 1; end; end.",
+           "unit-yielding block expression");
+      Arity_Mismatch    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin X := begin := 1; := 1, 2; end; end.",
+           "result arity mismatch");
+      Tuple_Unpack      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : integer; begin A, B := begin := 1, 2; end; end.",
+           "tuple unpack from block expr");
+      Unpack_Arity_Bad  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B, C : integer; begin "
+           & "A, B, C := begin := 1, 2; end; end.",
+           "tuple unpack arity mismatch");
+      Unpack_Scalar_Bad : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : integer; begin A, B := 1; end.",
+           "scalar unpack arity mismatch");
+   begin
+      Assert_Only_Error
+        (Illegal_Toplevel,
+         Compiler_Semantics.Illegal_Result_Assignment,
+         "illegal toplevel bare :=");
+
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Succeeded (Unused_Stmt_Block),
+         "statement block: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code
+           (Unused_Stmt_Block.Warnings, Compiler_Semantics.Unused_Result)
+         = 1,
+         "statement block: Unused_Result");
+
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Succeeded (Forever_Result), "forever: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code
+           (Forever_Result.Warnings, Compiler_Semantics.Forever_With_Result)
+         = 1,
+         "forever: Forever_With_Result");
+      AUnit.Assertions.Assert
+        (Count_Code (Forever_Result.Warnings, Compiler_Semantics.Unused_Result)
+         = 1,
+         "forever: Unused_Result");
+
+      Assert_Clean (Block_Expr_Clean, "block expression consumer");
+      Assert_Clean (Multi_Site_Join, "matching result sites join");
+
+      Assert_Only_Error
+        (Unit_Yield_Expr,
+         Compiler_Semantics.Type_Mismatch,
+         "unit-yielding block expression");
+
+      Assert_Only_Error
+        (Arity_Mismatch,
+         Compiler_Semantics.Result_Arity_Mismatch,
+         "result arity mismatch");
+
+      Assert_Clean (Tuple_Unpack, "tuple unpack from block expr");
+
+      Assert_Only_Error
+        (Unpack_Arity_Bad,
+         Compiler_Semantics.Assignment_Arity_Mismatch,
+         "tuple unpack arity mismatch");
+
+      Assert_Only_Error
+        (Unpack_Scalar_Bad,
+         Compiler_Semantics.Assignment_Arity_Mismatch,
+         "scalar unpack arity mismatch");
+   end Test_Value_Yielding_Blocks_Loops;
 
    procedure Test_Warnings_Do_Not_Fail (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

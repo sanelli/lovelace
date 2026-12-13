@@ -11,9 +11,9 @@ alwaysApply: true
 
 Run these in order and require **exit 0** for each:
 
-1. `pwsh scripts/coverage.ps1` — statement ≥ 95%, decision ≥ 93%, fun_call ≥ 95%; **and** no `cannot instrument calls within dotted names` warnings (see `gnatcov-call-instrumentation`)
+1. `pwsh scripts/coverage.ps1` — statement ≥ 95%, decision ≥ 95%, fun_call ≥ 95%, uncovered calls ≤ 75; **and** no `cannot instrument calls within dotted names` warnings (see `gnatcov-call-instrumentation`)
 2. `pwsh scripts/metrics.ps1` — cyclomatic ≤ 10, essential ≤ 10, nesting ≤ 4
-3. `pwsh scripts/crap.ps1` — CRAP ≤ 30 per joined unit
+3. `pwsh scripts/crap.ps1` — CRAP ≤ 30 per joined unit; average CRAP ≤ 4
 4. `pwsh scripts/check-encoding.ps1` — fails on UTF-8 **mojibake** (Latin-1/gnatformat corruption). Fix with ASCII comment punctuation (`...`, `->`, `>=`). **Always last.**
 
 If any fail: fix (simple-name call sites for gnatcov; split helpers for CC; tests for uncovered decisions/CRAP; ASCII comments for encoding), re-run until clean (**encoding last** again), then open or update the PR.

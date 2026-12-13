@@ -35,13 +35,18 @@ native_clause         = "@native" , "(" , string_literal , "," , string_literal 
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;
 declare_part          = "declare" , variable_declaration , { variable_declaration } ;
 variable_declaration  = identifier , { "," , identifier } , ":" , type_name , ";" ;
-statement             = call_statement | assignment_statement | block_statement | if_statement
+statement             = call_statement | assignment_statement | result_assignment_statement
+                      | block_statement | if_statement
                       | while_statement | for_statement | do_while_statement
                       | repeat_until_statement | forever_statement ;
+result_assignment_statement =
+    ":=" , expression , { "," , expression } , ";" ;
+(* n ≥ 1 RHS; no LHS — value-yielding block / loop result sites; legality is semantic (LV00038) *)
 block_statement       = block , ";" ;
 assignment_statement  = identifier , { "," , identifier } , ":=" , expression , { "," , expression } , ";" ;
-(* LHS count must equal RHS count (n ≥ 1); mismatch → Assignment_Arity_Mismatch / LV00037.
-   Sequential sugar: LHS₁ := RHS₁; … ; LHSₙ := RHSₙ; in order. Bare := E; is not this form. *)
+(* n ≥ 1 LHS; RHS count equals LHS count **or** is 1 (tuple unpack of a single expression).
+   Other LHS/RHS count pairs → Assignment_Arity_Mismatch / LV00037 at parse.
+   Sequential sugar: LHS₁ := RHS₁; … ; LHSₙ := RHSₙ; in order. Leading ":=" without LHS is result_assignment_statement. *)
 call_statement        = callee_name , "(" , [ argument_list ] , ")" , ";" ;
 if_statement          = "if" , expression , "then" , statement ,
                         { "elsif" , expression , "then" , statement } ,
@@ -61,7 +66,18 @@ forever_statement     = "forever" , statement ;
 callee_name           = identifier , "." , identifier , { "." , identifier } ;
 argument_list         = argument , { "," , argument } ;
 argument              = expression ;
-expression            = if_expression | disjunction_expression ;
+expression            = if_expression | block_expression | loop_expression | disjunction_expression ;
+block_expression      = block ;
+(* same using/declare/begin/end as block_statement body; no trailing ";" after `end` *)
+loop_expression       = while_expression | for_expression | do_while_expression
+                      | repeat_until_expression | forever_expression ;
+while_expression      = "while" , expression , "do" , statement ;
+for_expression        = "for" , identifier , "between" , additive_expression , "and" , additive_expression ,
+                        [ "with" , "step" , additive_expression ] , statement ;
+do_while_expression   = "do" , statement , "while" , expression , ";" ;
+repeat_until_expression = "repeat" , statement , "until" , expression , ";" ;
+forever_expression    = "forever" , statement ;
+(* loop expressions reuse the same productions as loop statements; do/repeat keep their trailing ";" *)
 if_expression         = "if" , expression , "then" , expression ,
                         { "elsif" , expression , "then" , expression } ,
                         "else" , expression ;
@@ -123,6 +139,8 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `"begin"` | keyword `begin` |
 | `"end"` | keyword `end` |
 | `"declare"` | keyword `declare` |
+| `"if"` / `"elsif"` | keyword `if` / `elsif` (statements and if-expressions) |
+| `"while"` / `"for"` / `"do"` / `"repeat"` / `"until"` / `"forever"` | loop keywords |
 | `"#if"` / `"#elsif"` / `"#else"` / `"#end"` | directive tokens |
 | `identifier` | identifier (including `@foo`, Unicode names; also `import` / `native`) |
 | `"$flavor"` | system-variable token (directive conditions) |

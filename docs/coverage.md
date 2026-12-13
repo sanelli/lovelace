@@ -51,14 +51,16 @@ Thresholds live in the scripts and must match this table:
 | Metric | Gate |
 | --- | --- |
 | Statement coverage | ≥ **95%** |
-| Decision coverage | ≥ **93%** |
+| Decision coverage | ≥ **95%** |
 | Subprogram / fun_call (combined Function+call fully covered) | ≥ **95%** |
 | Cyclomatic complexity (per unit) | ≤ **10** |
 | Essential complexity (per unit) | ≤ **10** |
 | Max loop nesting (per unit) | ≤ **4** |
 | CRAP (per joined unit) | ≤ **30** |
+| Average CRAP | ≤ **4** |
+| Uncovered call sites (report count) | ≤ **75** |
 
-Coupling, extra exits, average CRAP, and call-site coverage are **info only**.
+Coupling and extra exits are **info only**.
 
 Exit codes for gate scripts: **0** pass, **1** gate failure, **2** tool/parse failure (fail-closed).
 

@@ -712,9 +712,13 @@ package body Lovelace.Compiler.Tests.Tokenizer is
 
    procedure Test_Invalid_Utf_8 (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Broken : constant String := Character'Val (16#FF#) & "%";
-      Errors : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
+      Broken    : constant String := Character'Val (16#FF#) & "%";
+      Truncated : constant String := Character'Val (16#C2#) & "";
+      --  Lead byte of a 2-byte sequence with no continuation (Length > Remaining).
+      Errors    : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
         Support.Must_Fail (Broken, "invalid utf-8");
+      Trunc_Err : constant Compiler_Tokenizer.Tokenizer_Error_Sequence :=
+        Support.Must_Fail (Truncated, "truncated utf-8");
    begin
       Support.Assert_Error_Count (Errors, 2, "invalid then percent");
       Support.Assert_Error_Code
@@ -724,6 +728,9 @@ package body Lovelace.Compiler.Tests.Tokenizer is
          2,
          Compiler_Tokenizer.Unrecognized_Symbol,
          "percent after invalid");
+      Support.Assert_Error_Count (Trunc_Err, 1, "truncated utf-8");
+      Support.Assert_Error_Code
+        (Trunc_Err, 1, Compiler_Tokenizer.Invalid_Utf_8, "truncated utf-8 code");
    end Test_Invalid_Utf_8;
 
    procedure Test_Is_Function_Returns_Keywords (The_Test : in out Fixture) is

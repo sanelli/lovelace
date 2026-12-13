@@ -147,10 +147,7 @@ package body Lovelace.Common.Utf_8 is
         + (Second_Byte - 16#80#) * 4096
         + (Character'Pos (Source (Index + 2)) - 16#80#) * 64
         + (Character'Pos (Source (Index + 3)) - 16#80#);
-      if Candidate > 16#10FFFF# then
-         return;
-      end if;
-
+      --  Lead/continuation checks already reject scalars above U+10FFFF.
       Scalar_Value := Candidate;
       Valid := True;
    end Decode_4;

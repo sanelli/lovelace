@@ -92,6 +92,10 @@ package Lovelace.Compiler.Tests.Semantics is
    --  @param The_Test Unused fixture.
    procedure Test_Unused_Using (The_Test : in out Fixture);
 
+   --  Value-yielding blocks/loops: bare := legality, site join, warnings, tuple unpack consumer.
+   --  @param The_Test Unused fixture.
+   procedure Test_Value_Yielding_Blocks_Loops (The_Test : in out Fixture);
+
    --  Warnings never fail Analyze; errors in a dependency carry that unit's index.
    --  @param The_Test Unused fixture.
    procedure Test_Warnings_Do_Not_Fail (The_Test : in out Fixture);

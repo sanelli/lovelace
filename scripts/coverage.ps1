@@ -2,7 +2,7 @@
 #
 # Instruments unit-test crates, runs them, consolidates traces, writes
 # .coverage/ reports + summary JSON, and gates statement / fun_call at
-# >= 95% and decision at >= 93% fully covered.
+# >= 95% and decision at >= 95% fully covered.
 #
 # Preconditions:
 #   alr install gnatcov
@@ -41,8 +41,9 @@ $LibDir = Join-Path $AlireHome 'lib'
 
 $CoverageLevel = 'stmt+decision+fun_call'
 $StatementMinimum = 95
-$DecisionMinimum = 93
+$DecisionMinimum = 95
 $FunCallMinimum = 95
+$CallUncoveredMaximum = 75
 $RtsProject = 'gnatcov_rts.gpr'
 
 $UnitTestCrates = @(
@@ -254,6 +255,8 @@ See .cursor/rules/gnatcov-call-instrumentation.mdc.
             Write-Fail "Test executable not found: $($Crate.Executable) under $($Crate.Path)/bin" 2
         }
 
+        # Instrumented tests must pass: non-zero exit aborts before consolidating
+        # traces or running metrics/CRAP (Invoke-Checked / Write-Fail).
         Invoke-Checked "$($Crate.Path) run $($Crate.Executable)" {
             & $Executable
         }
@@ -388,13 +391,14 @@ $Summary = [ordered]@{
     decision_total        = $Decision.Total
     fun_call_fully        = $FunCall.FullyCovered
     fun_call_total        = $FunCall.Total
-    function_uncovered    = $FunctionUncovered
-    call_uncovered        = $CallUncovered
-    statement_minimum     = $StatementMinimum
-    decision_minimum      = $DecisionMinimum
-    fun_call_minimum      = $FunCallMinimum
-    gates_skipped         = [bool] $SkipGates
-    note                  = 'fun_call_percent is gnatcov combined Function+call fully-covered ratio; function_uncovered/call_uncovered are report counts (call-site is report-only for sticky comment).'
+    function_uncovered        = $FunctionUncovered
+    call_uncovered            = $CallUncovered
+    statement_minimum         = $StatementMinimum
+    decision_minimum          = $DecisionMinimum
+    fun_call_minimum          = $FunCallMinimum
+    call_uncovered_maximum    = $CallUncoveredMaximum
+    gates_skipped             = [bool] $SkipGates
+    note                      = 'fun_call_percent is gnatcov combined Function+call fully-covered ratio; call_uncovered is gated (<= call_uncovered_maximum).'
 }
 
 ($Summary | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $SummaryPath -Encoding utf8
@@ -405,7 +409,7 @@ Write-Host ("  Statement:  {0,3}%  (gate >= {1}%)  {2}/{3}" -f $Stmt.Percent, $S
 Write-Host ("  Decision:   {0,3}%  (gate >= {1}%)  {2}/{3}" -f $Decision.Percent, $DecisionMinimum, $Decision.FullyCovered, $Decision.Total)
 Write-Host ("  Fun_call:   {0,3}%  (gate >= {1}%)  {2}/{3}" -f $FunCall.Percent, $FunCallMinimum, $FunCall.FullyCovered, $FunCall.Total)
 Write-Host ("  Uncovered functions (report): {0}" -f $FunctionUncovered)
-Write-Host ("  Uncovered calls (report):     {0}" -f $CallUncovered)
+Write-Host ("  Uncovered calls (report):     {0}  (gate <= {1})" -f $CallUncovered, $CallUncoveredMaximum)
 Write-Host "  Wrote $SummaryPath"
 
 if ($SkipGates) {
@@ -422,6 +426,9 @@ if ($Decision.Percent -lt $DecisionMinimum) {
 }
 if ($FunCall.Percent -lt $FunCallMinimum) {
     $Failures += "fun_call coverage $($FunCall.Percent)% < $FunCallMinimum%"
+}
+if ($CallUncovered -gt $CallUncoveredMaximum) {
+    $Failures += "uncovered calls $CallUncovered > $CallUncoveredMaximum"
 }
 
 if ($Failures.Count -gt 0) {

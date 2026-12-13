@@ -79,6 +79,11 @@ package body Lovelace.Compiler.Ast is
       return The_Statement.Data.The_Block;
    end Block_Of;
 
+   function Block_Of (The_Expression : Expression) return Block is
+   begin
+      return Block_Expression_Data (The_Expression.Yielding.all).The_Block;
+   end Block_Of;
+
    function Call_Of (The_Statement : Statement) return Call_Statement is
    begin
       return The_Statement.Data.The_Call;
@@ -472,6 +477,11 @@ package body Lovelace.Compiler.Ast is
       return The_Statement.Data.The_Loop.Kind;
    end Loop_Kind_Of;
 
+   function Loop_Of (The_Expression : Expression) return Statement is
+   begin
+      return Loop_Expression_Data (The_Expression.Yielding.all).The_Loop;
+   end Loop_Of;
+
    function Make_Assignment_Statement
      (The_Assignment : Assignment_Statement) return Statement is
    begin
@@ -508,6 +518,14 @@ package body Lovelace.Compiler.Ast is
          Filename  => Left.Filename,
          others    => <>);
    end Make_Binary_Expression;
+
+   function Make_Block_Expression (The_Block : Block) return Expression is
+   begin
+      return
+        (Kind     => Block_Expression,
+         Yielding => new Block_Expression_Data'(The_Block => The_Block),
+         others   => <>);
+   end Make_Block_Expression;
 
    function Make_Boolean_Literal
      (Lexeme   : String;
@@ -665,6 +683,14 @@ package body Lovelace.Compiler.Ast is
          others   => <>);
    end Make_Integer_Literal;
 
+   function Make_Loop_Expression (The_Loop : Statement) return Expression is
+   begin
+      return
+        (Kind     => Loop_Expression,
+         Yielding => new Loop_Expression_Data'(The_Loop => The_Loop),
+         others   => <>);
+   end Make_Loop_Expression;
+
    function Make_Name_Reference
      (Lexeme   : String;
       Span     : Source.Source_Span;
@@ -699,6 +725,15 @@ package body Lovelace.Compiler.Ast is
                    The_Body      => new Statement_Node'(The_Body.Data.all),
                    The_Condition => Condition)));
    end Make_Repeat_Until_Statement;
+
+   function Make_Result_Assignment_Statement
+     (Values : Expression_Sequence) return Statement is
+   begin
+      return
+        (Data =>
+           new Statement_Node'
+             (Kind_Value => Result_Assignment, The_Result_Values => Values));
+   end Make_Result_Assignment_Statement;
 
    function Make_Unary_Expression
      (Operator : Unary_Operator;
@@ -761,6 +796,12 @@ package body Lovelace.Compiler.Ast is
    begin
       return The_Subroutine.Parameters_Value;
    end Parameters;
+
+   function Result_Values
+     (The_Statement : Statement) return Expression_Sequence is
+   begin
+      return The_Statement.Data.The_Result_Values;
+   end Result_Values;
 
    function Return_Type
      (The_Subroutine : Subroutine) return Types.Type_Expression is

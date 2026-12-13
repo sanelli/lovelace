@@ -348,6 +348,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Parser.Test_Flavor_Selection'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: flavor names",
+            Lovelace.Compiler.Tests.Parser.Test_Flavor_Names'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: identifier names",
             Lovelace.Compiler.Tests.Parser.Test_Identifier_Names'Access));
       Result.Add_Test
@@ -378,6 +382,18 @@ package body Lovelace.Compiler.Tests.Suite is
         (Parser_Caller.Create
            ("parser: if expressions",
             Lovelace.Compiler.Tests.Parser.Test_If_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: result assignments",
+            Lovelace.Compiler.Tests.Parser.Test_Result_Assignments'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: value-yielding expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Parser
+              .Test_Value_Yielding_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: cast expressions",
@@ -704,6 +720,14 @@ package body Lovelace.Compiler.Tests.Suite is
               .Tests
               .Ir_Generator
               .Test_Multi_Assignment'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
+           ("ir: value-yielding blocks and loops",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ir_Generator
+              .Test_Value_Yielding_Blocks_Loops'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
            ("ir generator: native binding",
@@ -1239,6 +1263,14 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Semantics.Test_Multi_Assignment'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: value-yielding blocks and loops",
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_Value_Yielding_Blocks_Loops'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: warnings do not fail",
             Lovelace
               .Compiler
@@ -1270,6 +1302,14 @@ package body Lovelace.Compiler.Tests.Suite is
         (Ast_Caller.Create
            ("ast: loop statement accessors",
             Lovelace.Compiler.Tests.Ast.Test_Loop_Statement_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: result and yielding accessors",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ast
+              .Test_Result_And_Yielding_Accessors'Access));
       Result.Add_Test
         (Ast_Caller.Create
            ("ast: if expression accessors",

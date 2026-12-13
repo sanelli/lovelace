@@ -225,10 +225,10 @@ package body Lovelace.Compiler.Unit_Graph is
       Elsifs : Ast.Elsif_Sequence;
    begin
       case Ast.Kind (The_Statement) is
-         when Ast.Nested_Block          =>
+         when Ast.Nested_Block                                  =>
             Append_Usings_From_Block (Ast.Block_Of (The_Statement), Into);
 
-         when Ast.If_Statement          =>
+         when Ast.If_Statement                                  =>
             Append_Usings_From_Statement (Ast.Then_Body (The_Statement), Into);
             Elsifs := Ast.Elsifs (The_Statement);
             for Index in 1 .. Ast.Length (Elsifs) loop
@@ -240,10 +240,10 @@ package body Lovelace.Compiler.Unit_Graph is
                  (Ast.Else_Body (The_Statement), Into);
             end if;
 
-         when Ast.Loop_Statement        =>
+         when Ast.Loop_Statement                                =>
             Append_Usings_From_Statement (Ast.Loop_Body (The_Statement), Into);
 
-         when Ast.Call | Ast.Assignment =>
+         when Ast.Call | Ast.Assignment | Ast.Result_Assignment =>
             null;
       end case;
    end Append_Usings_From_Statement;
