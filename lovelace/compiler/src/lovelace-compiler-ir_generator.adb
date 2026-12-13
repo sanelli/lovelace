@@ -829,8 +829,9 @@ package body Lovelace.Compiler.Ir_Generator is
       Detail : String) return Generate_Result is
    begin
       return
-        (Ok    => False,
-         Error =>
+        (Ok         => False,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         Error      =>
            (Code   => Code,
             Span   => Span,
             Detail => Ada.Strings.Unbounded.To_Unbounded_String (Detail)));
@@ -1249,7 +1250,6 @@ package body Lovelace.Compiler.Ir_Generator is
    is
       Operator     : constant Ast.Binary_Operator := The_Expression.Binary_Op;
       Operand_Type : Lovelace_Types.Lovelace_Type;
-      Part_Result  : Generate_Result;
    begin
       if Operator in Ast.Logical_And_Then | Ast.Logical_Or_Else then
          return
@@ -1258,28 +1258,34 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Operand_Type := Binary_Operand_Type (The_Expression, Locals, Context);
 
-      Part_Result :=
-        Lower_Expression
-          (The_Expression.Left.all, Locals, Lir_Subroutine, Operand_Type);
-      case Part_Result.Ok is
-         when False =>
-            return Part_Result;
+      declare
+         Part_Result : constant Generate_Result :=
+           Lower_Expression
+             (The_Expression.Left.all, Locals, Lir_Subroutine, Operand_Type);
+      begin
+         case Part_Result.Ok is
+            when False =>
+               return Part_Result;
 
-         when True  =>
-            null;
-      end case;
+            when True  =>
+               null;
+         end case;
+      end;
       Numeric.Append_Operand_Bias (Lir_Subroutine, Operand_Type, Operator);
 
-      Part_Result :=
-        Lower_Expression
-          (The_Expression.Right.all, Locals, Lir_Subroutine, Operand_Type);
-      case Part_Result.Ok is
-         when False =>
-            return Part_Result;
+      declare
+         Part_Result : constant Generate_Result :=
+           Lower_Expression
+             (The_Expression.Right.all, Locals, Lir_Subroutine, Operand_Type);
+      begin
+         case Part_Result.Ok is
+            when False =>
+               return Part_Result;
 
-         when True  =>
-            null;
-      end case;
+            when True  =>
+               null;
+         end case;
+      end;
       Numeric.Append_Operand_Bias (Lir_Subroutine, Operand_Type, Operator);
 
       --  Exactly one of these emits: Append_Binary skips boolean operators, Append_Boolean_Opcode the rest.
@@ -1345,7 +1351,7 @@ package body Lovelace.Compiler.Ir_Generator is
         (Lir_Subroutine,
          (Operation    => Lovelace.Lir.Opcodes.Call,
           Target_Index => Interfaces.Unsigned_32 (Target_Index)));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_Call;
 
    function Lower_Cast_Expression
@@ -1445,7 +1451,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If_Result));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_Elsif_Expr_From;
 
    function Lower_Elsif_From
@@ -1517,7 +1523,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_Elsif_From;
 
    function Lower_Expression
@@ -1651,7 +1657,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If_Result));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_If_Expression;
 
    function Lower_If_Statement
@@ -1738,7 +1744,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_If_Statement;
 
    function Lower_Intrinsic_Subroutine
@@ -1791,7 +1797,7 @@ package body Lovelace.Compiler.Ir_Generator is
                (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
                 Immediate_I32 => (if Lexeme = "true" then 1 else 0)));
             return
-              (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+              (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
 
          when Ast.Integer_Literal =>
             declare
@@ -2318,7 +2324,7 @@ package body Lovelace.Compiler.Ir_Generator is
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine,
          (Operation => Lovelace.Lir.Opcodes.End_Short_Circuit));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_Short_Circuit_Binary;
 
    function Lower_Source_Subroutine
@@ -2363,7 +2369,7 @@ package body Lovelace.Compiler.Ir_Generator is
       --  Ordinary function expression bodies are typechecked in semantics; valued
       --  return / call ABI lands in roadmap step 21. Leave an empty instruction body.
       if Ast.Has_Expression_Body (Symbol.The_Subroutine) then
-         return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+         return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
       end if;
 
       return
@@ -2493,7 +2499,7 @@ package body Lovelace.Compiler.Ir_Generator is
       end loop;
 
       Pop_Scope (Locals);
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_Statement_Body;
 
    function Lower_Symbol
@@ -2772,7 +2778,15 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Success return Generate_Result is
    begin
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         Error      =>
+           (Code   => Internal_Error,
+            Span   =>
+              (First => (Byte_Index => 1, Line => 1, Column => 1),
+               Last  => (Byte_Index => 1, Line => 1, Column => 1)),
+            Detail => Ada.Strings.Unbounded.Null_Unbounded_String));
    end Success;
 
    function Unary_Expression_Type
@@ -2819,7 +2833,7 @@ package body Lovelace.Compiler.Ir_Generator is
    begin
       case Validation.Ok is
          when True  =>
-            return (Ok => True, The_Module => Lir_Module);
+            return (Ok => True, The_Module => Lir_Module, others => <>);
 
          when False =>
             return
@@ -3201,7 +3215,7 @@ package body Lovelace.Compiler.Ir_Generator is
         (Lir_Subroutine,
          (Operation   => Lovelace.Lir.Opcodes.Local_Get,
           Local_Index => Interfaces.Unsigned_32 (Slot)));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
+      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
    end Lower_Name_Reference;
 
    function Lower_Result_Assignment

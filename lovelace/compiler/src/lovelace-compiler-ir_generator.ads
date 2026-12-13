@@ -29,17 +29,21 @@ package Lovelace.Compiler.Ir_Generator is
    end record;
 
    --  LIR module on success, or an error on failure.
-   --  @disc Ok True when The_Module is present; False when Error is present.
-   --  @field The_Module Generated LIR module when Ok is True.
-   --  @field Error Failure detail when Ok is False.
-   type Generate_Result (Ok : Boolean := True) is record
-      case Ok is
-         when True =>
-            The_Module : Lovelace.Lir.Modules.Module;
-
-         when False =>
-            Error : Ir_Generator_Error;
-      end case;
+   --  Flat record (not Ok-discriminated): gnatcov's (if Witness then F else F)
+   --  call wrapping corrupts Ok-discriminated results when Ok is False.
+   --  Readers must still honor Ok before using The_Module or Error.
+   --  @field Ok True when The_Module is the result; False when Error is.
+   --  @field The_Module Generated LIR module (meaningful when Ok is True).
+   --  @field Error Failure detail (meaningful when Ok is False).
+   type Generate_Result is record
+      Ok         : Boolean := True;
+      The_Module : Lovelace.Lir.Modules.Module;
+      Error      : Ir_Generator_Error :=
+        (Code   => Internal_Error,
+         Span   =>
+           (First => (Byte_Index => 1, Line => 1, Column => 1),
+            Last  => (Byte_Index => 1, Line => 1, Column => 1)),
+         Detail => Ada.Strings.Unbounded.Null_Unbounded_String);
    end record;
 
    --  Lower a single compilation-unit AST into LIR (thin wrap over the multi-unit API).

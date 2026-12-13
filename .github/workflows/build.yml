@@ -96,6 +96,8 @@ jobs:
 
       # continue-on-error so the sticky comment can still post when a gate fails;
       # "Enforce quality gates" fails the job afterward.
+      # Metrics/CRAP need coverage traces + summary; skip them if coverage fails
+      # (including instrumented test failures) so we do not compute dead metrics.
       - name: Coverage gates
         id: coverage
         continue-on-error: true
@@ -103,11 +105,13 @@ jobs:
 
       - name: Complexity gates
         id: metrics
+        if: steps.coverage.outcome == 'success'
         continue-on-error: true
         run: ./scripts/metrics.ps1
 
       - name: CRAP gates
         id: crap
+        if: steps.coverage.outcome == 'success'
         continue-on-error: true
         run: ./scripts/crap.ps1
 

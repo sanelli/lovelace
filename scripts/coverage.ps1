@@ -254,6 +254,8 @@ See .cursor/rules/gnatcov-call-instrumentation.mdc.
             Write-Fail "Test executable not found: $($Crate.Executable) under $($Crate.Path)/bin" 2
         }
 
+        # Instrumented tests must pass: non-zero exit aborts before consolidating
+        # traces or running metrics/CRAP (Invoke-Checked / Write-Fail).
         Invoke-Checked "$($Crate.Path) run $($Crate.Executable)" {
             & $Executable
         }
