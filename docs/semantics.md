@@ -114,7 +114,7 @@ Samples: [`samples/overload/`](../samples/overload/) (same-module `Overload.love
 
 ## Assignment (`:=`)
 
-Single and multi-assignment share one AST shape: parallel **Targets** and **Values** (lengths equal and ≥ 1 after a successful parse; arity mismatch is a parse error `Assignment_Arity_Mismatch` / `LV00037`).
+Single and multi-assignment share one AST shape: parallel **Targets** and **Values** (each length ≥ 1 after a successful parse). The parser admits equal LHS/RHS counts, or **one** RHS with **n ≥ 2** LHS names (tuple unpack). Any other count pair is a parse error `Assignment_Arity_Mismatch` / `LV00037`.
 
 ```text
 LHS₁, LHS₂, … , LHSₙ := RHS₁, RHS₂, … , RHSₙ ;
@@ -126,7 +126,31 @@ LHS₁, LHS₂, … , LHSₙ := RHS₁, RHS₂, … , RHSₙ ;
 | Not parallel eval | Not “evaluate all RHS then store”; later pairs see DA / unused effects of earlier pairs |
 | Duplicate LHS | Allowed (sequential sugar), e.g. `A, A := 1, 2` leaves `A` assigned from the second store |
 | Types | Each pair uses the same assignability rules as a single `:=` (`Type_Mismatch` / `LV00027` per mismatched pair) |
-| Bare `:= E;` | Not an ordinary assignment — reserved for value-yielding / function / program result forms (later roadmap steps) |
+| Tuple unpack | `LHS₁, …, LHSₙ := E;` when **E** has semantic class **`Tuple_Class`** with **n** components — unpack left-to-right (same DA / unused order as sequential multi-assign). Otherwise → `Assignment_Arity_Mismatch` (`LV00037`) when **E**’s type is known |
+| Leading `:=` | **Result assignment** (`Result_Assignment` statement) — not this assignment form; see below |
+
+### Result assignment (`:= E₁, …, Eₙ;`)
+
+Bare `:=` with **no** LHS names a **result site** inside a value-yielding **nested block** or **loop** (statement or expression form). Illegal at procedure / program **top-level** statement lists → `Illegal_Result_Assignment` (`LV00038`).
+
+| Rule | Decision |
+| --- | --- |
+| Arity | One RHS expression → scalar result type; **n ≥ 2** comma-separated RHS → `Tuple_Class` with **n** components (no 1-tuple wrapper) |
+| Multiple sites | Every bare `:=` in the **same** construct must agree on arity; first site sets the running type, later sites join with `Check_Join` — arity mismatch → `Result_Arity_Mismatch` (`LV00039`); incompatible joined types → `Type_Mismatch` (`LV00027`) |
+| Expression form | `block_expression` / `loop_expression`: type is the joined result type, or **`unit`** when the construct has no bare `:=` |
+| Statement form | Same stores into hidden result temps (IR); values are **dropped** after the construct — if any bare `:=` appeared → warning `Unused_Result` (`LV00040`) |
+| `forever` | Never completes — if it contains ≥1 bare `:=` → warning `Forever_With_Result` (`LV00041`); statement-form `forever` may emit **both** LV00040 and LV00041 |
+
+Hidden result temporaries are compiler-managed (not named locals): **no** `Unused_Variable` / `Unused_Assignment` on result slots. Ordinary locals inside the construct still use the usual DA / unused rules.
+
+## Value-yielding blocks and loops (expression form)
+
+`Parse_Expression` recognizes the same `using` / `declare` / `begin` / `end` and loop lead-ins as statements, but without the statement’s trailing `;` after a block (loops keep production-specific `;` where the statement form does).
+
+| Form | Typing | DA escape |
+| --- | --- | --- |
+| `block_expression` | Joined bare-`:=` sites, else `unit` | Assignments to outer names escape after `end` (block always runs) — same as nested `block_statement` |
+| `loop_expression` | Same site join as the matching loop statement | Same loop table as statement form (step **19**): `while` / `for` / `forever` → after = pre-loop; `do`/`while` / `repeat`/`until` → after = after body |
 
 ## Definite assignment
 
@@ -148,7 +172,7 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 
 ## Types (`Lovelace_Type`)
 
-Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with classes: `Unknown`, `Unit`, `Boolean`, `Integer` (signedness + width), `Float` (width), `Integer_Literal` (value known).
+Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with classes: `Unknown`, `Unit`, `Boolean`, `Integer` (signedness + width), `Float` (width), `Integer_Literal` (value known), `Tuple_Class` (ordered **n ≥ 2** components — value-yielding multi-`:=` sites and tuple unpack targets).
 
 `Unknown` is used after earlier errors and is assignable both ways to limit cascades.
 
@@ -208,6 +232,8 @@ Runs after resolve / DA / types on a successful-enough walk. Codes are warnings 
 | `Unused_Assignment` (`LV00029`) | A specific `:=` whose value is never read before overwrite/end — only if the local is read at least once elsewhere |
 | `Unused_Using` (`LV00032`) | A `using M;` (unit-leading or block) was never required for call resolve — `Lookup_Module` never found that binding for a call |
 | `Redundant_Cast` (`LV00035`) | `cast<T>(E)` where `E` already has concrete type `T` (legal no-op) |
+| `Unused_Result` (`LV00040`) | Statement-form nested block / loop contained ≥1 bare `:=` (result dropped) |
+| `Forever_With_Result` (`LV00041`) | `forever` contains bare `:=` (never yields to a consumer) |
 
 A using is marked **used** when call resolve successfully finds that module in scope (even if the procedure is later missing / not exported). Same-unit calls do not use usings. Nested block usings are checked at block end; remaining unit-level usings after all subroutines.
 

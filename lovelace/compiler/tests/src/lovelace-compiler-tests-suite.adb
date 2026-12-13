@@ -380,6 +380,18 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Parser.Test_If_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: result assignments",
+            Lovelace.Compiler.Tests.Parser.Test_Result_Assignments'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: value-yielding expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Parser
+              .Test_Value_Yielding_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: cast expressions",
             Lovelace.Compiler.Tests.Parser.Test_Cast_Expressions'Access));
       Result.Add_Test
@@ -1237,6 +1249,14 @@ package body Lovelace.Compiler.Tests.Suite is
         (Semantics_Caller.Create
            ("semantics: multi-assignment",
             Lovelace.Compiler.Tests.Semantics.Test_Multi_Assignment'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: value-yielding blocks and loops",
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_Value_Yielding_Blocks_Loops'Access));
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: warnings do not fail",

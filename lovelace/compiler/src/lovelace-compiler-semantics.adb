@@ -4,23 +4,44 @@ with Lovelace.Compiler.Semantics.Lovelace_Types;
 with Lovelace.Compiler.Semantics.Resolve;
 with Lovelace.Compiler.Semantics.Typecheck;
 with Lovelace.Compiler.Semantics.Unused;
+with Lovelace.Compiler.Types;
 
 package body Lovelace.Compiler.Semantics is
 
+   use type Ast.Loop_Kind;
+   use type Ast.Statement_Kind;
    use type Environment.Entity_Kind;
    use type Lovelace_Types.Type_Class;
 
    package Id_Vectors is new
      Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Positive);
 
+   --  Bare `:=` sites seen so far in the innermost block / loop construct.
+   --  @field Saw True once the construct has at least one result assignment.
+   --  @field Arity Value count of the first site (every later site must match).
+   --  @field Joined Running join of the site types (scalar for arity 1, tuple otherwise).
+   --  @field First_Span Span of the first site's first value (anchor for result warnings).
+   type Result_State is record
+      Saw        : Boolean := False;
+      Arity      : Natural := 0;
+      Joined     : Lovelace_Types.Lovelace_Type;
+      First_Span : Source.Source_Span :=
+        (First => (Byte_Index => 1, Line => 1, Column => 1),
+         Last  => (Byte_Index => 1, Line => 1, Column => 1));
+   end record;
+
    --  Mutable state threaded through one Analyze run.
+   --  @field Block_Loop_Depth Enclosing nested blocks / loops (stmt or expr); bare `:=` needs > 0.
+   --  @field Results Result sites of the innermost block / loop construct.
    type Context is record
-      Units      : Unit_Graph.Compilation_Set;
-      Unit_Index : Positive := 1;
-      Scope      : Environment.Scope_Stack;
-      Assigned   : Definite_Assignment.Tracker;
-      Usage      : Unused.Tracker;
-      Result     : Analysis_Result;
+      Units            : Unit_Graph.Compilation_Set;
+      Unit_Index       : Positive := 1;
+      Scope            : Environment.Scope_Stack;
+      Assigned         : Definite_Assignment.Tracker;
+      Usage            : Unused.Tracker;
+      Result           : Analysis_Result;
+      Block_Loop_Depth : Natural := 0;
+      Results          : Result_State;
    end record;
 
    procedure Add_Error
@@ -46,6 +67,12 @@ package body Lovelace.Compiler.Semantics is
 
    procedure Analyze_Block
      (The_Context : in out Context; The_Block : Ast.Block);
+
+   procedure Analyze_Block_Construct
+     (The_Context : in out Context;
+      The_Block   : Ast.Block;
+      Finished    : out Result_State);
+   --  Analyze a nested block (statement or expression) as one result construct.
 
    procedure Analyze_Boolean_Condition
      (The_Context    : in out Context;
@@ -85,9 +112,43 @@ package body Lovelace.Compiler.Semantics is
      (The_Context : in out Context; The_Statement : Ast.Statement);
    --  Path-sensitive DA join across then / elsif / else arms.
 
+   procedure Analyze_Loop_Body
+     (The_Context : in out Context; The_Body : Ast.Statement);
+   --  A Nested_Block loop body belongs to the loop construct (no construct of its own).
+
+   procedure Analyze_Loop_Construct
+     (The_Context   : in out Context;
+      The_Statement : Ast.Statement;
+      Finished      : out Result_State);
+   --  Analyze a loop as one result construct; warn Forever_With_Result when applicable.
+
    procedure Analyze_Loop_Statement
      (The_Context : in out Context; The_Statement : Ast.Statement);
    --  Loop DA / types per roadmap step 19 locked table.
+
+   procedure Analyze_Result_Assignment
+     (The_Context : in out Context; Values : Ast.Expression_Sequence);
+   --  Legality (LV00038), per-site typing, and arity / type join into Results.
+
+   procedure Analyze_Yielding_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
+   --  Block / loop expression: joined result type, or unit when it has no bare `:=`.
+
+   procedure Enter_Result_Construct
+     (The_Context : in out Context; Saved : out Result_State);
+   --  Enter a block / loop construct: depth + 1, fresh Results (enclosing state into Saved).
+
+   procedure Leave_Result_Construct
+     (The_Context : in out Context;
+      Saved       : Result_State;
+      Finished    : out Result_State);
+   --  Leave a construct: depth - 1, its Results into Finished, enclosing state restored.
+
+   procedure Warn_Unused_Result
+     (The_Context : in out Context; Finished : Result_State);
+   --  Statement-context construct with bare `:=` drops its values (LV00040).
 
    procedure Analyze_Name_Reference
      (The_Context    : in out Context;
@@ -175,22 +236,82 @@ package body Lovelace.Compiler.Semantics is
    procedure Analyze_Assignment
      (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement)
    is
+      Target_Count : constant Natural := Ast.Length (The_Assignment.Targets);
+
       procedure Analyze_Pair (Index : Positive);
       --  Typecheck and DA-mark one Targets(Index) := Values(Index) pair in order.
 
+      procedure Analyze_Unpack;
+      --  `T1, ..., Tn := E` (n >= 2): E must be a tuple of n components, stored left to right.
+
+      procedure Store_Target
+        (Index      : Positive;
+         Value_Type : Lovelace_Types.Lovelace_Type;
+         Value_Span : Source.Source_Span);
+      --  Typecheck Value_Type into Targets(Index), then DA-mark and note the store.
+
       procedure Analyze_Pair (Index : Positive) is
-         The_Target  : constant Ast.Assignment_Target :=
-           Ast.Element (The_Assignment.Targets, Index);
-         The_Value   : constant Ast.Expression :=
+         The_Value  : constant Ast.Expression :=
            Ast.Element (The_Assignment.Values, Index);
-         Target_Name : constant String :=
-           Ada.Strings.Unbounded.To_String (The_Target.Name);
-         Value_Type  : Lovelace_Types.Lovelace_Type;
-         Target      : Environment.Lookup_Result;
-         Check       : Typecheck.Assign_Result;
+         Value_Type : Lovelace_Types.Lovelace_Type;
       begin
          --  Right-hand side is evaluated (and counted as reads) before the store.
          Analyze_Expression (The_Context, The_Value, Value_Type);
+         Store_Target (Index, Value_Type, The_Value.Span);
+      end Analyze_Pair;
+
+      procedure Analyze_Unpack is
+         The_Value   : constant Ast.Expression :=
+           Ast.Element (The_Assignment.Values, 1);
+         Value_Type  : Lovelace_Types.Lovelace_Type;
+         Value_Count : Natural;
+         Unpacks     : Boolean;
+      begin
+         Analyze_Expression (The_Context, The_Value, Value_Type);
+         Value_Count :=
+           (if Value_Type.Class = Lovelace_Types.Tuple_Class
+            then Lovelace_Types.Component_Count (Value_Type)
+            else 1);
+         Unpacks :=
+           Value_Type.Class = Lovelace_Types.Tuple_Class
+           and then Value_Count = Target_Count;
+         if not Unpacks
+           and then Value_Type.Class /= Lovelace_Types.Unknown_Class
+         then
+            Add_Error
+              (The_Context,
+               Assignment_Arity_Mismatch,
+               The_Value.Span,
+               "assignment arity mismatch:"
+               & Natural'Image (Target_Count)
+               & " left-hand side(s) and a right-hand side of"
+               & Natural'Image (Value_Count)
+               & " value(s)");
+         end if;
+
+         --  Stores still happen after a mismatch so one error does not cascade into DA errors.
+         for Index in 1 .. Target_Count loop
+            Store_Target
+              (Index,
+               (if Unpacks
+                then Lovelace_Types.Component (Value_Type, Index)
+                else Lovelace_Types.Unknown_Type),
+               The_Value.Span);
+         end loop;
+      end Analyze_Unpack;
+
+      procedure Store_Target
+        (Index      : Positive;
+         Value_Type : Lovelace_Types.Lovelace_Type;
+         Value_Span : Source.Source_Span)
+      is
+         The_Target  : constant Ast.Assignment_Target :=
+           Ast.Element (The_Assignment.Targets, Index);
+         Target_Name : constant String :=
+           Ada.Strings.Unbounded.To_String (The_Target.Name);
+         Target      : Environment.Lookup_Result;
+         Check       : Typecheck.Assign_Result;
+      begin
          Target :=
            Environment.Lookup_Variable (The_Context.Scope, Target_Name);
          if not Target.Found then
@@ -210,7 +331,7 @@ package body Lovelace.Compiler.Semantics is
             Add_Error
               (The_Context,
                Type_Mismatch,
-               The_Value.Span,
+               Value_Span,
                "assignment to '"
                & Target_Name
                & "': "
@@ -222,11 +343,16 @@ package body Lovelace.Compiler.Semantics is
            (The_Context.Assigned, Target.Value.Variable_Id);
          Unused.Note_Store
            (The_Context.Usage, Target.Value.Variable_Id, The_Target.Name_Span);
-      end Analyze_Pair;
+      end Store_Target;
    begin
-      for Index in 1 .. Ast.Length (The_Assignment.Targets) loop
-         Analyze_Pair (Index);
-      end loop;
+      --  The parser only admits unequal counts as n targets with one right-hand side.
+      if Target_Count = Ast.Length (The_Assignment.Values) then
+         for Index in 1 .. Target_Count loop
+            Analyze_Pair (Index);
+         end loop;
+      else
+         Analyze_Unpack;
+      end if;
    end Analyze_Assignment;
 
    procedure Analyze_Between_Expression
@@ -335,6 +461,18 @@ package body Lovelace.Compiler.Semantics is
       Emit_Unused_Usings (The_Context);
       Environment.Pop_Scope (The_Context.Scope);
    end Analyze_Block;
+
+   procedure Analyze_Block_Construct
+     (The_Context : in out Context;
+      The_Block   : Ast.Block;
+      Finished    : out Result_State)
+   is
+      Saved : Result_State;
+   begin
+      Enter_Result_Construct (The_Context, Saved);
+      Analyze_Block (The_Context, The_Block);
+      Leave_Result_Construct (The_Context, Saved, Finished);
+   end Analyze_Block_Construct;
 
    procedure Analyze_Boolean_Condition
      (The_Context    : in out Context;
@@ -474,8 +612,8 @@ package body Lovelace.Compiler.Semantics is
             Analyze_Cast_Expression (The_Context, The_Expression, The_Type);
 
          when Ast.Block_Expression | Ast.Loop_Expression =>
-            --  Value-yielding block/loop analysis lands in step 20 semantics.
-            The_Type := Lovelace_Types.Unknown_Type;
+            Analyze_Yielding_Expression
+              (The_Context, The_Expression, The_Type);
       end case;
    end Analyze_Expression;
 
@@ -591,6 +729,39 @@ package body Lovelace.Compiler.Semantics is
       Definite_Assignment.Restore (The_Context.Assigned, Join);
    end Analyze_If_Statement;
 
+   procedure Analyze_Loop_Body
+     (The_Context : in out Context; The_Body : Ast.Statement) is
+   begin
+      case Ast.Kind (The_Body) is
+         when Ast.Nested_Block =>
+            Analyze_Block (The_Context, Ast.Block_Of (The_Body));
+
+         when others           =>
+            Analyze_Statement (The_Context, The_Body);
+      end case;
+   end Analyze_Loop_Body;
+
+   procedure Analyze_Loop_Construct
+     (The_Context   : in out Context;
+      The_Statement : Ast.Statement;
+      Finished      : out Result_State)
+   is
+      Saved : Result_State;
+   begin
+      Enter_Result_Construct (The_Context, Saved);
+      Analyze_Loop_Statement (The_Context, The_Statement);
+      Leave_Result_Construct (The_Context, Saved, Finished);
+      if Finished.Saw
+        and then Ast.Loop_Kind_Of (The_Statement) = Ast.Forever_Loop
+      then
+         Add_Error
+           (The_Context,
+            Forever_With_Result,
+            Finished.First_Span,
+            "forever loop never completes, so its result assignment is never yielded");
+      end if;
+   end Analyze_Loop_Construct;
+
    procedure Analyze_Loop_Statement
      (The_Context : in out Context; The_Statement : Ast.Statement)
    is
@@ -695,7 +866,7 @@ package body Lovelace.Compiler.Semantics is
                Definite_Assignment.Mark_Assigned
                  (The_Context.Assigned, Target.Value.Variable_Id);
          end case;
-         Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+         Analyze_Loop_Body (The_Context, Ast.Loop_Body (The_Statement));
          Definite_Assignment.Restore (The_Context.Assigned, Pre);
       end Analyze_For_Loop;
 
@@ -707,18 +878,18 @@ package body Lovelace.Compiler.Semantics is
                Ast.Loop_Condition (The_Statement),
                "while condition");
             Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
-            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Analyze_Loop_Body (The_Context, Ast.Loop_Body (The_Statement));
             Definite_Assignment.Restore (The_Context.Assigned, Pre);
 
          when Ast.Do_While_Loop     =>
-            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Analyze_Loop_Body (The_Context, Ast.Loop_Body (The_Statement));
             Analyze_Boolean_Condition
               (The_Context,
                Ast.Loop_Condition (The_Statement),
                "do/while condition");
 
          when Ast.Repeat_Until_Loop =>
-            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Analyze_Loop_Body (The_Context, Ast.Loop_Body (The_Statement));
             Analyze_Boolean_Condition
               (The_Context,
                Ast.Loop_Condition (The_Statement),
@@ -726,7 +897,7 @@ package body Lovelace.Compiler.Semantics is
 
          when Ast.Forever_Loop      =>
             Pre := Definite_Assignment.Snapshot (The_Context.Assigned);
-            Analyze_Statement (The_Context, Ast.Loop_Body (The_Statement));
+            Analyze_Loop_Body (The_Context, Ast.Loop_Body (The_Statement));
             Definite_Assignment.Restore (The_Context.Assigned, Pre);
 
          when Ast.For_Loop          =>
@@ -767,6 +938,69 @@ package body Lovelace.Compiler.Semantics is
       The_Type := Entity.Value.Value_Type;
    end Analyze_Name_Reference;
 
+   procedure Analyze_Result_Assignment
+     (The_Context : in out Context; Values : Ast.Expression_Sequence)
+   is
+      Count       : constant Natural := Ast.Length (Values);
+      First_Value : constant Ast.Expression := Ast.Element (Values, 1);
+      Components  : Lovelace_Types.Component_Sequence :=
+        Lovelace_Types.Empty_Component_Sequence;
+      Value_Type  : Lovelace_Types.Lovelace_Type;
+      Site_Type   : Lovelace_Types.Lovelace_Type;
+      Joined      : Typecheck.Type_Result;
+   begin
+      for Index in 1 .. Count loop
+         Analyze_Expression
+           (The_Context, Ast.Element (Values, Index), Value_Type);
+         Lovelace_Types.Append (Components, Value_Type);
+      end loop;
+      Site_Type :=
+        (if Count = 1
+         then Lovelace_Types.Element (Components, 1)
+         else Lovelace_Types.Tuple_Type (Components));
+
+      if The_Context.Block_Loop_Depth = 0 then
+         Add_Error
+           (The_Context,
+            Illegal_Result_Assignment,
+            First_Value.Span,
+            "bare ':=' is only allowed inside a nested block or loop body");
+         return;
+      end if;
+
+      if not The_Context.Results.Saw then
+         The_Context.Results :=
+           (Saw        => True,
+            Arity      => Count,
+            Joined     => Site_Type,
+            First_Span => First_Value.Span);
+      elsif The_Context.Results.Arity /= Count then
+         Add_Error
+           (The_Context,
+            Result_Arity_Mismatch,
+            First_Value.Span,
+            "result assignment has"
+            & Natural'Image (Count)
+            & " value(s) but an earlier one in the same block or loop has"
+            & Natural'Image (The_Context.Results.Arity));
+      else
+         Joined :=
+           Typecheck.Check_Join (The_Context.Results.Joined, Site_Type);
+         case Joined.Ok is
+            when True  =>
+               The_Context.Results.Joined := Joined.The_Type;
+
+            when False =>
+               Add_Error
+                 (The_Context,
+                  Type_Mismatch,
+                  First_Value.Span,
+                  "result assignment: "
+                  & Ada.Strings.Unbounded.To_String (Joined.Detail));
+         end case;
+      end if;
+   end Analyze_Result_Assignment;
+
    procedure Analyze_Statement
      (The_Context : in out Context; The_Statement : Ast.Statement) is
    begin
@@ -779,17 +1013,28 @@ package body Lovelace.Compiler.Semantics is
               (The_Context, Ast.Assignment_Of (The_Statement));
 
          when Ast.Result_Assignment =>
-            --  Result-assignment analysis lands in step 20 semantics.
-            null;
+            Analyze_Result_Assignment
+              (The_Context, Ast.Result_Values (The_Statement));
 
          when Ast.Nested_Block      =>
-            Analyze_Block (The_Context, Ast.Block_Of (The_Statement));
+            declare
+               Finished : Result_State;
+            begin
+               Analyze_Block_Construct
+                 (The_Context, Ast.Block_Of (The_Statement), Finished);
+               Warn_Unused_Result (The_Context, Finished);
+            end;
 
          when Ast.If_Statement      =>
             Analyze_If_Statement (The_Context, The_Statement);
 
          when Ast.Loop_Statement    =>
-            Analyze_Loop_Statement (The_Context, The_Statement);
+            declare
+               Finished : Result_State;
+            begin
+               Analyze_Loop_Construct (The_Context, The_Statement, Finished);
+               Warn_Unused_Result (The_Context, Finished);
+            end;
       end case;
    end Analyze_Statement;
 
@@ -808,6 +1053,8 @@ package body Lovelace.Compiler.Semantics is
    begin
       Definite_Assignment.Reset (The_Context.Assigned);
       Unused.Reset (The_Context.Usage);
+      The_Context.Block_Loop_Depth := 0;
+      The_Context.Results := (others => <>);
       Environment.Push_Scope (The_Context.Scope);
 
       for Index in 1 .. Ast.Length (Formals) loop
@@ -840,8 +1087,13 @@ package body Lovelace.Compiler.Semantics is
 
       --  Ordinary functions typecheck the expression body; procedures / intrinsic / native
       --  walk the statement body (empty Nested_Block when there is no statement body).
+      --  A body block is the top level, not a nested block, so bare `:=` stays illegal there.
       if Ast.Has_Expression_Body (The_Subroutine) then
          Analyze_Expression_Body (The_Context, The_Subroutine);
+      elsif Ast.Kind (Ast.Get_Body_Statement (The_Subroutine))
+        = Ast.Nested_Block
+      then
+         Analyze_Block (The_Context, Ast.Get_Body (The_Subroutine));
       else
          Analyze_Statement
            (The_Context, Ast.Get_Body_Statement (The_Subroutine));
@@ -941,6 +1193,28 @@ package body Lovelace.Compiler.Semantics is
       Emit_Unused_Usings (The_Context);
    end Analyze_Unit;
 
+   procedure Analyze_Yielding_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
+   is
+      Finished : Result_State;
+   begin
+      case The_Expression.Kind is
+         when Ast.Block_Expression =>
+            Analyze_Block_Construct
+              (The_Context, Ast.Block_Of (The_Expression), Finished);
+
+         when others               =>
+            Analyze_Loop_Construct
+              (The_Context, Ast.Loop_Of (The_Expression), Finished);
+      end case;
+      The_Type :=
+        (if Finished.Saw
+         then Finished.Joined
+         else Lovelace_Types.From_Expression (Types.Unit_Type));
+   end Analyze_Yielding_Expression;
+
    procedure Apply_Type_Outcome
      (The_Context : in out Context;
       Span        : Source.Source_Span;
@@ -983,6 +1257,14 @@ package body Lovelace.Compiler.Semantics is
       end loop;
    end Emit_Unused_Usings;
 
+   procedure Enter_Result_Construct
+     (The_Context : in out Context; Saved : out Result_State) is
+   begin
+      Saved := The_Context.Results;
+      The_Context.Results := (others => <>);
+      The_Context.Block_Loop_Depth := The_Context.Block_Loop_Depth + 1;
+   end Enter_Result_Construct;
+
    function Is_Warning (Code : Semantics_Error_Code) return Boolean is
    begin
       case Code is
@@ -998,6 +1280,16 @@ package body Lovelace.Compiler.Semantics is
             return False;
       end case;
    end Is_Warning;
+
+   procedure Leave_Result_Construct
+     (The_Context : in out Context;
+      Saved       : Result_State;
+      Finished    : out Result_State) is
+   begin
+      Finished := The_Context.Results;
+      The_Context.Results := Saved;
+      The_Context.Block_Loop_Depth := The_Context.Block_Loop_Depth - 1;
+   end Leave_Result_Construct;
 
    function Succeeded (Result : Analysis_Result) return Boolean is
    begin
@@ -1041,5 +1333,17 @@ package body Lovelace.Compiler.Semantics is
    begin
       return Units.Element (Index);
    end Unit_At;
+
+   procedure Warn_Unused_Result
+     (The_Context : in out Context; Finished : Result_State) is
+   begin
+      if Finished.Saw then
+         Add_Error
+           (The_Context,
+            Unused_Result,
+            Finished.First_Span,
+            "block or loop used as a statement drops its result value(s)");
+      end if;
+   end Warn_Unused_Result;
 
 end Lovelace.Compiler.Semantics;

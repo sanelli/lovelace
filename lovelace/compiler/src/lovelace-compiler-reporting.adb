@@ -31,6 +31,8 @@ package body Lovelace.Compiler.Reporting is
         Semantics.Unused_Assignment         => Error_Codes.Unused_Assignment,
         Semantics.Unused_Using              => Error_Codes.Unused_Using,
         Semantics.Redundant_Cast            => Error_Codes.Redundant_Cast,
+        Semantics.Assignment_Arity_Mismatch =>
+          Error_Codes.Assignment_Arity_Mismatch,
         Semantics.Illegal_Result_Assignment =>
           Error_Codes.Illegal_Result_Assignment,
         Semantics.Result_Arity_Mismatch     =>

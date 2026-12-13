@@ -507,8 +507,8 @@ package Lovelace.Compiler.Ast is
    function Make_Assignment_Statement
      (The_Assignment : Assignment_Statement) return Statement;
 
-   --  Build a bare result-assignment statement (`:= E1, ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ¦;`).
-   --  @param Values RHS expressions (n ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ¥ 1).
+   --  Build a bare result-assignment statement (`:= E1, ...;`).
+   --  @param Values RHS expressions (n >= 1).
    --  @return Statement with Kind Result_Assignment.
    function Make_Result_Assignment_Statement
      (Values : Expression_Sequence) return Statement;
@@ -603,7 +603,7 @@ package Lovelace.Compiler.Ast is
 
    --  Result-assignment RHS list; requires Kind = Result_Assignment.
    --  @param The_Statement Result-assignment statement.
-   --  @return Expression sequence (n ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ¥ 1).
+   --  @return Expression sequence (n >= 1).
    function Result_Values
      (The_Statement : Statement) return Expression_Sequence;
 

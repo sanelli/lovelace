@@ -27,6 +27,7 @@ package Lovelace.Compiler.Semantics is
    --  @enum Unused_Assignment Warning: store whose value is never read (LV00029).
    --  @enum Unused_Using Warning: a using was never required for call resolve (LV00032).
    --  @enum Redundant_Cast Warning: cast source already has the target concrete type (LV00035).
+   --  @enum Assignment_Arity_Mismatch `A, B := E` where E is not a tuple of matching arity (LV00037).
    --  @enum Illegal_Result_Assignment Bare `:=` outside a value-yielding block/loop (LV00038).
    --  @enum Result_Arity_Mismatch Disagreeing bare-`:=` arities in one construct (LV00039).
    --  @enum Unused_Result Warning: statement-context block/loop drops bare-`:=` result(s) (LV00040).
@@ -45,6 +46,7 @@ package Lovelace.Compiler.Semantics is
       Unused_Assignment,
       Unused_Using,
       Redundant_Cast,
+      Assignment_Arity_Mismatch,
       Illegal_Result_Assignment,
       Result_Arity_Mismatch,
       Unused_Result,

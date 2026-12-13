@@ -25,10 +25,10 @@ todos:
     status: completed
   - id: "8"
     content: "8. Parser: result assignment + block/loop expressions; AUnit; grammar docs."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. Semantics + DA + Unused_Result / Forever_With_Result; AUnit; semantics.md."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. IR: result temps, stores, expression loads / statement drop; AUnit."
     status: pending

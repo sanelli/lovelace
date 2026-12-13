@@ -2204,6 +2204,68 @@ package body Lovelace.Compiler.Tests.Semantics is
          "same-unit call does not mark using used");
    end Test_Unused_Using;
 
+   procedure Test_Value_Yielding_Blocks_Loops (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Illegal_Toplevel  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is begin := 1; end.", "illegal toplevel bare :=");
+      Unused_Stmt_Block : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is begin begin := 1; end; end.",
+           "statement block drops result");
+      Forever_Result    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is begin forever begin := 1; end; end.",
+           "forever with result");
+      Block_Expr_Clean  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin X := begin := 1; end; end.",
+           "block expression consumer");
+      Arity_Mismatch    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin X := begin := 1; := 1, 2; end; end.",
+           "result arity mismatch");
+      Tuple_Unpack      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : integer; begin A, B := begin := 1, 2; end; end.",
+           "tuple unpack from block expr");
+   begin
+      Assert_Only_Error
+        (Illegal_Toplevel,
+         Compiler_Semantics.Illegal_Result_Assignment,
+         "illegal toplevel bare :=");
+
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Succeeded (Unused_Stmt_Block),
+         "statement block: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code
+           (Unused_Stmt_Block.Warnings, Compiler_Semantics.Unused_Result)
+         = 1,
+         "statement block: Unused_Result");
+
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Succeeded (Forever_Result), "forever: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code
+           (Forever_Result.Warnings, Compiler_Semantics.Forever_With_Result)
+         = 1,
+         "forever: Forever_With_Result");
+      AUnit.Assertions.Assert
+        (Count_Code (Forever_Result.Warnings, Compiler_Semantics.Unused_Result)
+         = 1,
+         "forever: Unused_Result");
+
+      Assert_Clean (Block_Expr_Clean, "block expression consumer");
+
+      Assert_Only_Error
+        (Arity_Mismatch,
+         Compiler_Semantics.Result_Arity_Mismatch,
+         "result arity mismatch");
+
+      Assert_Clean (Tuple_Unpack, "tuple unpack from block expr");
+   end Test_Value_Yielding_Blocks_Loops;
+
    procedure Test_Warnings_Do_Not_Fail (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Warn_Only   : constant Compiler_Semantics.Analysis_Result :=
