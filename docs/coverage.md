@@ -58,7 +58,7 @@ Thresholds live in the scripts and must match this table:
 | Max loop nesting (per unit) | ≤ **4** |
 | CRAP (per joined unit) | ≤ **30** |
 | Average CRAP | ≤ **4** |
-| Uncovered call sites (report count) | ≤ **80** |
+| Uncovered call sites (report count) | ≤ **75** |
 
 Coupling and extra exits are **info only**.
 

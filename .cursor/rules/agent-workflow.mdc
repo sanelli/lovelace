@@ -27,7 +27,7 @@ Then the implementation steps, continuing the same numbering (4, 5, …).
 **Always last two steps (N−1 and N) — write these explicitly in every plan body and TODO list:**
 
 - **N−1. Tests + quality gates (mandatory named step).** Run all tests that exist (nested AUnit crates, etc.). If there are none, record that and continue. Then run the **host quality scripts without `-SkipGates`**, in order, and require **exit 0** for each. **`check-encoding.ps1` is always last** — after tests and after coverage/metrics/CRAP — so it runs only once code changes and the other gates are done (gnatformat / comment fixes from earlier gates are included):
-  1. `pwsh scripts/coverage.ps1` — statement ≥ **95%**, decision ≥ **95%**, fun_call ≥ **95%**, uncovered calls ≤ **80**; also **zero** `gnatcov limitation: cannot instrument calls within dotted names` warnings (script fails if any appear; fix per `gnatcov-call-instrumentation`)
+  1. `pwsh scripts/coverage.ps1` — statement ≥ **95%**, decision ≥ **95%**, fun_call ≥ **95%**, uncovered calls ≤ **75**; also **zero** `gnatcov limitation: cannot instrument calls within dotted names` warnings (script fails if any appear; fix per `gnatcov-call-instrumentation`)
   2. `pwsh scripts/metrics.ps1` — cyclomatic ≤ **10**, essential ≤ **10**, nesting ≤ **4**
   3. `pwsh scripts/crap.ps1` — every joined unit CRAP ≤ **30**; average CRAP ≤ **4**
   4. `pwsh scripts/check-encoding.ps1` — **mojibake / encoding gate** (UTF-8 corrupted by Latin-1/gnatformat), **last**. Prefer **ASCII** in Ada comments (`...`, `->`, `>=`); never leave `…` / fancy dashes in `.ads`/`.adb`.

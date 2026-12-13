@@ -43,7 +43,7 @@ $CoverageLevel = 'stmt+decision+fun_call'
 $StatementMinimum = 95
 $DecisionMinimum = 95
 $FunCallMinimum = 95
-$CallUncoveredMaximum = 80
+$CallUncoveredMaximum = 75
 $RtsProject = 'gnatcov_rts.gpr'
 
 $UnitTestCrates = @(
