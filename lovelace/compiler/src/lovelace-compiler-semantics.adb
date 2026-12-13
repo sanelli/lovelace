@@ -444,34 +444,38 @@ package body Lovelace.Compiler.Semantics is
       The_Type := Lovelace_Types.Unknown_Type;
 
       case The_Expression.Kind is
-         when Ast.Integer_Literal | Ast.Boolean_Literal =>
+         when Ast.Integer_Literal | Ast.Boolean_Literal  =>
             Apply_Type_Outcome
               (The_Context,
                The_Expression.Span,
                Typecheck.Type_Of_Literal (The_Expression),
                The_Type);
 
-         when Ast.Name_Reference                        =>
+         when Ast.Name_Reference                         =>
             Analyze_Name_Reference (The_Context, The_Expression, The_Type);
 
-         when Ast.Group_Expression                      =>
+         when Ast.Group_Expression                       =>
             Analyze_Expression
               (The_Context, The_Expression.Operand.all, The_Type);
 
-         when Ast.Unary_Expression                      =>
+         when Ast.Unary_Expression                       =>
             Analyze_Unary_Expression (The_Context, The_Expression, The_Type);
 
-         when Ast.Binary_Expression                     =>
+         when Ast.Binary_Expression                      =>
             Analyze_Binary_Expression (The_Context, The_Expression, The_Type);
 
-         when Ast.Between_Expression                    =>
+         when Ast.Between_Expression                     =>
             Analyze_Between_Expression (The_Context, The_Expression, The_Type);
 
-         when Ast.If_Expression                         =>
+         when Ast.If_Expression                          =>
             Analyze_If_Expression (The_Context, The_Expression, The_Type);
 
-         when Ast.Cast_Expression                       =>
+         when Ast.Cast_Expression                        =>
             Analyze_Cast_Expression (The_Context, The_Expression, The_Type);
+
+         when Ast.Block_Expression | Ast.Loop_Expression =>
+            --  Value-yielding block/loop analysis lands in step 20 semantics.
+            The_Type := Lovelace_Types.Unknown_Type;
       end case;
    end Analyze_Expression;
 
@@ -767,20 +771,24 @@ package body Lovelace.Compiler.Semantics is
      (The_Context : in out Context; The_Statement : Ast.Statement) is
    begin
       case Ast.Kind (The_Statement) is
-         when Ast.Call           =>
+         when Ast.Call              =>
             Analyze_Call (The_Context, Ast.Call_Of (The_Statement));
 
-         when Ast.Assignment     =>
+         when Ast.Assignment        =>
             Analyze_Assignment
               (The_Context, Ast.Assignment_Of (The_Statement));
 
-         when Ast.Nested_Block   =>
+         when Ast.Result_Assignment =>
+            --  Result-assignment analysis lands in step 20 semantics.
+            null;
+
+         when Ast.Nested_Block      =>
             Analyze_Block (The_Context, Ast.Block_Of (The_Statement));
 
-         when Ast.If_Statement   =>
+         when Ast.If_Statement      =>
             Analyze_If_Statement (The_Context, The_Statement);
 
-         when Ast.Loop_Statement =>
+         when Ast.Loop_Statement    =>
             Analyze_Loop_Statement (The_Context, The_Statement);
       end case;
    end Analyze_Statement;
@@ -981,10 +989,12 @@ package body Lovelace.Compiler.Semantics is
          when Unused_Variable
             | Unused_Assignment
             | Unused_Using
-            | Redundant_Cast =>
+            | Redundant_Cast
+            | Unused_Result
+            | Forever_With_Result =>
             return True;
 
-         when others         =>
+         when others              =>
             return False;
       end case;
    end Is_Warning;

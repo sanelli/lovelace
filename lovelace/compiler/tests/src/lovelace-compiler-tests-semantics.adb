@@ -1345,6 +1345,27 @@ package body Lovelace.Compiler.Tests.Semantics is
          = "LV00035",
          "LV00035");
       AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code
+              (Compiler_Semantics.Illegal_Result_Assignment))
+         = "LV00038",
+         "LV00038");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Result_Arity_Mismatch))
+         = "LV00039",
+         "LV00039");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Unused_Result))
+         = "LV00040",
+         "LV00040");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Forever_With_Result))
+         = "LV00041",
+         "LV00041");
+      AUnit.Assertions.Assert
         (Reporting.To_Error_Code (Compiler_Semantics.Internal_Error)
          = Error_Codes.Internal_Error,
          "internal error");
@@ -1355,8 +1376,19 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Compiler_Semantics.Is_Warning (Compiler_Semantics.Redundant_Cast),
          "Redundant_Cast is warning");
       AUnit.Assertions.Assert
+        (Compiler_Semantics.Is_Warning (Compiler_Semantics.Unused_Result),
+         "Unused_Result is warning");
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Is_Warning
+           (Compiler_Semantics.Forever_With_Result),
+         "Forever_With_Result is warning");
+      AUnit.Assertions.Assert
         (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Ambiguous_Call),
          "Ambiguous_Call is error");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning
+               (Compiler_Semantics.Illegal_Result_Assignment),
+         "Illegal_Result_Assignment is error");
 
       for Code in Compiler_Semantics.Semantics_Error_Code loop
          declare
@@ -1971,6 +2003,49 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Boolean_Result.Ok
          and then Boolean_Result.The_Type.Class = Lovelace_Types.Boolean_Class,
          "true is boolean");
+
+      declare
+         Components : Lovelace_Types.Component_Sequence :=
+           Lovelace_Types.Empty_Component_Sequence;
+         Pair       : Lovelace_Types.Lovelace_Type;
+         Pair_Dup   : Lovelace_Types.Lovelace_Type;
+         Mixed      : Lovelace_Types.Lovelace_Type;
+         Join_Ok    : Typecheck.Type_Result;
+         Join_Bad   : Typecheck.Type_Result;
+      begin
+         Lovelace_Types.Append (Components, Int_32);
+         Lovelace_Types.Append (Components, Flag);
+         Pair := Lovelace_Types.Tuple_Type (Components);
+         AUnit.Assertions.Assert
+           (Pair.Class = Lovelace_Types.Tuple_Class
+            and then Lovelace_Types.Component_Count (Pair) = 2,
+            "tuple (integer, boolean)");
+         AUnit.Assertions.Assert
+           (Typecheck.Is_Assignable (Pair, Pair), "tuple assignable to self");
+
+         Components := Lovelace_Types.Empty_Component_Sequence;
+         Lovelace_Types.Append (Components, Int_32);
+         Lovelace_Types.Append (Components, Flag);
+         Pair_Dup := Lovelace_Types.Tuple_Type (Components);
+         Join_Ok := Typecheck.Check_Join (Pair, Pair_Dup);
+         AUnit.Assertions.Assert
+           (Join_Ok.Ok
+            and then Join_Ok.The_Type.Class = Lovelace_Types.Tuple_Class,
+            "join equal tuples");
+
+         Components := Lovelace_Types.Empty_Component_Sequence;
+         Lovelace_Types.Append (Components, Int_32);
+         Lovelace_Types.Append (Components, Int_8);
+         Mixed := Lovelace_Types.Tuple_Type (Components);
+         AUnit.Assertions.Assert
+           (not Typecheck.Is_Assignable (Pair, Mixed),
+            "tuple arity/types must match for assignability");
+         Join_Bad := Typecheck.Check_Join (Pair, Mixed);
+         AUnit.Assertions.Assert (not Join_Bad.Ok, "join mismatched tuples");
+         AUnit.Assertions.Assert
+           (not Typecheck.Is_Assignable (Pair, Int_32),
+            "tuple not assignable from scalar");
+      end;
    end Test_Typecheck_Api;
 
    procedure Test_Unused_Priority (The_Test : in out Fixture) is

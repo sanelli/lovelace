@@ -27,4 +27,8 @@ package Lovelace.Compiler.Tests.Ast is
    --  @param The_Test Unused fixture.
    procedure Test_Null_Block_Accessors (The_Test : in out Fixture);
 
+   --  Make_Result_Assignment_Statement / Make_Block_Expression / Make_Loop_Expression.
+   --  @param The_Test Unused fixture.
+   procedure Test_Result_And_Yielding_Accessors (The_Test : in out Fixture);
+
 end Lovelace.Compiler.Tests.Ast;

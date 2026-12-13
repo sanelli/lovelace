@@ -1272,6 +1272,14 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Ast.Test_Loop_Statement_Accessors'Access));
       Result.Add_Test
         (Ast_Caller.Create
+           ("ast: result and yielding accessors",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ast
+              .Test_Result_And_Yielding_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
            ("ast: if expression accessors",
             Lovelace.Compiler.Tests.Ast.Test_If_Expression_Accessors'Access));
       Result.Add_Test

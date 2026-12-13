@@ -38,15 +38,24 @@ package body Lovelace.Compiler.Error_Codes is
       Invalid_Module_Version         => "LV00034",
       Redundant_Cast                 => "LV00035",
       Export_On_Program_Local        => "LV00036",
-      Assignment_Arity_Mismatch      => "LV00037"];
+      Assignment_Arity_Mismatch      => "LV00037",
+      Illegal_Result_Assignment      => "LV00038",
+      Result_Arity_Mismatch          => "LV00039",
+      Unused_Result                  => "LV00040",
+      Forever_With_Result            => "LV00041"];
 
    function Default_Severity (Code : Error_Code) return Severity is
    begin
       case Code is
-         when Unused_Variable | Unused_Assignment | Unused_Using | Redundant_Cast =>
+         when Unused_Variable
+            | Unused_Assignment
+            | Unused_Using
+            | Redundant_Cast
+            | Unused_Result
+            | Forever_With_Result =>
             return Warning;
 
-         when others                                                              =>
+         when others              =>
             return Error;
       end case;
    end Default_Severity;
@@ -56,7 +65,8 @@ package body Lovelace.Compiler.Error_Codes is
       return Labels (Code);
    end Label;
 
-   function Try_From_Label (Text : String; Code : out Error_Code) return Boolean is
+   function Try_From_Label
+     (Text : String; Code : out Error_Code) return Boolean is
    begin
       for Candidate in Error_Code loop
          if Label (Candidate) = Text then

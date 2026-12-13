@@ -489,10 +489,10 @@ package body Lovelace.Compiler.Ir_Generator is
       Elsifs : Ast.Elsif_Sequence;
    begin
       case Ast.Kind (The_Statement) is
-         when Ast.Nested_Block          =>
+         when Ast.Nested_Block                                  =>
             Append_Usings_From_Block (Ast.Block_Of (The_Statement), Into);
 
-         when Ast.If_Statement          =>
+         when Ast.If_Statement                                  =>
             Append_Usings_From_Statement (Ast.Then_Body (The_Statement), Into);
             Elsifs := Ast.Elsifs (The_Statement);
             for Index in 1 .. Ast.Length (Elsifs) loop
@@ -504,10 +504,10 @@ package body Lovelace.Compiler.Ir_Generator is
                  (Ast.Else_Body (The_Statement), Into);
             end if;
 
-         when Ast.Loop_Statement        =>
+         when Ast.Loop_Statement                                =>
             Append_Usings_From_Statement (Ast.Loop_Body (The_Statement), Into);
 
-         when Ast.Call | Ast.Assignment =>
+         when Ast.Call | Ast.Assignment | Ast.Result_Assignment =>
             null;
       end case;
    end Append_Usings_From_Statement;
@@ -676,7 +676,7 @@ package body Lovelace.Compiler.Ir_Generator is
         Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal | Ast.Integer_Literal =>
+         when Ast.Boolean_Literal | Ast.Integer_Literal  =>
             declare
                Typed : constant Typecheck.Type_Result :=
                  Typecheck.Type_Of_Literal (The_Expression);
@@ -690,7 +690,7 @@ package body Lovelace.Compiler.Ir_Generator is
                end case;
             end;
 
-         when Ast.Name_Reference                        =>
+         when Ast.Name_Reference                         =>
             declare
                Slot       : Positive;
                Value_Type : Lovelace_Types.Lovelace_Type;
@@ -701,23 +701,26 @@ package body Lovelace.Compiler.Ir_Generator is
                return Lovelace_Types.Unknown_Type;
             end;
 
-         when Ast.Group_Expression                      =>
+         when Ast.Group_Expression                       =>
             return Expression_Type (The_Expression.Operand.all, Locals);
 
-         when Ast.Unary_Expression                      =>
+         when Ast.Unary_Expression                       =>
             return Unary_Expression_Type (The_Expression, Locals);
 
-         when Ast.Binary_Expression                     =>
+         when Ast.Binary_Expression                      =>
             return Binary_Expression_Type (The_Expression, Locals);
 
-         when Ast.Between_Expression                    =>
+         when Ast.Between_Expression                     =>
             return Lovelace_Types.Boolean_Type;
 
-         when Ast.If_Expression                         =>
+         when Ast.If_Expression                          =>
             return If_Expression_Type (The_Expression, Locals);
 
-         when Ast.Cast_Expression                       =>
+         when Ast.Cast_Expression                        =>
             return Lovelace_Types.From_Expression (The_Expression.Target_Type);
+
+         when Ast.Block_Expression | Ast.Loop_Expression =>
+            return Lovelace_Types.Unknown_Type;
       end case;
    end Expression_Type;
 
@@ -1285,12 +1288,12 @@ package body Lovelace.Compiler.Ir_Generator is
         Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal | Ast.Integer_Literal =>
+         when Ast.Boolean_Literal | Ast.Integer_Literal  =>
             return
               Lower_Literal_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Name_Reference                        =>
+         when Ast.Name_Reference                         =>
             declare
                Slot : Positive;
             begin
@@ -1312,34 +1315,41 @@ package body Lovelace.Compiler.Ir_Generator is
                  (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
             end;
 
-         when Ast.Group_Expression                      =>
+         when Ast.Group_Expression                       =>
             return
               Lower_Expression
                 (The_Expression.Operand.all, Locals, Lir_Subroutine, Context);
 
-         when Ast.Unary_Expression                      =>
+         when Ast.Unary_Expression                       =>
             return
               Lower_Unary_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Binary_Expression                     =>
+         when Ast.Binary_Expression                      =>
             return
               Lower_Binary_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Between_Expression                    =>
+         when Ast.Between_Expression                     =>
             return
               Lower_Between_Expression
                 (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.If_Expression                         =>
+         when Ast.If_Expression                          =>
             return
               Lower_If_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Cast_Expression                       =>
+         when Ast.Cast_Expression                        =>
             return
               Lower_Cast_Expression (The_Expression, Locals, Lir_Subroutine);
+
+         when Ast.Block_Expression | Ast.Loop_Expression =>
+            return
+              Failure
+                (Internal_Error,
+                 The_Expression.Span,
+                 "value-yielding block/loop lowering is not implemented yet");
       end case;
    end Lower_Expression;
 
@@ -2115,7 +2125,7 @@ package body Lovelace.Compiler.Ir_Generator is
       return Generate_Result is
    begin
       case Ast.Kind (The_Statement) is
-         when Ast.Call           =>
+         when Ast.Call              =>
             return
               Lower_Call
                 (The_Call       => Ast.Call_Of (The_Statement),
@@ -2123,12 +2133,30 @@ package body Lovelace.Compiler.Ir_Generator is
                  Locals         => Locals,
                  Lir_Subroutine => Lir_Subroutine);
 
-         when Ast.Assignment     =>
+         when Ast.Assignment        =>
             return
               Lower_Assignment
                 (Ast.Assignment_Of (The_Statement), Locals, Lir_Subroutine);
 
-         when Ast.Nested_Block   =>
+         when Ast.Result_Assignment =>
+            declare
+               Values : constant Ast.Expression_Sequence :=
+                 Ast.Result_Values (The_Statement);
+               Span   : Source.Source_Span :=
+                 (First => (Byte_Index => 1, Line => 1, Column => 1),
+                  Last  => (Byte_Index => 1, Line => 1, Column => 1));
+            begin
+               if Ast.Length (Values) >= 1 then
+                  Span := Ast.Element (Values, 1).Span;
+               end if;
+               return
+                 Failure
+                   (Internal_Error,
+                    Span,
+                    "result-assignment lowering is not implemented yet");
+            end;
+
+         when Ast.Nested_Block      =>
             return
               Lower_Statement_Body
                 (The_Body       => Ast.Block_Of (The_Statement),
@@ -2136,12 +2164,12 @@ package body Lovelace.Compiler.Ir_Generator is
                  Locals         => Locals,
                  Lir_Subroutine => Lir_Subroutine);
 
-         when Ast.If_Statement   =>
+         when Ast.If_Statement      =>
             return
               Lower_If_Statement
                 (The_Statement, Symbols, Locals, Lir_Subroutine);
 
-         when Ast.Loop_Statement =>
+         when Ast.Loop_Statement    =>
             return
               Lower_Loop_Statement
                 (The_Statement, Symbols, Locals, Lir_Subroutine);

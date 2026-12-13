@@ -72,6 +72,8 @@ package Lovelace.Compiler.Ast is
    --  @enum Between_Expression `X between Low and High`.
    --  @enum If_Expression `if Cond then Then { elsif Cond then Arm } else Else`.
    --  @enum Cast_Expression `cast<TYPE>(Operand)`.
+   --  @enum Block_Expression Value-yielding `using`/`declare`/`begin`/`end` block.
+   --  @enum Loop_Expression Value-yielding while/for/do-while/repeat/forever.
    type Expression_Kind is
      (Integer_Literal,
       Boolean_Literal,
@@ -81,7 +83,9 @@ package Lovelace.Compiler.Ast is
       Group_Expression,
       Between_Expression,
       If_Expression,
-      Cast_Expression);
+      Cast_Expression,
+      Block_Expression,
+      Loop_Expression);
 
    --  Unary operator for Unary_Expression nodes.
    --  @enum Unary_Plus `+`
@@ -130,6 +134,18 @@ package Lovelace.Compiler.Ast is
    type Expression;
    type Expression_Access is access Expression;
 
+   --  One `begin`...`end` block with optional usings/locals (may nest via Nested_Block).
+   type Block is private;
+
+   --  One statement in a block body (call, assignment, nested block, if, or loop).
+   type Statement is private;
+
+   --  Tagged root for value-yielding expression payloads (private extensions hold Block/Statement).
+   type Yielding_Payload is abstract tagged null record;
+   type Yielding_Payload_Access is access all Yielding_Payload'Class;
+   type Block_Expression_Data is new Yielding_Payload with private;
+   type Loop_Expression_Data is new Yielding_Payload with private;
+
    --  Ordered `elsif Condition then Then_Arm` arms on an if expression.
    type Elsif_Expression_Sequence is private;
 
@@ -145,6 +161,7 @@ package Lovelace.Compiler.Ast is
    --  @field Right Binary right; Between High; If_Expression else-arm.
    --  @field Elsifs Elsif expression arms when Kind is If_Expression (empty otherwise).
    --  @field Target_Type Cast target type when Kind is Cast_Expression (unused otherwise).
+   --  @field Yielding Block/loop payload when Kind is Block_Expression or Loop_Expression.
    type Expression is record
       Kind        : Expression_Kind := Integer_Literal;
       Lexeme      : Ada.Strings.Unbounded.Unbounded_String :=
@@ -160,6 +177,7 @@ package Lovelace.Compiler.Ast is
       Right       : Expression_Access := null;
       Elsifs      : Elsif_Expression_Sequence;
       Target_Type : Types.Type_Expression := Types.Unit_Type;
+      Yielding    : Yielding_Payload_Access := null;
    end record;
 
    --  Build a leaf integer-literal expression.
@@ -349,11 +367,17 @@ package Lovelace.Compiler.Ast is
    --  Statement kind in a block body.
    --  @enum Call Qualified call with optional expression arguments.
    --  @enum Assignment `LHS1, ... := RHS1, ...;` (n >= 1).
+   --  @enum Result_Assignment Bare `:= E1, ...;` writing hidden result temporary/ies (n >= 1).
    --  @enum Nested_Block Nested `{ using } [declare...] begin ... end;` block statement.
    --  @enum If_Statement `if` / `then` / `elsif` / `else` statement (no `end if`).
    --  @enum Loop_Statement `while` / `for` / `do`/`while` / `repeat`/`until` / `forever`.
    type Statement_Kind is
-     (Call, Assignment, Nested_Block, If_Statement, Loop_Statement);
+     (Call,
+      Assignment,
+      Result_Assignment,
+      Nested_Block,
+      If_Statement,
+      Loop_Statement);
 
    --  Which loop form a Loop_Statement carries.
    --  @enum While_Loop `while CONDITION do BODY`
@@ -363,12 +387,6 @@ package Lovelace.Compiler.Ast is
    --  @enum Forever_Loop `forever BODY`
    type Loop_Kind is
      (While_Loop, For_Loop, Do_While_Loop, Repeat_Until_Loop, Forever_Loop);
-
-   --  One `begin`...`end` block with optional usings/locals (may nest via Nested_Block).
-   type Block is private;
-
-   --  One statement in a block body (call, assignment, nested block, if, or loop).
-   type Statement is private;
 
    --  Ordered list of statements in a block body.
    type Statement_Sequence is private;
@@ -489,10 +507,26 @@ package Lovelace.Compiler.Ast is
    function Make_Assignment_Statement
      (The_Assignment : Assignment_Statement) return Statement;
 
+   --  Build a bare result-assignment statement (`:= E1, ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ¦;`).
+   --  @param Values RHS expressions (n ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ¥ 1).
+   --  @return Statement with Kind Result_Assignment.
+   function Make_Result_Assignment_Statement
+     (Values : Expression_Sequence) return Statement;
+
    --  Build a nested-block statement.
    --  @param The_Block Nested block.
    --  @return Statement with Kind Nested_Block.
    function Make_Nested_Block_Statement (The_Block : Block) return Statement;
+
+   --  Build a value-yielding block expression.
+   --  @param The_Block Block payload (same shape as nested block statements).
+   --  @return Expression with Kind Block_Expression.
+   function Make_Block_Expression (The_Block : Block) return Expression;
+
+   --  Build a value-yielding loop expression wrapping an existing Loop_Statement.
+   --  @param The_Loop Statement with Kind Loop_Statement (payload is shared).
+   --  @return Expression with Kind Loop_Expression.
+   function Make_Loop_Expression (The_Loop : Statement) return Expression;
 
    --  Empty body statement for intrinsic / native / function subroutines.
    --  @return Nested_Block statement wrapping Empty_Block.
@@ -553,7 +587,7 @@ package Lovelace.Compiler.Ast is
 
    --  Kind of The_Statement.
    --  @param The_Statement Statement to query.
-   --  @return Call, Assignment, Nested_Block, If_Statement, or Loop_Statement.
+   --  @return Discriminant Statement_Kind.
    function Kind (The_Statement : Statement) return Statement_Kind;
 
    --  Call payload; requires Kind (The_Statement) = Call.
@@ -567,10 +601,26 @@ package Lovelace.Compiler.Ast is
    function Assignment_Of
      (The_Statement : Statement) return Assignment_Statement;
 
+   --  Result-assignment RHS list; requires Kind = Result_Assignment.
+   --  @param The_Statement Result-assignment statement.
+   --  @return Expression sequence (n ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ¥ 1).
+   function Result_Values
+     (The_Statement : Statement) return Expression_Sequence;
+
    --  Nested block; requires Kind (The_Statement) = Nested_Block.
    --  @param The_Statement Nested-block statement.
    --  @return Block.
    function Block_Of (The_Statement : Statement) return Block;
+
+   --  Block payload; requires Kind (The_Expression) = Block_Expression.
+   --  @param The_Expression Block expression.
+   --  @return Block.
+   function Block_Of (The_Expression : Expression) return Block;
+
+   --  Wrapped loop statement; requires Kind = Loop_Expression.
+   --  @param The_Expression Loop expression.
+   --  @return Statement with Kind Loop_Statement.
+   function Loop_Of (The_Expression : Expression) return Statement;
 
    --  If condition; requires Kind (The_Statement) = If_Statement.
    --  @param The_Statement If statement.
@@ -1052,6 +1102,9 @@ private
          when Assignment =>
             The_Assignment : Assignment_Statement;
 
+         when Result_Assignment =>
+            The_Result_Values : Expression_Sequence;
+
          when Nested_Block =>
             The_Block : Block;
 
@@ -1084,6 +1137,14 @@ private
       Usings_Value     : Using_Sequence;
       Locals_Value     : Local_Sequence;
       Statements_Value : Statement_Sequence;
+   end record;
+
+   type Block_Expression_Data is new Yielding_Payload with record
+      The_Block : Block;
+   end record;
+
+   type Loop_Expression_Data is new Yielding_Payload with record
+      The_Loop : Statement;
    end record;
 
    type Subroutine is record

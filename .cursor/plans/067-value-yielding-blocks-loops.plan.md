@@ -16,13 +16,13 @@ todos:
     status: completed
   - id: "5"
     content: "5. Error codes LV00038–LV00041 + reporting / --no-warnings; AUnit."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. AST: Result_Assignment, Block_Expression, Loop_Expression; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Types: Tuple_Class + Check_Assignable/Check_Join; AUnit."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Parser: result assignment + block/loop expressions; AUnit; grammar docs."
     status: pending
