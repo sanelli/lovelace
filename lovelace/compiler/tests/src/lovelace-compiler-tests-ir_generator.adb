@@ -3670,6 +3670,12 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Unit_Src    : constant String :=
         "module Demo is procedure Run() is declare X, Y : integer; begin "
         & "X := begin Y := 1; end; end; end.";
+      --  Drive Expression_Type arms for unary / between / cast via := sites.
+      Type_Src    : constant String :=
+        "module Demo is procedure Run() is declare X : integer; F : boolean; begin "
+        & "X := begin := -1; end; "
+        & "F := begin := 5 between 1 and 10; end; "
+        & "X := begin := cast<integer>(1); end; end; end.";
       Expr_Lir    : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Expr_Src, "yielding expr"), "yielding expr");
@@ -3701,6 +3707,10 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         Support.Must_Generate
           (Support.Must_Parse (Unit_Src, "yielding unit expr ir"),
            "yielding unit expr ir");
+      Type_Lir    : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Type_Src, "yielding type arms"),
+           "yielding type arms");
       Expr_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
         Subroutines.Get_Instructions (Modules.Get_Subroutine (Expr_Lir, 1));
       Drop_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
@@ -3720,9 +3730,14 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Expr_Locals : constant Natural :=
         Lovelace.Lir.Types.Length
           (Subroutines.Get_Locals (Modules.Get_Subroutine (Expr_Lir, 1)));
+      Type_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Type_Lir, 1));
    begin
       --  X := begin := 1; end;  -> init result; store 1; get result; set X
       AUnit.Assertions.Assert (Expr_Locals = 2, "expr: X + result.1");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Type_Body) > 0,
+         "yielding type arms: non-empty body");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Length (Expr_Body) = 6, "expr: 6 ops");
       AUnit.Assertions.Assert

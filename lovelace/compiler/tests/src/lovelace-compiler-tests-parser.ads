@@ -71,6 +71,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Invalid_Condition (The_Test : in out Fixture);
 
+   --  Flavor.Name returns wasi/native/web for each Flavor literal.
+   --  @param The_Test Unused fixture.
+   procedure Test_Flavor_Names (The_Test : in out Fixture);
+
    --  Nested `#if` keeps only the active nested arm.
    --  @param The_Test Unused fixture.
    procedure Test_Flavor_Nested (The_Test : in out Fixture);

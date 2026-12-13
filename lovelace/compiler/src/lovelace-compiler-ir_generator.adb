@@ -1864,6 +1864,15 @@ package body Lovelace.Compiler.Ir_Generator is
       function Lower_While_Shaped return Generate_Result;
       --  block / loop / cond / eqz / br_if 1 / body / br 0 / end / end.
 
+      function Lower_Do_While_Loop return Generate_Result;
+      --  body first, then condition; Br_If 0 to continue while true.
+
+      function Lower_Repeat_Until_Loop return Generate_Result;
+      --  body first, then condition; Eqz + Br_If 0 to continue until true.
+
+      function Lower_Forever_Loop return Generate_Result;
+      --  loop / body / br 0 / end (no exit condition).
+
       procedure Append_Br (Depth : Interfaces.Unsigned_32) is
       begin
          Subroutines.Append_Instruction
@@ -2147,104 +2156,100 @@ package body Lovelace.Compiler.Ir_Generator is
          Append_Nullary (Opcodes.End_Block);
          return Success;
       end Lower_While_Shaped;
+
+      function Lower_Do_While_Loop return Generate_Result is
+         Body_Result : Generate_Result;
+         Cond_Result : Generate_Result;
+      begin
+         Append_Nullary (Opcodes.Block);
+         Append_Nullary (Opcodes.Begin_Loop);
+         Body_Result :=
+           Lower_Loop_Body
+             (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
+         case Body_Result.Ok is
+            when False =>
+               return Body_Result;
+
+            when True  =>
+               null;
+         end case;
+         Cond_Result :=
+           Lower_Expression
+             (Ast.Loop_Condition (The_Statement), Locals, Lir_Subroutine);
+         case Cond_Result.Ok is
+            when False =>
+               return Cond_Result;
+
+            when True  =>
+               null;
+         end case;
+         Append_Br_If (0);
+         Append_Nullary (Opcodes.End_Loop);
+         Append_Nullary (Opcodes.End_Block);
+         return Success;
+      end Lower_Do_While_Loop;
+
+      function Lower_Repeat_Until_Loop return Generate_Result is
+         Body_Result : Generate_Result;
+         Cond_Result : Generate_Result;
+      begin
+         Append_Nullary (Opcodes.Block);
+         Append_Nullary (Opcodes.Begin_Loop);
+         Body_Result :=
+           Lower_Loop_Body
+             (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
+         case Body_Result.Ok is
+            when False =>
+               return Body_Result;
+
+            when True  =>
+               null;
+         end case;
+         Cond_Result :=
+           Lower_Expression
+             (Ast.Loop_Condition (The_Statement), Locals, Lir_Subroutine);
+         case Cond_Result.Ok is
+            when False =>
+               return Cond_Result;
+
+            when True  =>
+               null;
+         end case;
+         Append_Nullary (Opcodes.Eqz_I32);
+         Append_Br_If (0);
+         Append_Nullary (Opcodes.End_Loop);
+         Append_Nullary (Opcodes.End_Block);
+         return Success;
+      end Lower_Repeat_Until_Loop;
+
+      function Lower_Forever_Loop return Generate_Result is
+         Cont_Result : Generate_Result;
+      begin
+         Append_Nullary (Opcodes.Begin_Loop);
+         Cont_Result := Lower_Body_Then_Continue;
+         case Cont_Result.Ok is
+            when False =>
+               return Cont_Result;
+
+            when True  =>
+               null;
+         end case;
+         Append_Nullary (Opcodes.End_Loop);
+         return Success;
+      end Lower_Forever_Loop;
    begin
       case Ast.Loop_Kind_Of (The_Statement) is
          when Ast.While_Loop        =>
             return Lower_While_Shaped;
 
          when Ast.Do_While_Loop     =>
-            declare
-               Body_Result : Generate_Result;
-               Cond_Result : Generate_Result;
-            begin
-               Append_Nullary (Opcodes.Block);
-               Append_Nullary (Opcodes.Begin_Loop);
-               Body_Result :=
-                 Lower_Loop_Body
-                   (Ast.Loop_Body (The_Statement),
-                    Symbols,
-                    Locals,
-                    Lir_Subroutine);
-               case Body_Result.Ok is
-                  when False =>
-                     return Body_Result;
-
-                  when True  =>
-                     null;
-               end case;
-               Cond_Result :=
-                 Lower_Expression
-                   (Ast.Loop_Condition (The_Statement),
-                    Locals,
-                    Lir_Subroutine);
-               case Cond_Result.Ok is
-                  when False =>
-                     return Cond_Result;
-
-                  when True  =>
-                     null;
-               end case;
-               Append_Br_If (0);
-               Append_Nullary (Opcodes.End_Loop);
-               Append_Nullary (Opcodes.End_Block);
-               return Success;
-            end;
+            return Lower_Do_While_Loop;
 
          when Ast.Repeat_Until_Loop =>
-            declare
-               Body_Result : Generate_Result;
-               Cond_Result : Generate_Result;
-            begin
-               Append_Nullary (Opcodes.Block);
-               Append_Nullary (Opcodes.Begin_Loop);
-               Body_Result :=
-                 Lower_Loop_Body
-                   (Ast.Loop_Body (The_Statement),
-                    Symbols,
-                    Locals,
-                    Lir_Subroutine);
-               case Body_Result.Ok is
-                  when False =>
-                     return Body_Result;
-
-                  when True  =>
-                     null;
-               end case;
-               Cond_Result :=
-                 Lower_Expression
-                   (Ast.Loop_Condition (The_Statement),
-                    Locals,
-                    Lir_Subroutine);
-               case Cond_Result.Ok is
-                  when False =>
-                     return Cond_Result;
-
-                  when True  =>
-                     null;
-               end case;
-               Append_Nullary (Opcodes.Eqz_I32);
-               Append_Br_If (0);
-               Append_Nullary (Opcodes.End_Loop);
-               Append_Nullary (Opcodes.End_Block);
-               return Success;
-            end;
+            return Lower_Repeat_Until_Loop;
 
          when Ast.Forever_Loop      =>
-            declare
-               Cont_Result : Generate_Result;
-            begin
-               Append_Nullary (Opcodes.Begin_Loop);
-               Cont_Result := Lower_Body_Then_Continue;
-               case Cont_Result.Ok is
-                  when False =>
-                     return Cont_Result;
-
-                  when True  =>
-                     null;
-               end case;
-               Append_Nullary (Opcodes.End_Loop);
-               return Success;
-            end;
+            return Lower_Forever_Loop;
 
          when Ast.For_Loop          =>
             return Lower_For_Loop;

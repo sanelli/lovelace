@@ -348,6 +348,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Parser.Test_Flavor_Selection'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: flavor names",
+            Lovelace.Compiler.Tests.Parser.Test_Flavor_Names'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: identifier names",
             Lovelace.Compiler.Tests.Parser.Test_Identifier_Names'Access));
       Result.Add_Test

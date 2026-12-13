@@ -57,8 +57,10 @@ Thresholds live in the scripts and must match this table:
 | Essential complexity (per unit) | ≤ **10** |
 | Max loop nesting (per unit) | ≤ **4** |
 | CRAP (per joined unit) | ≤ **30** |
+| Average CRAP | ≤ **4** |
+| Uncovered call sites (report count) | ≤ **80** |
 
-Coupling, extra exits, average CRAP, and call-site coverage are **info only**.
+Coupling and extra exits are **info only**.
 
 Exit codes for gate scripts: **0** pass, **1** gate failure, **2** tool/parse failure (fail-closed).
 

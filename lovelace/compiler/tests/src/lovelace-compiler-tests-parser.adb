@@ -1722,6 +1722,15 @@ package body Lovelace.Compiler.Tests.Parser is
          "invalid flavor code");
    end Test_Flavor_Invalid_Condition;
 
+   procedure Test_Flavor_Names (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+   begin
+      AUnit.Assertions.Assert (Flavor.Name (Flavor.Wasi) = "wasi", "Name wasi");
+      AUnit.Assertions.Assert
+        (Flavor.Name (Flavor.Native) = "native", "Name native");
+      AUnit.Assertions.Assert (Flavor.Name (Flavor.Web) = "web", "Name web");
+   end Test_Flavor_Names;
+
    procedure Test_Flavor_Nested (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text : constant String :=

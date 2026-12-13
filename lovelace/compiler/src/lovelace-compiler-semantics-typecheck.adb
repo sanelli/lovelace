@@ -15,6 +15,11 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    function Check_Boolean_Target
      (Target : Lovelace_Types.Lovelace_Type;
       Source : Lovelace_Types.Lovelace_Type) return Assign_Result;
+
+   function Check_Cast_From_Literal
+     (Source : Lovelace_Types.Lovelace_Type;
+      Target : Lovelace_Types.Lovelace_Type) return Type_Result;
+   --  Cast when Source is Integer_Literal_Class.
    --  Assignability when Target is a boolean type.
 
    function Check_Float_Target
@@ -38,6 +43,9 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    --  Component-wise join of two tuple types of equal arity.
 
    function Failure (Detail : String) return Assign_Result;
+
+   function Integer_Bit_Count (Size : Types.Integer_Size) return Natural;
+   --  Bit width for a concrete integer size (8/16/32/64).
 
    function Literal_Fits_Integer
      (Expression : Types.Type_Expression; Value : Interfaces.Integer_32)
@@ -212,30 +220,7 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       end if;
 
       if Source.Class = Lovelace_Types.Integer_Literal_Class then
-         case Target.Class is
-            when Lovelace_Types.Integer_Class =>
-               declare
-                  Fit : constant Assign_Result :=
-                    Literal_Fits_Integer
-                      (Target.Expression, Source.Literal_Value);
-               begin
-                  if not Fit.Ok then
-                     return (Ok => False, Detail => Fit.Detail);
-                  end if;
-                  return (Ok => True, The_Type => Target);
-               end;
-
-            when Lovelace_Types.Float_Class   =>
-               return (Ok => True, The_Type => Target);
-
-            when others                       =>
-               return
-                 Type_Failure
-                   ("cannot cast "
-                    & Lovelace_Types.Image (Source)
-                    & " to "
-                    & Lovelace_Types.Image (Target));
-         end case;
+         return Check_Cast_From_Literal (Source, Target);
       end if;
 
       if Is_Same_Concrete_Type (Source, Target) then
@@ -255,6 +240,36 @@ package body Lovelace.Compiler.Semantics.Typecheck is
            & " to "
            & Lovelace_Types.Image (Target));
    end Check_Cast;
+
+   function Check_Cast_From_Literal
+     (Source : Lovelace_Types.Lovelace_Type;
+      Target : Lovelace_Types.Lovelace_Type) return Type_Result is
+   begin
+      case Target.Class is
+         when Lovelace_Types.Integer_Class =>
+            declare
+               Fit : constant Assign_Result :=
+                 Literal_Fits_Integer
+                   (Target.Expression, Source.Literal_Value);
+            begin
+               if not Fit.Ok then
+                  return (Ok => False, Detail => Fit.Detail);
+               end if;
+               return (Ok => True, The_Type => Target);
+            end;
+
+         when Lovelace_Types.Float_Class   =>
+            return (Ok => True, The_Type => Target);
+
+         when others                       =>
+            return
+              Type_Failure
+                ("cannot cast "
+                 & Lovelace_Types.Image (Source)
+                 & " to "
+                 & Lovelace_Types.Image (Target));
+      end case;
+   end Check_Cast_From_Literal;
 
    function Check_Comparison
      (Left  : Lovelace_Types.Lovelace_Type;
@@ -536,6 +551,23 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       end case;
    end Fit_Literal_Into_Numeric;
 
+   function Integer_Bit_Count (Size : Types.Integer_Size) return Natural is
+   begin
+      case Size is
+         when Types.Bits_8  =>
+            return 8;
+
+         when Types.Bits_16 =>
+            return 16;
+
+         when Types.Bits_32 =>
+            return 32;
+
+         when Types.Bits_64 =>
+            return 64;
+      end case;
+   end Integer_Bit_Count;
+
    function Is_Assignable
      (Target : Lovelace_Types.Lovelace_Type;
       Source : Lovelace_Types.Lovelace_Type) return Boolean
@@ -640,31 +672,20 @@ package body Lovelace.Compiler.Semantics.Typecheck is
      (Expression : Types.Type_Expression; Value : Interfaces.Integer_32)
       return Assign_Result
    is
-      Bits : Natural;
+      Bits : constant Natural := Integer_Bit_Count (Expression.Integer_Bit_Size);
       Low  : Long_Long_Integer;
       High : Long_Long_Integer;
       Wide : constant Long_Long_Integer := Long_Long_Integer (Value);
    begin
-      case Expression.Integer_Bit_Size is
-         when Types.Bits_8  =>
-            Bits := 8;
-
-         when Types.Bits_16 =>
-            Bits := 16;
-
-         when Types.Bits_32 =>
-            Bits := 32;
-
-         when Types.Bits_64 =>
-            --  Host literals are Integer_32; every value fits signed i64, and non-negative fits u64.
-            if Expression.The_Signedness = Types.Unsigned and then Value < 0
-            then
-               return
-                 Failure
-                   ("negative literal cannot be assigned to an unsigned integer");
-            end if;
-            return (Ok => True);
-      end case;
+      --  Host literals are Integer_32; every value fits signed i64, and non-negative fits u64.
+      if Bits = 64 then
+         if Expression.The_Signedness = Types.Unsigned and then Value < 0 then
+            return
+              Failure
+                ("negative literal cannot be assigned to an unsigned integer");
+         end if;
+         return (Ok => True);
+      end if;
 
       case Expression.The_Signedness is
          when Types.Signed   =>

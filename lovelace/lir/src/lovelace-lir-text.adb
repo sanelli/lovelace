@@ -82,6 +82,9 @@ package body Lovelace.Lir.Text is
    --  "0x" followed by exactly Width upper-case hex digits of Value.
    function Hex_Digits (Scalar : Natural) return String;
    function Indent (Level : Natural) return String;
+   function Indexed_Operand_Token
+     (Item : Instructions.Instruction) return String;
+   --  Text form for Call / Local_Get / Local_Set.
    function Instruction_Token (Item : Instructions.Instruction) return String;
    function Stack_Arithmetic_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String;
@@ -604,6 +607,24 @@ package body Lovelace.Lir.Text is
       return Spaces;
    end Indent;
 
+   function Indexed_Operand_Token
+     (Item : Instructions.Instruction) return String is
+   begin
+      case Item.Operation is
+         when Opcodes.Call      =>
+            return "(call " & Unsigned_Image (Item.Target_Index) & ")";
+
+         when Opcodes.Local_Get =>
+            return "(local.get " & Unsigned_Image (Item.Local_Index) & ")";
+
+         when Opcodes.Local_Set =>
+            return "(local.set " & Unsigned_Image (Item.Local_Index) & ")";
+
+         when others            =>
+            return "(noop)";
+      end case;
+   end Indexed_Operand_Token;
+
    function Instruction_Token (Item : Instructions.Instruction) return String
    is
    begin
@@ -617,14 +638,8 @@ package body Lovelace.Lir.Text is
             | Opcodes.Constant_F64                 =>
             return Constant_Instruction_Token (Item);
 
-         when Opcodes.Call                         =>
-            return "(call " & Unsigned_Image (Item.Target_Index) & ")";
-
-         when Opcodes.Local_Get                    =>
-            return "(local.get " & Unsigned_Image (Item.Local_Index) & ")";
-
-         when Opcodes.Local_Set                    =>
-            return "(local.set " & Unsigned_Image (Item.Local_Index) & ")";
+         when Opcodes.Call | Opcodes.Local_Get | Opcodes.Local_Set =>
+            return Indexed_Operand_Token (Item);
 
          when Opcodes.Add_I32
             | Opcodes.Sub_I32

@@ -43,6 +43,7 @@ $CoverageLevel = 'stmt+decision+fun_call'
 $StatementMinimum = 95
 $DecisionMinimum = 95
 $FunCallMinimum = 95
+$CallUncoveredMaximum = 80
 $RtsProject = 'gnatcov_rts.gpr'
 
 $UnitTestCrates = @(
@@ -390,13 +391,14 @@ $Summary = [ordered]@{
     decision_total        = $Decision.Total
     fun_call_fully        = $FunCall.FullyCovered
     fun_call_total        = $FunCall.Total
-    function_uncovered    = $FunctionUncovered
-    call_uncovered        = $CallUncovered
-    statement_minimum     = $StatementMinimum
-    decision_minimum      = $DecisionMinimum
-    fun_call_minimum      = $FunCallMinimum
-    gates_skipped         = [bool] $SkipGates
-    note                  = 'fun_call_percent is gnatcov combined Function+call fully-covered ratio; function_uncovered/call_uncovered are report counts (call-site is report-only for sticky comment).'
+    function_uncovered        = $FunctionUncovered
+    call_uncovered            = $CallUncovered
+    statement_minimum         = $StatementMinimum
+    decision_minimum          = $DecisionMinimum
+    fun_call_minimum          = $FunCallMinimum
+    call_uncovered_maximum    = $CallUncoveredMaximum
+    gates_skipped             = [bool] $SkipGates
+    note                      = 'fun_call_percent is gnatcov combined Function+call fully-covered ratio; call_uncovered is gated (<= call_uncovered_maximum).'
 }
 
 ($Summary | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $SummaryPath -Encoding utf8
@@ -407,7 +409,7 @@ Write-Host ("  Statement:  {0,3}%  (gate >= {1}%)  {2}/{3}" -f $Stmt.Percent, $S
 Write-Host ("  Decision:   {0,3}%  (gate >= {1}%)  {2}/{3}" -f $Decision.Percent, $DecisionMinimum, $Decision.FullyCovered, $Decision.Total)
 Write-Host ("  Fun_call:   {0,3}%  (gate >= {1}%)  {2}/{3}" -f $FunCall.Percent, $FunCallMinimum, $FunCall.FullyCovered, $FunCall.Total)
 Write-Host ("  Uncovered functions (report): {0}" -f $FunctionUncovered)
-Write-Host ("  Uncovered calls (report):     {0}" -f $CallUncovered)
+Write-Host ("  Uncovered calls (report):     {0}  (gate <= {1})" -f $CallUncovered, $CallUncoveredMaximum)
 Write-Host "  Wrote $SummaryPath"
 
 if ($SkipGates) {
@@ -424,6 +426,9 @@ if ($Decision.Percent -lt $DecisionMinimum) {
 }
 if ($FunCall.Percent -lt $FunCallMinimum) {
     $Failures += "fun_call coverage $($FunCall.Percent)% < $FunCallMinimum%"
+}
+if ($CallUncovered -gt $CallUncoveredMaximum) {
+    $Failures += "uncovered calls $CallUncovered > $CallUncoveredMaximum"
 }
 
 if ($Failures.Count -gt 0) {
