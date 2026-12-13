@@ -3209,4 +3209,119 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          "entrypoint: call helper");
    end Test_Statement_And_Function_Bodies;
 
+   procedure Test_Value_Yielding_Blocks_Loops (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      function Op
+        (Body_Seq : Lovelace.Lir.Instructions.Instruction_Sequence;
+         Index    : Positive) return Lovelace.Lir.Opcodes.Opcode
+      is (Lovelace.Lir.Instructions.Element (Body_Seq, Index).Operation);
+
+      function Local
+        (Body_Seq : Lovelace.Lir.Instructions.Instruction_Sequence;
+         Index    : Positive) return Interfaces.Unsigned_32
+      is (Lovelace.Lir.Instructions.Element (Body_Seq, Index).Local_Index);
+
+      function Imm
+        (Body_Seq : Lovelace.Lir.Instructions.Instruction_Sequence;
+         Index    : Positive) return Interfaces.Integer_32
+      is (Lovelace.Lir.Instructions.Element (Body_Seq, Index).Immediate_I32);
+
+      Expr_Src    : constant String :=
+        "module Demo is procedure Run() is declare X : integer; begin "
+        & "X := begin := 1; end; end; end.";
+      Drop_Src    : constant String :=
+        "module Demo is procedure Run() is begin begin := 42; end; end; end.";
+      Tup_Src     : constant String :=
+        "module Demo is procedure Run() is declare A, B : integer; begin "
+        & "A, B := begin := 1, 2; end; end; end.";
+      Expr_Lir    : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Expr_Src, "yielding expr"), "yielding expr");
+      Drop_Lir    : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Drop_Src, "yielding drop"), "yielding drop");
+      Tup_Lir     : constant Modules.Module :=
+        Support.Must_Generate
+          (Support.Must_Parse (Tup_Src, "yielding tuple"), "yielding tuple");
+      Expr_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Expr_Lir, 1));
+      Drop_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Drop_Lir, 1));
+      Tup_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Tup_Lir, 1));
+      Expr_Locals : constant Natural :=
+        Lovelace.Lir.Types.Length
+          (Subroutines.Get_Locals (Modules.Get_Subroutine (Expr_Lir, 1)));
+   begin
+      --  X := begin := 1; end;  Ã¢ÂÂ init result; store 1; get result; set X
+      AUnit.Assertions.Assert (Expr_Locals = 2, "expr: X + result.1");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Expr_Body) = 6, "expr: 6 ops");
+      AUnit.Assertions.Assert
+        (Op (Expr_Body, 1) = Lovelace.Lir.Opcodes.Constant_I32
+         and then Imm (Expr_Body, 1) = 0,
+         "expr: init 0");
+      AUnit.Assertions.Assert
+        (Op (Expr_Body, 2) = Lovelace.Lir.Opcodes.Local_Set
+         and then Local (Expr_Body, 2) = 2,
+         "expr: init store result");
+      AUnit.Assertions.Assert
+        (Op (Expr_Body, 3) = Lovelace.Lir.Opcodes.Constant_I32
+         and then Imm (Expr_Body, 3) = 1,
+         "expr: := 1");
+      AUnit.Assertions.Assert
+        (Op (Expr_Body, 4) = Lovelace.Lir.Opcodes.Local_Set
+         and then Local (Expr_Body, 4) = 2,
+         "expr: store result");
+      AUnit.Assertions.Assert
+        (Op (Expr_Body, 5) = Lovelace.Lir.Opcodes.Local_Get
+         and then Local (Expr_Body, 5) = 2,
+         "expr: load result");
+      AUnit.Assertions.Assert
+        (Op (Expr_Body, 6) = Lovelace.Lir.Opcodes.Local_Set
+         and then Local (Expr_Body, 6) = 1,
+         "expr: set X");
+
+      --  Statement drop: init + store 42; no final Local_Get of result.
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Drop_Body) = 4, "drop: 4 ops");
+      AUnit.Assertions.Assert
+        (Op (Drop_Body, 3) = Lovelace.Lir.Opcodes.Constant_I32
+         and then Imm (Drop_Body, 3) = 42,
+         "drop: := 42");
+      AUnit.Assertions.Assert
+        (Op (Drop_Body, 4) = Lovelace.Lir.Opcodes.Local_Set, "drop: store");
+      declare
+         Found_Get : Boolean := False;
+      begin
+         for Index in 1 .. Lovelace.Lir.Instructions.Length (Drop_Body) loop
+            if Op (Drop_Body, Index) = Lovelace.Lir.Opcodes.Local_Get then
+               Found_Get := True;
+            end if;
+         end loop;
+         AUnit.Assertions.Assert (not Found_Get, "drop: no Local_Get");
+      end;
+
+      --  A, B := begin := 1, 2; end;  Ã¢ÂÂ two result temps; loads; set B then A (LIFO).
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Tup_Body) = 12, "tuple: 12 ops");
+      AUnit.Assertions.Assert
+        (Op (Tup_Body, 9) = Lovelace.Lir.Opcodes.Local_Get
+         and then Local (Tup_Body, 9) = 3,
+         "tuple: get result.1");
+      AUnit.Assertions.Assert
+        (Op (Tup_Body, 10) = Lovelace.Lir.Opcodes.Local_Get
+         and then Local (Tup_Body, 10) = 4,
+         "tuple: get result.2");
+      AUnit.Assertions.Assert
+        (Op (Tup_Body, 11) = Lovelace.Lir.Opcodes.Local_Set
+         and then Local (Tup_Body, 11) = 2,
+         "tuple: set B first (stack top)");
+      AUnit.Assertions.Assert
+        (Op (Tup_Body, 12) = Lovelace.Lir.Opcodes.Local_Set
+         and then Local (Tup_Body, 12) = 1,
+         "tuple: set A second");
+   end Test_Value_Yielding_Blocks_Loops;
+
 end Lovelace.Compiler.Tests.Ir_Generator;

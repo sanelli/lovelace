@@ -76,7 +76,13 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Program entrypoint | Outer `begin`…`end` wrapped as a `Nested_Block` statement (same flattening path) |
 | Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear) |
 | Assignment `LHS₁, … := RHS₁, …` | For each pair in order: evaluate RHS then `Local_Set` (1-based; params first, then flattened locals) |
+| Assignment `LHS₁, …, LHSₙ := E` (n ≥ 2, one RHS) | Lower `E` (tuple / yielding expr leaves n stack values); `Local_Set` targets **last → first** (stack LIFO) |
+| Bare `:= E₁, …, Eₙ;` | Store into active construct’s synthetic `result.<i>.<slot>` locals (init to typed zeros at construct entry) |
+| Block / loop **expression** with ≥1 bare `:=` | Alloc/init result temps; lower body; `Local_Get` each result slot (expression value) |
+| Block / loop **statement** with ≥1 bare `:=` | Same stores; **no** final `Local_Get` (values dropped; semantics may warn) |
 | Identifier expression | `Local_Get` (same 1-based index map) |
+
+Value-yielding constructs reuse ordinary `Local_*` plus step-19 structured control — **no new LIR opcodes**; the Wasm/WAT backends need no yielding-specific changes.
 | Boolean literal expression | `Constant_I32` 1 / 0 |
 | Integer literal expression | Bound to its context type (see [Numeric lowering](#numeric-lowering)): `Constant_I64` for 64-bit, else `Constant_I32` |
 | Unary `+` | Operand only (noop) |

@@ -96,10 +96,44 @@ package body Lovelace.Compiler.Ir_Generator is
         Element_Type => Binding_Vectors.Vector,
         "="          => Binding_Vectors."=");
 
+   pragma Style_Checks (Off);
+
+   --  One result temporary slot for a value-yielding block/loop construct.
+   type Result_Slot is record
+      Index      : Interfaces.Unsigned_32 := 0;
+      Value_Type : Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
+   end record;
+
+   package Result_Slot_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Result_Slot);
+
+   --  One yielding construct frame (inactive when the construct has no bare :=).
+   type Yielding_Frame is record
+      Active : Boolean := False;
+      Slots  : Result_Slot_Vectors.Vector;
+   end record;
+
+   package Yielding_Frame_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Yielding_Frame);
+
+   --  Joined result profile for a yielding construct (mirrors semantics Results).
+   type Yielding_Profile is record
+      Saw    : Boolean := False;
+      Arity  : Natural := 0;
+      Joined : Lovelace_Types.Lovelace_Type := Lovelace_Types.Unknown_Type;
+   end record;
+
    --  Scoped name->slot map; params occupy 1 .. Param_Count, then flattened locals.
+   --  Yielding frames and Symbols are threaded so block/loop expressions can lower.
    type Local_Map is record
       Scopes    : Scope_Vectors.Vector;
       Next_Slot : Positive := 1;
+      Yielding  : Yielding_Frame_Vectors.Vector;
+      Symbols   : Flat_Symbol_Vectors.Vector;
    end record;
 
    function Failure
@@ -152,6 +186,62 @@ package body Lovelace.Compiler.Ir_Generator is
    function Collect_Unique_Dependencies
      (The_Module : Ast.Module) return Ast.Using_Sequence;
 
+   function Component_Type_At
+     (The_Type : Lovelace_Types.Lovelace_Type; Index : Positive)
+      return Lovelace_Types.Lovelace_Type;
+   --  Tuple component Index, or The_Type when not a tuple.
+
+   function Compute_Yielding_Profile_From_Block
+     (The_Block : Ast.Block; Locals : Local_Map) return Yielding_Profile;
+   --  Join bare := sites inside The_Block (not nested Nested_Block/Loop constructs).
+
+   function Compute_Yielding_Profile_From_Loop
+     (The_Loop : Ast.Statement; Locals : Local_Map) return Yielding_Profile;
+   --  Profile for a loop construct (body Nested_Block shares the loop frame).
+
+   procedure Enter_Yielding
+     (Profile        : Yielding_Profile;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine);
+   --  Alloc/init result temps when Profile.Saw; push yielding frame.
+
+   procedure Leave_Yielding
+     (Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Load_Values    : Boolean);
+   --  Optionally Local_Get result slots; pop yielding frame.
+
+   function Lower_Block_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+
+   function Lower_Loop_Body
+     (The_Body       : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Loop body Nested_Block lowers without a separate yielding construct.
+
+   function Lower_Loop_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+
+   function Lower_Result_Assignment
+     (Values         : Ast.Expression_Sequence;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+
+   function Yielding_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type;
+   --  Joined result type of a Block_Expression / Loop_Expression.
+
    function Expression_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)
       return Lovelace_Types.Lovelace_Type;
@@ -183,21 +273,21 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Assignment
      (The_Assignment : Ast.Assignment_Statement;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
    --  Lower each Targets(i) := Values(i) pair in order (Local_Set per pair).
 
    function Lower_Between_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
    --  Emit Y <= X and X <= Z as two typed less-or-equal opcodes plus And_I32.
 
    function Lower_Binary_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result;
    --  Emit left, right, then the typed binary arithmetic / comparison / boolean opcode.
@@ -205,13 +295,13 @@ package body Lovelace.Compiler.Ir_Generator is
    function Lower_Call
      (The_Call       : Ast.Call_Statement;
       Symbols        : Flat_Symbol_Vectors.Vector;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
 
    function Lower_Cast_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
    --  Emit the operand, then the numeric conversion to the cast target.
@@ -222,7 +312,7 @@ package body Lovelace.Compiler.Ir_Generator is
       Else_Arm       : Ast.Expression;
       Opening        : Lovelace.Lir.Opcodes.Opcode;
       Arm_Type       : Lovelace_Types.Lovelace_Type;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
    --  Nest elsif value arms From_Index .. Length as valued if/else-of-if ending in Else_Arm.
@@ -241,7 +331,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type :=
         Lovelace_Types.Unknown_Type) return Generate_Result;
@@ -249,7 +339,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_If_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result;
    --  Emit valued If_Result_*, then arm, Else_Result + elsif nest / else, End_If_Result.
@@ -274,7 +364,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Literal_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result;
    --  Emit Constant_I32 for Boolean_Literal; Constant_I32 / I64 for Integer_Literal bound to Context.
@@ -294,7 +384,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Short_Circuit_Binary
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
    --  Emit left, And_Then_I32/Or_Else_I32, right, End_Short_Circuit.
@@ -322,7 +412,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Unary_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result;
    --  Emit unary + (noop), unary - as typed negation, or not as Eqz_I32.
@@ -720,7 +810,7 @@ package body Lovelace.Compiler.Ir_Generator is
             return Lovelace_Types.From_Expression (The_Expression.Target_Type);
 
          when Ast.Block_Expression | Ast.Loop_Expression =>
-            return Lovelace_Types.Unknown_Type;
+            return Yielding_Expression_Type (The_Expression, Locals);
       end case;
    end Expression_Type;
 
@@ -938,54 +1028,123 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Assignment
      (The_Assignment : Ast.Assignment_Statement;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
-      Rhs_Result : Generate_Result;
+      Target_Count : constant Natural := Ast.Length (The_Assignment.Targets);
+      Value_Count  : constant Natural := Ast.Length (The_Assignment.Values);
+      Rhs_Result   : Generate_Result;
+
+      function Store_Target (Index : Positive) return Generate_Result;
+      --  Local_Set Targets(Index) from the value currently on the stack.
+
+      function Store_Target (Index : Positive) return Generate_Result is
+         The_Target  : constant Ast.Assignment_Target :=
+           Ast.Element (The_Assignment.Targets, Index);
+         Target_Name : constant String :=
+           Ada.Strings.Unbounded.To_String (The_Target.Name);
+         Slot        : Positive;
+         Target_Type : Lovelace_Types.Lovelace_Type;
+      begin
+         if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
+            return
+              Failure
+                (Internal_Error,
+                 The_Target.Name_Span,
+                 "assignment target '"
+                 & Target_Name
+                 & "' was not resolved by semantic analysis");
+         end if;
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+             Local_Index => Interfaces.Unsigned_32 (Slot)));
+         return Success;
+      end Store_Target;
    begin
-      for Index in 1 .. Ast.Length (The_Assignment.Targets) loop
-         declare
-            The_Target  : constant Ast.Assignment_Target :=
-              Ast.Element (The_Assignment.Targets, Index);
-            Target_Name : constant String :=
-              Ada.Strings.Unbounded.To_String (The_Target.Name);
-            Slot        : Positive;
-            Target_Type : Lovelace_Types.Lovelace_Type;
-         begin
-            if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
-               return
-                 Failure
-                   (Internal_Error,
-                    The_Target.Name_Span,
-                    "assignment target '"
-                    & Target_Name
-                    & "' was not resolved by semantic analysis");
-            end if;
+      if Target_Count = Value_Count then
+         for Index in 1 .. Target_Count loop
+            declare
+               The_Target  : constant Ast.Assignment_Target :=
+                 Ast.Element (The_Assignment.Targets, Index);
+               Target_Name : constant String :=
+                 Ada.Strings.Unbounded.To_String (The_Target.Name);
+               Slot        : Positive;
+               Target_Type : Lovelace_Types.Lovelace_Type;
+            begin
+               if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
+                  return
+                    Failure
+                      (Internal_Error,
+                       The_Target.Name_Span,
+                       "assignment target '"
+                       & Target_Name
+                       & "' was not resolved by semantic analysis");
+               end if;
 
-            Rhs_Result :=
-              Lower_Expression
-                (Ast.Element (The_Assignment.Values, Index),
-                 Locals,
-                 Lir_Subroutine,
-                 Target_Type);
-            if not Rhs_Result.Ok then
+               Rhs_Result :=
+                 Lower_Expression
+                   (Ast.Element (The_Assignment.Values, Index),
+                    Locals,
+                    Lir_Subroutine,
+                    Target_Type);
+               case Rhs_Result.Ok is
+                  when False =>
+                     return Rhs_Result;
+
+                  when True  =>
+                     null;
+               end case;
+
+               Lovelace.Lir.Subroutines.Append_Instruction
+                 (Lir_Subroutine,
+                  (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+                   Local_Index => Interfaces.Unsigned_32 (Slot)));
+            end;
+         end loop;
+         return Success;
+      end if;
+
+      if Value_Count = 1 then
+         Rhs_Result :=
+           Lower_Expression
+             (Ast.Element (The_Assignment.Values, 1), Locals, Lir_Subroutine);
+         case Rhs_Result.Ok is
+            when False =>
                return Rhs_Result;
-            end if;
 
-            Lovelace.Lir.Subroutines.Append_Instruction
-              (Lir_Subroutine,
-               (Operation   => Lovelace.Lir.Opcodes.Local_Set,
-                Local_Index => Interfaces.Unsigned_32 (Slot)));
-         end;
-      end loop;
+            when True  =>
+               null;
+         end case;
+         --  Tuple components were pushed left-to-right; Local_Set pops, so store
+         --  targets from last to first so LHSâ receives component 1.
+         for Index in reverse 1 .. Target_Count loop
+            declare
+               Store_Result : constant Generate_Result := Store_Target (Index);
+            begin
+               case Store_Result.Ok is
+                  when False =>
+                     return Store_Result;
 
-      return Success;
+                  when True  =>
+                     null;
+               end case;
+            end;
+         end loop;
+         return Success;
+      end if;
+
+      return
+        Failure
+          (Internal_Error,
+           Ast.Element (The_Assignment.Targets, 1).Name_Span,
+           "assignment arity was not resolved by semantic analysis");
    end Lower_Assignment;
 
    function Lower_Between_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
@@ -1036,7 +1195,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Binary_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result
    is
@@ -1076,7 +1235,7 @@ package body Lovelace.Compiler.Ir_Generator is
    function Lower_Call
      (The_Call       : Ast.Call_Statement;
       Symbols        : Flat_Symbol_Vectors.Vector;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
@@ -1135,7 +1294,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Cast_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
@@ -1163,7 +1322,7 @@ package body Lovelace.Compiler.Ir_Generator is
       Else_Arm       : Ast.Expression;
       Opening        : Lovelace.Lir.Opcodes.Opcode;
       Arm_Type       : Lovelace_Types.Lovelace_Type;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
@@ -1279,7 +1438,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type :=
         Lovelace_Types.Unknown_Type) return Generate_Result
@@ -1288,12 +1447,12 @@ package body Lovelace.Compiler.Ir_Generator is
         Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal | Ast.Integer_Literal  =>
+         when Ast.Boolean_Literal | Ast.Integer_Literal =>
             return
               Lower_Literal_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Name_Reference                         =>
+         when Ast.Name_Reference                        =>
             declare
                Slot : Positive;
             begin
@@ -1315,47 +1474,48 @@ package body Lovelace.Compiler.Ir_Generator is
                  (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""));
             end;
 
-         when Ast.Group_Expression                       =>
+         when Ast.Group_Expression                      =>
             return
               Lower_Expression
                 (The_Expression.Operand.all, Locals, Lir_Subroutine, Context);
 
-         when Ast.Unary_Expression                       =>
+         when Ast.Unary_Expression                      =>
             return
               Lower_Unary_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Binary_Expression                      =>
+         when Ast.Binary_Expression                     =>
             return
               Lower_Binary_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Between_Expression                     =>
+         when Ast.Between_Expression                    =>
             return
               Lower_Between_Expression
                 (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.If_Expression                          =>
+         when Ast.If_Expression                         =>
             return
               Lower_If_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Cast_Expression                        =>
+         when Ast.Cast_Expression                       =>
             return
               Lower_Cast_Expression (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.Block_Expression | Ast.Loop_Expression =>
+         when Ast.Block_Expression                      =>
             return
-              Failure
-                (Internal_Error,
-                 The_Expression.Span,
-                 "value-yielding block/loop lowering is not implemented yet");
+              Lower_Block_Expression (The_Expression, Locals, Lir_Subroutine);
+
+         when Ast.Loop_Expression                       =>
+            return
+              Lower_Loop_Expression (The_Expression, Locals, Lir_Subroutine);
       end case;
    end Lower_Expression;
 
    function Lower_If_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result
    is
@@ -1529,7 +1689,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Literal_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result
    is
@@ -1661,7 +1821,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
       function Lower_Body_Then_Continue return Generate_Result is
          Body_Result : constant Generate_Result :=
-           Lower_Statement
+           Lower_Loop_Body
              (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
       begin
          case Body_Result.Ok is
@@ -1847,7 +2007,7 @@ package body Lovelace.Compiler.Ir_Generator is
          Emit_Continue_Test;
 
          Body_Result :=
-           Lower_Statement
+           Lower_Loop_Body
              (Ast.Loop_Body (The_Statement), Symbols, Locals, Lir_Subroutine);
          case Body_Result.Ok is
             when False =>
@@ -1906,7 +2066,7 @@ package body Lovelace.Compiler.Ir_Generator is
                Append_Nullary (Opcodes.Block);
                Append_Nullary (Opcodes.Begin_Loop);
                Body_Result :=
-                 Lower_Statement
+                 Lower_Loop_Body
                    (Ast.Loop_Body (The_Statement),
                     Symbols,
                     Locals,
@@ -1944,7 +2104,7 @@ package body Lovelace.Compiler.Ir_Generator is
                Append_Nullary (Opcodes.Block);
                Append_Nullary (Opcodes.Begin_Loop);
                Body_Result :=
-                 Lower_Statement
+                 Lower_Loop_Body
                    (Ast.Loop_Body (The_Statement),
                     Symbols,
                     Locals,
@@ -2024,7 +2184,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Short_Circuit_Binary
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
@@ -2088,6 +2248,7 @@ package body Lovelace.Compiler.Ir_Generator is
               & "'");
       end if;
 
+      Locals.Symbols := Symbols;
       Push_Scope (Locals);
       for Param_Index in 1 .. Param_Count loop
          declare
@@ -2139,30 +2300,28 @@ package body Lovelace.Compiler.Ir_Generator is
                 (Ast.Assignment_Of (The_Statement), Locals, Lir_Subroutine);
 
          when Ast.Result_Assignment =>
-            declare
-               Values : constant Ast.Expression_Sequence :=
-                 Ast.Result_Values (The_Statement);
-               Span   : Source.Source_Span :=
-                 (First => (Byte_Index => 1, Line => 1, Column => 1),
-                  Last  => (Byte_Index => 1, Line => 1, Column => 1));
-            begin
-               if Ast.Length (Values) >= 1 then
-                  Span := Ast.Element (Values, 1).Span;
-               end if;
-               return
-                 Failure
-                   (Internal_Error,
-                    Span,
-                    "result-assignment lowering is not implemented yet");
-            end;
+            return
+              Lower_Result_Assignment
+                (Ast.Result_Values (The_Statement), Locals, Lir_Subroutine);
 
          when Ast.Nested_Block      =>
-            return
-              Lower_Statement_Body
-                (The_Body       => Ast.Block_Of (The_Statement),
-                 Symbols        => Symbols,
-                 Locals         => Locals,
-                 Lir_Subroutine => Lir_Subroutine);
+            declare
+               The_Block   : constant Ast.Block :=
+                 Ast.Block_Of (The_Statement);
+               Profile     : constant Yielding_Profile :=
+                 Compute_Yielding_Profile_From_Block (The_Block, Locals);
+               Body_Result : Generate_Result;
+            begin
+               Enter_Yielding (Profile, Locals, Lir_Subroutine);
+               Body_Result :=
+                 Lower_Statement_Body
+                   (The_Body       => The_Block,
+                    Symbols        => Symbols,
+                    Locals         => Locals,
+                    Lir_Subroutine => Lir_Subroutine);
+               Leave_Yielding (Locals, Lir_Subroutine, Load_Values => False);
+               return Body_Result;
+            end;
 
          when Ast.If_Statement      =>
             return
@@ -2170,9 +2329,18 @@ package body Lovelace.Compiler.Ir_Generator is
                 (The_Statement, Symbols, Locals, Lir_Subroutine);
 
          when Ast.Loop_Statement    =>
-            return
-              Lower_Loop_Statement
-                (The_Statement, Symbols, Locals, Lir_Subroutine);
+            declare
+               Profile     : constant Yielding_Profile :=
+                 Compute_Yielding_Profile_From_Loop (The_Statement, Locals);
+               Loop_Result : Generate_Result;
+            begin
+               Enter_Yielding (Profile, Locals, Lir_Subroutine);
+               Loop_Result :=
+                 Lower_Loop_Statement
+                   (The_Statement, Symbols, Locals, Lir_Subroutine);
+               Leave_Yielding (Locals, Lir_Subroutine, Load_Values => False);
+               return Loop_Result;
+            end;
       end case;
    end Lower_Statement;
 
@@ -2302,7 +2470,7 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Lower_Unary_Expression
      (The_Expression : Ast.Expression;
-      Locals         : Local_Map;
+      Locals         : in out Local_Map;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
       Context        : Lovelace_Types.Lovelace_Type) return Generate_Result
    is
@@ -2559,5 +2727,428 @@ package body Lovelace.Compiler.Ir_Generator is
                  & Lovelace.Lir.Errors.Error_Code'Image (Validation.Error));
       end case;
    end Validate_Module;
+
+   function Component_Type_At
+     (The_Type : Lovelace_Types.Lovelace_Type; Index : Positive)
+      return Lovelace_Types.Lovelace_Type is
+   begin
+      if The_Type.Class = Lovelace_Types.Tuple_Class then
+         return Lovelace_Types.Component (The_Type, Index);
+      end if;
+      return The_Type;
+   end Component_Type_At;
+
+   procedure Join_Result_Site
+     (Profile   : in out Yielding_Profile;
+      Site_Type : Lovelace_Types.Lovelace_Type;
+      Arity     : Natural);
+   --  First site sets Profile; later sites require matching arity and Check_Join.
+
+   procedure Join_Result_Site
+     (Profile   : in out Yielding_Profile;
+      Site_Type : Lovelace_Types.Lovelace_Type;
+      Arity     : Natural)
+   is
+      Outcome : Typecheck.Type_Result;
+   begin
+      if not Profile.Saw then
+         Profile := (Saw => True, Arity => Arity, Joined => Site_Type);
+         return;
+      end if;
+      if Profile.Arity /= Arity then
+         Profile.Joined := Lovelace_Types.Unknown_Type;
+         return;
+      end if;
+      Outcome := Typecheck.Check_Join (Profile.Joined, Site_Type);
+      case Outcome.Ok is
+         when True  =>
+            Profile.Joined := Outcome.The_Type;
+
+         when False =>
+            Profile.Joined := Lovelace_Types.Unknown_Type;
+      end case;
+   end Join_Result_Site;
+
+   procedure Walk_Result_Sites
+     (The_Statement          : Ast.Statement;
+      Locals                 : Local_Map;
+      Profile                : in out Yielding_Profile;
+      Inside_Loop_Body_Block : Boolean);
+   --  Collect := sites. Nested_Block is a separate construct unless Inside_Loop_Body_Block.
+
+   procedure Walk_Result_Sites
+     (The_Statement          : Ast.Statement;
+      Locals                 : Local_Map;
+      Profile                : in out Yielding_Profile;
+      Inside_Loop_Body_Block : Boolean)
+   is
+      Values     : Ast.Expression_Sequence;
+      Count      : Natural;
+      Components : Lovelace_Types.Component_Sequence;
+      Value_Type : Lovelace_Types.Lovelace_Type;
+      Site_Type  : Lovelace_Types.Lovelace_Type;
+   begin
+      case Ast.Kind (The_Statement) is
+         when Ast.Result_Assignment                          =>
+            Values := Ast.Result_Values (The_Statement);
+            Count := Ast.Length (Values);
+            Components := Lovelace_Types.Empty_Component_Sequence;
+            for Index in 1 .. Count loop
+               Value_Type :=
+                 Expression_Type (Ast.Element (Values, Index), Locals);
+               Lovelace_Types.Append (Components, Value_Type);
+            end loop;
+            Site_Type :=
+              (if Count = 1
+               then Lovelace_Types.Element (Components, 1)
+               else Lovelace_Types.Tuple_Type (Components));
+            Join_Result_Site (Profile, Site_Type, Count);
+
+         when Ast.Nested_Block                               =>
+            if Inside_Loop_Body_Block then
+               declare
+                  Body_Items : constant Ast.Statement_Sequence :=
+                    Ast.Statements (Ast.Block_Of (The_Statement));
+               begin
+                  for Index in 1 .. Ast.Length (Body_Items) loop
+                     Walk_Result_Sites
+                       (Ast.Element (Body_Items, Index),
+                        Locals,
+                        Profile,
+                        Inside_Loop_Body_Block => False);
+                  end loop;
+               end;
+            end if;
+
+         when Ast.If_Statement                               =>
+            Walk_Result_Sites
+              (Ast.Then_Body (The_Statement),
+               Locals,
+               Profile,
+               Inside_Loop_Body_Block => False);
+            declare
+               Elsifs : constant Ast.Elsif_Sequence :=
+                 Ast.Elsifs (The_Statement);
+            begin
+               for Index in 1 .. Ast.Length (Elsifs) loop
+                  Walk_Result_Sites
+                    (Ast.Elsif_Body (Elsifs, Index),
+                     Locals,
+                     Profile,
+                     Inside_Loop_Body_Block => False);
+               end loop;
+            end;
+            if Ast.Has_Else (The_Statement) then
+               Walk_Result_Sites
+                 (Ast.Else_Body (The_Statement),
+                  Locals,
+                  Profile,
+                  Inside_Loop_Body_Block => False);
+            end if;
+
+         when Ast.Call | Ast.Assignment | Ast.Loop_Statement =>
+            null;
+      end case;
+   end Walk_Result_Sites;
+
+   function Compute_Yielding_Profile_From_Block
+     (The_Block : Ast.Block; Locals : Local_Map) return Yielding_Profile
+   is
+      Profile    : Yielding_Profile;
+      Body_Items : constant Ast.Statement_Sequence :=
+        Ast.Statements (The_Block);
+   begin
+      for Index in 1 .. Ast.Length (Body_Items) loop
+         Walk_Result_Sites
+           (Ast.Element (Body_Items, Index),
+            Locals,
+            Profile,
+            Inside_Loop_Body_Block => False);
+      end loop;
+      return Profile;
+   end Compute_Yielding_Profile_From_Block;
+
+   function Compute_Yielding_Profile_From_Loop
+     (The_Loop : Ast.Statement; Locals : Local_Map) return Yielding_Profile
+   is
+      Profile   : Yielding_Profile;
+      Loop_Body : constant Ast.Statement := Ast.Loop_Body (The_Loop);
+   begin
+      case Ast.Kind (Loop_Body) is
+         when Ast.Nested_Block =>
+            Walk_Result_Sites
+              (Loop_Body, Locals, Profile, Inside_Loop_Body_Block => True);
+
+         when others           =>
+            Walk_Result_Sites
+              (Loop_Body, Locals, Profile, Inside_Loop_Body_Block => False);
+      end case;
+      return Profile;
+   end Compute_Yielding_Profile_From_Loop;
+
+   procedure Append_Default_Init
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      The_Type       : Lovelace_Types.Lovelace_Type);
+   --  Push a typed zero / false for result-temp initialization.
+
+   procedure Append_Default_Init
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      The_Type       : Lovelace_Types.Lovelace_Type) is
+   begin
+      case The_Type.Class is
+         when Lovelace_Types.Boolean_Class
+            | Lovelace_Types.Integer_Class
+            | Lovelace_Types.Integer_Literal_Class =>
+            Numeric.Append_Integer_Constant (Lir_Subroutine, The_Type, 0);
+
+         when Lovelace_Types.Float_Class           =>
+            case The_Type.Expression.Float_Bit_Size is
+               when Lovelace.Compiler.Types.Bits_64 =>
+                  Lovelace.Lir.Subroutines.Append_Instruction
+                    (Lir_Subroutine,
+                     (Operation     => Lovelace.Lir.Opcodes.Constant_F64,
+                      Immediate_F64 => 0));
+
+               when Lovelace.Compiler.Types.Bits_32 =>
+                  Lovelace.Lir.Subroutines.Append_Instruction
+                    (Lir_Subroutine,
+                     (Operation     => Lovelace.Lir.Opcodes.Constant_F32,
+                      Immediate_F32 => 0));
+            end case;
+
+         when others                               =>
+            Numeric.Append_Integer_Constant
+              (Lir_Subroutine, Lovelace_Types.Boolean_Type, 0);
+      end case;
+   end Append_Default_Init;
+
+   procedure Enter_Yielding
+     (Profile        : Yielding_Profile;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+   is
+      Frame : Yielding_Frame;
+      Count : Natural;
+      Comp  : Lovelace_Types.Lovelace_Type;
+      Slot  : Positive;
+      Image : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      --  Backend: result temps are ordinary Local_Get/Local_Set (no new opcodes).
+      if not Profile.Saw then
+         Frame.Active := False;
+         Yielding_Frame_Vectors.Append (Locals.Yielding, Frame);
+         return;
+      end if;
+
+      Count :=
+        (if Profile.Joined.Class = Lovelace_Types.Tuple_Class
+         then Lovelace_Types.Component_Count (Profile.Joined)
+         else 1);
+      Frame.Active := True;
+      for Index in 1 .. Count loop
+         Comp := Component_Type_At (Profile.Joined, Index);
+         Slot := Numeric.Next_Local_Slot (Lir_Subroutine);
+         Image :=
+           Ada.Strings.Unbounded.To_Unbounded_String
+             ("result."
+              & Ada.Strings.Fixed.Trim
+                  (Positive'Image (Index), Ada.Strings.Left)
+              & "."
+              & Ada.Strings.Fixed.Trim
+                  (Positive'Image (Slot), Ada.Strings.Left));
+         Lovelace.Lir.Subroutines.Append_Local
+           (Lir_Subroutine,
+            Ada.Strings.Unbounded.To_String (Image),
+            Map_Value_Type (Comp.Expression));
+         Locals.Next_Slot := Slot + 1;
+         Append_Default_Init (Lir_Subroutine, Comp);
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+             Local_Index => Interfaces.Unsigned_32 (Slot)));
+         Result_Slot_Vectors.Append
+           (Frame.Slots,
+            Result_Slot'
+              (Index => Interfaces.Unsigned_32 (Slot), Value_Type => Comp));
+      end loop;
+      Yielding_Frame_Vectors.Append (Locals.Yielding, Frame);
+   end Enter_Yielding;
+
+   procedure Leave_Yielding
+     (Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Load_Values    : Boolean)
+   is
+      Frame : Yielding_Frame;
+   begin
+      if Natural (Locals.Yielding.Length) = 0 then
+         return;
+      end if;
+      Frame := Locals.Yielding.Last_Element;
+      Locals.Yielding.Delete_Last;
+      if Load_Values and then Frame.Active then
+         for Index in 1 .. Natural (Frame.Slots.Length) loop
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+                Local_Index => Frame.Slots.Element (Index).Index));
+         end loop;
+      end if;
+   end Leave_Yielding;
+
+   function Lower_Block_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      The_Block   : constant Ast.Block := Ast.Block_Of (The_Expression);
+      Profile     : constant Yielding_Profile :=
+        Compute_Yielding_Profile_From_Block (The_Block, Locals);
+      Body_Result : Generate_Result;
+   begin
+      Enter_Yielding (Profile, Locals, Lir_Subroutine);
+      Body_Result :=
+        Lower_Statement_Body
+          (The_Body       => The_Block,
+           Symbols        => Locals.Symbols,
+           Locals         => Locals,
+           Lir_Subroutine => Lir_Subroutine);
+      case Body_Result.Ok is
+         when False =>
+            Leave_Yielding (Locals, Lir_Subroutine, Load_Values => False);
+            return Body_Result;
+
+         when True  =>
+            null;
+      end case;
+      Leave_Yielding (Locals, Lir_Subroutine, Load_Values => True);
+      return Success;
+   end Lower_Block_Expression;
+
+   function Lower_Loop_Body
+     (The_Body       : Ast.Statement;
+      Symbols        : Flat_Symbol_Vectors.Vector;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result is
+   begin
+      case Ast.Kind (The_Body) is
+         when Ast.Nested_Block =>
+            return
+              Lower_Statement_Body
+                (Ast.Block_Of (The_Body), Symbols, Locals, Lir_Subroutine);
+
+         when others           =>
+            return Lower_Statement (The_Body, Symbols, Locals, Lir_Subroutine);
+      end case;
+   end Lower_Loop_Body;
+
+   function Lower_Loop_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      The_Loop    : constant Ast.Statement := Ast.Loop_Of (The_Expression);
+      Profile     : constant Yielding_Profile :=
+        Compute_Yielding_Profile_From_Loop (The_Loop, Locals);
+      Loop_Result : Generate_Result;
+   begin
+      Enter_Yielding (Profile, Locals, Lir_Subroutine);
+      Loop_Result :=
+        Lower_Loop_Statement
+          (The_Loop, Locals.Symbols, Locals, Lir_Subroutine);
+      case Loop_Result.Ok is
+         when False =>
+            Leave_Yielding (Locals, Lir_Subroutine, Load_Values => False);
+            return Loop_Result;
+
+         when True  =>
+            null;
+      end case;
+      Leave_Yielding (Locals, Lir_Subroutine, Load_Values => True);
+      return Success;
+   end Lower_Loop_Expression;
+
+   function Lower_Result_Assignment
+     (Values         : Ast.Expression_Sequence;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Count : constant Natural := Ast.Length (Values);
+      Frame : Yielding_Frame;
+      Rhs   : Generate_Result;
+      Span  : Source.Source_Span :=
+        (First => (Byte_Index => 1, Line => 1, Column => 1),
+         Last  => (Byte_Index => 1, Line => 1, Column => 1));
+   begin
+      if Count >= 1 then
+         Span := Ast.Element (Values, 1).Span;
+      end if;
+      if Natural (Locals.Yielding.Length) = 0 then
+         return
+           Failure
+             (Internal_Error,
+              Span,
+              "result assignment without an active yielding frame");
+      end if;
+      Frame := Locals.Yielding.Last_Element;
+      if not Frame.Active or else Natural (Frame.Slots.Length) /= Count then
+         return
+           Failure
+             (Internal_Error,
+              Span,
+              "result assignment arity does not match yielding frame");
+      end if;
+      for Index in 1 .. Count loop
+         Rhs :=
+           Lower_Expression
+             (Ast.Element (Values, Index),
+              Locals,
+              Lir_Subroutine,
+              Frame.Slots.Element (Index).Value_Type);
+         case Rhs.Ok is
+            when False =>
+               return Rhs;
+
+            when True  =>
+               null;
+         end case;
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+             Local_Index => Frame.Slots.Element (Index).Index));
+      end loop;
+      return Success;
+   end Lower_Result_Assignment;
+
+   function Yielding_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type
+   is
+      Profile : Yielding_Profile;
+   begin
+      case The_Expression.Kind is
+         when Ast.Block_Expression =>
+            Profile :=
+              Compute_Yielding_Profile_From_Block
+                (Ast.Block_Of (The_Expression), Locals);
+
+         when Ast.Loop_Expression  =>
+            Profile :=
+              Compute_Yielding_Profile_From_Loop
+                (Ast.Loop_Of (The_Expression), Locals);
+
+         when others               =>
+            return Lovelace_Types.Unknown_Type;
+      end case;
+      if Profile.Saw then
+         return Profile.Joined;
+      end if;
+      return
+        Lovelace_Types.From_Expression (Lovelace.Compiler.Types.Unit_Type);
+   end Yielding_Expression_Type;
 
 end Lovelace.Compiler.Ir_Generator;

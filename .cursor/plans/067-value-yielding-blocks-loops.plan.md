@@ -31,10 +31,10 @@ todos:
     status: completed
   - id: "10"
     content: "10. IR: result temps, stores, expression loads / statement drop; AUnit."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Backend confirm / gap-fill AUnit."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Docs + TextMate + sample; 2.001 cross-ref tidy."
     status: pending
