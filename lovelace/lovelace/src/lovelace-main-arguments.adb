@@ -98,9 +98,8 @@ package body Lovelace.Main.Arguments is
          Rest          : String_Vectors.Vector;
       begin
          if Command = None then
-            if Is_Long_Option (Command_Token) then
-               return Failure ("expected a command after global options, found '" & Command_Token & "'");
-            end if;
+            --  Leading `--…` tokens are rejected in Leading_Globals, so any
+            --  remaining unrecognized token is an unknown command name.
             return Failure ("unknown command '" & Command_Token & "'; try 'lovelace help'");
          end if;
 

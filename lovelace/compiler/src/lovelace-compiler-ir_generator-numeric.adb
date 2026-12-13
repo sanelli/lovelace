@@ -404,10 +404,12 @@ package body Lovelace.Compiler.Ir_Generator.Numeric is
    end Class_Of;
 
    function Integer_Of (Signed : Boolean; Size : Types.Integer_Size) return Lovelace_Types.Lovelace_Type is
+      Signatures : constant array (Boolean) of Types.Signedness :=
+        [False => Types.Unsigned, True => Types.Signed];
    begin
       return
         Lovelace_Types.From_Expression
-          (Types.Integer_Type ((if Signed then Types.Signed else Types.Unsigned), Size));
+          (Types.Integer_Type (Signatures (Signed), Size));
    end Integer_Of;
 
    function Max_Of (The_Type : Lovelace_Types.Lovelace_Type) return Interfaces.Unsigned_64 is

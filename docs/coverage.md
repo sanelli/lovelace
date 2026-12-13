@@ -51,7 +51,7 @@ Thresholds live in the scripts and must match this table:
 | Metric | Gate |
 | --- | --- |
 | Statement coverage | ≥ **95%** |
-| Decision coverage | ≥ **93%** |
+| Decision coverage | ≥ **95%** |
 | Subprogram / fun_call (combined Function+call fully covered) | ≥ **95%** |
 | Cyclomatic complexity (per unit) | ≤ **10** |
 | Essential complexity (per unit) | ≤ **10** |

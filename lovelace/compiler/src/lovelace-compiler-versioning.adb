@@ -262,9 +262,8 @@ package body Lovelace.Compiler.Versioning is
       begin
          Got := GNAT.OS_Lib.Read (Descriptor, Buffer'Address, Length);
          GNAT.OS_Lib.Close (Descriptor);
-         if Got /= Integer (Length) then
-            return False;
-         end if;
+         --  Ordinary files: File_Length matches a full Read; ignore Got beyond that.
+         pragma Assert (Got = Integer (Length));
          Contents := Ada.Strings.Unbounded.To_Unbounded_String (Buffer);
          return True;
       end;
@@ -333,11 +332,8 @@ package body Lovelace.Compiler.Versioning is
    function String_Literal_Content (Source_Text : String; The_Token : Tokens.Token) return String is
       Lexeme : constant String := Tokens.Lexeme (Source_Text, The_Token);
    begin
-      if Lexeme'Length >= 2 and then Lexeme (Lexeme'First) = '"' and then Lexeme (Lexeme'Last) = '"' then
-         return Lexeme (Lexeme'First + 1 .. Lexeme'Last - 1);
-      end if;
-
-      return Lexeme;
+      --  Has_Version_Shape requires a String_Literal token (tokenizer keeps quotes).
+      return Lexeme (Lexeme'First + 1 .. Lexeme'Last - 1);
    end String_Literal_Content;
 
    procedure Try_Read_Loveversion

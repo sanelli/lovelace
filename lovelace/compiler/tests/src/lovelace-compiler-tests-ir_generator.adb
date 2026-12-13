@@ -2328,6 +2328,422 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                "name ref missing local: code");
          end;
       end;
+
+      --  Expression/statement lowering: propagate Find_Local misses through Part/Cond/Operand.
+      declare
+         procedure Fail_Src (Source_Text : String; Message : String);
+         --  Parse Source_Text and require Generate Internal_Error.
+
+         procedure Fail_Src (Source_Text : String; Message : String) is
+            Error : constant Ir_Gen.Ir_Generator_Error :=
+              Support.Must_Fail_Generate
+                (Support.Must_Parse (Source_Text, Message), Message);
+         begin
+            AUnit.Assertions.Assert
+              (Error.Code = Ir_Gen.Internal_Error, Message & ": code");
+         end Fail_Src;
+      begin
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := Missing + 1; end; end.",
+            "binary left missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := 1 + Missing; end; end.",
+            "binary right missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := 1 between Missing and 2; end; end.",
+            "between low missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := Missing between 1 and 2; end; end.",
+            "between value missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := 1 between 0 and Missing; end; end.",
+            "between high missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := cast<integer>(Missing); end; end.",
+            "cast operand missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := -Missing; end; end.",
+            "unary minus missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare F : boolean; begin "
+            & "F := not Missing; end; end.",
+            "unary not missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare F : boolean; begin "
+            & "F := Missing and then true; end; end.",
+            "and-then left missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare F : boolean; begin "
+            & "F := true and then Missing; end; end.",
+            "and-then right missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "if Missing then X := 1; end; end.",
+            "if cond missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "if true then X := Missing; end; end.",
+            "if then missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "if true then X := 1; else X := Missing; end; end.",
+            "if else missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "if true then X := 1; elsif Missing then X := 2; end; end.",
+            "elsif cond missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "if true then X := 1; elsif false then X := Missing; end; end.",
+            "elsif body missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := if Missing then 1 else 2; end; end.",
+            "if-expr cond missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := if true then Missing else 2; end; end.",
+            "if-expr then missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := if true then 1 else Missing; end; end.",
+            "if-expr else missing");
+         Fail_Src
+           ("module Demo is procedure Run() is declare X : integer; begin "
+            & "X := if true then 1 elsif Missing then 2 else 3; end; end.",
+            "if-expr elsif cond missing");
+         declare
+            Unit_Lir : constant Modules.Module :=
+              Support.Must_Generate
+                (Support.Must_Parse
+                   ("module Demo is procedure Run() is declare X : integer; begin "
+                    & "X := begin := begin end; end; end; end.",
+                    "unit result value expression"),
+                 "unit result value expression");
+         begin
+            AUnit.Assertions.Assert
+              (Modules.Subroutine_Count (Unit_Lir) >= 1,
+               "unit result value expression");
+         end;
+      end;
+
+      --  Hand-built assignment arity gap and empty result-assignment values.
+      declare
+         package U renames Ada.Strings.Unbounded;
+         Origin  : constant Source.Source_Span :=
+           (First => (Byte_Index => 1, Line => 1, Column => 1),
+            Last  => (Byte_Index => 1, Line => 1, Column => 1));
+         Targets : Ast.Assignment_Target_Sequence :=
+           Ast.Empty_Assignment_Target_Sequence;
+         Values  : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+         Locals  : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
+         Stmts   : Ast.Statement_Sequence := Ast.Empty_Body;
+         Block   : Ast.Block;
+         Error   : Ir_Gen.Ir_Generator_Error;
+
+         function Host_Run (Run_Block : Ast.Block) return Ast.Module;
+         --  Single exported Host.Run wrapping Run_Block.
+
+         function Host_Run (Run_Block : Ast.Block) return Ast.Module is
+            Run_Subs : Ast.Subroutine_Sequence := Ast.Empty_Subroutine_Sequence;
+         begin
+            Ast.Append
+              (Run_Subs,
+               Ast.Create_Subroutine
+                 (Name        => "Run",
+                  Module_Name => "Host",
+                  Name_Span   => Origin,
+                  Filename    => Source.Absent_Filename,
+                  Span        => Origin,
+                  Flags       => Ast.Export_Flag,
+                  Return_Type => Types.Unit_Type,
+                  Parameters  => Ast.Empty_Parameter_Sequence,
+                  The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
+                  Native      => (Present => False)));
+            return
+              Ast.Create_Module
+                (Name        => "Host",
+                 Name_Span   => Origin,
+                 Filename    => Source.Absent_Filename,
+                 Span        => Origin,
+                 Kind        => Ast.Module_Unit,
+                 Usings      => Ast.Empty_Using_Sequence,
+                 Subroutines => Run_Subs,
+                 Version     => "");
+         end Host_Run;
+      begin
+         Ast.Append
+           (Locals,
+            (Parameter_Name => U.To_Unbounded_String ("A"),
+             Name_Span      => Origin,
+             Filename       => Source.Absent_Filename,
+             Parameter_Type =>
+               Types.Integer_Type (Types.Signed, Types.Bits_32)));
+         Ast.Append
+           (Locals,
+            (Parameter_Name => U.To_Unbounded_String ("B"),
+             Name_Span      => Origin,
+             Filename       => Source.Absent_Filename,
+             Parameter_Type =>
+               Types.Integer_Type (Types.Signed, Types.Bits_32)));
+         Ast.Append
+           (Targets,
+            (Name      => U.To_Unbounded_String ("A"),
+             Name_Span => Origin,
+             Filename  => Source.Absent_Filename));
+         Ast.Append
+           (Targets,
+            (Name      => U.To_Unbounded_String ("B"),
+             Name_Span => Origin,
+             Filename  => Source.Absent_Filename));
+         Ast.Append
+           (Values,
+            (Kind     => Ast.Integer_Literal,
+             Lexeme   => U.To_Unbounded_String ("1"),
+             Span     => Origin,
+             Filename => Source.Absent_Filename,
+             others   => <>));
+         Ast.Append
+           (Values,
+            (Kind     => Ast.Integer_Literal,
+             Lexeme   => U.To_Unbounded_String ("2"),
+             Span     => Origin,
+             Filename => Source.Absent_Filename,
+             others   => <>));
+         Ast.Append
+           (Values,
+            (Kind     => Ast.Integer_Literal,
+             Lexeme   => U.To_Unbounded_String ("3"),
+             Span     => Origin,
+             Filename => Source.Absent_Filename,
+             others   => <>));
+         Ast.Append
+           (Stmts,
+            Ast.Make_Assignment_Statement
+              ((Targets => Targets, Values => Values)));
+         Block :=
+           Ast.Create_Block
+             (Usings     => Ast.Empty_Using_Sequence,
+              Locals     => Locals,
+              Statements => Stmts);
+         Error :=
+           Support.Must_Fail_Generate
+             (Host_Run (Block), "assignment arity unresolved");
+         AUnit.Assertions.Assert
+           (Error.Code = Ir_Gen.Internal_Error,
+            "assignment arity unresolved: code");
+
+         --  Hand-built between/cast/unary/short-circuit with Missing name refs.
+         declare
+            function Lit (Text : String) return Ast.Expression
+            is (Ast.Make_Integer_Literal
+                  (Text, Origin, Source.Absent_Filename));
+
+            function Name_Ref (Text : String) return Ast.Expression
+            is (Ast.Make_Name_Reference
+                  (Text, Origin, Source.Absent_Filename));
+
+            function Bool_Lit (Text : String) return Ast.Expression
+            is (Ast.Make_Boolean_Literal
+                  (Text, Origin, Source.Absent_Filename));
+
+            function Assign_To
+              (Target : String; Value : Ast.Expression) return Ast.Statement;
+            --  X := Value statement.
+
+            procedure Fail_Assign
+              (Value : Ast.Expression; Message : String);
+            --  Host.Run with local X := Value; expect Internal_Error.
+
+            function Assign_To
+              (Target : String; Value : Ast.Expression) return Ast.Statement
+            is
+               Assign_Targets : Ast.Assignment_Target_Sequence :=
+                 Ast.Empty_Assignment_Target_Sequence;
+               Assign_Values  : Ast.Expression_Sequence :=
+                 Ast.Empty_Expression_Sequence;
+            begin
+               Ast.Append
+                 (Assign_Targets,
+                  (Name      => U.To_Unbounded_String (Target),
+                   Name_Span => Origin,
+                   Filename  => Source.Absent_Filename));
+               Ast.Append (Assign_Values, Value);
+               return
+                 Ast.Make_Assignment_Statement
+                   ((Targets => Assign_Targets, Values => Assign_Values));
+            end Assign_To;
+
+            procedure Fail_Assign
+              (Value : Ast.Expression; Message : String)
+            is
+               Assign_Locals : Ast.Local_Sequence :=
+                 Ast.Empty_Local_Sequence;
+               Assign_Stmts  : Ast.Statement_Sequence := Ast.Empty_Body;
+               Assign_Block  : Ast.Block;
+            begin
+               Ast.Append
+                 (Assign_Locals,
+                  (Parameter_Name => U.To_Unbounded_String ("X"),
+                   Name_Span      => Origin,
+                   Filename       => Source.Absent_Filename,
+                   Parameter_Type =>
+                     Types.Integer_Type (Types.Signed, Types.Bits_32)));
+               Ast.Append (Assign_Stmts, Assign_To ("X", Value));
+               Assign_Block :=
+                 Ast.Create_Block
+                   (Usings     => Ast.Empty_Using_Sequence,
+                    Locals     => Assign_Locals,
+                    Statements => Assign_Stmts);
+               Error :=
+                 Support.Must_Fail_Generate
+                   (Host_Run (Assign_Block), Message);
+               AUnit.Assertions.Assert
+                 (Error.Code = Ir_Gen.Internal_Error, Message & ": code");
+            end Fail_Assign;
+         begin
+            Fail_Assign
+              (Ast.Make_Between_Expression
+                 (Value => Name_Ref ("Missing"),
+                  Low   => Lit ("1"),
+                  High  => Lit ("2")),
+               "hand between value missing");
+            Fail_Assign
+              (Ast.Make_Between_Expression
+                 (Value => Lit ("1"),
+                  Low   => Lit ("0"),
+                  High  => Name_Ref ("Missing")),
+               "hand between high missing");
+            Fail_Assign
+              (Ast.Make_Cast_Expression
+                 (Target_Type =>
+                    Types.Integer_Type (Types.Signed, Types.Bits_32),
+                  Operand     => Name_Ref ("Missing"),
+                  Span        => Origin,
+                  Filename    => Source.Absent_Filename),
+               "hand cast missing");
+            Fail_Assign
+              (Ast.Make_Unary_Expression
+                 (Operator => Ast.Unary_Minus,
+                  Operand  => Name_Ref ("Missing"),
+                  Span     => Origin,
+                  Filename => Source.Absent_Filename),
+               "hand unary missing");
+            Fail_Assign
+              (Ast.Make_Binary_Expression
+                 (Operator => Ast.Logical_And_Then,
+                  Left     => Name_Ref ("Missing"),
+                  Right    => Bool_Lit ("true")),
+               "hand and-then left missing");
+            Fail_Assign
+              (Ast.Make_Binary_Expression
+                 (Operator => Ast.Logical_And_Then,
+                  Left     => Bool_Lit ("true"),
+                  Right    => Name_Ref ("Missing")),
+               "hand and-then right missing");
+            Fail_Assign
+              (Ast.Make_If_Expression
+                 (Condition => Name_Ref ("Missing"),
+                  Then_Arm  => Lit ("1"),
+                  Elsifs    => Ast.Empty_Elsif_Expression_Sequence,
+                  Else_Arm  => Lit ("2")),
+               "hand if-expr cond missing");
+            Fail_Assign
+              (Ast.Make_If_Expression
+                 (Condition => Bool_Lit ("true"),
+                  Then_Arm  => Name_Ref ("Missing"),
+                  Elsifs    => Ast.Empty_Elsif_Expression_Sequence,
+                  Else_Arm  => Lit ("2")),
+               "hand if-expr then missing");
+            Fail_Assign
+              (Ast.Make_If_Expression
+                 (Condition => Bool_Lit ("true"),
+                  Then_Arm  => Lit ("1"),
+                  Elsifs    => Ast.Empty_Elsif_Expression_Sequence,
+                  Else_Arm  => Name_Ref ("Missing")),
+               "hand if-expr else missing");
+            Fail_Assign
+              (Ast.Make_Loop_Expression
+                 (Ast.Make_While_Statement
+                    (Condition => Name_Ref ("Missing"),
+                     The_Body  =>
+                       Ast.Make_Nested_Block_Statement
+                         (Ast.Create_Block
+                            (Usings     => Ast.Empty_Using_Sequence,
+                             Locals     => Ast.Empty_Local_Sequence,
+                             Statements => Ast.Empty_Body)))),
+               "hand while-expr cond missing");
+         end;
+
+         Stmts := Ast.Empty_Body;
+         Ast.Append
+           (Stmts,
+            Ast.Make_Result_Assignment_Statement
+              (Ast.Empty_Expression_Sequence));
+         Block :=
+           Ast.Create_Block
+             (Usings     => Ast.Empty_Using_Sequence,
+              Locals     => Ast.Empty_Local_Sequence,
+              Statements => Stmts);
+         Error :=
+           Support.Must_Fail_Generate (Host_Run (Block), "empty result values");
+         AUnit.Assertions.Assert
+           (Error.Code = Ir_Gen.Internal_Error, "empty result values: code");
+
+         --  Result assignment as the subroutine body (no Nested_Block Enter_Yielding).
+         declare
+            One_Value : Ast.Expression_Sequence :=
+              Ast.Empty_Expression_Sequence;
+            Run_Subs  : Ast.Subroutine_Sequence :=
+              Ast.Empty_Subroutine_Sequence;
+            Bare_Mod  : Ast.Module;
+         begin
+            Ast.Append
+              (One_Value,
+               (Kind     => Ast.Integer_Literal,
+                Lexeme   => U.To_Unbounded_String ("1"),
+                Span     => Origin,
+                Filename => Source.Absent_Filename,
+                others   => <>));
+            Ast.Append
+              (Run_Subs,
+               Ast.Create_Subroutine
+                 (Name        => "Run",
+                  Module_Name => "Host",
+                  Name_Span   => Origin,
+                  Filename    => Source.Absent_Filename,
+                  Span        => Origin,
+                  Flags       => Ast.Export_Flag,
+                  Return_Type => Types.Unit_Type,
+                  Parameters  => Ast.Empty_Parameter_Sequence,
+                  The_Body    =>
+                    Ast.Make_Result_Assignment_Statement (One_Value),
+                  Native      => (Present => False)));
+            Bare_Mod :=
+              Ast.Create_Module
+                (Name        => "Host",
+                 Name_Span   => Origin,
+                 Filename    => Source.Absent_Filename,
+                 Span        => Origin,
+                 Kind        => Ast.Module_Unit,
+                 Usings      => Ast.Empty_Using_Sequence,
+                 Subroutines => Run_Subs,
+                 Version     => "");
+            Error :=
+              Support.Must_Fail_Generate
+                (Bare_Mod, "bare result without yielding frame");
+            AUnit.Assertions.Assert
+              (Error.Code = Ir_Gen.Internal_Error,
+               "bare result without yielding frame: code");
+         end;
+      end;
    end Test_Internal_Edges;
 
    procedure Test_Loop_Statements (The_Test : in out Fixture) is

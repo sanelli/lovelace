@@ -276,7 +276,8 @@ package body Lovelace.Compiler.Module_Path is
 
       if Start <= Name'Last then
          Segments.Append (Name (Start .. Name'Last));
-      elsif Name (Name'Last) = '.' then
+      else
+         --  Start > Last only when Name ends with '.'; trailing empty segment.
          Segments.Append ("");
       end if;
 

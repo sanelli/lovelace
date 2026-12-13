@@ -4,6 +4,7 @@ with AUnit.Assertions;
 with Interfaces;
 
 with Lovelace.Compiler.Backend;
+with Lovelace.Compiler.Backend.Model;
 with Lovelace.Compiler.Backend.Names;
 with Lovelace.Compiler.Backend.Wasm;
 with Lovelace.Compiler.Backend.Wat;
@@ -439,10 +440,34 @@ package body Lovelace.Compiler.Tests.Backend is
       The_Module   : Modules.Module := Modules.Create ("Hello");
       Wat_Emitted  : Lovelace.Compiler.Backend.Wat_Emit_Result;
       Wasm_Emitted : Lovelace.Compiler.Backend.Wasm_Emit_Result;
+      Empty_Model  : constant Lovelace.Compiler.Backend.Model.Component_Model :=
+        Lovelace.Compiler.Backend.Model.Create ("Empty");
+      Run_Model    : Lovelace.Compiler.Backend.Model.Component_Model :=
+        Lovelace.Compiler.Backend.Model.Create ("RunHost");
    begin
       Modules.Append_Subroutine (The_Module, Make_Unit_Subroutine ("Hello", Subroutines.Entrypoint_Flag));
       Wat_Emitted := Must_Emit_Wat (The_Module, "entrypoint wat");
       Wasm_Emitted := Must_Emit_Wasm (The_Module, "entrypoint wasm");
+
+      AUnit.Assertions.Assert
+        (not Lovelace.Compiler.Backend.Model.Has_Run_Export (Empty_Model),
+         "empty model has no run export");
+      Lovelace.Compiler.Backend.Model.Append_Export
+        (Run_Model,
+         (Export_Name         => Ada.Strings.Unbounded.To_Unbounded_String ("aux"),
+          Core_Function_Index => 2,
+          Returns_Result      => False));
+      AUnit.Assertions.Assert
+        (not Lovelace.Compiler.Backend.Model.Has_Run_Export (Run_Model),
+         "non-result export is not a run export");
+      Lovelace.Compiler.Backend.Model.Append_Export
+        (Run_Model,
+         (Export_Name         => Ada.Strings.Unbounded.To_Unbounded_String ("run"),
+          Core_Function_Index => 1,
+          Returns_Result      => True));
+      AUnit.Assertions.Assert
+        (Lovelace.Compiler.Backend.Model.Has_Run_Export (Run_Model),
+         "run export model reports Has_Run_Export");
 
       Assert_Contains
         (Ada.Strings.Unbounded.To_String (Wat_Emitted.Wit_Text), "export wasi:cli/run@0.3.0;", "entrypoint wit run");
