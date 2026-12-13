@@ -46,7 +46,7 @@ todos:
     status: completed
   - id: "15"
     content: "15. Push and open PR closing #<n> only if gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 # Value-yielding blocks and loops (roadmap 1.002 step 20)
@@ -213,4 +213,4 @@ flowchart TD
 12. Docs + TextMate + sample; 2.001 cross-ref tidy.
 13. Mark roadmap step 20 Done.
 14. Quality gates: `run-tests`; `coverage`; `metrics`; `crap`; `check-encoding` last.
-15. Push and open PR closing `#<n>` only if gates passed.
+15. Push and open PR closing `#<n>` only if gates passed. **Done.**
