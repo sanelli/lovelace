@@ -1194,6 +1194,81 @@ package body Lovelace.Compiler.Tests.Semantics is
          "multi unresolved lhs");
    end Test_Multi_Assignment;
 
+   procedure Test_Multi_Returns_And_Call_Expressions
+     (The_Test : in out Fixture)
+   is
+      pragma Unreferenced (The_Test);
+      Multi_Ok     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Pair(X : integer) returns integer, integer "
+           & "is X, X + 1; end.",
+           "multi-expr body matches returns");
+      Multi_Arity  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Bad(X : integer) returns integer, integer "
+           & "is X; end.",
+           "multi returns vs single body expr (unit vs tuple)");
+      Multi_Types  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Bad(X : integer) returns integer, integer "
+           & "is X, true; end.",
+           "multi-expr component type mismatch");
+      Multi_Count  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Bad(X : integer) returns integer, integer "
+           & "is X, X + 1, X + 2; end.",
+           "multi-expr arity mismatch");
+      Call_Ok      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Double(X : integer) returns integer is X * 2; "
+           & "procedure Run() is declare Y : integer; begin "
+           & "Y := M.Double(21); end; end.",
+           "call expression assigns scalar");
+      Call_Bad     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Double(X : integer) returns integer is X * 2; "
+           & "procedure Run() is declare B : boolean; begin "
+           & "B := M.Double(21); end; end.",
+           "call expression type mismatch");
+      Stmt_Drop    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Double(X : integer) returns integer is X * 2; "
+           & "procedure Run() is M.Double(21); end.",
+           "statement call of valued function");
+      Unpack_Ok    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Pair(X : integer) returns integer, integer "
+           & "is X, X + 1; procedure Run() is declare A, B : integer; begin "
+           & "A, B := M.Pair(1); end; end.",
+           "multi-assign unpack from call");
+   begin
+      Assert_Clean (Multi_Ok, "multi-expr body matches returns");
+      Assert_Only_Error
+        (Multi_Arity,
+         Compiler_Semantics.Type_Mismatch,
+         "single body vs multi returns");
+      Assert_Only_Error
+        (Multi_Types,
+         Compiler_Semantics.Type_Mismatch,
+         "multi-expr component type mismatch");
+      Assert_Only_Error
+        (Multi_Count,
+         Compiler_Semantics.Result_Arity_Mismatch,
+         "multi-expr arity mismatch");
+      Assert_Clean (Call_Ok, "call expression assigns scalar");
+      Assert_Only_Error
+        (Call_Bad,
+         Compiler_Semantics.Type_Mismatch,
+         "call expression type mismatch");
+      AUnit.Assertions.Assert
+        (Compiler_Semantics.Succeeded (Stmt_Drop),
+         "statement valued call: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code (Stmt_Drop.Warnings, Compiler_Semantics.Unused_Result) = 1,
+         "statement valued call: Unused_Result");
+      Assert_Clean (Unpack_Ok, "multi-assign unpack from call");
+   end Test_Multi_Returns_And_Call_Expressions;
+
    procedure Test_Overload_Resolve (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Overloads       : constant String :=

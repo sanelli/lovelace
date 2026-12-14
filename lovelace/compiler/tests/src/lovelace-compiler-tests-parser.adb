@@ -2707,6 +2707,59 @@ package body Lovelace.Compiler.Tests.Parser is
       Assert_Empty_Module (Spaced_Module, "Foo.Bar", "spaced module");
    end Test_Module_Whitespace;
 
+   procedure Test_Multi_Returns_And_Call_Expressions
+     (The_Test : in out Fixture)
+   is
+      pragma Unreferenced (The_Test);
+      Multi_Ret  : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is function Pair(X : integer) returns integer, boolean "
+           & "is X, true; end.",
+           "multi returns + multi-expr body");
+      Call_Expr  : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is function Double(X : integer) returns integer is X * 2; "
+           & "procedure Run() is declare Y : integer; begin "
+           & "Y := M.Double(21); end; end.",
+           "call expression on assignment RHS");
+      Single_Ret : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is function Id(X : integer) returns integer is X; end.",
+           "single return still parses");
+      Pair_Sub   : constant Ast.Subroutine :=
+        Ast.Get_Subroutine (Multi_Ret, 1);
+      Call_Sub   : constant Ast.Subroutine :=
+        Ast.Get_Subroutine (Call_Expr, 2);
+      Assign     : Ast.Statement;
+   begin
+      AUnit.Assertions.Assert
+        (Ast.Return_Arity (Pair_Sub) = 2, "multi returns arity");
+      AUnit.Assertions.Assert
+        (Ast.Element (Ast.Return_Types (Pair_Sub), 2).Kind
+         = Types.Boolean_Kind,
+         "multi returns second type");
+      AUnit.Assertions.Assert
+        (Ast.Body_Arity (Pair_Sub) = 2, "multi-expr body arity");
+      AUnit.Assertions.Assert
+        (Ast.Return_Arity (Ast.Get_Subroutine (Single_Ret, 1)) = 1,
+         "single return arity");
+
+      Assign :=
+        Ast.Element (Ast.Statements (Ast.Get_Body (Call_Sub)), 1);
+      AUnit.Assertions.Assert
+        (Ast.Kind (Assign) = Ast.Assignment, "call-expr assign kind");
+      AUnit.Assertions.Assert
+        (Ast.Element (Ast.Assignment_Of (Assign).Values, 1).Kind
+         = Ast.Call_Expression,
+         "call expression kind");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Call_Of (Ast.Element (Ast.Assignment_Of (Assign).Values, 1))
+              .Callee_Name)
+         = "M.Double",
+         "call expression callee");
+   end Test_Multi_Returns_And_Call_Expressions;
+
    procedure Test_Name_Clashes (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Arity_Overload : constant Ast.Module :=

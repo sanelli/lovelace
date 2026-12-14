@@ -520,6 +520,14 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Parser.Test_Is_Structure'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: multi returns and call expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Parser
+              .Test_Multi_Returns_And_Call_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: name clashes",
             Lovelace.Compiler.Tests.Parser.Test_Name_Clashes'Access));
       Result.Add_Test
@@ -1221,6 +1229,14 @@ package body Lovelace.Compiler.Tests.Suite is
               .Tests
               .Semantics
               .Test_Is_Structure_Bodies'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: multi returns and call expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_Multi_Returns_And_Call_Expressions'Access));
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: type mismatch",

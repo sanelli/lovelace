@@ -22,10 +22,10 @@ todos:
     status: completed
   - id: "7"
     content: "7. Parser: returns T1, T2, …; multi-expr is body; call expression primary; AUnit; grammar docs."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Semantics: body vs multi-returns; call-expression typing/resolve; stmt-call LV00040; AUnit; semantics.md."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. IR: lower function expression bodies (incl. multi-expr); valued Call + stmt Drop×n; multi-assign unpack from call tuples; AUnit."
     status: pending

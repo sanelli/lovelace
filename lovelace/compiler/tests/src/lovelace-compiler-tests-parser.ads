@@ -207,6 +207,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Loop_Statements (The_Test : in out Fixture);
 
+   --  Multi-value `returns`, multi-expr `is` bodies, and call expressions as primaries.
+   --  @param The_Test Unused fixture.
+   procedure Test_Multi_Returns_And_Call_Expressions (The_Test : in out Fixture);
+
    --  Parameter, procedure, local, and block-using names that clash with enclosing names.
    --  @param The_Test Unused fixture.
    procedure Test_Name_Clashes (The_Test : in out Fixture);

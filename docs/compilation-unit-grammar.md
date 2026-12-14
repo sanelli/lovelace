@@ -26,10 +26,15 @@ attributed_procedure  = [ "export" ] , native_clause , "procedure" , identifier 
 (* @intrinsic / @native: signature only — no "is" body *)
 function_declaration  = ordinary_function | attributed_function ;
 ordinary_function     = [ "export" ] , "function" , identifier ,
-                        "(" , [ parameter_list ] , ")" , "returns" , type_name ,
-                        "is" , expression , ";" ;
+                        "(" , [ parameter_list ] , ")" , returns_clause ,
+                        "is" , function_body , ";" ;
 attributed_function   = [ "export" ] , native_clause , "function" , identifier ,
-                        "(" , [ parameter_list ] , ")" , "returns" , type_name , ";" ;
+                        "(" , [ parameter_list ] , ")" , returns_clause , ";" ;
+returns_clause        = "returns" , type_name , { "," , type_name } ;
+(* n ≥ 1; no parentheses after returns *)
+function_body         = expression
+                      | expression , "," , expression , { "," , expression } ;
+(* multi-expr sugar is for returns arity n ≥ 2 (exactly n expressions); legality is semantic *)
 native_clause         = "@native" , "(" , string_literal , "," , string_literal , ")"
                       | "@intrinsic" ;
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;
@@ -47,7 +52,9 @@ assignment_statement  = identifier , { "," , identifier } , ":=" , expression , 
 (* n ≥ 1 LHS; RHS count equals LHS count **or** is 1 (tuple unpack of a single expression).
    Other LHS/RHS count pairs → Assignment_Arity_Mismatch / LV00037 at parse.
    Sequential sugar: LHS₁ := RHS₁; … ; LHSₙ := RHSₙ; in order. Leading ":=" without LHS is result_assignment_statement. *)
-call_statement        = callee_name , "(" , [ argument_list ] , ")" , ";" ;
+call_statement        = call_expression , ";" ;
+call_expression       = callee_name , "(" , [ argument_list ] , ")" ;
+(* same dotted MODULE.SUBROUTINE form as call statements; primary *)
 if_statement          = "if" , expression , "then" , statement ,
                         { "elsif" , expression , "then" , statement } ,
                         [ "else" , statement ] ;
@@ -100,8 +107,8 @@ unary_expression      = ( "+" | "-" | "not" ) , unary_expression
                       | primary_expression ;
 (* cast has high precedence with unary (tighter than * / mod / rem) *)
 cast_expression       = "cast" , "<" , type_name , ">" , "(" , expression , ")" ;
-primary_expression    = integer_literal | "true" | "false" | identifier
-                      | "(" , expression , ")" ;
+primary_expression    = integer_literal | "true" | "false" | call_expression
+                      | identifier | "(" , expression , ")" ;
 parameter_list        = parameter_group , { ";" , parameter_group } ;
 parameter_group       = identifier , { "," , identifier } , ":" , type_name ;
 type_name             = integer_type | float_type | boolean_type ;
