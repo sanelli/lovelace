@@ -356,7 +356,7 @@ package Lovelace.Compiler.Ast is
      (Sequence : Type_Expression_Sequence; Index : Positive)
       return Types.Type_Expression;
 
-   --  Build a returns list from a single type (Unit â empty).
+   --  Build a returns list from a single type (Unit -> empty).
    --  @param The_Type Frontend type; Unit yields an empty sequence.
    --  @return Type_Expression_Sequence.
    function From_Single_Return
@@ -853,12 +853,12 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional shared filename from the name token.
    --  @param Span Source span covering the whole procedure declaration.
    --  @param Flags Flag bits (export, entrypoint, and others).
-   --  @param Return_Types Ordered return types (empty â¡ Unit / procedure; length â¥ 1 for functions).
+   --  @param Return_Types Ordered return types (empty = Unit / procedure; length >= 1 for functions).
    --  @param Parameters Ordered parameter list.
    --  @param The_Body Statement body (Empty_Body_Statement when intrinsic/native/function).
    --  @param Native Optional `@native("library", "function")` binding.
    --  @param Body_Expressions Expression body list of an ordinary function (empty otherwise;
-   --  length 1 = single-expr body; length â¥ 2 = multi-expr sugar).
+   --  length 1 = single-expr body; length >= 2 = multi-expr sugar).
    --  @return Subroutine value.
    function Create_Subroutine
      (Name             : String;
@@ -905,7 +905,7 @@ package Lovelace.Compiler.Ast is
    --  @return Flag bitset.
    function Get_Flags (The_Subroutine : Subroutine) return Subroutine_Flags;
 
-   --  Return type list of The_Subroutine (empty â¡ Unit / procedure).
+   --  Return type list of The_Subroutine (empty = Unit / procedure).
    --  @param The_Subroutine Subroutine to query.
    --  @return Ordered return types.
    function Return_Types
