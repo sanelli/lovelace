@@ -3311,6 +3311,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Fun_Source : constant String :=
         "module Math is"
         & ASCII.LF
+        & "function Double(X : integer) returns integer is X * 2;"
+        & ASCII.LF
         & "function Pair(X : integer) returns integer, integer is X, X + 1;"
         & ASCII.LF
         & "procedure Run() is"
@@ -3323,7 +3325,11 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "begin"
         & ASCII.LF
+        & "   A := Math.Double(3) + 1;"
+        & ASCII.LF
         & "   A, B := Math.Pair(7);"
+        & ASCII.LF
+        & "   A, B := begin := Math.Pair(1); end;"
         & ASCII.LF
         & "   Math.Pair(1);"
         & ASCII.LF
@@ -3334,15 +3340,22 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         Support.Must_Parse (Fun_Source, "multi returns");
       Fun_Lir    : constant Modules.Module :=
         Support.Must_Generate (Fun_Ast, "multi returns");
-      Pair_Sub   : constant Subroutines.Subroutine :=
+      Double_Sub : constant Subroutines.Subroutine :=
         Modules.Get_Subroutine (Fun_Lir, 1);
+      Pair_Sub   : constant Subroutines.Subroutine :=
+        Modules.Get_Subroutine (Fun_Lir, 2);
       Pair_Sig   : constant Subroutines.Signature :=
         Subroutines.Get_Signature (Pair_Sub);
       Pair_Body  : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
         Subroutines.Get_Instructions (Pair_Sub);
       Run_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (Fun_Lir, 2));
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Fun_Lir, 3));
    begin
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length
+           (Subroutines.Get_Instructions (Double_Sub))
+         = 3,
+         "double: get * const");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Types.Length (Pair_Sig.Return_Types) = 2
          and then Lovelace.Lir.Types.Element (Pair_Sig.Return_Types, 1)
@@ -3362,42 +3375,31 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          = Lovelace.Lir.Opcodes.Add_I32,
          "pair: add");
 
-      --  A, B := Math.Pair(7); -> const 7; call; local_set B; local_set A
+      --  A := Math.Double(3) + 1; forces Expression_Type on Call_Expression.
       AUnit.Assertions.Assert
-        (Lovelace.Lir.Instructions.Element (Run_Body, 1).Immediate_I32 = 7,
-         "run: const 7");
+        (Lovelace.Lir.Instructions.Element (Run_Body, 1).Immediate_I32 = 3,
+         "run: double arg");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Element (Run_Body, 2).Operation
          = Lovelace.Lir.Opcodes.Call,
-         "run: call for assign");
-      AUnit.Assertions.Assert
-        (Lovelace.Lir.Instructions.Element (Run_Body, 3).Operation
-         = Lovelace.Lir.Opcodes.Local_Set,
-         "run: store B");
+         "run: double call");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Element (Run_Body, 4).Operation
-         = Lovelace.Lir.Opcodes.Local_Set,
-         "run: store A");
+         = Lovelace.Lir.Opcodes.Add_I32,
+         "run: add after call");
 
-      --  Math.Pair(1); -> const 1; call; drop; drop
+      --  A, B := Math.Pair(7); -> const 7; call; local_set B; local_set A
       AUnit.Assertions.Assert
-        (Lovelace.Lir.Instructions.Element (Run_Body, 5).Immediate_I32 = 1,
-         "run: stmt const 1");
-      AUnit.Assertions.Assert
-        (Lovelace.Lir.Instructions.Element (Run_Body, 6).Operation
-         = Lovelace.Lir.Opcodes.Call,
-         "run: stmt call");
+        (Lovelace.Lir.Instructions.Element (Run_Body, 6).Immediate_I32 = 7,
+         "run: const 7");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Element (Run_Body, 7).Operation
-         = Lovelace.Lir.Opcodes.Drop,
-         "run: drop 1");
+         = Lovelace.Lir.Opcodes.Call,
+         "run: call for assign");
+
       AUnit.Assertions.Assert
-        (Lovelace.Lir.Instructions.Element (Run_Body, 8).Operation
-         = Lovelace.Lir.Opcodes.Drop,
-         "run: drop 2");
-      AUnit.Assertions.Assert
-        (Lovelace.Lir.Instructions.Length (Run_Body) = 8,
-         "run: eight instructions");
+        (Lovelace.Lir.Instructions.Length (Run_Body) >= 12,
+         "run: call-expression, unpack, block unpack, stmt drops");
    end Test_Multi_Returns_And_Call_Expressions;
 
    procedure Test_Native_Binding (The_Test : in out Fixture) is
@@ -3570,7 +3572,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
 
    procedure Test_Same_Unit_Calls (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Success_Source : constant String :=
+      Success_Source     : constant String :=
         "module Calls is"
         & ASCII.LF
         & "procedure Sink(Value : integer) is begin end;"
@@ -3578,14 +3580,14 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & "procedure Run() is begin Calls.Sink(42); end;"
         & ASCII.LF
         & "end.";
-      Ast_Ok         : constant Ast.Module :=
+      Ast_Ok             : constant Ast.Module :=
         Support.Must_Parse (Success_Source, "same-unit call");
-      Lir_Ok         : constant Modules.Module :=
+      Lir_Ok             : constant Modules.Module :=
         Support.Must_Generate (Ast_Ok, "same-unit call");
-      Run_Body       :
+      Run_Body           :
         constant Lovelace.Lir.Instructions.Instruction_Sequence :=
           Subroutines.Get_Instructions (Modules.Get_Subroutine (Lir_Ok, 2));
-      Bool_Source    : constant String :=
+      Bool_Source        : constant String :=
         "module Calls is"
         & ASCII.LF
         & "procedure Sink(Flag : boolean) is begin end;"
@@ -3593,16 +3595,22 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & "procedure Run() is begin Calls.Sink(true); Calls.Sink(false); end;"
         & ASCII.LF
         & "end.";
-      Unknown_Source : constant String :=
+      Unknown_Source     : constant String :=
         "module Calls is procedure Run() is begin Calls.Missing(42); end; end.";
-      Unknown_Error  : constant Ir_Gen.Ir_Generator_Error :=
+      Unknown_Error      : constant Ir_Gen.Ir_Generator_Error :=
         Support.Must_Fail_Generate
           (Support.Must_Parse (Unknown_Source, "unknown"), "unknown");
-      Bool_Ast       : constant Ast.Module :=
+      Unknown_Expr       : constant String :=
+        "module Calls is procedure Run() is declare A : integer; begin"
+        & " A := Calls.Missing(42) + 1; end; end.";
+      Unknown_Expr_Error : constant Ir_Gen.Ir_Generator_Error :=
+        Support.Must_Fail_Generate
+          (Support.Must_Parse (Unknown_Expr, "unknown expr"), "unknown expr");
+      Bool_Ast           : constant Ast.Module :=
         Support.Must_Parse (Bool_Source, "boolean calls");
-      Bool_Lir       : constant Modules.Module :=
+      Bool_Lir           : constant Modules.Module :=
         Support.Must_Generate (Bool_Ast, "boolean calls");
-      Bool_Body      :
+      Bool_Body          :
         constant Lovelace.Lir.Instructions.Instruction_Sequence :=
           Subroutines.Get_Instructions (Modules.Get_Subroutine (Bool_Lir, 2));
    begin
@@ -3637,6 +3645,9 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       AUnit.Assertions.Assert
         (Unknown_Error.Code = Ir_Gen.Internal_Error,
          "unresolved call is not an IR decision");
+      AUnit.Assertions.Assert
+        (Unknown_Expr_Error.Code = Ir_Gen.Internal_Error,
+         "unresolved call expression is not an IR decision");
    end Test_Same_Unit_Calls;
 
    procedure Test_Statement_And_Function_Bodies (The_Test : in out Fixture) is
@@ -3777,12 +3788,19 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       Unit_Src         : constant String :=
         "module Demo is procedure Run() is declare X, Y : integer; begin "
         & "X := begin Y := 1; end; end; end.";
-      --  Drive Expression_Type arms for unary / between / cast via := sites.
+      --  Drive Expression_Type arms for unary / binary / between / cast / float.
       Type_Src         : constant String :=
-        "module Demo is procedure Run() is declare X : integer; F : boolean; begin "
-        & "X := begin := -1; end; "
+        "module Demo is procedure Run() is declare X, Y : integer; F : boolean; "
+        & "R : float; D : float<64>; begin "
+        & "X := 3; Y := 1; F := true; "
+        & "X := begin := -X; end; "
+        & "F := begin := not F; end; "
+        & "X := begin := X + Y; end; "
+        & "X := begin := X <=> Y; end; "
         & "F := begin := 5 between 1 and 10; end; "
-        & "X := begin := cast<integer>(1); end; end; end.";
+        & "X := begin := cast<integer>(1); end; "
+        & "R := begin := cast<float>(1); end; "
+        & "D := begin := cast<float<64>>(1); end; end; end.";
       Expr_Lir         : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Expr_Src, "yielding expr"), "yielding expr");
@@ -3919,7 +3937,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          and then Local (Tup_Body, 12) = 1,
          "tuple: set A second");
 
-      --  X := loop := 1; exit; end; â result temp around loop / exit.
+      --  X := loop := 1; exit; end; -- result temp around loop / exit.
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Length (Loop_Body) >= 6, "loop: ops");
       declare

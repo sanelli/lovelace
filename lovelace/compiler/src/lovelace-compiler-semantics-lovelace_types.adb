@@ -163,8 +163,7 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
       Size : constant String :=
         (if The_Type.Expression.Integer_Bit_Size = Types.Bits_32
          then ""
-         else
-           "<" & Bits_Image (The_Type.Expression.Integer_Bit_Size) & ">");
+         else "<" & Bits_Image (The_Type.Expression.Integer_Bit_Size) & ">");
    begin
       return Sign & "integer" & Size;
    end Integer_Class_Image;
@@ -216,13 +215,13 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
       Tail    : Component_Node_Access := null;
       Current : Component_Node_Access;
    begin
-      if Natural (Components.Items.Length) < 2 then
+      if Length (Components) < 2 then
          return Unknown_Type;
       end if;
-      for Index in 1 .. Natural (Components.Items.Length) loop
+      for Index in 1 .. Length (Components) loop
          Current :=
            new Component_Node'
-             (Value => Components.Items.Element (Index), Next => null);
+             (Value => Element (Components, Index), Next => null);
          if Head = null then
             Head := Current;
          else

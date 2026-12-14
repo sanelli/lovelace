@@ -1,7 +1,10 @@
-{ Cross-module overload selection: integer literal vs boolean literal. }
+{ Cross-module overload selection: integer literal vs boolean literal; valued call expression. }
 using OverloadLib;
 program OverloadCaller is
+declare
+   X : integer;
 begin
-   OverloadLib.Sink(7);
+   X := OverloadLib.Echo(7);
+   OverloadLib.Sink(X);
    OverloadLib.Sink(false);
 end.

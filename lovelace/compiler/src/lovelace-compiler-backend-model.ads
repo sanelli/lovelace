@@ -266,7 +266,7 @@ package Lovelace.Compiler.Backend.Model is
    --  @field Name UTF-8 core function name (LIR name or "_start").
    --  @field Parameter_Types Core parameter types (widened from LIR); empty for `_start`.
    --  @field Local_Types Extra locals after parameters.
-   --  @field Result_Types Ordered Wasm result types (empty â¡ Unit; `_start` is [i32]).
+   --  @field Result_Types Ordered Wasm result types (empty = Unit; `_start` is [i32]).
    --  @field Instructions Body instructions (noop already stripped).
    --  @field Core_Exported True when the core module must export this function for aliasing.
    type Core_Function is record

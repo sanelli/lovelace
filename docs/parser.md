@@ -96,7 +96,7 @@ Keywords are case-sensitive. The unit terminator after a unit-level `end` is onl
 - A module named the qualified identifier (UTF-8 with `.` separators, e.g. `Foo.Bar`)
 - Ordered `Using_Declaration` list (may be empty)
 - Zero or more procedures from **active** declarations only. Optional `export` sets `Export_Flag` (not `Entrypoint_Flag`); optional `@intrinsic` sets `Intrinsic_Flag`; optional `@native(…)` sets `Native_Flag` and a present native binding; plain procedures keep flags `0`. Inactive `#if` arms do not appear in the AST.
-- Each subroutine has unqualified `Name`, `Full_Name` = `ModuleName.SubroutineName`, ordered parameters, return type (Unit for procedures), statement body (`Empty_Body_Statement` when intrinsic/native/function), optional expression body for ordinary functions, `Name_Span` (identifier), and `Span` (whole declaration through the final `;`)
+- Each subroutine has unqualified `Name`, `Full_Name` = `ModuleName.SubroutineName`, ordered parameters, `Return_Types` (empty ≡ unit / procedure), statement body (`Empty_Body_Statement` when intrinsic/native/function), `Body_Expressions` for ordinary functions (length ≥ 1), `Name_Span` (identifier), and `Span` (whole declaration through the final `;`)
 - `Name_Span` on the module covers the whole qualified name; module `Span` covers the compilation unit
 
 **Call statement / call expression:** shared `Call_Statement` payload (`Callee_Name` dotted, `Name_Span`, ordered expression arguments). Expressions use AST kind `Call_Expression`. Call-target resolve runs in **semantics**, not the parser.

@@ -1725,7 +1725,8 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Names (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
    begin
-      AUnit.Assertions.Assert (Flavor.Name (Flavor.Wasi) = "wasi", "Name wasi");
+      AUnit.Assertions.Assert
+        (Flavor.Name (Flavor.Wasi) = "wasi", "Name wasi");
       AUnit.Assertions.Assert
         (Flavor.Name (Flavor.Native) = "native", "Name native");
       AUnit.Assertions.Assert (Flavor.Name (Flavor.Web) = "web", "Name web");
@@ -2726,12 +2727,38 @@ package body Lovelace.Compiler.Tests.Parser is
         Support.Must_Parse
           ("module M is function Id(X : integer) returns integer is X; end.",
            "single return still parses");
+      Eof_Name   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is function F() returns integer is X",
+           "eof after name primary (Starts_Call look-ahead)");
+      Eof_Assign : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is declare X, Y : integer; begin X, Y",
+           "eof after multi assignment targets");
+      Eof_Comma  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is declare X : integer; begin X,",
+           "eof after assignment comma");
+      Bad_Assign : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is declare X, Y : integer; begin "
+           & "X, Y end; end.",
+           "assignment targets then end");
+      Eof_Stmt   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is begin while true do",
+           "eof expecting loop body statement");
       Pair_Sub   : constant Ast.Subroutine :=
         Ast.Get_Subroutine (Multi_Ret, 1);
       Call_Sub   : constant Ast.Subroutine :=
         Ast.Get_Subroutine (Call_Expr, 2);
       Assign     : Ast.Statement;
    begin
+      Support.Assert_Parser_Error_Count (Eof_Name, 1, "eof name primary");
+      Support.Assert_Parser_Error_Count (Eof_Assign, 1, "eof assign targets");
+      Support.Assert_Parser_Error_Count (Eof_Comma, 1, "eof assign comma");
+      Support.Assert_Parser_Error_Count (Bad_Assign, 1, "assign then end");
+      Support.Assert_Parser_Error_Count (Eof_Stmt, 1, "eof loop body");
       AUnit.Assertions.Assert
         (Ast.Return_Arity (Pair_Sub) = 2, "multi returns arity");
       AUnit.Assertions.Assert
@@ -2744,8 +2771,7 @@ package body Lovelace.Compiler.Tests.Parser is
         (Ast.Return_Arity (Ast.Get_Subroutine (Single_Ret, 1)) = 1,
          "single return arity");
 
-      Assign :=
-        Ast.Element (Ast.Statements (Ast.Get_Body (Call_Sub)), 1);
+      Assign := Ast.Element (Ast.Statements (Ast.Get_Body (Call_Sub)), 1);
       AUnit.Assertions.Assert
         (Ast.Kind (Assign) = Ast.Assignment, "call-expr assign kind");
       AUnit.Assertions.Assert

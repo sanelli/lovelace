@@ -1,6 +1,7 @@
-{ Exported Pass forwards an integer to Augusta print. }
+{ Exported Pass forwards an integer to Augusta print; Identity is a valued export used as a call expression. }
 using std.io;
 module Lib is
+export function Identity(Value : integer) returns integer is Value;
 export procedure Pass(Value : integer) is
 begin
    std.io.print(Value);

@@ -72,7 +72,9 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | `@intrinsic` | LIR `Set_Intrinsic` after closed-table match (empty body; no statement lower) |
 | Empty statement body | empty instruction sequence (no `noop`) |
 | Procedure `is STATEMENT` (call / assignment / `if` / loop / nested block) | Lower that one statement (nested block reuses the block local-flattening path) |
-| Ordinary function `returns TYPE is EXPRESSION` | Signature `Return_Type` mapped; **empty** instruction body — no valued return / call ABI yet (roadmap step **21**) |
+| Ordinary function `returns T1 { , Tn } is E1 { , Em }` | Signature `Return_Types` mapped (empty ≡ unit); lower each body expression left-to-right onto the stack (no `Return` opcode — fall off end) |
+| Call expression `MODULE.SUBROUTINE(…)` | Same as statement call: push actuals + `Call`; results stay on the stack |
+| Statement call of a valued function | `Call`, then `Drop` × return arity (results discarded) |
 | Program entrypoint | Outer `begin`…`end` wrapped as a `Nested_Block` statement (same flattening path) |
 | Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear) |
 | Assignment `LHS₁, … := RHS₁, …` | For each pair in order: evaluate RHS then `Local_Set` (1-based; params first, then flattened locals) |

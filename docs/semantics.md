@@ -83,7 +83,7 @@ Call sites use the environment **at the call**, not only unit-leading usings. Le
 ### Call expressions and statement calls
 
 - **Call expression** (`MODULE.SUBROUTINE(…)` as a primary): same resolve path as statement calls; type is the callee’s declared return type (unit / scalar / tuple).
-- **Statement call** of a valued function (return arity ≥ 1): warning **`Unused_Result` (`LV00040`)** — results are discarded (IR emits `Drop` × n in a later step).
+- **Statement call** of a valued function (return arity ≥ 1): warning **`Unused_Result` (`LV00040`)** — results are discarded (IR emits `Drop` × n).
 - Multi-value results are consumed with existing multi-assign unpack (`A, B := M.F(x);`).
 
 ## Call-target resolve
@@ -236,7 +236,7 @@ Runs after resolve / DA / types on a successful-enough walk. Codes are warnings 
 | `Unused_Assignment` (`LV00029`) | A specific `:=` whose value is never read before overwrite/end — only if the local is read at least once elsewhere |
 | `Unused_Using` (`LV00032`) | A `using M;` (unit-leading or block) was never required for call resolve — `Lookup_Module` never found that binding for a call |
 | `Redundant_Cast` (`LV00035`) | `cast<T>(E)` where `E` already has concrete type `T` (legal no-op) |
-| `Unused_Result` (`LV00040`) | Statement-form nested block / loop contained ≥1 bare `:=` (result dropped) |
+| `Unused_Result` (`LV00040`) | Statement-form nested block / loop contained ≥1 bare `:=`, or statement call of a valued function (results dropped) |
 | `Forever_With_Result` (`LV00041`) | `forever` contains bare `:=` (never yields to a consumer) |
 
 A using is marked **used** when call resolve successfully finds that module in scope (even if the procedure is later missing / not exported). Same-unit calls do not use usings. Nested block usings are checked at block end; remaining unit-level usings after all subroutines.

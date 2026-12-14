@@ -69,7 +69,7 @@ Emission then attaches the WASI 0.3 import graph (`wasi:cli/types@0.3.0` + `wasi
 
 ## Exports
 
-`Export_Flag` on LIR means **Lovelace visibility** (for `using` / cross-module calls). **WIT/component export** is emitted only when that subroutine also has **zero parameters**: it is canon-lifted under a **kebab-case** form of its LIR name (ASCII letters/digits lowercased; other bytes become `-`). Parameterized `Export_Flag` procedures lower to core functypes only (no `Core_Exported`, no WIT line) so Augusta-style `print(integer)` can exist without Canonical ABI export yet.
+`Export_Flag` on LIR means **Lovelace visibility** (for `using` / cross-module calls). **WIT/component export** is emitted only when that subroutine also has **zero parameters** and **Unit** return: it is canon-lifted under a **kebab-case** form of its LIR name (ASCII letters/digits lowercased; other bytes become `-`). Parameterized or valued `Export_Flag` subroutines lower to core functypes only (no `Core_Exported`, no WIT line) so Augusta-style `print(integer)` and valued helpers can exist without Canonical ABI export yet.
 
 A nullary subroutine may be both entrypoint and export: then both `wasi:cli/run@0.3.0` and the named export appear. LIR names are always `Module.Proc`; core and component export strings use the kebab form (`Module.Proc` → `module-proc`). WAT `$` labels sanitize non-id bytes on the core function name (``.`` → `_2e`, or kebab `-` kept); when several LIR functions share a name (overloads), the label appends `_<1-based-index>` (e.g. `$Overload_2eSink_1`). Binary `call` remains by function index.
 
@@ -79,10 +79,10 @@ Component Model `externname`s must be kebab-case. Pure non-ASCII names (e.g. emo
 
 | LIR signature | Supported |
 | --- | --- |
-| `Unit` return, no parameters | Yes → core `[] -> []`, WIT/component `func()` |
+| `Unit` return (empty `Return_Types`), no parameters | Yes → core `[] -> []`, WIT/component `func()` when nullary `Export_Flag` |
 | `Unit` return, numeric parameters, **not** entrypoint (including `Export_Flag`) | Yes → core functype with widened params (see below); WIT kebab export only if nullary `Export_Flag` |
+| Non-empty `Return_Types` (scalar or multi) | Yes → core `(result …)` / multi-value functype (types widened like parameters); component/WIT lift of valued exports is not in this slice (nullary valued exports stay core-only) |
 | Entrypoint wrapper `_start` | Yes → core `[] -> [i32]`, component `func() -> result` inside `wasi:cli/run` |
-| Non-`Unit` return | No → `Unsupported_Type` |
 | Entrypoint with parameters | No → `Unsupported_Type` |
 
 ### LIR → core WASM → WIT (when exported later)
@@ -143,6 +143,7 @@ In the component type section, bare `(result)` is a separate `defvaltype`; the `
 | `And_Then_I32` / `Or_Else_I32` / `End_Short_Circuit` | `if (result i32)` blocks (`If_I32`); unbalanced delimiters → `Invalid_Module` |
 | `Block` / `Begin_Loop` / `End_Block` / `End_Loop` | Void Wasm `block` / `loop` / `end` (`Block_Empty` / `Loop_Empty`); End must match open kind; unbalanced → `Invalid_Module` |
 | `Br` / `Br_If` | Wasm `br` / `br_if` with relative label depth; depth past open Block/Begin_Loop stack → `Invalid_Module` |
+| `Drop` | Wasm `drop` (one value) |
 
 Scratch locals are appended after the LIR locals, once per core type that some expanded op in the body needs, and shared by every expansion of that type.
 

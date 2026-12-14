@@ -187,6 +187,8 @@ Examples (all valid when tokenized then parsed):
 | `module Lib is export @intrinsic procedure print(value : integer); end.` | Intrinsic (`Intrinsic_Flag`; no `is` body; IR matches closed table) |
 | `module Lib is export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `is` body) |
 | `module Calls is procedure Sink(V : integer) is begin end; procedure Run() is begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
+| `module Math is function Pair(X : integer) returns integer, integer is X, X + 1; end.` | Multi-value `returns` + multi-expr `is` body |
+| `module Host is function Double(X : integer) returns integer is X * 2; procedure Run() is declare Y : integer; begin Y := Host.Double(21); end; end.` | Call expression as assignment RHS |
 | `module Bools is procedure Sink(F : boolean) is begin end; procedure Run() is begin Bools.Sink(true); end; end.` | `boolean` param + `true`/`false` args |
 | `module FlavorSelect is #if $flavor = "wasi" procedure WasiOnly() is begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
 

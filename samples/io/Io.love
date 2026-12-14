@@ -1,7 +1,9 @@
-{ IO showcase: @version, emoji, := / multi-assign, value-yielding block, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else + loops, mixed widths, float arith, cast<>, Augusta print. }
+{ IO showcase: @version, emoji, := / multi-assign, value-yielding block, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else + loops, mixed widths, float arith, cast<>, function call expression, Augusta print. }
 using std.io;
 @version("1.0.0")
 program Io is
+function Id(X : integer) returns integer is X;
+function Parts(X : integer) returns integer, integer is X, 0;
 declare
    🚀 : integer;
    Value : integer;
@@ -14,6 +16,8 @@ declare
 begin
    🚀 := 0x2A;
    Value := 1_000 + 🚀 rem 0b1010;
+   Value := Io.Id(Value);
+   Value, I := Io.Parts(Value);
    declare
       Nested : integer;
    begin

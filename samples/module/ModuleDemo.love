@@ -1,4 +1,4 @@
-{ Module showcase: using + resolution, dotted module path, program-local procedure, qualified calls. }
+{ Module showcase: using + resolution, dotted module path, program-local procedure, qualified calls, call expression. }
 using Lib;
 using pkg.Util;
 program ModuleDemo is
@@ -8,7 +8,7 @@ procedure Show(X : integer) is
       std.io.print(X);
    end;
 begin
-   Lib.Pass(1);
+   Lib.Pass(Lib.Identity(1));
    pkg.Util.Sink(2);
    ModuleDemo.Show(3);
 end.

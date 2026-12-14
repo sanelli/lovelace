@@ -20,13 +20,20 @@ end;
 
 #end
 
+export function Pair(x : integer) returns integer, integer is x, x + 1;
+
+export function Double(x : integer) returns integer is x * 2;
+
 export procedure demo(flag : boolean) is
 declare
    N : integer;
+   M : integer;
    F : float;
    🚀 : boolean;
 begin
    N := 42;
+   N, M := TextMate.Surface.Pair(N);
+   N := TextMate.Surface.Double(N);
    N, F := 1, 2.0;
    N := 1_000 + 0b0110_0011;
    N := 0o755;

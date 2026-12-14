@@ -190,7 +190,7 @@ package body Lovelace.Compiler.Semantics is
    function Type_From_Return_Types
      (Return_Types : Ast.Type_Expression_Sequence)
       return Lovelace_Types.Lovelace_Type;
-   --  Empty → unit; length 1 → scalar; length ≥ 2 → Tuple_Class.
+   --  Empty -> unit; length 1 -> scalar; length >= 2 -> Tuple_Class.
 
    function Typecheck_Binary_Op
      (Operator : Ast.Binary_Operator;
@@ -668,16 +668,17 @@ package body Lovelace.Compiler.Semantics is
       Body_Type    : Lovelace_Types.Lovelace_Type;
       Check        : Typecheck.Assign_Result;
       First_Span   : Source.Source_Span;
+      First_Body   : Ast.Expression;
    begin
       if Body_Arity = 0 then
          return;
       end if;
 
-      First_Span := Ast.Element (Bodies, 1).Span;
+      First_Body := Ast.Element (Bodies, 1);
+      First_Span := First_Body.Span;
 
       if Body_Arity = 1 then
-         Analyze_Expression
-           (The_Context, Ast.Element (Bodies, 1), Body_Type);
+         Analyze_Expression (The_Context, First_Body, Body_Type);
       else
          declare
             Components : Lovelace_Types.Component_Sequence :=
@@ -1283,8 +1284,7 @@ package body Lovelace.Compiler.Semantics is
                     (Ast.Name (The_Subroutine)),
                 Span             => Ast.Name_Span (The_Subroutine),
                 Value_Type       =>
-                  Type_From_Return_Types
-                    (Ast.Return_Types (The_Subroutine)),
+                  Type_From_Return_Types (Ast.Return_Types (The_Subroutine)),
                 Variable_Id      => 0,
                 Unit_Index       => Unit_Index,
                 Subroutine_Index => Index,
@@ -1411,8 +1411,7 @@ package body Lovelace.Compiler.Semantics is
       if Count = 0 then
          return Lovelace_Types.From_Expression (Types.Unit_Type);
       elsif Count = 1 then
-         return
-           Lovelace_Types.From_Expression (Ast.Element (Return_Types, 1));
+         return Lovelace_Types.From_Expression (Ast.Element (Return_Types, 1));
       else
          declare
             Components : Lovelace_Types.Component_Sequence :=

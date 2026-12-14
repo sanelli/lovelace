@@ -6,7 +6,8 @@
   (index
     (1 "example.Main" (param "x" i32 "y" f64) (result i32))
     (2 "example.Init" (result unit))
-    (3 "example.Rocket" (result unit)))
+    (3 "example.Rocket" (result unit))
+    (4 "example.Pair" (result i32 i32)))
   (subroutine
     (name "example.Main")
     (result i32)
@@ -57,6 +58,9 @@
       (f32.demote_f64)
       (unreachable)
       (call 2)
+      (call 4)
+      (drop)
+      (drop)
       (noop))
   )
   (subroutine
@@ -71,5 +75,12 @@
     (result unit)
     (body
       (noop))
+  )
+  (subroutine
+    (name "example.Pair")
+    (result i32 i32)
+    (body
+      (i32.const 1)
+      (i32.const 2))
   )
 )

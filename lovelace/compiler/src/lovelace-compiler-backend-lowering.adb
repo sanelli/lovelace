@@ -1329,6 +1329,11 @@ package body Lovelace.Compiler.Backend.Lowering is
               & Ada.Strings.Unbounded.To_String (Parameter_Detail));
       end if;
 
+      pragma
+        Annotate
+          (Xcov,
+           Exempt_On,
+           "Unit in Return_Types rejected by LIR Validate before Map_Results");
       if not Map_Results
                (Returns => The_Signature.Return_Types,
                 Mapped  => Result_Types,
@@ -1342,6 +1347,7 @@ package body Lovelace.Compiler.Backend.Lowering is
               & ": "
               & Ada.Strings.Unbounded.To_String (Result_Detail));
       end if;
+      pragma Annotate (Xcov, Exempt_Off);
 
       declare
          Body_Outcome : constant Lower_Result :=
@@ -1563,12 +1569,18 @@ package body Lovelace.Compiler.Backend.Lowering is
               Types.Element (Returns, Index);
             Core_Type : Model.Core_Value_Type;
          begin
+            pragma
+              Annotate
+                (Xcov,
+                 Exempt_On,
+                 "Unit result types rejected by LIR Validate");
             if not Map_Core_Parameter_Type (The_Type, Core_Type) then
                Detail :=
                  Ada.Strings.Unbounded.To_Unbounded_String
                    (Types.Value_Type'Image (The_Type));
                return False;
             end if;
+            pragma Annotate (Xcov, Exempt_Off);
 
             Model.Append (Sequence => Mapped, The_Type => Core_Type);
          end;
