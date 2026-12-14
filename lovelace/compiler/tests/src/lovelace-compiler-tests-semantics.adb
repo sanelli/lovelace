@@ -989,12 +989,12 @@ package body Lovelace.Compiler.Tests.Semantics is
       For_Index_Ok : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare I, A, B : integer; begin A := 1; B := 2; "
-           & "for I between A and B I := I; end.",
+           & "for I between A and B do I := I; end.",
            "for index used in body");
       For_After    : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare I, A, B, Y : integer; begin A := 1; B := 2; "
-           & "for I between A and B I := I; Y := I; end.",
+           & "for I between A and B do I := I; Y := I; end.",
            "for index not assigned after");
       Bad_Cond     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
@@ -1003,34 +1003,34 @@ package body Lovelace.Compiler.Tests.Semantics is
       Bad_For_Type : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare F : boolean; begin "
-           & "for F between true and false F := true; end.",
+           & "for F between true and false do F := true; end.",
            "non-integral for index");
       Missing_Idx  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare A, B : integer; begin A := 1; B := 2; "
-           & "for Missing between A and B A := A; end.",
+           & "for Missing between A and B do A := A; end.",
            "unresolved for index");
       Bad_From     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare I, B : integer; F : boolean; begin "
-           & "F := true; B := 2; for I between F and B I := I; end.",
+           & "F := true; B := 2; for I between F and B do I := I; end.",
            "for from type mismatch");
       Bad_To       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare I, A : integer; F : boolean; begin "
-           & "A := 1; F := true; for I between A and F I := I; end.",
+           & "A := 1; F := true; for I between A and F do I := I; end.",
            "for to type mismatch");
       For_Step_Ok  : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare I, A, B, S : integer; begin "
            & "A := 1; B := 3; S := 1; "
-           & "for I between A and B with step S I := I; end.",
+           & "for I between A and B with step S do I := I; end.",
            "for with step");
       Bad_Step     : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           ("program P is declare I, A, B : integer; F : boolean; begin "
            & "A := 1; B := 3; F := true; "
-           & "for I between A and B with step F I := I; end.",
+           & "for I between A and B with step F do I := I; end.",
            "for step type mismatch");
    begin
       Assert_Only_Error

@@ -62,7 +62,7 @@ if_statement          = "if" , expression , "then" , statement ,
    else/elsif bind to the closest open if/elsif *)
 while_statement       = "while" , expression , "do" , statement ;
 for_statement         = "for" , identifier , "between" , additive_expression , "and" , additive_expression ,
-                        [ "with" , "step" , additive_expression ] , statement ;
+                        [ "with" , "step" , additive_expression ] , "do" , statement ;
 (* FROM/TO/STEP stop before boolean `and`/`or` so the `and` separator stays unambiguous
    (same additive band as `between` … `and` … in comparisons) *)
 do_while_statement    = "do" , statement , "while" , expression , ";" ;
@@ -80,7 +80,7 @@ loop_expression       = while_expression | for_expression | do_while_expression
                       | repeat_until_expression | forever_expression ;
 while_expression      = "while" , expression , "do" , statement ;
 for_expression        = "for" , identifier , "between" , additive_expression , "and" , additive_expression ,
-                        [ "with" , "step" , additive_expression ] , statement ;
+                        [ "with" , "step" , additive_expression ] , "do" , statement ;
 do_while_expression   = "do" , statement , "while" , expression , ";" ;
 repeat_until_expression = "repeat" , statement , "until" , expression , ";" ;
 forever_expression    = "forever" , statement ;
@@ -169,7 +169,7 @@ Examples (all valid when tokenized then parsed):
 | `program P is declare X : integer; begin X := 7; end.` | Assignment (n = 1) |
 | `program P is declare A, B : integer; begin A, B := 1, 2; end.` | Multi-assignment (sequential pairs) |
 | `program P is declare F : boolean; X : integer; begin F := true; while F do X := 1; end.` | `while` … `do` |
-| `program P is declare I, A, B : integer; begin A := 1; B := 2; for I between A and B I := I; end.` | `for` … `between` |
+| `program P is declare I, A, B : integer; begin A := 1; B := 2; for I between A and B do I := I; end.` | `for` … `between` … `do` |
 | `program P is declare F : boolean; X : integer; begin do X := 1; while F; end.` | `do`/`while` |
 | `program P is declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
 | `program P is declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |

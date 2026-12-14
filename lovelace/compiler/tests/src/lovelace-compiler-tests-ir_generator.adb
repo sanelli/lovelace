@@ -2885,7 +2885,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "begin"
         & ASCII.LF
-        & "   for I between 1 and 3"
+        & "   for I between 1 and 3 do"
         & ASCII.LF
         & "      X := I;"
         & ASCII.LF
@@ -2905,7 +2905,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         & ASCII.LF
         & "begin"
         & ASCII.LF
-        & "   for I between 3 and 1 with step -1"
+        & "   for I between 3 and 1 with step -1 do"
         & ASCII.LF
         & "      X := I;"
         & ASCII.LF

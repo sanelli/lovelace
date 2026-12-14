@@ -43,7 +43,7 @@ todos:
     status: completed
   - id: "14"
     content: "14. Push and open PR closing #<n> only if gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 # Functions + multi-value returns (roadmap 1.002 step 21)

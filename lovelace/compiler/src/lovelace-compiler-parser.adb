@@ -3723,6 +3723,19 @@ package body Lovelace.Compiler.Parser is
             when True  =>
                null;
          end case;
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor  => The_Cursor,
+              Source_Text => Source_Text,
+              Expected    => Tokens.Do_Keyword,
+              Label       => "do");
+         case Loop_Step.Ok is
+            when False =>
+               return Loop_Step;
+
+            when True  =>
+               null;
+         end case;
          Loop_Step := Parse_Loop_Arm_Body (Arm);
          case Loop_Step.Ok is
             when False =>

@@ -74,7 +74,7 @@ package Lovelace.Compiler.Ast is
    --  @enum Cast_Expression `cast<TYPE>(Operand)`.
    --  @enum Block_Expression Value-yielding `using`/`declare`/`begin`/`end` block.
    --  @enum Loop_Expression Value-yielding while/for/do-while/repeat/forever.
-   --  @enum Call_Expression Qualified `MODULE.SUBROUTINE(…)` as a value.
+   --  @enum Call_Expression Qualified `MODULE.SUBROUTINE(â¦)` as a value.
    type Expression_Kind is
      (Integer_Literal,
       Boolean_Literal,
@@ -356,7 +356,7 @@ package Lovelace.Compiler.Ast is
      (Sequence : Type_Expression_Sequence; Index : Positive)
       return Types.Type_Expression;
 
-   --  Build a returns list from a single type (Unit → empty).
+   --  Build a returns list from a single type (Unit â empty).
    --  @param The_Type Frontend type; Unit yields an empty sequence.
    --  @return Type_Expression_Sequence.
    function From_Single_Return
@@ -436,7 +436,7 @@ package Lovelace.Compiler.Ast is
 
    --  Which loop form a Loop_Statement carries.
    --  @enum While_Loop `while CONDITION do BODY`
-   --  @enum For_Loop `for INDEX between FROM and TO [with step STEP] BODY`
+   --  @enum For_Loop `for INDEX between FROM and TO [with step STEP] do BODY`
    --  @enum Do_While_Loop `do BODY while CONDITION;`
    --  @enum Repeat_Until_Loop `repeat BODY until CONDITION;`
    --  @enum Forever_Loop `forever BODY`
@@ -728,7 +728,7 @@ package Lovelace.Compiler.Ast is
    --  @return Statement with Kind Loop_Statement / Forever_Loop.
    function Make_Forever_Statement (The_Body : Statement) return Statement;
 
-   --  Build `for Index between From and To [with step Step] Body` (heaps Body).
+   --  Build `for Index between From and To [with step Step] do Body` (heaps Body).
    --  @param Index Existing integral variable (name + span + filename).
    --  @param From Inclusive start expression.
    --  @param To Inclusive end expression.
@@ -853,12 +853,12 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional shared filename from the name token.
    --  @param Span Source span covering the whole procedure declaration.
    --  @param Flags Flag bits (export, entrypoint, and others).
-   --  @param Return_Types Ordered return types (empty ≡ Unit / procedure; length ≥ 1 for functions).
+   --  @param Return_Types Ordered return types (empty â¡ Unit / procedure; length â¥ 1 for functions).
    --  @param Parameters Ordered parameter list.
    --  @param The_Body Statement body (Empty_Body_Statement when intrinsic/native/function).
    --  @param Native Optional `@native("library", "function")` binding.
    --  @param Body_Expressions Expression body list of an ordinary function (empty otherwise;
-   --  length 1 = single-expr body; length ≥ 2 = multi-expr sugar).
+   --  length 1 = single-expr body; length â¥ 2 = multi-expr sugar).
    --  @return Subroutine value.
    function Create_Subroutine
      (Name             : String;
@@ -905,7 +905,7 @@ package Lovelace.Compiler.Ast is
    --  @return Flag bitset.
    function Get_Flags (The_Subroutine : Subroutine) return Subroutine_Flags;
 
-   --  Return type list of The_Subroutine (empty ≡ Unit / procedure).
+   --  Return type list of The_Subroutine (empty â¡ Unit / procedure).
    --  @param The_Subroutine Subroutine to query.
    --  @return Ordered return types.
    function Return_Types
@@ -1242,17 +1242,17 @@ private
    end record;
 
    type Subroutine is record
-      Subroutine_Name          : Ada.Strings.Unbounded.Unbounded_String;
-      Full_Name_Value          : Ada.Strings.Unbounded.Unbounded_String;
-      Name_Span_Value          : Source.Source_Span;
-      Filename_Value           : Source.Filename_Option;
-      Span_Value               : Source.Source_Span;
-      Flags_Value              : Subroutine_Flags := 0;
-      Return_Types_Value       : Type_Expression_Sequence;
-      Parameters_Value         : Parameter_Sequence;
-      Body_Value               : Statement;
-      Native_Value             : Native_Binding_Option := (Present => False);
-      Body_Expressions_Value   : Expression_Sequence;
+      Subroutine_Name        : Ada.Strings.Unbounded.Unbounded_String;
+      Full_Name_Value        : Ada.Strings.Unbounded.Unbounded_String;
+      Name_Span_Value        : Source.Source_Span;
+      Filename_Value         : Source.Filename_Option;
+      Span_Value             : Source.Source_Span;
+      Flags_Value            : Subroutine_Flags := 0;
+      Return_Types_Value     : Type_Expression_Sequence;
+      Parameters_Value       : Parameter_Sequence;
+      Body_Value             : Statement;
+      Native_Value           : Native_Binding_Option := (Present => False);
+      Body_Expressions_Value : Expression_Sequence;
    end record;
 
    package Subroutine_Vectors is new

@@ -2499,10 +2499,10 @@ package body Lovelace.Compiler.Tests.Parser is
       While_Src   : constant String :=
         "program P is declare F : boolean; X : integer; begin F := true; while F do X := 1; end.";
       For_Src     : constant String :=
-        "program P is declare I, A, B : integer; begin A := 1; B := 3; for I between A and B I := I; end.";
+        "program P is declare I, A, B : integer; begin A := 1; B := 3; for I between A and B do I := I; end.";
       For_Step    : constant String :=
         "program P is declare I, A, B, S : integer; begin A := 1; B := 3; S := 1; "
-        & "for I between A and B with step S I := I; end.";
+        & "for I between A and B with step S do I := I; end.";
       Do_Src      : constant String :=
         "program P is declare F : boolean; X : integer; begin F := true; do X := 1; while F; end.";
       Repeat_Src  : constant String :=
@@ -3732,7 +3732,7 @@ package body Lovelace.Compiler.Tests.Parser is
         "program P is declare F : boolean; Y : integer; begin F := true; "
         & "Y := while F do begin := 1; F := false; end; end.";
       For_Src      : constant String :=
-        "program P is declare I, Y : integer; begin Y := for I between 1 and 3 := I; end.";
+        "program P is declare I, Y : integer; begin Y := for I between 1 and 3 do := I; end.";
       Do_Src       : constant String :=
         "program P is declare F : boolean; Y : integer; begin F := false; "
         & "Y := do := 1; while F; end.";

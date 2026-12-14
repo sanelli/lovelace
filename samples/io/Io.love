@@ -38,7 +38,7 @@ begin
    I := 0;
    while I < 0 do
       I := I + 1;
-   for I between 1 and 0 with step 1
+   for I between 1 and 0 with step 1 do
       I := I;
    if Flag then
       if Value > 1_000 then

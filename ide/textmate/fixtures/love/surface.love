@@ -64,7 +64,7 @@ begin
    N := while false do begin := N; end;
    while 🚀 do
       N := N;
-   for N between 1 and 0 with step 1
+   for N between 1 and 0 with step 1 do
       N := N;
    do
       N := N;
