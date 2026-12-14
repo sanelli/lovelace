@@ -28,9 +28,9 @@ LIR is a **stack machine** with sequential (linear) byte memory, in the spirit o
 | `U8` `U16` `U32` `U64` | `u8` … `u64` — unsigned integers |
 | `F32` `F64` | `f32` `f64` — floating point |
 
-**There is no `void` type.** Procedures are subroutines whose return type is **`unit`**.
+**There is no `void` type.** Procedures are subroutines whose **result-type list is empty** (text form still writes `(result unit)`).
 
-Every subroutine **must** have a return type. Returning `unit` tells the Lovelace backend the subroutine is a procedure and pushes nothing on the operand stack. A non-`unit` return type pushes one value of that type.
+Every subroutine has an ordered **`Return_Types`** sequence: empty ≡ procedure (no stack results); length 1 pushes one value; length ≥ 2 is multi-value. Elements must not be `unit` (Validate → `Invalid_Return_Types`).
 
 No references or aggregates are in the closed set until specified. `I128`, `U128`, and `F16` are **not** in this closed set yet (deferred). Mapping scalars (and `unit`) to WASM is a backend concern.
 
@@ -48,7 +48,7 @@ A **module** has:
 
 A **subroutine** has:
 
-- a **signature**: UTF-8 name, **mandatory** return type, zero or more **named** parameters (each UTF-8 name + `Value_Type`)
+- a **signature**: UTF-8 name, ordered **result types** (empty ≡ unit/procedure), zero or more **named** parameters (each UTF-8 name + `Value_Type`)
 - zero or more **locals** (flat ordered list: UTF-8 name + `Value_Type`; nested declare scopes are frontend-only)
 - **flags** (`export` = bit 0, `entrypoint` = bit 1, `native` = bit 2, `intrinsic` = bit 3)
 - an instruction body (may be empty; **must** be empty when `native` or `intrinsic`)
@@ -63,7 +63,7 @@ Origins support diagnostics and frontend lowering. Codecs round-trip them when p
 
 `Validate` rejects native/entrypoint together, intrinsic/entrypoint together, intrinsic+native together, `Native_Flag` without a binding (or the reverse), native/intrinsic with a non-empty instruction body, and empty library/function strings (`Invalid_Native_Binding` / `Empty_Name`).
 
-Opcodes in this slice (words are contiguous `0`–`107`; `32`+ added for full numeric arithmetic and `cast<>` in format **1.0**):
+Opcodes in this slice (words are contiguous `0`–`114`; `32`+ added for full numeric arithmetic and `cast<>`, `108`–`113` for structured loops, `114` `Drop` in format **1.0**):
 
 | Opcode | Word | Text | Immediates |
 | --- | ---: | --- | --- |
@@ -181,8 +181,9 @@ Opcodes in this slice (words are contiguous `0`–`107`; `32`+ added for full nu
 | `End_Loop` | `111` | `(end_loop)` | none |
 | `Br` | `112` | `(br N)` | u32 relative label depth (0 = innermost) |
 | `Br_If` | `113` | `(br_if N)` | u32 relative label depth; pops i32 and branches if ≠ 0 |
+| `Drop` | `114` | `(drop)` | none (pop and discard one stack value) |
 
-`Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)).
+`Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). `Return_Types` that contain `Unit` → `Invalid_Return_Types` (empty sequence is the procedure encoding). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)); `Drop` → Wasm `drop`.
 
 ## Ada packages
 

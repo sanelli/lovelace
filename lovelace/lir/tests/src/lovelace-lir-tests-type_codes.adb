@@ -8,6 +8,7 @@ package body Lovelace.Lir.Tests.Type_Codes is
 
    use type Interfaces.Unsigned_8;
    use type Interfaces.Unsigned_16;
+   use type Opcodes.Opcode;
    use type Types.Value_Type;
 
    procedure Test_Encoded_Length (The_Test : in out Fixture) is
@@ -224,7 +225,9 @@ package body Lovelace.Lir.Tests.Type_Codes is
       AUnit.Assertions.Assert
         (Opcodes.To_Word (Opcodes.Br_If) = 113, "Br_If word");
       AUnit.Assertions.Assert
-        (not Opcodes.From_Word (114).Present, "word past the set");
+        (Opcodes.To_Word (Opcodes.Drop) = 114, "Drop word");
+      AUnit.Assertions.Assert
+        (not Opcodes.From_Word (115).Present, "word past the set");
       AUnit.Assertions.Assert
         (Opcodes.Immediate_Length (Opcodes.Constant_I64) = 8, "i64 immediate");
       AUnit.Assertions.Assert
@@ -237,15 +240,21 @@ package body Lovelace.Lir.Tests.Type_Codes is
         (Opcodes.Immediate_Length (Opcodes.Br) = 4, "Br immediate");
       AUnit.Assertions.Assert
         (Opcodes.Immediate_Length (Opcodes.Br_If) = 4, "Br_If immediate");
+      AUnit.Assertions.Assert
+        (Opcodes.Immediate_Length (Opcodes.Drop) = 0, "Drop immediate");
       for Operation in Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 loop
          AUnit.Assertions.Assert
            (Opcodes.Immediate_Length (Operation) = 0,
             "nullary " & Opcodes.Opcode'Image (Operation));
       end loop;
-      for Operation in Opcodes.Block .. Opcodes.End_Loop loop
-         AUnit.Assertions.Assert
-           (Opcodes.Immediate_Length (Operation) = 0,
-            "nullary control " & Opcodes.Opcode'Image (Operation));
+      for Operation in Opcodes.Block .. Opcodes.Drop loop
+         if Operation = Opcodes.Br or else Operation = Opcodes.Br_If then
+            null;
+         else
+            AUnit.Assertions.Assert
+              (Opcodes.Immediate_Length (Operation) = 0,
+               "nullary control " & Opcodes.Opcode'Image (Operation));
+         end if;
       end loop;
    end Test_Numeric_Opcode_Words;
 

@@ -81,7 +81,16 @@ package body Lovelace.Compiler.Semantics is
    --  Analyze and require a boolean condition; Label prefixes Type_Mismatch detail.
 
    procedure Analyze_Call
-     (The_Context : in out Context; The_Call : Ast.Call_Statement);
+     (The_Context : in out Context;
+      The_Call    : Ast.Call_Statement;
+      Resolved    : out Resolve.Resolve_Result);
+   --  Type actuals and resolve; emit errors on resolve failure.
+
+   procedure Analyze_Call_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
+   --  Resolve a call expression and publish its declared return type.
 
    procedure Analyze_Cast_Expression
      (The_Context    : in out Context;
@@ -96,7 +105,7 @@ package body Lovelace.Compiler.Semantics is
 
    procedure Analyze_Expression_Body
      (The_Context : in out Context; The_Subroutine : Ast.Subroutine);
-   --  Typecheck an ordinary function's expression body against its Return_Type.
+   --  Typecheck an ordinary function's expression body against Return_Types.
 
    procedure Analyze_If_Condition
      (The_Context : in out Context; The_Expression : Ast.Expression);
@@ -177,6 +186,11 @@ package body Lovelace.Compiler.Semantics is
       Outcome     : Typecheck.Type_Result;
       The_Type    : out Lovelace_Types.Lovelace_Type);
    --  Publish Outcome into The_Type or record Type_Mismatch.
+
+   function Type_From_Return_Types
+     (Return_Types : Ast.Type_Expression_Sequence)
+      return Lovelace_Types.Lovelace_Type;
+   --  Empty -> unit; length 1 -> scalar; length >= 2 -> Tuple_Class.
 
    function Typecheck_Binary_Op
      (Operator : Ast.Binary_Operator;
@@ -495,13 +509,14 @@ package body Lovelace.Compiler.Semantics is
    end Analyze_Boolean_Condition;
 
    procedure Analyze_Call
-     (The_Context : in out Context; The_Call : Ast.Call_Statement)
+     (The_Context : in out Context;
+      The_Call    : Ast.Call_Statement;
+      Resolved    : out Resolve.Resolve_Result)
    is
       Callee_Text    : constant String :=
         Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
       Actual_Count   : constant Natural := Ast.Length (The_Call.Arguments);
       Actual_Types   : Resolve.Actual_Type_Sequence;
-      Resolved       : Resolve.Resolve_Result;
       Unknown_Actual : Boolean := False;
    begin
       --  Actuals are analysed first so resolve can select an overload by type.
@@ -544,6 +559,27 @@ package body Lovelace.Compiler.Semantics is
             null;
       end case;
    end Analyze_Call;
+
+   procedure Analyze_Call_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
+   is
+      The_Call : constant Ast.Call_Statement := Ast.Call_Of (The_Expression);
+      Resolved : Resolve.Resolve_Result;
+   begin
+      The_Type := Lovelace_Types.Unknown_Type;
+      Analyze_Call (The_Context, The_Call, Resolved);
+      case Resolved.Ok is
+         when False =>
+            null;
+
+         when True  =>
+            The_Type :=
+              Type_From_Return_Types
+                (Ast.Return_Types (Resolved.Callee.The_Subroutine));
+      end case;
+   end Analyze_Call_Expression;
 
    procedure Analyze_Cast_Expression
      (The_Context    : in out Context;
@@ -614,31 +650,80 @@ package body Lovelace.Compiler.Semantics is
          when Ast.Block_Expression | Ast.Loop_Expression =>
             Analyze_Yielding_Expression
               (The_Context, The_Expression, The_Type);
+
+         when Ast.Call_Expression                        =>
+            Analyze_Call_Expression (The_Context, The_Expression, The_Type);
       end case;
    end Analyze_Expression;
 
    procedure Analyze_Expression_Body
      (The_Context : in out Context; The_Subroutine : Ast.Subroutine)
    is
-      Expected  : constant Lovelace_Types.Lovelace_Type :=
-        Lovelace_Types.From_Expression (Ast.Return_Type (The_Subroutine));
-      Body_Expr : constant Ast.Expression :=
-        Ast.Expression_Body (The_Subroutine);
-      Body_Type : Lovelace_Types.Lovelace_Type;
-      Check     : Typecheck.Assign_Result;
+      Expected     : constant Lovelace_Types.Lovelace_Type :=
+        Type_From_Return_Types (Ast.Return_Types (The_Subroutine));
+      Bodies       : constant Ast.Expression_Sequence :=
+        Ast.Body_Expressions (The_Subroutine);
+      Body_Arity   : constant Natural := Ast.Body_Arity (The_Subroutine);
+      Return_Arity : constant Natural := Ast.Return_Arity (The_Subroutine);
+      Body_Type    : Lovelace_Types.Lovelace_Type;
+      Check        : Typecheck.Assign_Result;
+      First_Span   : Source.Source_Span;
+      First_Body   : Ast.Expression;
    begin
-      Analyze_Expression (The_Context, Body_Expr, Body_Type);
-      Check := Typecheck.Check_Assignable (Expected, Body_Type);
-      if not Check.Ok then
-         Add_Error
-           (The_Context,
-            Type_Mismatch,
-            Body_Expr.Span,
-            "function '"
-            & Ast.Name (The_Subroutine)
-            & "' body: "
-            & Ada.Strings.Unbounded.To_String (Check.Detail));
+      if Body_Arity = 0 then
+         return;
       end if;
+
+      First_Body := Ast.Element (Bodies, 1);
+      First_Span := First_Body.Span;
+
+      if Body_Arity = 1 then
+         Analyze_Expression (The_Context, First_Body, Body_Type);
+      else
+         declare
+            Components : Lovelace_Types.Component_Sequence :=
+              Lovelace_Types.Empty_Component_Sequence;
+            Value_Type : Lovelace_Types.Lovelace_Type;
+         begin
+            if Body_Arity /= Return_Arity then
+               Add_Error
+                 (The_Context,
+                  Result_Arity_Mismatch,
+                  First_Span,
+                  "function '"
+                  & Ast.Name (The_Subroutine)
+                  & "' body has"
+                  & Natural'Image (Body_Arity)
+                  & " expression(s) but returns"
+                  & Natural'Image (Return_Arity)
+                  & " value(s)");
+               return;
+            end if;
+
+            for Index in 1 .. Body_Arity loop
+               Analyze_Expression
+                 (The_Context, Ast.Element (Bodies, Index), Value_Type);
+               Lovelace_Types.Append (Components, Value_Type);
+            end loop;
+            Body_Type := Lovelace_Types.Tuple_Type (Components);
+         end;
+      end if;
+
+      Check := Typecheck.Check_Assignable (Expected, Body_Type);
+      case Check.Ok is
+         when True  =>
+            null;
+
+         when False =>
+            Add_Error
+              (The_Context,
+               Type_Mismatch,
+               First_Span,
+               "function '"
+               & Ast.Name (The_Subroutine)
+               & "' body: "
+               & Ada.Strings.Unbounded.To_String (Check.Detail));
+      end case;
    end Analyze_Expression_Body;
 
    procedure Analyze_If_Condition
@@ -1006,7 +1091,29 @@ package body Lovelace.Compiler.Semantics is
    begin
       case Ast.Kind (The_Statement) is
          when Ast.Call              =>
-            Analyze_Call (The_Context, Ast.Call_Of (The_Statement));
+            declare
+               The_Call : constant Ast.Call_Statement :=
+                 Ast.Call_Of (The_Statement);
+               Resolved : Resolve.Resolve_Result;
+            begin
+               Analyze_Call (The_Context, The_Call, Resolved);
+               case Resolved.Ok is
+                  when False =>
+                     null;
+
+                  when True  =>
+                     if Ast.Return_Arity (Resolved.Callee.The_Subroutine) >= 1
+                     then
+                        Add_Error
+                          (The_Context,
+                           Unused_Result,
+                           The_Call.Name_Span,
+                           "call of valued function '"
+                           & Ast.Name (Resolved.Callee.The_Subroutine)
+                           & "' discards its result value(s)");
+                     end if;
+               end case;
+            end;
 
          when Ast.Assignment        =>
             Analyze_Assignment
@@ -1177,8 +1284,7 @@ package body Lovelace.Compiler.Semantics is
                     (Ast.Name (The_Subroutine)),
                 Span             => Ast.Name_Span (The_Subroutine),
                 Value_Type       =>
-                  Lovelace_Types.From_Expression
-                    (Ast.Return_Type (The_Subroutine)),
+                  Type_From_Return_Types (Ast.Return_Types (The_Subroutine)),
                 Variable_Id      => 0,
                 Unit_Index       => Unit_Index,
                 Subroutine_Index => Index,
@@ -1295,6 +1401,32 @@ package body Lovelace.Compiler.Semantics is
    begin
       return Result.Errors.Is_Empty;
    end Succeeded;
+
+   function Type_From_Return_Types
+     (Return_Types : Ast.Type_Expression_Sequence)
+      return Lovelace_Types.Lovelace_Type
+   is
+      Count : constant Natural := Ast.Length (Return_Types);
+   begin
+      if Count = 0 then
+         return Lovelace_Types.From_Expression (Types.Unit_Type);
+      elsif Count = 1 then
+         return Lovelace_Types.From_Expression (Ast.Element (Return_Types, 1));
+      else
+         declare
+            Components : Lovelace_Types.Component_Sequence :=
+              Lovelace_Types.Empty_Component_Sequence;
+         begin
+            for Index in 1 .. Count loop
+               Lovelace_Types.Append
+                 (Components,
+                  Lovelace_Types.From_Expression
+                    (Ast.Element (Return_Types, Index)));
+            end loop;
+            return Lovelace_Types.Tuple_Type (Components);
+         end;
+      end if;
+   end Type_From_Return_Types;
 
    function Typecheck_Binary_Op
      (Operator : Ast.Binary_Operator;

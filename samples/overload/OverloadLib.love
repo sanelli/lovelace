@@ -6,4 +6,5 @@ end;
 export procedure Sink(Flag : boolean) is
 begin
 end;
+export function Echo(Value : integer) returns integer is Value;
 end.

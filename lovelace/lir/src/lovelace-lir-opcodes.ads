@@ -121,6 +121,7 @@ package Lovelace.Lir.Opcodes is
    --  @enum End_Loop Close the innermost `Begin_Loop`.
    --  @enum Br Unconditional branch; u32 relative label depth immediate.
    --  @enum Br_If Pop i32; branch if nonzero; u32 relative label depth immediate.
+   --  @enum Drop Pop one stack value and discard it.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -235,7 +236,8 @@ package Lovelace.Lir.Opcodes is
       End_Block,
       End_Loop,
       Br,
-      Br_If);
+      Br_If,
+      Drop);
    for Opcode use
      (No_Operation      => 0,
       Constant_I32      => 1,
@@ -350,7 +352,8 @@ package Lovelace.Lir.Opcodes is
       End_Block         => 110,
       End_Loop          => 111,
       Br                => 112,
-      Br_If             => 113);
+      Br_If             => 113,
+      Drop              => 114);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.

@@ -126,6 +126,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       Opcodes.F32_Demote_F64    => D (Model.F32_Demote_F64),
       Opcodes.Unreachable       => D (Model.Unreachable),
       Opcodes.Eqz_I64           => D (Model.I64_Eqz),
+      Opcodes.Drop              => D (Model.Drop),
       others                    => (others => <>)];
 
    --  0-based index of the first scratch local per core type (valid only when allocated).
@@ -298,16 +299,17 @@ package body Lovelace.Compiler.Backend.Lowering is
 
    function Check_Signature
      (The_Subroutine : Subroutines.Subroutine) return Lower_Result;
-   --  Reject non-Unit returns and entrypoints with parameters.
+   --  Reject entrypoints with parameters.
 
    function Failure
      (Code : Backend_Error_Code; Detail : String) return Lower_Result;
    --  Build a Lower_Result failure.
 
    function Is_Component_Export
-     (The_Flags : Subroutines.Subroutine_Flags; Parameter_Count : Natural)
-      return Boolean;
-   --  True for exported subroutines with no parameters (component-level export).
+     (The_Flags       : Subroutines.Subroutine_Flags;
+      Parameter_Count : Natural;
+      Return_Count    : Natural) return Boolean;
+   --  True for exported Unit subroutines with no parameters (component-level export).
 
    function Kebab_Export_Name (Name : String) return String;
    --  Component/WIT extern name: ASCII letters/digits lowercased; other bytes become '-'.
@@ -404,6 +406,12 @@ package body Lovelace.Compiler.Backend.Lowering is
       Detail     : in out Ada.Strings.Unbounded.Unbounded_String)
       return Boolean;
    --  Map LIR named parameters to core types. False when a parameter type is unsupported.
+
+   function Map_Results
+     (Returns : Types.Value_Type_Sequence;
+      Mapped  : in out Model.Core_Parameter_Sequence;
+      Detail  : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean;
+   --  Map LIR return types to core result types. False when a result type is unsupported.
 
    function Record_Entrypoint
      (The_Flags        : Subroutines.Subroutine_Flags;
@@ -726,13 +734,16 @@ package body Lovelace.Compiler.Backend.Lowering is
    procedure Append_Start_Function
      (The_Model : in out Model.Component_Model; Entrypoint_Index : Positive)
    is
-      Start_Body  : Model.Instruction_Sequence := Model.Empty_Instructions;
-      Start_Index : constant Positive := Model.Function_Count (The_Model) + 1;
+      Start_Body    : Model.Instruction_Sequence := Model.Empty_Instructions;
+      Start_Index   : constant Positive :=
+        Model.Function_Count (The_Model) + 1;
+      Start_Results : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
    begin
       Model.Append
         (Start_Body,
          (Kind => Model.Call_Function, Target_Index => Entrypoint_Index));
       Model.Append (Start_Body, (Kind => Model.I32_Constant, Value => 0));
+      Model.Append (Sequence => Start_Results, The_Type => Model.I32);
 
       Model.Append_Function
         (The_Model,
@@ -740,7 +751,7 @@ package body Lovelace.Compiler.Backend.Lowering is
             Ada.Strings.Unbounded.To_Unbounded_String ("_start"),
           Parameter_Types => Model.Empty_Parameters,
           Local_Types     => Model.Empty_Locals,
-          Result_Is_I32   => True,
+          Result_Types    => Start_Results,
           Instructions    => Start_Body,
           Core_Exported   => True));
 
@@ -774,14 +785,6 @@ package body Lovelace.Compiler.Backend.Lowering is
       Parameter_Count : constant Natural :=
         Types.Length (The_Signature.Parameters);
    begin
-      if The_Signature.Return_Type /= Types.Unit then
-         return
-           Failure
-             (Unsupported_Type,
-              "backend this slice supports only Unit return; got subroutine "
-              & Source_Name);
-      end if;
-
       if Subroutines.Has_Entrypoint (Subroutines.Get_Flags (The_Subroutine))
         and then Parameter_Count > 0
       then
@@ -820,10 +823,14 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Failure;
 
    function Is_Component_Export
-     (The_Flags : Subroutines.Subroutine_Flags; Parameter_Count : Natural)
-      return Boolean is
+     (The_Flags       : Subroutines.Subroutine_Flags;
+      Parameter_Count : Natural;
+      Return_Count    : Natural) return Boolean is
    begin
-      return Subroutines.Has_Export (The_Flags) and then Parameter_Count = 0;
+      return
+        Subroutines.Has_Export (The_Flags)
+        and then Parameter_Count = 0
+        and then Return_Count = 0;
    end Is_Component_Export;
 
    function Kebab_Export_Name (Name : String) return String is
@@ -1054,7 +1061,7 @@ package body Lovelace.Compiler.Backend.Lowering is
         Intrinsics.Match_Intrinsic
           (Module_Name     => Ada.Strings.Unbounded.To_String (Owner_Module),
            Subroutine_Name => Ada.Strings.Unbounded.To_String (Proc_Name),
-           Return_Type     => The_Signature.Return_Type,
+           Return_Types    => The_Signature.Return_Types,
            Parameters      => The_Signature.Parameters);
 
       if not Matched.Present then
@@ -1289,11 +1296,15 @@ package body Lovelace.Compiler.Backend.Lowering is
         Ada.Strings.Unbounded.To_String (The_Signature.Name);
       Component_Export  : constant Boolean :=
         Is_Component_Export
-          (The_Flags, Types.Length (The_Signature.Parameters));
+          (The_Flags,
+           Types.Length (The_Signature.Parameters),
+           Types.Length (The_Signature.Return_Types));
       Body_Out          : Model.Instruction_Sequence;
       Local_Types       : Model.Core_Local_Sequence;
       Parameter_Types   : Model.Core_Parameter_Sequence;
+      Result_Types      : Model.Core_Parameter_Sequence;
       Parameter_Detail  : Ada.Strings.Unbounded.Unbounded_String;
+      Result_Detail     : Ada.Strings.Unbounded.Unbounded_String;
       --  Do not keep a mutable Lower_Result across Ok True/False: assigning a
       --  different discriminant finalizes/adjusts controlled The_Model and
       --  CONSTRAINT_ERROR/PROGRAM_ERROR under gnatcov (build-in-place).
@@ -1317,6 +1328,26 @@ package body Lovelace.Compiler.Backend.Lowering is
               & ": "
               & Ada.Strings.Unbounded.To_String (Parameter_Detail));
       end if;
+
+      pragma
+        Annotate
+          (Xcov,
+           Exempt_On,
+           "Unit in Return_Types rejected by LIR Validate before Map_Results");
+      if not Map_Results
+               (Returns => The_Signature.Return_Types,
+                Mapped  => Result_Types,
+                Detail  => Result_Detail)
+      then
+         return
+           Failure
+             (Unsupported_Type,
+              "unsupported result type in subroutine "
+              & Source_Name
+              & ": "
+              & Ada.Strings.Unbounded.To_String (Result_Detail));
+      end if;
+      pragma Annotate (Xcov, Exempt_Off);
 
       declare
          Body_Outcome : constant Lower_Result :=
@@ -1342,7 +1373,7 @@ package body Lovelace.Compiler.Backend.Lowering is
                else Source_Name),
           Parameter_Types => Parameter_Types,
           Local_Types     => Local_Types,
-          Result_Is_I32   => False,
+          Result_Types    => Result_Types,
           Instructions    => Body_Out,
           Core_Exported   => Component_Export));
 
@@ -1522,6 +1553,41 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       return True;
    end Map_Parameters;
+
+   function Map_Results
+     (Returns : Types.Value_Type_Sequence;
+      Mapped  : in out Model.Core_Parameter_Sequence;
+      Detail  : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean
+   is
+   begin
+      Mapped := Model.Empty_Parameters;
+      Detail := Ada.Strings.Unbounded.Null_Unbounded_String;
+
+      for Index in 1 .. Types.Length (Returns) loop
+         declare
+            The_Type  : constant Types.Value_Type :=
+              Types.Element (Returns, Index);
+            Core_Type : Model.Core_Value_Type;
+         begin
+            pragma
+              Annotate
+                (Xcov,
+                 Exempt_On,
+                 "Unit result types rejected by LIR Validate");
+            if not Map_Core_Parameter_Type (The_Type, Core_Type) then
+               Detail :=
+                 Ada.Strings.Unbounded.To_Unbounded_String
+                   (Types.Value_Type'Image (The_Type));
+               return False;
+            end if;
+            pragma Annotate (Xcov, Exempt_Off);
+
+            Model.Append (Sequence => Mapped, The_Type => Core_Type);
+         end;
+      end loop;
+
+      return True;
+   end Map_Results;
 
    function Record_Entrypoint
      (The_Flags        : Subroutines.Subroutine_Flags;

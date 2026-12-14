@@ -28,13 +28,13 @@ package Lovelace.Compiler.Intrinsics is
    --  Match a LIR signature against the closed intrinsic table.
    --  @param Module_Name Enclosing module name (e.g. std.io).
    --  @param Subroutine_Name Unqualified procedure name.
-   --  @param Return_Type LIR return type.
+   --  @param Return_Types LIR result types (empty ≡ unit / procedure).
    --  @param Parameters LIR parameter list.
    --  @return Present Kind on hit; absent when unknown.
    function Match_Intrinsic
      (Module_Name     : String;
       Subroutine_Name : String;
-      Return_Type     : Lovelace.Lir.Types.Value_Type;
+      Return_Types    : Lovelace.Lir.Types.Value_Type_Sequence;
       Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Intrinsic_Kind_Option;
 
    --  Match an AST subroutine in Module_Name against the closed table.

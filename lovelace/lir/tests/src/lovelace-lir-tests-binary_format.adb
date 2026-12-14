@@ -27,6 +27,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
    use type Modules.Module_Flags;
    use type Opcodes.Opcode;
    use type Subroutines.Subroutine_Flags;
+   use type Types.Value_Type;
 
    package Source renames Lovelace.Common.Source;
 
@@ -35,7 +36,6 @@ package body Lovelace.Lir.Tests.Binary_Format is
 
    --  Presence byte values and type codes used by the hand-built images.
    Absent        : constant Octets (1 .. 1) := [1 => 0];
-   Code_Unit     : constant Natural := 0;
    Code_I32      : constant Natural := 3;
    Code_F64      : constant Natural := 10;
    Code_Bad      : constant Natural := 16#FF#;
@@ -104,11 +104,10 @@ package body Lovelace.Lir.Tests.Binary_Format is
      (Index : Interfaces.Unsigned_32; Name : String; Code : Natural)
       return Octets;
 
-   --  Signature fields: name, return code, parameter list.
-   function Signature_Bytes
-     (Name        : String := "S";
-      Return_Code : Natural := Code_Unit;
-      Parameters  : Octets := U32 (0)) return Octets;
+   --  Signature fields: name, result count + types, parameter list.
+   function Signature_Bytes (Name       : String := "S";
+      Results    : Octets := U32 (0);
+      Parameters : Octets := U32 (0)) return Octets;
 
    --  One subroutine body (signature repeated, locals, flags, optional parts, instructions).
    function Body_Bytes
@@ -380,12 +379,11 @@ package body Lovelace.Lir.Tests.Binary_Format is
       return U32 (Byte_Index) & U32 (Line) & U32 (Column);
    end Position;
 
-   function Signature_Bytes
-     (Name        : String := "S";
-      Return_Code : Natural := Code_Unit;
-      Parameters  : Octets := U32 (0)) return Octets is
+   function Signature_Bytes (Name       : String := "S";
+      Results    : Octets := U32 (0);
+      Parameters : Octets := U32 (0)) return Octets is
    begin
-      return Str (Name) & U08 (Return_Code) & Parameters;
+      return Str (Name) & Results & Parameters;
    end Signature_Bytes;
 
    function Str (Text : String) return Octets is
@@ -456,9 +454,9 @@ package body Lovelace.Lir.Tests.Binary_Format is
             Modules.Append_Subroutine
               (As_Param_Module,
                Support.Make_Subroutine
-                 (Name        => "P",
+                 (Name       => "P",
                   Return_Type => Types.Unit,
-                  Parameters  => Params));
+                  Parameters => Params));
             Modules.Append_Subroutine
               (As_Result_Module,
                Support.Make_Subroutine (Name => "R", Return_Type => The_Type));
@@ -482,6 +480,38 @@ package body Lovelace.Lir.Tests.Binary_Format is
             end;
          end;
       end loop;
+
+      declare
+         Multi         : Modules.Module := Modules.Create ("m");
+         Results       : Types.Value_Type_Sequence := Types.Empty_Sequence;
+         Multi_Sub     : Subroutines.Subroutine;
+         Decoded       : Modules.Module;
+         Decoded_Sig   : Subroutines.Signature;
+      begin
+         Types.Append (Results, Types.I32);
+         Types.Append (Results, Types.F32);
+         Multi_Sub :=
+           Subroutines.Create
+             (The_Signature =>
+                (Name         =>
+                   Ada.Strings.Unbounded.To_Unbounded_String ("Pair"),
+                 Return_Types => Results,
+                 Parameters   => Types.Empty_Sequence),
+              Flags         => 0);
+         Modules.Append_Subroutine (Multi, Multi_Sub);
+         Support.Assert_Binary_Round_Trip (Multi, "multi-result signature");
+         Decoded :=
+           Support.Must_Decode
+             (Support.Must_Encode (Multi, "multi encode"), "multi decode");
+         Decoded_Sig :=
+           Subroutines.Get_Signature (Modules.Get_Subroutine (Decoded, 1));
+         AUnit.Assertions.Assert
+           (Types.Length (Decoded_Sig.Return_Types) = 2, "multi arity");
+         AUnit.Assertions.Assert
+           (Types.Element (Decoded_Sig.Return_Types, 1) = Types.I32
+            and then Types.Element (Decoded_Sig.Return_Types, 2) = Types.F32,
+            "multi types");
+      end;
    end Test_All_Value_Types;
 
    procedure Test_Body_Failures (The_Test : in out Fixture) is
@@ -492,9 +522,17 @@ package body Lovelace.Lir.Tests.Binary_Format is
       Expect
         (Image
            (Body_Part =>
-              Body_Bytes (Signature_Bytes (Return_Code => Code_Bad))),
+              Body_Bytes (Signature_Bytes (Results => U32 (1) & U08 (Code_Bad)))),
          Errors.Unknown_Type,
          "body return type");
+
+      Expect
+        (Image
+           (Body_Part =>
+              Body_Bytes
+                (Signature_Bytes (Results => U32 (1) & U08 (0)))),
+         Errors.Invalid_Return_Types,
+         "body unit in result list");
 
       Expect
         (Image
@@ -1179,7 +1217,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          "local.set past slots");
 
       Expect
-        (With_Instructions (One_Instruction (U16 (114))),
+        (With_Instructions (One_Instruction (U16 (115))),
          Errors.Unknown_Opcode,
          "opcode just past the set");
       Expect
@@ -1273,12 +1311,10 @@ package body Lovelace.Lir.Tests.Binary_Format is
             Expect
               (Image
                  (Index_Sig =>
-                    Signature_Bytes
-                      (Parameters => One_Parameter (Text, Code_I32)),
+                    Signature_Bytes (Parameters => One_Parameter (Text, Code_I32)),
                   Body_Part =>
                     Body_Bytes
-                      (Signature_Bytes
-                         (Parameters => One_Parameter (Text, Code_I32)))),
+                      (Signature_Bytes (Parameters => One_Parameter (Text, Code_I32)))),
                Errors.Invalid_Utf_8,
                "parameter name");
             Expect
@@ -1375,6 +1411,8 @@ package body Lovelace.Lir.Tests.Binary_Format is
         (Caller, (Operation => Opcodes.Br, Label_Depth => 1));
       Subroutines.Append_Instruction
         (Caller, (Operation => Opcodes.Br_If, Label_Depth => 0));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Opcodes.Drop));
       Modules.Append_Subroutine (The_Module, Caller);
       Support.Assert_Binary_Round_Trip (The_Module, "numeric opcodes");
 
@@ -1388,7 +1426,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          Index       : Positive := 5;
       begin
          AUnit.Assertions.Assert
-           (Instructions.Length (Body_Instrs) = 4 + 73 + 4 + 2, "body length");
+           (Instructions.Length (Body_Instrs) = 4 + 73 + 4 + 3, "body length");
          AUnit.Assertions.Assert
            (Instructions.Element (Body_Instrs, 1).Immediate_I64
             = Interfaces.Integer_64'First,
@@ -1434,6 +1472,10 @@ package body Lovelace.Lir.Tests.Binary_Format is
                and then Br_If_Item.Label_Depth = 0,
                "br_if depth");
          end;
+         Index := Index + 1;
+         AUnit.Assertions.Assert
+           (Instructions.Element (Body_Instrs, Index).Operation = Opcodes.Drop,
+            "drop");
       end;
 
       declare
@@ -1645,7 +1687,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
       Param_I32 : constant Octets := One_Parameter ("a", Code_I32);
    begin
       Expect
-        (Image (Index_Sig => Signature_Bytes (Return_Code => Code_Bad)),
+        (Image (Index_Sig => Signature_Bytes (Results => U32 (1) & U08 (Code_Bad))),
          Errors.Unknown_Type,
          "index return type");
       Expect
@@ -1663,17 +1705,17 @@ package body Lovelace.Lir.Tests.Binary_Format is
       Expect
         (Header & U32 (1) & Str ("S"),
          Errors.Truncated,
-         "index return code missing");
+         "index result count missing");
       Expect
-        (Header & U32 (1) & Str ("S") & U08 (0),
+        (Header & U32 (1) & Str ("S") & U32 (0),
          Errors.Truncated,
          "index parameter count missing");
       Expect
-        (Header & U32 (1) & Str ("S") & U08 (0) & U32 (1),
+        (Header & U32 (1) & Str ("S") & U32 (0) & U32 (1),
          Errors.Truncated,
          "index parameter name missing");
       Expect
-        (Header & U32 (1) & Str ("S") & U08 (0) & U32 (1) & Str ("a"),
+        (Header & U32 (1) & Str ("S") & U32 (0) & U32 (1) & Str ("a"),
          Errors.Truncated,
          "index parameter type missing");
       Expect
@@ -1704,7 +1746,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
       Expect
         (Image
            (Body_Part =>
-              Body_Bytes (Signature_Bytes (Return_Code => Code_I32))),
+              Body_Bytes (Signature_Bytes (Results => U32 (1) & U08 (Code_I32)))),
          Errors.Invalid_Offset,
          "return type differs");
       Expect
@@ -1718,8 +1760,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
            (Index_Sig => Signature_Bytes (Parameters => Param_I32),
             Body_Part =>
               Body_Bytes
-                (Signature_Bytes
-                   (Parameters => One_Parameter ("b", Code_I32)))),
+                (Signature_Bytes (Parameters => One_Parameter ("b", Code_I32)))),
          Errors.Invalid_Offset,
          "parameter name differs");
       Expect
@@ -1727,8 +1768,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
            (Index_Sig => Signature_Bytes (Parameters => Param_I32),
             Body_Part =>
               Body_Bytes
-                (Signature_Bytes
-                   (Parameters => One_Parameter ("a", Code_F64)))),
+                (Signature_Bytes (Parameters => One_Parameter ("a", Code_F64)))),
          Errors.Invalid_Offset,
          "parameter type differs");
 
@@ -1736,17 +1776,17 @@ package body Lovelace.Lir.Tests.Binary_Format is
       Expect
         (Image (Body_Part => Str ("S")),
          Errors.Truncated,
-         "body return code missing");
+         "body result count missing");
       Expect
-        (Image (Body_Part => Str ("S") & U08 (0)),
+        (Image (Body_Part => Str ("S") & U32 (0)),
          Errors.Truncated,
          "body parameter count missing");
       Expect
-        (Image (Body_Part => Str ("S") & U08 (0) & U32 (1)),
+        (Image (Body_Part => Str ("S") & U32 (0) & U32 (1)),
          Errors.Truncated,
          "body parameter missing");
       Expect
-        (Image (Body_Part => Str ("S") & U08 (0) & U32 (1) & Str ("a")),
+        (Image (Body_Part => Str ("S") & U32 (0) & U32 (1) & Str ("a")),
          Errors.Truncated,
          "body parameter type missing");
       Expect

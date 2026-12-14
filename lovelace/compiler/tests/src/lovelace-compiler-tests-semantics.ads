@@ -60,6 +60,11 @@ package Lovelace.Compiler.Tests.Semantics is
    --  @param The_Test Unused fixture.
    procedure Test_Multi_Assignment (The_Test : in out Fixture);
 
+   --  Multi-value returns, multi-expr bodies, call expressions, statement LV00040.
+   --  @param The_Test Unused fixture.
+   procedure Test_Multi_Returns_And_Call_Expressions
+     (The_Test : in out Fixture);
+
    --  Overload resolve by parameter types; Ambiguous_Call; export visibility of overloads.
    --  @param The_Test Unused fixture.
    procedure Test_Overload_Resolve (The_Test : in out Fixture);

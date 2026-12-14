@@ -42,8 +42,8 @@ package Lovelace.Compiler.Error_Codes is
    --  @enum Export_On_Program_Local Parser: `export` on a program-local subroutine (LV00036).
    --  @enum Assignment_Arity_Mismatch LHS count /= RHS count, or single RHS not a tuple of LHS arity (LV00037).
    --  @enum Illegal_Result_Assignment Semantics: bare `:=` outside a value-yielding block/loop (LV00038).
-   --  @enum Result_Arity_Mismatch Semantics: disagreeing bare-`:=` arities in one construct (LV00039).
-   --  @enum Unused_Result Warning: statement-context block/loop drops bare-`:=` result(s) (LV00040).
+   --  @enum Result_Arity_Mismatch Semantics: bare-`:=` arity clash, or multi-expr body vs returns (LV00039).
+   --  @enum Unused_Result Warning: statement drops block/loop or valued-function results (LV00040).
    --  @enum Forever_With_Result Warning: `forever` contains bare `:=` (never yields) (LV00041).
    type Error_Code is
      (Internal_Error,

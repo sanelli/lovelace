@@ -101,6 +101,11 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Multi_Assignment (The_Test : in out Fixture);
 
+   --  Multi-return function body, call-expression multi-assign unpack, and statement Drop x n.
+   --  @param The_Test Unused fixture.
+   procedure Test_Multi_Returns_And_Call_Expressions
+     (The_Test : in out Fixture);
+
    --  native("wasi", "native-print-integer") lowers to LIR Native_Flag + binding; unknown keys fail.
    --  @param The_Test Unused fixture.
    procedure Test_Native_Binding (The_Test : in out Fixture);
@@ -117,7 +122,7 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Same_Unit_Calls (The_Test : in out Fixture);
 
-   --  Single-statement procedure bodies lower; ordinary functions map Return_Type with an empty body (no call ABI).
+   --  Single-statement procedure bodies lower; ordinary functions lower expression bodies onto the stack.
    --  @param The_Test Unused fixture.
    procedure Test_Statement_And_Function_Bodies (The_Test : in out Fixture);
 

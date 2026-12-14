@@ -26,10 +26,15 @@ attributed_procedure  = [ "export" ] , native_clause , "procedure" , identifier 
 (* @intrinsic / @native: signature only — no "is" body *)
 function_declaration  = ordinary_function | attributed_function ;
 ordinary_function     = [ "export" ] , "function" , identifier ,
-                        "(" , [ parameter_list ] , ")" , "returns" , type_name ,
-                        "is" , expression , ";" ;
+                        "(" , [ parameter_list ] , ")" , returns_clause ,
+                        "is" , function_body , ";" ;
 attributed_function   = [ "export" ] , native_clause , "function" , identifier ,
-                        "(" , [ parameter_list ] , ")" , "returns" , type_name , ";" ;
+                        "(" , [ parameter_list ] , ")" , returns_clause , ";" ;
+returns_clause        = "returns" , type_name , { "," , type_name } ;
+(* n ≥ 1; no parentheses after returns *)
+function_body         = expression
+                      | expression , "," , expression , { "," , expression } ;
+(* multi-expr sugar is for returns arity n ≥ 2 (exactly n expressions); legality is semantic *)
 native_clause         = "@native" , "(" , string_literal , "," , string_literal , ")"
                       | "@intrinsic" ;
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;
@@ -47,7 +52,9 @@ assignment_statement  = identifier , { "," , identifier } , ":=" , expression , 
 (* n ≥ 1 LHS; RHS count equals LHS count **or** is 1 (tuple unpack of a single expression).
    Other LHS/RHS count pairs → Assignment_Arity_Mismatch / LV00037 at parse.
    Sequential sugar: LHS₁ := RHS₁; … ; LHSₙ := RHSₙ; in order. Leading ":=" without LHS is result_assignment_statement. *)
-call_statement        = callee_name , "(" , [ argument_list ] , ")" , ";" ;
+call_statement        = call_expression , ";" ;
+call_expression       = callee_name , "(" , [ argument_list ] , ")" ;
+(* same dotted MODULE.SUBROUTINE form as call statements; primary *)
 if_statement          = "if" , expression , "then" , statement ,
                         { "elsif" , expression , "then" , statement } ,
                         [ "else" , statement ] ;
@@ -55,7 +62,7 @@ if_statement          = "if" , expression , "then" , statement ,
    else/elsif bind to the closest open if/elsif *)
 while_statement       = "while" , expression , "do" , statement ;
 for_statement         = "for" , identifier , "between" , additive_expression , "and" , additive_expression ,
-                        [ "with" , "step" , additive_expression ] , statement ;
+                        [ "with" , "step" , additive_expression ] , "do" , statement ;
 (* FROM/TO/STEP stop before boolean `and`/`or` so the `and` separator stays unambiguous
    (same additive band as `between` … `and` … in comparisons) *)
 do_while_statement    = "do" , statement , "while" , expression , ";" ;
@@ -73,7 +80,7 @@ loop_expression       = while_expression | for_expression | do_while_expression
                       | repeat_until_expression | forever_expression ;
 while_expression      = "while" , expression , "do" , statement ;
 for_expression        = "for" , identifier , "between" , additive_expression , "and" , additive_expression ,
-                        [ "with" , "step" , additive_expression ] , statement ;
+                        [ "with" , "step" , additive_expression ] , "do" , statement ;
 do_while_expression   = "do" , statement , "while" , expression , ";" ;
 repeat_until_expression = "repeat" , statement , "until" , expression , ";" ;
 forever_expression    = "forever" , statement ;
@@ -100,8 +107,8 @@ unary_expression      = ( "+" | "-" | "not" ) , unary_expression
                       | primary_expression ;
 (* cast has high precedence with unary (tighter than * / mod / rem) *)
 cast_expression       = "cast" , "<" , type_name , ">" , "(" , expression , ")" ;
-primary_expression    = integer_literal | "true" | "false" | identifier
-                      | "(" , expression , ")" ;
+primary_expression    = integer_literal | "true" | "false" | call_expression
+                      | identifier | "(" , expression , ")" ;
 parameter_list        = parameter_group , { ";" , parameter_group } ;
 parameter_group       = identifier , { "," , identifier } , ":" , type_name ;
 type_name             = integer_type | float_type | boolean_type ;
@@ -162,7 +169,7 @@ Examples (all valid when tokenized then parsed):
 | `program P is declare X : integer; begin X := 7; end.` | Assignment (n = 1) |
 | `program P is declare A, B : integer; begin A, B := 1, 2; end.` | Multi-assignment (sequential pairs) |
 | `program P is declare F : boolean; X : integer; begin F := true; while F do X := 1; end.` | `while` … `do` |
-| `program P is declare I, A, B : integer; begin A := 1; B := 2; for I between A and B I := I; end.` | `for` … `between` |
+| `program P is declare I, A, B : integer; begin A := 1; B := 2; for I between A and B do I := I; end.` | `for` … `between` … `do` |
 | `program P is declare F : boolean; X : integer; begin do X := 1; while F; end.` | `do`/`while` |
 | `program P is declare X : integer; begin X := 1+2*3; end.` | `*` binds tighter than `+` |
 | `program P is declare X : integer; begin X := (1+2)*3; end.` | Parentheses override precedence |
@@ -180,6 +187,8 @@ Examples (all valid when tokenized then parsed):
 | `module Lib is export @intrinsic procedure print(value : integer); end.` | Intrinsic (`Intrinsic_Flag`; no `is` body; IR matches closed table) |
 | `module Lib is export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `is` body) |
 | `module Calls is procedure Sink(V : integer) is begin end; procedure Run() is begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
+| `module Math is function Pair(X : integer) returns integer, integer is X, X + 1; end.` | Multi-value `returns` + multi-expr `is` body |
+| `module Host is function Double(X : integer) returns integer is X * 2; procedure Run() is declare Y : integer; begin Y := Host.Double(21); end; end.` | Call expression as assignment RHS |
 | `module Bools is procedure Sink(F : boolean) is begin end; procedure Run() is begin Bools.Sink(true); end; end.` | `boolean` param + `true`/`false` args |
 | `module FlavorSelect is #if $flavor = "wasi" procedure WasiOnly() is begin end; #end end.` | Flavor selection (see [samples](samples.md)) |
 

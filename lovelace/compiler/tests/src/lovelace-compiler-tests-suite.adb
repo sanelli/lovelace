@@ -520,6 +520,14 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Parser.Test_Is_Structure'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: multi returns and call expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Parser
+              .Test_Multi_Returns_And_Call_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: name clashes",
             Lovelace.Compiler.Tests.Parser.Test_Name_Clashes'Access));
       Result.Add_Test
@@ -762,6 +770,14 @@ package body Lovelace.Compiler.Tests.Suite is
               .Test_Statement_And_Function_Bodies'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: multi returns and call expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ir_Generator
+              .Test_Multi_Returns_And_Call_Expressions'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: overload calls",
             Lovelace.Compiler.Tests.Ir_Generator.Test_Overload_Calls'Access));
 
@@ -913,6 +929,14 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create
            ("backend: module dependency",
             Lovelace.Compiler.Tests.Backend.Test_Module_Dependency'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: multi results and drop",
+            Lovelace
+              .Compiler
+              .Tests
+              .Backend
+              .Test_Multi_Results_And_Drop'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: names sanitize edges",
@@ -1223,6 +1247,14 @@ package body Lovelace.Compiler.Tests.Suite is
               .Test_Is_Structure_Bodies'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: multi returns and call expressions",
+            Lovelace
+              .Compiler
+              .Tests
+              .Semantics
+              .Test_Multi_Returns_And_Call_Expressions'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: type mismatch",
             Lovelace.Compiler.Tests.Semantics.Test_Type_Mismatch'Access));
       Result.Add_Test
@@ -1322,6 +1354,22 @@ package body Lovelace.Compiler.Tests.Suite is
               .Tests
               .Ast
               .Test_Cast_Expression_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: call expression accessors",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ast
+              .Test_Call_Expression_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: subroutine return and body sequences",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ast
+              .Test_Subroutine_Return_And_Body_Sequences'Access));
 
       Result.Add_Test
         (Intrinsics_Caller.Create

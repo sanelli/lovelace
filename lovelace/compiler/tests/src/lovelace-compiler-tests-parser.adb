@@ -1725,7 +1725,8 @@ package body Lovelace.Compiler.Tests.Parser is
    procedure Test_Flavor_Names (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
    begin
-      AUnit.Assertions.Assert (Flavor.Name (Flavor.Wasi) = "wasi", "Name wasi");
+      AUnit.Assertions.Assert
+        (Flavor.Name (Flavor.Wasi) = "wasi", "Name wasi");
       AUnit.Assertions.Assert
         (Flavor.Name (Flavor.Native) = "native", "Name native");
       AUnit.Assertions.Assert (Flavor.Name (Flavor.Web) = "web", "Name web");
@@ -2498,10 +2499,10 @@ package body Lovelace.Compiler.Tests.Parser is
       While_Src   : constant String :=
         "program P is declare F : boolean; X : integer; begin F := true; while F do X := 1; end.";
       For_Src     : constant String :=
-        "program P is declare I, A, B : integer; begin A := 1; B := 3; for I between A and B I := I; end.";
+        "program P is declare I, A, B : integer; begin A := 1; B := 3; for I between A and B do I := I; end.";
       For_Step    : constant String :=
         "program P is declare I, A, B, S : integer; begin A := 1; B := 3; S := 1; "
-        & "for I between A and B with step S I := I; end.";
+        & "for I between A and B with step S do I := I; end.";
       Do_Src      : constant String :=
         "program P is declare F : boolean; X : integer; begin F := true; do X := 1; while F; end.";
       Repeat_Src  : constant String :=
@@ -2706,6 +2707,84 @@ package body Lovelace.Compiler.Tests.Parser is
       Assert_Empty_Module (Glued_Module, "Empty", "glued module");
       Assert_Empty_Module (Spaced_Module, "Foo.Bar", "spaced module");
    end Test_Module_Whitespace;
+
+   procedure Test_Multi_Returns_And_Call_Expressions
+     (The_Test : in out Fixture)
+   is
+      pragma Unreferenced (The_Test);
+      Multi_Ret  : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is function Pair(X : integer) returns integer, boolean "
+           & "is X, true; end.",
+           "multi returns + multi-expr body");
+      Call_Expr  : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is function Double(X : integer) returns integer is X * 2; "
+           & "procedure Run() is declare Y : integer; begin "
+           & "Y := M.Double(21); end; end.",
+           "call expression on assignment RHS");
+      Single_Ret : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is function Id(X : integer) returns integer is X; end.",
+           "single return still parses");
+      Eof_Name   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is function F() returns integer is X",
+           "eof after name primary (Starts_Call look-ahead)");
+      Eof_Assign : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is declare X, Y : integer; begin X, Y",
+           "eof after multi assignment targets");
+      Eof_Comma  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is declare X : integer; begin X,",
+           "eof after assignment comma");
+      Bad_Assign : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is declare X, Y : integer; begin "
+           & "X, Y end; end.",
+           "assignment targets then end");
+      Eof_Stmt   : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is procedure Run() is begin while true do",
+           "eof expecting loop body statement");
+      Pair_Sub   : constant Ast.Subroutine :=
+        Ast.Get_Subroutine (Multi_Ret, 1);
+      Call_Sub   : constant Ast.Subroutine :=
+        Ast.Get_Subroutine (Call_Expr, 2);
+      Assign     : Ast.Statement;
+   begin
+      Support.Assert_Parser_Error_Count (Eof_Name, 1, "eof name primary");
+      Support.Assert_Parser_Error_Count (Eof_Assign, 1, "eof assign targets");
+      Support.Assert_Parser_Error_Count (Eof_Comma, 1, "eof assign comma");
+      Support.Assert_Parser_Error_Count (Bad_Assign, 1, "assign then end");
+      Support.Assert_Parser_Error_Count (Eof_Stmt, 1, "eof loop body");
+      AUnit.Assertions.Assert
+        (Ast.Return_Arity (Pair_Sub) = 2, "multi returns arity");
+      AUnit.Assertions.Assert
+        (Ast.Element (Ast.Return_Types (Pair_Sub), 2).Kind
+         = Types.Boolean_Kind,
+         "multi returns second type");
+      AUnit.Assertions.Assert
+        (Ast.Body_Arity (Pair_Sub) = 2, "multi-expr body arity");
+      AUnit.Assertions.Assert
+        (Ast.Return_Arity (Ast.Get_Subroutine (Single_Ret, 1)) = 1,
+         "single return arity");
+
+      Assign := Ast.Element (Ast.Statements (Ast.Get_Body (Call_Sub)), 1);
+      AUnit.Assertions.Assert
+        (Ast.Kind (Assign) = Ast.Assignment, "call-expr assign kind");
+      AUnit.Assertions.Assert
+        (Ast.Element (Ast.Assignment_Of (Assign).Values, 1).Kind
+         = Ast.Call_Expression,
+         "call expression kind");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Call_Of (Ast.Element (Ast.Assignment_Of (Assign).Values, 1))
+              .Callee_Name)
+         = "M.Double",
+         "call expression callee");
+   end Test_Multi_Returns_And_Call_Expressions;
 
    procedure Test_Name_Clashes (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
@@ -3653,7 +3732,7 @@ package body Lovelace.Compiler.Tests.Parser is
         "program P is declare F : boolean; Y : integer; begin F := true; "
         & "Y := while F do begin := 1; F := false; end; end.";
       For_Src      : constant String :=
-        "program P is declare I, Y : integer; begin Y := for I between 1 and 3 := I; end.";
+        "program P is declare I, Y : integer; begin Y := for I between 1 and 3 do := I; end.";
       Do_Src       : constant String :=
         "program P is declare F : boolean; Y : integer; begin F := false; "
         & "Y := do := 1; while F; end.";

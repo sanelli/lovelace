@@ -74,6 +74,7 @@ package Lovelace.Compiler.Ast is
    --  @enum Cast_Expression `cast<TYPE>(Operand)`.
    --  @enum Block_Expression Value-yielding `using`/`declare`/`begin`/`end` block.
    --  @enum Loop_Expression Value-yielding while/for/do-while/repeat/forever.
+   --  @enum Call_Expression Qualified `MODULE.SUBROUTINE(â¦)` as a value.
    type Expression_Kind is
      (Integer_Literal,
       Boolean_Literal,
@@ -85,7 +86,8 @@ package Lovelace.Compiler.Ast is
       If_Expression,
       Cast_Expression,
       Block_Expression,
-      Loop_Expression);
+      Loop_Expression,
+      Call_Expression);
 
    --  Unary operator for Unary_Expression nodes.
    --  @enum Unary_Plus `+`
@@ -145,6 +147,7 @@ package Lovelace.Compiler.Ast is
    type Yielding_Payload_Access is access all Yielding_Payload'Class;
    type Block_Expression_Data is new Yielding_Payload with private;
    type Loop_Expression_Data is new Yielding_Payload with private;
+   type Call_Expression_Data is new Yielding_Payload with private;
 
    --  Ordered `elsif Condition then Then_Arm` arms on an if expression.
    type Elsif_Expression_Sequence is private;
@@ -161,7 +164,8 @@ package Lovelace.Compiler.Ast is
    --  @field Right Binary right; Between High; If_Expression else-arm.
    --  @field Elsifs Elsif expression arms when Kind is If_Expression (empty otherwise).
    --  @field Target_Type Cast target type when Kind is Cast_Expression (unused otherwise).
-   --  @field Yielding Block/loop payload when Kind is Block_Expression or Loop_Expression.
+   --  @field Yielding Block/loop payload when Kind is Block_Expression or Loop_Expression;
+   --  also holds Call_Expression payload (`Call_Expression_Data`).
    type Expression is record
       Kind        : Expression_Kind := Integer_Literal;
       Lexeme      : Ada.Strings.Unbounded.Unbounded_String :=
@@ -322,8 +326,47 @@ package Lovelace.Compiler.Ast is
       end case;
    end record;
 
-   --  Ordered list of expressions (call actuals).
+   --  Ordered list of expressions (call actuals / function body expressions).
    type Expression_Sequence is private;
+
+   --  Ordered list of frontend type expressions (function `returns` list).
+   type Type_Expression_Sequence is private;
+
+   --  Empty type-expression sequence (procedure / unit return).
+   --  @return Sequence with no elements.
+   function Empty_Type_Expression_Sequence return Type_Expression_Sequence;
+
+   --  Append The_Type to the end of Sequence.
+   --  @param Sequence Sequence to extend.
+   --  @param The_Type Type expression to append.
+   procedure Append
+     (Sequence : in out Type_Expression_Sequence;
+      The_Type : Types.Type_Expression);
+
+   --  Number of types in Sequence.
+   --  @param Sequence Type list.
+   --  @return Element count.
+   function Length (Sequence : Type_Expression_Sequence) return Natural;
+
+   --  Type at Index (1 .. Length (Sequence)).
+   --  @param Sequence Type list.
+   --  @param Index 1-based index.
+   --  @return Type_Expression at Index.
+   function Element
+     (Sequence : Type_Expression_Sequence; Index : Positive)
+      return Types.Type_Expression;
+
+   --  Build a returns list from a single type (Unit -> empty).
+   --  @param The_Type Frontend type; Unit yields an empty sequence.
+   --  @return Type_Expression_Sequence.
+   function From_Single_Return
+     (The_Type : Types.Type_Expression) return Type_Expression_Sequence;
+
+   --  Build a one-element expression sequence.
+   --  @param The_Expression Sole element.
+   --  @return Expression_Sequence of length 1.
+   function Singleton_Expression
+     (The_Expression : Expression) return Expression_Sequence;
 
    --  One qualified call statement (MODULE.SUBROUTINE with expression args).
    --  @field Callee_Name UTF-8 dotted callee (at least one '.').
@@ -336,6 +379,18 @@ package Lovelace.Compiler.Ast is
       Filename    : Source.Filename_Option;
       Arguments   : Expression_Sequence;
    end record;
+
+   --  Build a call expression from a Call_Statement payload (same shape as call statements).
+   --  @param The_Call Callee name, name span, filename, and argument expressions.
+   --  @param Span Source span of the whole call expression (callee through closing `)`).
+   --  @return Expression with Kind Call_Expression.
+   function Make_Call_Expression
+     (The_Call : Call_Statement; Span : Source.Source_Span) return Expression;
+
+   --  Call payload of a Call_Expression (precondition: Kind = Call_Expression).
+   --  @param The_Expression Call expression.
+   --  @return Embedded Call_Statement.
+   function Call_Of (The_Expression : Expression) return Call_Statement;
 
    --  One LHS target in an assignment (`Name` or one of several in a multi-assign).
    --  @field Name UTF-8 LHS identifier.
@@ -381,7 +436,7 @@ package Lovelace.Compiler.Ast is
 
    --  Which loop form a Loop_Statement carries.
    --  @enum While_Loop `while CONDITION do BODY`
-   --  @enum For_Loop `for INDEX between FROM and TO [with step STEP] BODY`
+   --  @enum For_Loop `for INDEX between FROM and TO [with step STEP] do BODY`
    --  @enum Do_While_Loop `do BODY while CONDITION;`
    --  @enum Repeat_Until_Loop `repeat BODY until CONDITION;`
    --  @enum Forever_Loop `forever BODY`
@@ -673,7 +728,7 @@ package Lovelace.Compiler.Ast is
    --  @return Statement with Kind Loop_Statement / Forever_Loop.
    function Make_Forever_Statement (The_Body : Statement) return Statement;
 
-   --  Build `for Index between From and To [with step Step] Body` (heaps Body).
+   --  Build `for Index between From and To [with step Step] do Body` (heaps Body).
    --  @param Index Existing integral variable (name + span + filename).
    --  @param From Inclusive start expression.
    --  @param To Inclusive end expression.
@@ -798,24 +853,25 @@ package Lovelace.Compiler.Ast is
    --  @param Filename Optional shared filename from the name token.
    --  @param Span Source span covering the whole procedure declaration.
    --  @param Flags Flag bits (export, entrypoint, and others).
-   --  @param Return_Type Frontend return type expression (Unit for procedures).
+   --  @param Return_Types Ordered return types (empty = Unit / procedure; length >= 1 for functions).
    --  @param Parameters Ordered parameter list.
    --  @param The_Body Statement body (Empty_Body_Statement when intrinsic/native/function).
    --  @param Native Optional `@native("library", "function")` binding.
-   --  @param Body_Expression Expression body of an ordinary function (absent otherwise).
+   --  @param Body_Expressions Expression body list of an ordinary function (empty otherwise;
+   --  length 1 = single-expr body; length >= 2 = multi-expr sugar).
    --  @return Subroutine value.
    function Create_Subroutine
-     (Name            : String;
-      Module_Name     : String;
-      Name_Span       : Source.Source_Span;
-      Filename        : Source.Filename_Option;
-      Span            : Source.Source_Span;
-      Flags           : Subroutine_Flags;
-      Return_Type     : Types.Type_Expression;
-      Parameters      : Parameter_Sequence;
-      The_Body        : Statement;
-      Native          : Native_Binding_Option;
-      Body_Expression : Expression_Option := (Present => False))
+     (Name             : String;
+      Module_Name      : String;
+      Name_Span        : Source.Source_Span;
+      Filename         : Source.Filename_Option;
+      Span             : Source.Source_Span;
+      Flags            : Subroutine_Flags;
+      Return_Types     : Type_Expression_Sequence;
+      Parameters       : Parameter_Sequence;
+      The_Body         : Statement;
+      Native           : Native_Binding_Option;
+      Body_Expressions : Expression_Sequence := Empty_Expression_Sequence)
       return Subroutine;
 
    --  UTF-8 unqualified name of The_Subroutine.
@@ -849,11 +905,22 @@ package Lovelace.Compiler.Ast is
    --  @return Flag bitset.
    function Get_Flags (The_Subroutine : Subroutine) return Subroutine_Flags;
 
-   --  Return type expression of The_Subroutine.
+   --  Return type list of The_Subroutine (empty = Unit / procedure).
+   --  @param The_Subroutine Subroutine to query.
+   --  @return Ordered return types.
+   function Return_Types
+     (The_Subroutine : Subroutine) return Type_Expression_Sequence;
+
+   --  Compat: first return type, or Unit when Return_Types is empty.
    --  @param The_Subroutine Subroutine to query.
    --  @return Frontend type expression.
    function Return_Type
      (The_Subroutine : Subroutine) return Types.Type_Expression;
+
+   --  Number of declared return types (0 for procedures).
+   --  @param The_Subroutine Subroutine to query.
+   --  @return Return arity.
+   function Return_Arity (The_Subroutine : Subroutine) return Natural;
 
    --  Parameters of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -873,10 +940,21 @@ package Lovelace.Compiler.Ast is
 
    --  True when The_Subroutine is an ordinary function with an expression body.
    --  @param The_Subroutine Subroutine to query.
-   --  @return True iff an expression body is stored.
+   --  @return True iff Body_Expressions is non-empty.
    function Has_Expression_Body (The_Subroutine : Subroutine) return Boolean;
 
-   --  Expression body; requires Has_Expression_Body (The_Subroutine).
+   --  Number of body expressions (0 for procedures / stubs).
+   --  @param The_Subroutine Subroutine to query.
+   --  @return Body arity.
+   function Body_Arity (The_Subroutine : Subroutine) return Natural;
+
+   --  Expression body list of an ordinary function (empty for procedures / stubs).
+   --  @param The_Subroutine Subroutine to query.
+   --  @return Body expression sequence.
+   function Body_Expressions
+     (The_Subroutine : Subroutine) return Expression_Sequence;
+
+   --  Compat: first body expression; requires Has_Expression_Body.
    --  @param The_Subroutine Subroutine to query.
    --  @return Body expression.
    function Expression_Body (The_Subroutine : Subroutine) return Expression;
@@ -1020,6 +1098,18 @@ private
       Items : Parameter_Vectors.Vector;
    end record;
 
+   --  Predefined "=" for Types.Type_Expression lives in Lovelace.Compiler.Types.
+   use type Types.Type_Expression;
+
+   package Type_Expression_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Types.Type_Expression);
+
+   type Type_Expression_Sequence is record
+      Items : Type_Expression_Vectors.Vector;
+   end record;
+
    --  Complete Elsif_Expression_Sequence before Expression_Vectors: Expression
    --  embeds that private type, so its full view must be visible first.
    type Elsif_Expression_Clause is record
@@ -1147,18 +1237,22 @@ private
       The_Loop : Statement;
    end record;
 
+   type Call_Expression_Data is new Yielding_Payload with record
+      The_Call : Call_Statement;
+   end record;
+
    type Subroutine is record
-      Subroutine_Name   : Ada.Strings.Unbounded.Unbounded_String;
-      Full_Name_Value   : Ada.Strings.Unbounded.Unbounded_String;
-      Name_Span_Value   : Source.Source_Span;
-      Filename_Value    : Source.Filename_Option;
-      Span_Value        : Source.Source_Span;
-      Flags_Value       : Subroutine_Flags := 0;
-      Return_Type_Value : Types.Type_Expression := Types.Unit_Type;
-      Parameters_Value  : Parameter_Sequence;
-      Body_Value        : Statement;
-      Native_Value      : Native_Binding_Option := (Present => False);
-      Expression_Value  : Expression_Option := (Present => False);
+      Subroutine_Name        : Ada.Strings.Unbounded.Unbounded_String;
+      Full_Name_Value        : Ada.Strings.Unbounded.Unbounded_String;
+      Name_Span_Value        : Source.Source_Span;
+      Filename_Value         : Source.Filename_Option;
+      Span_Value             : Source.Source_Span;
+      Flags_Value            : Subroutine_Flags := 0;
+      Return_Types_Value     : Type_Expression_Sequence;
+      Parameters_Value       : Parameter_Sequence;
+      Body_Value             : Statement;
+      Native_Value           : Native_Binding_Option := (Present => False);
+      Body_Expressions_Value : Expression_Sequence;
    end record;
 
    package Subroutine_Vectors is new

@@ -10,6 +10,7 @@ package body Lovelace.Lir.Modules is
    package Types renames Lovelace.Lir.Types;
 
    use type Interfaces.Unsigned_32;
+   use type Types.Value_Type;
 
    package Results renames Errors.Validation_Results;
 
@@ -87,6 +88,9 @@ package body Lovelace.Lir.Modules is
       return Results.Result;
    function Check_Parameter_Names
      (Parameters : Types.Parameter_Sequence) return Results.Result;
+   function Check_Return_Types
+     (Return_Types : Types.Value_Type_Sequence) return Results.Result;
+   --  Reject Unit elements (empty sequence is the procedure encoding).
    function Check_Slot_Names
      (The_Subroutine : Subroutines.Subroutine) return Results.Result;
    function Has_Name_Before
@@ -377,8 +381,14 @@ package body Lovelace.Lir.Modules is
      (The_Module : Module; The_Subroutine : Subroutines.Subroutine)
       return Results.Result
    is
-      Check : Results.Result := Check_Header_Names (The_Subroutine);
+      The_Signature : constant Subroutines.Signature :=
+        Get_Signature (The_Subroutine);
+      Check         : Results.Result := Check_Header_Names (The_Subroutine);
    begin
+      if not Check.Ok then
+         return Check;
+      end if;
+      Check := Check_Return_Types (The_Signature.Return_Types);
       if not Check.Ok then
          return Check;
       end if;
@@ -417,6 +427,17 @@ package body Lovelace.Lir.Modules is
       end loop;
       return Ok_Result;
    end Check_Parameter_Names;
+
+   function Check_Return_Types
+     (Return_Types : Types.Value_Type_Sequence) return Results.Result is
+   begin
+      for Index in 1 .. Types.Length (Return_Types) loop
+         if Types.Element (Return_Types, Index) = Types.Unit then
+            return Results.From_Failure (Errors.Invalid_Return_Types);
+         end if;
+      end loop;
+      return Ok_Result;
+   end Check_Return_Types;
 
    function Check_Slot_Names
      (The_Subroutine : Subroutines.Subroutine) return Results.Result

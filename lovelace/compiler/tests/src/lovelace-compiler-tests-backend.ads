@@ -93,6 +93,10 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Module_Dependency (The_Test : in out Fixture);
 
+   --  Multi-result functype and Drop lower to (result ...) / drop in WAT and Wasm.
+   --  @param The_Test Unused fixture.
+   procedure Test_Multi_Results_And_Drop (The_Test : in out Fixture);
+
    --  Backend.Names: empty / dotted / digit / non-ASCII segments and dash trim fallbacks.
    --  @param The_Test Unused fixture.
    procedure Test_Names_Sanitize_Edges (The_Test : in out Fixture);
@@ -129,7 +133,7 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Typed_Parameters (The_Test : in out Fixture);
 
-   --  Unsupported I32 return, and entrypoint with parameters, yield Unsupported_Type.
+   --  Entrypoint with parameters yields Unsupported_Type.
    --  @param The_Test Unused fixture.
    procedure Test_Unsupported_Type (The_Test : in out Fixture);
 

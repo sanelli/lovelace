@@ -1,11 +1,13 @@
 package body Lovelace.Lir.Instructions is
 
-   procedure Append (Sequence : in out Instruction_Sequence; Item : Instruction) is
+   procedure Append
+     (Sequence : in out Instruction_Sequence; Item : Instruction) is
    begin
       Sequence.Items.Append (Item);
    end Append;
 
-   function Element (Sequence : Instruction_Sequence; Index : Positive) return Instruction is
+   function Element
+     (Sequence : Instruction_Sequence; Index : Positive) return Instruction is
    begin
       return Sequence.Items.Element (Index);
    end Element;

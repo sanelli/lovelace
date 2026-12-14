@@ -135,9 +135,9 @@ package body Lovelace.Lir.Tests.Support is
       The_Subroutine : Subroutines.Subroutine :=
         Subroutines.Create
           (The_Signature =>
-             (Name        => Ada.Strings.Unbounded.To_Unbounded_String (Name),
-              Return_Type => Return_Type,
-              Parameters  => Parameters),
+             (Name         => Ada.Strings.Unbounded.To_Unbounded_String (Name),
+              Return_Types => Types.From_Single_Return (Return_Type),
+              Parameters   => Parameters),
            Flags         => Flags);
    begin
       for Unused in 1 .. Noop_Count loop

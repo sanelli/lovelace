@@ -47,6 +47,38 @@ package body Lovelace.Compiler.Tests.Ast is
         Ast.Make_Assignment_Statement ((Targets => Targets, Values => Values));
    end Assign_Stmt;
 
+   procedure Test_Call_Expression_Accessors (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Args : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+      Call : Ast.Call_Statement;
+      Expr : Ast.Expression;
+   begin
+      Ast.Append (Args, Int_Expr ("21"));
+      Call :=
+        (Callee_Name =>
+           Ada.Strings.Unbounded.To_Unbounded_String ("Mod.Double"),
+         Name_Span   => Dummy_Span,
+         Filename    => Source.Absent_Filename,
+         Arguments   => Args);
+      Expr := Ast.Make_Call_Expression (Call, Dummy_Span);
+      AUnit.Assertions.Assert
+        (Expr.Kind = Ast.Call_Expression, "call-expr kind");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String (Expr.Lexeme) = "Mod.Double",
+         "call-expr lexeme");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String (Ast.Call_Of (Expr).Callee_Name)
+         = "Mod.Double",
+         "call-expr callee");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Call_Of (Expr).Arguments) = 1, "call-expr arity");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Element (Ast.Call_Of (Expr).Arguments, 1).Lexeme)
+         = "21",
+         "call-expr arg");
+   end Test_Call_Expression_Accessors;
+
    procedure Test_Cast_Expression_Accessors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Target : constant Types.Type_Expression :=
@@ -256,5 +288,103 @@ package body Lovelace.Compiler.Tests.Ast is
         (Ast.Loop_Kind_Of (Ast.Loop_Of (Loop_Expr)) = Ast.Forever_Loop,
          "loop expr forever");
    end Test_Result_And_Yielding_Accessors;
+
+   procedure Test_Subroutine_Return_And_Body_Sequences
+     (The_Test : in out Fixture)
+   is
+      pragma Unreferenced (The_Test);
+      Returns_Empty : constant Ast.Type_Expression_Sequence :=
+        Ast.From_Single_Return (Types.Unit_Type);
+      Returns_One   : constant Ast.Type_Expression_Sequence :=
+        Ast.From_Single_Return
+          (Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Returns_Two   : Ast.Type_Expression_Sequence :=
+        Ast.Empty_Type_Expression_Sequence;
+      Bodies        : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+      Proc          : Ast.Subroutine;
+      Fun_One       : Ast.Subroutine;
+      Fun_Two       : Ast.Subroutine;
+   begin
+      Ast.Append
+        (Returns_Two, Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Ast.Append (Returns_Two, Types.Boolean_Type);
+      Ast.Append (Bodies, Int_Expr ("1"));
+      Ast.Append (Bodies, Name_Expr ("B"));
+
+      Proc :=
+        Ast.Create_Subroutine
+          (Name             => "P",
+           Module_Name      => "M",
+           Name_Span        => Dummy_Span,
+           Filename         => Source.Absent_Filename,
+           Span             => Dummy_Span,
+           Flags            => 0,
+           Return_Types     => Returns_Empty,
+           Parameters       => Ast.Empty_Parameter_Sequence,
+           The_Body         => Ast.Empty_Body_Statement,
+           Native           => (Present => False));
+      AUnit.Assertions.Assert (Ast.Return_Arity (Proc) = 0, "proc arity");
+      AUnit.Assertions.Assert
+        (Ast.Return_Type (Proc).Kind = Types.Unit, "proc unit compat");
+      AUnit.Assertions.Assert
+        (not Ast.Has_Expression_Body (Proc), "proc no body exprs");
+      AUnit.Assertions.Assert (Ast.Body_Arity (Proc) = 0, "proc body arity");
+
+      Fun_One :=
+        Ast.Create_Subroutine
+          (Name             => "F1",
+           Module_Name      => "M",
+           Name_Span        => Dummy_Span,
+           Filename         => Source.Absent_Filename,
+           Span             => Dummy_Span,
+           Flags            => 0,
+           Return_Types     => Returns_One,
+           Parameters       => Ast.Empty_Parameter_Sequence,
+           The_Body         => Ast.Empty_Body_Statement,
+           Native           => (Present => False),
+           Body_Expressions => Ast.Singleton_Expression (Int_Expr ("7")));
+      AUnit.Assertions.Assert
+        (Ast.Return_Arity (Fun_One) = 1, "fun-one return arity");
+      AUnit.Assertions.Assert
+        (Ast.Return_Type (Fun_One).Kind = Types.Integer_Kind,
+         "fun-one return compat");
+      AUnit.Assertions.Assert
+        (Ast.Has_Expression_Body (Fun_One), "fun-one has body");
+      AUnit.Assertions.Assert
+        (Ast.Body_Arity (Fun_One) = 1, "fun-one body arity");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Expression_Body (Fun_One).Lexeme)
+         = "7",
+         "fun-one body compat");
+
+      Fun_Two :=
+        Ast.Create_Subroutine
+          (Name             => "F2",
+           Module_Name      => "M",
+           Name_Span        => Dummy_Span,
+           Filename         => Source.Absent_Filename,
+           Span             => Dummy_Span,
+           Flags            => 0,
+           Return_Types     => Returns_Two,
+           Parameters       => Ast.Empty_Parameter_Sequence,
+           The_Body         => Ast.Empty_Body_Statement,
+           Native           => (Present => False),
+           Body_Expressions => Bodies);
+      AUnit.Assertions.Assert
+        (Ast.Return_Arity (Fun_Two) = 2, "fun-two return arity");
+      AUnit.Assertions.Assert
+        (Ast.Length (Ast.Return_Types (Fun_Two)) = 2, "fun-two returns len");
+      AUnit.Assertions.Assert
+        (Ast.Element (Ast.Return_Types (Fun_Two), 2).Kind = Types.Boolean_Kind,
+         "fun-two second return");
+      AUnit.Assertions.Assert
+        (Ast.Body_Arity (Fun_Two) = 2, "fun-two body arity");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Ast.Element (Ast.Body_Expressions (Fun_Two), 2).Lexeme)
+         = "B",
+         "fun-two second body");
+   end Test_Subroutine_Return_And_Body_Sequences;
 
 end Lovelace.Compiler.Tests.Ast;

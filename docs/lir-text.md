@@ -38,7 +38,7 @@ Inside a subroutine, in order:
 1. `(name "Module.Proc")` — always qualified `MODULE.NAME`
 2. Optional `(from-dependency "Module")` when the subroutine was flattened from a non-root unit
 3. Optional `(origin …)` when a subroutine origin is present
-4. **Required** `(result t)` — always present; use `unit` for procedures
+4. **Required** `(result …)` — always present; `(result unit)` for procedures (empty `Return_Types`); `(result t)` for a single result; `(result t1 t2 …)` for multi-value
 5. Optional `(flags …)` — space-separated flag names in this order when set: `export`, `entrypoint`, `native`, `intrinsic`. Omit the whole form when no bits are set
 6. Optional `(native "library" "function")` when a `@native` FFI binding is present (same strings as the LIR binding; emit together with `native` in `(flags …)`). `@intrinsic` sets `intrinsic` in `(flags …)` only — no `(native …)` form
 7. Optional `(locals …)` — unified parameter + local list in **`local.get` / `local.set` order** (params first). Each entry is `(<1-based-slot> "name" <type>)` or `(<slot> "name" <type> param)` when the slot is a parameter. Omit when there are neither parameters nor locals
@@ -69,7 +69,7 @@ Type tokens (canonical lowercase):
 
 (`i128`, `u128`, and `f16` are not in this closed set yet.)
 
-Exactly one `(result …)` with a single type. **Never** invent a `void` token.
+Exactly one `(result …)` form per signature: `unit` when the result list is empty, otherwise one or more non-`unit` type tokens. **Never** invent a `void` token.
 
 Instruction forms (lowercase; one parenthesized instruction per line in the canonical writer):
 
@@ -186,6 +186,7 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(end_loop)` | `End_Loop` |
 | `(br N)` | `Br` (decimal u32 depth) |
 | `(br_if N)` | `Br_If` (decimal u32 depth) |
+| `(drop)` | `Drop` |
 
 ## Quoted strings
 

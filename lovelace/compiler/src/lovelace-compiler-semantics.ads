@@ -29,8 +29,8 @@ package Lovelace.Compiler.Semantics is
    --  @enum Redundant_Cast Warning: cast source already has the target concrete type (LV00035).
    --  @enum Assignment_Arity_Mismatch `A, B := E` where E is not a tuple of matching arity (LV00037).
    --  @enum Illegal_Result_Assignment Bare `:=` outside a value-yielding block/loop (LV00038).
-   --  @enum Result_Arity_Mismatch Disagreeing bare-`:=` arities in one construct (LV00039).
-   --  @enum Unused_Result Warning: statement-context block/loop drops bare-`:=` result(s) (LV00040).
+   --  @enum Result_Arity_Mismatch Bare-`:=` arity clash, or multi-expr body vs returns (LV00039).
+   --  @enum Unused_Result Warning: statement drops block/loop or valued-function results (LV00040).
    --  @enum Forever_With_Result Warning: `forever` contains bare `:=` (LV00041).
    type Semantics_Error_Code is
      (Internal_Error,

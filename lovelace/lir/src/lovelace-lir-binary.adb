@@ -58,7 +58,13 @@ package body Lovelace.Lir.Binary is
      (Buffer : in out Byte_Sequence; The_Position : Source.Source_Position);
    procedure Append_Signature_Index
      (Buffer : in out Byte_Sequence; The_Signature : Subroutines.Signature);
-   --  Preamble index row: name, return type, parameters (no offset).
+   --  Preamble index row: name, result-type count + types, parameters (no offset).
+   function Parse_Return_Types
+     (Bytes        : Byte_Sequence;
+      Cursor       : in out Natural;
+      Return_Types : out Types.Value_Type_Sequence;
+      Code         : out Errors.Error_Code) return Boolean;
+   --  Read u32 count then that many type bytes (Unit elements rejected).
    procedure Append_Span
      (Buffer : in out Byte_Sequence; The_Span : Source.Source_Span);
    procedure Append_String (Buffer : in out Byte_Sequence; Text : String);
@@ -228,12 +234,12 @@ package body Lovelace.Lir.Binary is
       Table  : in out Preamble_Table;
       Code   : out Errors.Error_Code) return Boolean;
    function Parse_Signature
-     (Bytes       : Byte_Sequence;
-      Cursor      : in out Natural;
-      Name_Text   : out Ada.Strings.Unbounded.Unbounded_String;
-      Return_Kind : out Types.Value_Type;
-      Parameters  : out Types.Parameter_Sequence;
-      Code        : out Errors.Error_Code) return Boolean;
+     (Bytes        : Byte_Sequence;
+      Cursor       : in out Natural;
+      Name_Text    : out Ada.Strings.Unbounded.Unbounded_String;
+      Return_Types : out Types.Value_Type_Sequence;
+      Parameters   : out Types.Parameter_Sequence;
+      Code         : out Errors.Error_Code) return Boolean;
    function Read_Typed_Name
      (Bytes      : Byte_Sequence;
       Cursor     : in out Natural;
@@ -325,11 +331,17 @@ package body Lovelace.Lir.Binary is
    procedure Append_Signature_Index
      (Buffer : in out Byte_Sequence; The_Signature : Subroutines.Signature)
    is
-      Params : constant Types.Parameter_Sequence := The_Signature.Parameters;
+      Results : constant Types.Value_Type_Sequence :=
+        The_Signature.Return_Types;
+      Params  : constant Types.Parameter_Sequence := The_Signature.Parameters;
    begin
       Append_String
         (Buffer, Ada.Strings.Unbounded.To_String (The_Signature.Name));
-      Append_Byte (Buffer, Types.To_Code (The_Signature.Return_Type));
+      Append_U32 (Buffer, Interfaces.Unsigned_32 (Types.Length (Results)));
+      for Result_Index in 1 .. Types.Length (Results) loop
+         Append_Byte
+           (Buffer, Types.To_Code (Types.Element (Results, Result_Index)));
+      end loop;
       Append_U32 (Buffer, Interfaces.Unsigned_32 (Types.Length (Params)));
       for Parameter_Index in 1 .. Types.Length (Params) loop
          declare
@@ -507,10 +519,12 @@ package body Lovelace.Lir.Binary is
                Immediate_I64 => Bits_To_Integer_64 (Operand));
 
          when Opcodes.Constant_F32 =>
-            return (Operation => Opcodes.Constant_F32, Immediate_F32 => Low_Word);
+            return
+              (Operation => Opcodes.Constant_F32, Immediate_F32 => Low_Word);
 
          when Opcodes.Constant_F64 =>
-            return (Operation => Opcodes.Constant_F64, Immediate_F64 => Operand);
+            return
+              (Operation => Opcodes.Constant_F64, Immediate_F64 => Operand);
 
          when Opcodes.Call         =>
             return (Operation => Opcodes.Call, Target_Index => Low_Word);
@@ -1049,31 +1063,61 @@ package body Lovelace.Lir.Binary is
       return True;
    end Parse_Preamble;
 
-   function Parse_Signature
-     (Bytes       : Byte_Sequence;
-      Cursor      : in out Natural;
-      Name_Text   : out Ada.Strings.Unbounded.Unbounded_String;
-      Return_Kind : out Types.Value_Type;
-      Parameters  : out Types.Parameter_Sequence;
-      Code        : out Errors.Error_Code) return Boolean
+   function Parse_Return_Types
+     (Bytes        : Byte_Sequence;
+      Cursor       : in out Natural;
+      Return_Types : out Types.Value_Type_Sequence;
+      Code         : out Errors.Error_Code) return Boolean
    is
-      Return_Code   : Interfaces.Unsigned_8;
-      Return_Option : Types.Value_Type_Options.Option;
+      Result_Count : Interfaces.Unsigned_32;
    begin
-      Return_Kind := Types.Value_Type'First;
-      Parameters := Types.Empty_Sequence;
-      if not Read_String (Bytes, Cursor, Name_Text)
-        or else not Read_Byte (Bytes, Cursor, Return_Code)
-      then
+      Return_Types := Types.Empty_Sequence;
+      if not Read_U32 (Bytes, Cursor, Result_Count) then
          Code := Errors.Truncated;
          return False;
       end if;
-      Return_Option := Types.From_Code (Return_Code);
-      if not Return_Option.Present then
-         Code := Errors.Unknown_Type;
+      for Unused in 1 .. Natural (Result_Count) loop
+         declare
+            Type_Code   : Interfaces.Unsigned_8;
+            Type_Option : Types.Value_Type_Options.Option;
+         begin
+            if not Read_Byte (Bytes, Cursor, Type_Code) then
+               Code := Errors.Truncated;
+               return False;
+            end if;
+            Type_Option := Types.From_Code (Type_Code);
+            if not Type_Option.Present then
+               Code := Errors.Unknown_Type;
+               return False;
+            end if;
+            if Type_Option.Value = Types.Unit then
+               Code := Errors.Invalid_Return_Types;
+               return False;
+            end if;
+            Types.Append (Return_Types, Type_Option.Value);
+         end;
+      end loop;
+      Code := Errors.Internal_Error;
+      return True;
+   end Parse_Return_Types;
+
+   function Parse_Signature
+     (Bytes        : Byte_Sequence;
+      Cursor       : in out Natural;
+      Name_Text    : out Ada.Strings.Unbounded.Unbounded_String;
+      Return_Types : out Types.Value_Type_Sequence;
+      Parameters   : out Types.Parameter_Sequence;
+      Code         : out Errors.Error_Code) return Boolean is
+   begin
+      Return_Types := Types.Empty_Sequence;
+      Parameters := Types.Empty_Sequence;
+      if not Read_String (Bytes, Cursor, Name_Text) then
+         Code := Errors.Truncated;
          return False;
       end if;
-      Return_Kind := Return_Option.Value;
+      if not Parse_Return_Types (Bytes, Cursor, Return_Types, Code) then
+         return False;
+      end if;
       return Parse_Parameters (Bytes, Cursor, Parameters, Code);
    end Parse_Signature;
 
@@ -1100,14 +1144,14 @@ package body Lovelace.Lir.Binary is
       The_Subroutine : out Subroutines.Subroutine;
       Code           : out Errors.Error_Code) return Boolean
    is
-      Name_Text   : Ada.Strings.Unbounded.Unbounded_String;
-      Return_Kind : Types.Value_Type;
-      Flags_Value : Interfaces.Unsigned_32;
-      Parameters  : Types.Parameter_Sequence := Types.Empty_Sequence;
-      Locals      : Types.Parameter_Sequence := Types.Empty_Sequence;
+      Name_Text    : Ada.Strings.Unbounded.Unbounded_String;
+      Return_Types : Types.Value_Type_Sequence := Types.Empty_Sequence;
+      Flags_Value  : Interfaces.Unsigned_32;
+      Parameters   : Types.Parameter_Sequence := Types.Empty_Sequence;
+      Locals       : Types.Parameter_Sequence := Types.Empty_Sequence;
    begin
       if not Parse_Signature
-               (Bytes, Cursor, Name_Text, Return_Kind, Parameters, Code)
+               (Bytes, Cursor, Name_Text, Return_Types, Parameters, Code)
       then
          return False;
       end if;
@@ -1122,9 +1166,9 @@ package body Lovelace.Lir.Binary is
       The_Subroutine :=
         Subroutines.Create
           (The_Signature =>
-             (Name        => Name_Text,
-              Return_Type => Return_Kind,
-              Parameters  => Parameters),
+             (Name         => Name_Text,
+              Return_Types => Return_Types,
+              Parameters   => Parameters),
            Flags         => Subroutines.Subroutine_Flags (Flags_Value));
       Append_Locals (The_Subroutine, Locals);
 
@@ -1375,7 +1419,8 @@ package body Lovelace.Lir.Binary is
          end if;
          Value :=
            Value
-           or Interfaces.Shift_Left (Interfaces.Unsigned_64 (Octet), 8 * Shift);
+           or Interfaces.Shift_Left
+                (Interfaces.Unsigned_64 (Octet), 8 * Shift);
       end loop;
       return True;
    end Read_Immediate;
@@ -1386,47 +1431,24 @@ package body Lovelace.Lir.Binary is
       The_Signature : out Subroutines.Signature;
       Code          : out Errors.Error_Code) return Boolean
    is
-      Name_Text       : Ada.Strings.Unbounded.Unbounded_String;
-      Return_Code     : Interfaces.Unsigned_8;
-      Parameter_Count : Interfaces.Unsigned_32;
-      Parameters      : Types.Parameter_Sequence := Types.Empty_Sequence;
-      Return_Option   : Types.Value_Type_Options.Option;
+      Name_Text    : Ada.Strings.Unbounded.Unbounded_String;
+      Return_Types : Types.Value_Type_Sequence := Types.Empty_Sequence;
+      Parameters   : Types.Parameter_Sequence := Types.Empty_Sequence;
    begin
-      if not Read_String (Bytes, Cursor, Name_Text)
-        or else not Read_Byte (Bytes, Cursor, Return_Code)
-      then
+      if not Read_String (Bytes, Cursor, Name_Text) then
          Code := Errors.Truncated;
          return False;
       end if;
-      Return_Option := Types.From_Code (Return_Code);
-      if not Return_Option.Present then
-         Code := Errors.Unknown_Type;
+      if not Parse_Return_Types (Bytes, Cursor, Return_Types, Code) then
          return False;
       end if;
-      if not Read_U32 (Bytes, Cursor, Parameter_Count) then
-         Code := Errors.Truncated;
+      if not Parse_Parameters (Bytes, Cursor, Parameters, Code) then
          return False;
       end if;
-      for Unused in 1 .. Natural (Parameter_Count) loop
-         declare
-            Parameter_Name : Ada.Strings.Unbounded.Unbounded_String;
-            Parameter_Kind : Types.Value_Type;
-         begin
-            if not Read_Typed_Name
-                     (Bytes, Cursor, Parameter_Name, Parameter_Kind, Code)
-            then
-               return False;
-            end if;
-            Types.Append
-              (Parameters,
-               Ada.Strings.Unbounded.To_String (Parameter_Name),
-               Parameter_Kind);
-         end;
-      end loop;
       The_Signature :=
-        (Name        => Name_Text,
-         Return_Type => Return_Option.Value,
-         Parameters  => Parameters);
+        (Name         => Name_Text,
+         Return_Types => Return_Types,
+         Parameters   => Parameters);
       Code := Errors.Internal_Error;
       return True;
    end Read_Signature_Index;
@@ -1540,12 +1562,20 @@ package body Lovelace.Lir.Binary is
       return Boolean is
    begin
       if Left.Name /= Right.Name
-        or else Left.Return_Type /= Right.Return_Type
+        or else Types.Length (Left.Return_Types)
+                /= Types.Length (Right.Return_Types)
         or else Types.Length (Left.Parameters)
                 /= Types.Length (Right.Parameters)
       then
          return False;
       end if;
+      for Index in 1 .. Types.Length (Left.Return_Types) loop
+         if Types.Element (Left.Return_Types, Index)
+           /= Types.Element (Right.Return_Types, Index)
+         then
+            return False;
+         end if;
+      end loop;
       for Index in 1 .. Types.Length (Left.Parameters) loop
          declare
             Left_Param  : constant Types.Parameter :=

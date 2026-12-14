@@ -888,7 +888,8 @@ package body Lovelace.Compiler.Semantics.Typecheck is
             | Ast.If_Expression
             | Ast.Cast_Expression
             | Ast.Block_Expression
-            | Ast.Loop_Expression =>
+            | Ast.Loop_Expression
+            | Ast.Call_Expression =>
             return
               (Ok     => False,
                Detail =>

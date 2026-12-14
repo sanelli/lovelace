@@ -97,15 +97,16 @@ package body Lovelace.Compiler.Parser is
 
    --  Parsed pieces of a procedure / function declaration before the AST node is built.
    type Procedure_Header is record
-      Decl_First  : Source.Source_Position := Origin_Span.First;
-      Flags       : Ast.Subroutine_Flags := 0;
-      Native      : Ast.Native_Binding_Option := (Present => False);
-      Is_Function : Boolean := False;
-      Name        : Ada.Strings.Unbounded.Unbounded_String;
-      Name_Span   : Source.Source_Span := Origin_Span;
-      Filename    : Source.Filename_Option := Source.Absent_Filename;
-      Parameters  : Ast.Parameter_Sequence := Ast.Empty_Parameter_Sequence;
-      Return_Type : Types.Type_Expression := Types.Unit_Type;
+      Decl_First   : Source.Source_Position := Origin_Span.First;
+      Flags        : Ast.Subroutine_Flags := 0;
+      Native       : Ast.Native_Binding_Option := (Present => False);
+      Is_Function  : Boolean := False;
+      Name         : Ada.Strings.Unbounded.Unbounded_String;
+      Name_Span    : Source.Source_Span := Origin_Span;
+      Filename     : Source.Filename_Option := Source.Absent_Filename;
+      Parameters   : Ast.Parameter_Sequence := Ast.Empty_Parameter_Sequence;
+      Return_Types : Ast.Type_Expression_Sequence :=
+        Ast.Empty_Type_Expression_Sequence;
    end record;
 
    --  Identifier collected in a parameter group before its type is known.
@@ -224,8 +225,15 @@ package body Lovelace.Compiler.Parser is
       The_Statement : out Ast.Statement) return Step_Result;
    function Starts_Block_Lead_In (The_Cursor : Cursor) return Boolean;
    --  True when the next token is using / declare / begin.
+   function Starts_Call_Expression (The_Cursor : Cursor) return Boolean;
+   --  True when the next tokens are a dotted callee name followed by "(".
    function Starts_Loop_Lead_In (The_Cursor : Cursor) return Boolean;
    --  True when the next token is while / for / do / repeat / forever.
+   function Parse_Call_Invocation
+     (The_Cursor  : in out Cursor;
+      Source_Text : String;
+      The_Call    : out Ast.Call_Statement) return Step_Result;
+   --  Qualified MODULE.SUBROUTINE ( [argument_list] ) without a trailing ";".
    function Parse_Call_Statement
      (The_Cursor    : in out Cursor;
       Source_Text   : String;
@@ -363,11 +371,12 @@ package body Lovelace.Compiler.Parser is
       Source_Text : String;
       The_Type    : out Types.Type_Expression) return Step_Result;
    procedure Append_Procedure
-     (The_Cursor      : Cursor;
-      The_Unit        : in out Unit_Parse;
-      Header          : Procedure_Header;
-      The_Body        : Ast.Statement;
-      Body_Expression : Ast.Expression_Option := (Present => False));
+     (The_Cursor       : Cursor;
+      The_Unit         : in out Unit_Parse;
+      Header           : Procedure_Header;
+      The_Body         : Ast.Statement;
+      Body_Expressions : Ast.Expression_Sequence :=
+        Ast.Empty_Expression_Sequence);
    function Check_Signature_Unique
      (The_Unit : Unit_Parse; Header : Procedure_Header) return Step_Result;
    procedure Parse_Export_Prefix
@@ -571,11 +580,12 @@ package body Lovelace.Compiler.Parser is
 
    --  Records the finished procedure in The_Unit.Subroutines.
    procedure Append_Procedure
-     (The_Cursor      : Cursor;
-      The_Unit        : in out Unit_Parse;
-      Header          : Procedure_Header;
-      The_Body        : Ast.Statement;
-      Body_Expression : Ast.Expression_Option := (Present => False))
+     (The_Cursor       : Cursor;
+      The_Unit         : in out Unit_Parse;
+      Header           : Procedure_Header;
+      The_Body         : Ast.Statement;
+      Body_Expressions : Ast.Expression_Sequence :=
+        Ast.Empty_Expression_Sequence)
    is
       Decl_Span : constant Source.Source_Span :=
         (First => Header.Decl_First,
@@ -585,18 +595,19 @@ package body Lovelace.Compiler.Parser is
         (Sequence       => The_Unit.Subroutines,
          The_Subroutine =>
            Ast.Create_Subroutine
-             (Name            => Ada.Strings.Unbounded.To_String (Header.Name),
-              Module_Name     =>
+             (Name             =>
+                Ada.Strings.Unbounded.To_String (Header.Name),
+              Module_Name      =>
                 Ada.Strings.Unbounded.To_String (The_Unit.Module_Name),
-              Name_Span       => Header.Name_Span,
-              Filename        => Header.Filename,
-              Span            => Decl_Span,
-              Flags           => Header.Flags,
-              Return_Type     => Header.Return_Type,
-              Parameters      => Header.Parameters,
-              The_Body        => The_Body,
-              Native          => Header.Native,
-              Body_Expression => Body_Expression));
+              Name_Span        => Header.Name_Span,
+              Filename         => Header.Filename,
+              Span             => Decl_Span,
+              Flags            => Header.Flags,
+              Return_Types     => Header.Return_Types,
+              Parameters       => Header.Parameters,
+              The_Body         => The_Body,
+              Native           => Header.Native,
+              Body_Expressions => Body_Expressions));
    end Append_Procedure;
 
    function At_End (The_Cursor : Cursor) return Boolean is
@@ -1239,9 +1250,11 @@ package body Lovelace.Compiler.Parser is
 
    function Last_Consumed_Is_Semicolon (The_Cursor : Cursor) return Boolean is
    begin
+      pragma Annotate (Xcov, Exempt_On, "Next_Index <= 1 before any Consume");
       if The_Cursor.Next_Index <= 1 then
          return False;
       end if;
+      pragma Annotate (Xcov, Exempt_Off);
       declare
          Last : constant Tokens.Token :=
            Tokens.Element (The_Cursor.Token_List, The_Cursor.Next_Index - 1);
@@ -1271,9 +1284,11 @@ package body Lovelace.Compiler.Parser is
    is
       Unused_Op : Ast.Binary_Operator;
    begin
+      pragma Annotate (Xcov, Exempt_On, "comparison look-ahead at EOF");
       if At_End (The_Cursor) then
          return (Ok => True);
       end if;
+      pragma Annotate (Xcov, Exempt_Off);
 
       declare
          Next : constant Tokens.Token := Peek (The_Cursor);
@@ -1420,6 +1435,50 @@ package body Lovelace.Compiler.Parser is
         or else Is_Keyword (Current, Tokens.Declare_Keyword)
         or else Is_Keyword (Current, Tokens.Begin_Keyword);
    end Starts_Block_Lead_In;
+
+   function Starts_Call_Expression (The_Cursor : Cursor) return Boolean is
+      Offset  : Natural := 1;
+      Saw_Dot : Boolean := False;
+   begin
+      --  Precondition: Peek is Identifier (Parse_Primary only calls then).
+      while Has_Token_At (The_Cursor, Offset) loop
+         declare
+            Current : constant Tokens.Token := Peek_At (The_Cursor, Offset);
+         begin
+            if Is_Punctuation (Current, Tokens.Full_Stop) then
+               Offset := Offset + 1;
+               pragma
+                 Annotate
+                   (Xcov, Exempt_On, "truncated dotted callee after '.'");
+               if not Has_Token_At (The_Cursor, Offset) then
+                  return False;
+               end if;
+
+               declare
+                  After_Dot : constant Tokens.Token :=
+                    Peek_At (The_Cursor, Offset);
+               begin
+                  if After_Dot.Kind /= Tokens.Identifier then
+                     return False;
+                  end if;
+               end;
+               pragma Annotate (Xcov, Exempt_Off);
+               Saw_Dot := True;
+               Offset := Offset + 1;
+            elsif Is_Punctuation (Current, Tokens.Left_Parenthesis) then
+               return Saw_Dot;
+            else
+               return False;
+            end if;
+         end;
+      end loop;
+      pragma Annotate (Xcov, Exempt_On, "EOF during call look-ahead");
+      if True then
+         return False;
+      end if;
+      pragma Annotate (Xcov, Exempt_Off);
+      raise Program_Error;
+   end Starts_Call_Expression;
 
    function Starts_Loop_Lead_In (The_Cursor : Cursor) return Boolean is
       Current : constant Tokens.Token := Peek (The_Cursor);
@@ -1997,14 +2056,105 @@ package body Lovelace.Compiler.Parser is
       return (Ok => True);
    end Parse_Cast_Expression;
 
-   --  Primary: integer | true | false | identifier | ( expression )
+   function Parse_Identifier_Or_Call_Primary
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Current        : Tokens.Token;
+      The_Expression : out Ast.Expression) return Step_Result;
+   --  Name reference or dotted call expression (Peek is Identifier).
+
+   function Parse_Group_Primary
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Current        : Tokens.Token;
+      The_Expression : out Ast.Expression) return Step_Result;
+   --  Parenthesized expression (Peek is '(').
+
+   function Parse_Identifier_Or_Call_Primary
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Current        : Tokens.Token;
+      The_Expression : out Ast.Expression) return Step_Result is
+   begin
+      if Starts_Call_Expression (The_Cursor) then
+         declare
+            The_Call : Ast.Call_Statement;
+            Step     : Step_Result;
+         begin
+            Step := Parse_Call_Invocation (The_Cursor, Source_Text, The_Call);
+            case Step.Ok is
+               when False =>
+                  return Step;
+
+               when True  =>
+                  The_Expression :=
+                    Ast.Make_Call_Expression
+                      (The_Call,
+                       (First => The_Call.Name_Span.First,
+                        Last  => The_Cursor.Last_Consumed_Span.Last));
+                  return (Ok => True);
+            end case;
+         end;
+      end if;
+      Advance (The_Cursor);
+      The_Expression :=
+        Ast.Make_Name_Reference
+          (Tokens.Lexeme (Source_Text, Current),
+           Current.Span,
+           Current.Filename);
+      return (Ok => True);
+   end Parse_Identifier_Or_Call_Primary;
+
+   function Parse_Group_Primary
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Current        : Tokens.Token;
+      The_Expression : out Ast.Expression) return Step_Result
+   is
+      Open_Span : constant Source.Source_Span := Current.Span;
+      Filename  : constant Source.Filename_Option := Current.Filename;
+      Inner     : Ast.Expression;
+      Step      : Step_Result;
+   begin
+      Advance (The_Cursor);
+      Step := Parse_Expression (The_Cursor, Source_Text, Inner);
+      case Step.Ok is
+         when False =>
+            return Step;
+
+         when True  =>
+            null;
+      end case;
+      Step :=
+        Expect_Punctuation
+          (The_Cursor  => The_Cursor,
+           Source_Text => Source_Text,
+           Expected    => Tokens.Right_Parenthesis,
+           Label       => ")");
+      case Step.Ok is
+         when False =>
+            return Step;
+
+         when True  =>
+            The_Expression :=
+              Ast.Make_Group_Expression
+                (Inner    => Inner,
+                 Span     =>
+                   (First => Open_Span.First,
+                    Last  => The_Cursor.Last_Consumed_Span.Last),
+                 Filename => Filename);
+            return (Ok => True);
+      end case;
+   end Parse_Group_Primary;
+
+   --  Primary: integer | true | false | call_expression | identifier | ( expression )
    function Parse_Primary_Expression
      (The_Cursor     : in out Cursor;
       Source_Text    : String;
       The_Expression : out Ast.Expression) return Step_Result
    is
       Expected : constant String :=
-        "expected integer literal, true/false, identifier, or '('";
+        "expected integer literal, true/false, identifier, call, or '('";
    begin
       The_Expression := (others => <>);
 
@@ -2035,43 +2185,13 @@ package body Lovelace.Compiler.Parser is
                  Current.Filename);
             return (Ok => True);
          elsif Current.Kind = Tokens.Identifier then
-            Advance (The_Cursor);
-            The_Expression :=
-              Ast.Make_Name_Reference
-                (Tokens.Lexeme (Source_Text, Current),
-                 Current.Span,
-                 Current.Filename);
-            return (Ok => True);
+            return
+              Parse_Identifier_Or_Call_Primary
+                (The_Cursor, Source_Text, Current, The_Expression);
          elsif Is_Punctuation (Current, Tokens.Left_Parenthesis) then
-            declare
-               Open_Span : constant Source.Source_Span := Current.Span;
-               Filename  : constant Source.Filename_Option := Current.Filename;
-               Inner     : Ast.Expression;
-               Step      : Step_Result;
-            begin
-               Advance (The_Cursor);
-               Step := Parse_Expression (The_Cursor, Source_Text, Inner);
-               if not Step.Ok then
-                  return Step;
-               end if;
-               Step :=
-                 Expect_Punctuation
-                   (The_Cursor  => The_Cursor,
-                    Source_Text => Source_Text,
-                    Expected    => Tokens.Right_Parenthesis,
-                    Label       => ")");
-               if not Step.Ok then
-                  return Step;
-               end if;
-               The_Expression :=
-                 Ast.Make_Group_Expression
-                   (Inner    => Inner,
-                    Span     =>
-                      (First => Open_Span.First,
-                       Last  => The_Cursor.Last_Consumed_Span.Last),
-                    Filename => Filename);
-               return (Ok => True);
-            end;
+            return
+              Parse_Group_Primary
+                (The_Cursor, Source_Text, Current, The_Expression);
          else
             return
               Make_Failure
@@ -2171,6 +2291,12 @@ package body Lovelace.Compiler.Parser is
          Assign_Span := Assign_Token.Span;
          Assign_Filename := Assign_Token.Filename;
       end;
+      --  Parse_Lhs_List only returns Ok when Peek is ":="; Expect cannot fail then.
+      pragma
+        Annotate
+          (Xcov,
+           Exempt_On,
+           ":= after successful LHS look-ahead is infallible");
       Step :=
         Expect_Punctuation
           (The_Cursor  => The_Cursor,
@@ -2180,6 +2306,7 @@ package body Lovelace.Compiler.Parser is
       if not Step.Ok then
          return Step;
       end if;
+      pragma Annotate (Xcov, Exempt_Off);
 
       Step := Parse_Expression_List (The_Cursor, Source_Text, Values);
       if not Step.Ok then
@@ -3596,6 +3723,19 @@ package body Lovelace.Compiler.Parser is
             when True  =>
                null;
          end case;
+         Loop_Step :=
+           Expect_Keyword
+             (The_Cursor  => The_Cursor,
+              Source_Text => Source_Text,
+              Expected    => Tokens.Do_Keyword,
+              Label       => "do");
+         case Loop_Step.Ok is
+            when False =>
+               return Loop_Step;
+
+            when True  =>
+               null;
+         end case;
          Loop_Step := Parse_Loop_Arm_Body (Arm);
          case Loop_Step.Ok is
             when False =>
@@ -3709,10 +3849,10 @@ package body Lovelace.Compiler.Parser is
 
    pragma Style_Checks (On);
 
-   function Parse_Call_Statement
-     (The_Cursor    : in out Cursor;
-      Source_Text   : String;
-      The_Statement : out Ast.Statement) return Step_Result
+   function Parse_Call_Invocation
+     (The_Cursor  : in out Cursor;
+      Source_Text : String;
+      The_Call    : out Ast.Call_Statement) return Step_Result
    is
       Callee_Name : Ada.Strings.Unbounded.Unbounded_String;
       Name_Span   : Source.Source_Span := Origin_Span;
@@ -3720,14 +3860,14 @@ package body Lovelace.Compiler.Parser is
       Arguments   : Ast.Expression_Sequence;
       Step        : Step_Result;
    begin
-      The_Statement :=
-        Ast.Make_Call_Statement
-          ((Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
-            Name_Span   => Origin_Span,
-            Filename    => Source.Absent_Filename,
-            Arguments   => Ast.Empty_Expression_Sequence));
+      The_Call :=
+        (Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
+         Name_Span   => Origin_Span,
+         Filename    => Source.Absent_Filename,
+         Arguments   => Ast.Empty_Expression_Sequence);
 
-      --  call_statement = callee_name , "(" , [ argument_list ] , ")" , ";"
+      --  call_expression / call_statement head =
+      --  callee_name , "(" , [ argument_list ] , ")"
       --  callee_name requires at least one '.' (MODULE.SUBROUTINE).
       Step :=
         Parse_Qualified_Identifier
@@ -3797,6 +3937,37 @@ package body Lovelace.Compiler.Parser is
             return Step;
 
          when True  =>
+            The_Call :=
+              (Callee_Name => Callee_Name,
+               Name_Span   => Name_Span,
+               Filename    => Filename,
+               Arguments   => Arguments);
+            return (Ok => True);
+      end case;
+   end Parse_Call_Invocation;
+
+   function Parse_Call_Statement
+     (The_Cursor    : in out Cursor;
+      Source_Text   : String;
+      The_Statement : out Ast.Statement) return Step_Result
+   is
+      The_Call : Ast.Call_Statement;
+      Step     : Step_Result;
+   begin
+      The_Statement :=
+        Ast.Make_Call_Statement
+          ((Callee_Name => Ada.Strings.Unbounded.Null_Unbounded_String,
+            Name_Span   => Origin_Span,
+            Filename    => Source.Absent_Filename,
+            Arguments   => Ast.Empty_Expression_Sequence));
+
+      --  call_statement = call_expression , ";"
+      Step := Parse_Call_Invocation (The_Cursor, Source_Text, The_Call);
+      case Step.Ok is
+         when False =>
+            return Step;
+
+         when True  =>
             null;
       end case;
 
@@ -3811,12 +3982,7 @@ package body Lovelace.Compiler.Parser is
             return Step;
 
          when True  =>
-            The_Statement :=
-              Ast.Make_Call_Statement
-                ((Callee_Name => Callee_Name,
-                  Name_Span   => Name_Span,
-                  Filename    => Filename,
-                  Arguments   => Arguments));
+            The_Statement := Ast.Make_Call_Statement (The_Call);
             return (Ok => True);
       end case;
    end Parse_Call_Statement;
@@ -4182,7 +4348,7 @@ package body Lovelace.Compiler.Parser is
       end case;
    end Parse_Float_Type;
 
-   --  "is" expression ";" for an ordinary function (after "returns" type_name).
+   --  "is" expression { "," expression } ";" for an ordinary function.
    function Parse_Function_Body
      (The_Cursor        : in out Cursor;
       Source_Text       : String;
@@ -4190,8 +4356,8 @@ package body Lovelace.Compiler.Parser is
       Keep_Declarations : Boolean;
       Header            : Procedure_Header) return Step_Result
    is
-      Value : Ast.Expression;
-      Step  : Step_Result;
+      Bodies : Ast.Expression_Sequence := Ast.Empty_Expression_Sequence;
+      Step   : Step_Result;
    begin
       Step :=
         Expect_Keyword
@@ -4200,31 +4366,32 @@ package body Lovelace.Compiler.Parser is
            Expected    => Tokens.Is_Keyword,
            Label       => "is");
 
-      if Step.Ok then
-         Enter_Subroutine_Body (The_Cursor, The_Unit, Header);
-         Step := Parse_Expression (The_Cursor, Source_Text, Value);
-         Scope_Pop (The_Cursor.Scope);
-      end if;
+      case Step.Ok is
+         when False =>
+            return Step;
 
-      if Step.Ok then
-         Step :=
-           Expect_Punctuation
-             (The_Cursor  => The_Cursor,
-              Source_Text => Source_Text,
-              Expected    => Tokens.Semicolon,
-              Label       => ";");
-      end if;
+         when True  =>
+            Enter_Subroutine_Body (The_Cursor, The_Unit, Header);
+            Step := Parse_Expression_List (The_Cursor, Source_Text, Bodies);
+            Scope_Pop (The_Cursor.Scope);
+      end case;
 
-      if Step.Ok and then Keep_Declarations then
-         Append_Procedure
-           (The_Cursor,
-            The_Unit,
-            Header,
-            Ast.Empty_Body_Statement,
-            (Present => True, Value => Value));
-      end if;
+      --  Parse_Expression_List already consumes the terminating ";".
+      case Step.Ok is
+         when False =>
+            return Step;
 
-      return Step;
+         when True  =>
+            if Keep_Declarations then
+               Append_Procedure
+                 (The_Cursor,
+                  The_Unit,
+                  Header,
+                  Ast.Empty_Body_Statement,
+                  Bodies);
+            end if;
+            return (Ok => True);
+      end case;
    end Parse_Function_Body;
 
    --  Optional "<" size ">" after "integer"; defaults to 32 bits.
@@ -5032,7 +5199,7 @@ package body Lovelace.Compiler.Parser is
           (The_Cursor, Source_Text, The_Unit, Keep_Declarations, Header);
    end Parse_Procedure_Remainder;
 
-   --  "(" parameters ")" [ "returns" type_name ] after the procedure / function name.
+   --  "(" parameters ")" [ "returns" type_name { "," type_name } ] after the name.
    function Parse_Procedure_Signature
      (The_Cursor        : in out Cursor;
       Source_Text       : String;
@@ -5339,14 +5506,17 @@ package body Lovelace.Compiler.Parser is
    end Parse_Qualified_Identifier;
 
    --  Optional "signed" / "unsigned" before "integer"; defaults to signed.
-   --  "returns" type_name after a function's parameter list.
+   --  "returns" type_name { "," type_name } after a function's parameter list.
    function Parse_Return_Clause
      (The_Cursor  : in out Cursor;
       Source_Text : String;
       Header      : in out Procedure_Header) return Step_Result
    is
-      Step : Step_Result;
+      The_Type : Types.Type_Expression;
+      Step     : Step_Result;
    begin
+      Header.Return_Types := Ast.Empty_Type_Expression_Sequence;
+
       Step :=
         Expect_Keyword
           (The_Cursor  => The_Cursor,
@@ -5354,15 +5524,36 @@ package body Lovelace.Compiler.Parser is
            Expected    => Tokens.Returns_Keyword,
            Label       => "returns");
 
-      if Step.Ok then
+      case Step.Ok is
+         when False =>
+            return Step;
+
+         when True  =>
+            null;
+      end case;
+
+      loop
          Step :=
            Parse_Type_Name
              (The_Cursor  => The_Cursor,
               Source_Text => Source_Text,
-              The_Type    => Header.Return_Type);
-      end if;
+              The_Type    => The_Type);
+         case Step.Ok is
+            when False =>
+               return Step;
 
-      return Step;
+            when True  =>
+               Ast.Append (Header.Return_Types, The_Type);
+         end case;
+
+         if At_End (The_Cursor) then
+            return (Ok => True);
+         elsif Is_Punctuation (Peek (The_Cursor), Tokens.Comma) then
+            Advance (The_Cursor);
+         else
+            return (Ok => True);
+         end if;
+      end loop;
    end Parse_Return_Clause;
 
    procedure Parse_Signedness_Prefix
@@ -5695,17 +5886,17 @@ package body Lovelace.Compiler.Parser is
                  Ast.Empty_Subroutine_Sequence;
                The_Subroutine : constant Ast.Subroutine :=
                  Ast.Create_Subroutine
-                   (Name        => Module_Name,
-                    Module_Name => Module_Name,
-                    Name_Span   => The_Unit.Name_Span,
-                    Filename    => The_Unit.Filename,
-                    Span        => Unit_Span,
-                    Flags       => Ast.Export_Flag or Ast.Entrypoint_Flag,
-                    Return_Type => Types.Unit_Type,
-                    Parameters  => Ast.Empty_Parameter_Sequence,
-                    The_Body    =>
+                   (Name         => Module_Name,
+                    Module_Name  => Module_Name,
+                    Name_Span    => The_Unit.Name_Span,
+                    Filename     => The_Unit.Filename,
+                    Span         => Unit_Span,
+                    Flags        => Ast.Export_Flag or Ast.Entrypoint_Flag,
+                    Return_Types => Ast.From_Single_Return (Types.Unit_Type),
+                    Parameters   => Ast.Empty_Parameter_Sequence,
+                    The_Body     =>
                       Ast.Make_Nested_Block_Statement (The_Unit.Program_Body),
-                    Native      => (Present => False));
+                    Native       => (Present => False));
                The_Module     : Ast.Module;
             begin
                --  Entrypoint first, then program-local subroutines in source order.

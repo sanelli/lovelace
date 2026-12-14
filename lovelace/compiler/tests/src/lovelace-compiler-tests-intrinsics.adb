@@ -36,7 +36,7 @@ package body Lovelace.Compiler.Tests.Intrinsics is
            Filename    => Source.Absent_Filename,
            Span        => Origin,
            Flags       => Ast.Intrinsic_Flag,
-           Return_Type => Types.Unit_Type,
+           Return_Types => Ast.From_Single_Return (Types.Unit_Type),
            Parameters  => Formals,
            The_Body    => Ast.Empty_Body_Statement,
            Native      => (Present => False));
@@ -52,7 +52,10 @@ package body Lovelace.Compiler.Tests.Intrinsics is
       Lir_Types.Append (Params, "value", Lir_Types.I32);
       Matched :=
         Intrinsics.Match_Intrinsic
-          (Module_Name => "std.io", Subroutine_Name => "print", Return_Type => Lir_Types.I32, Parameters => Params);
+          (Module_Name  => "std.io",
+           Subroutine_Name => "print",
+           Return_Types => Lir_Types.From_Single_Return (Lir_Types.I32),
+           Parameters   => Params);
       AUnit.Assertions.Assert (not Matched.Present, "non-Unit return is not print intrinsic");
    end Test_Lir_Non_Unit_Return;
 
@@ -77,7 +80,7 @@ package body Lovelace.Compiler.Tests.Intrinsics is
            Filename    => Source.Absent_Filename,
            Span        => Origin,
            Flags       => Ast.Intrinsic_Flag,
-           Return_Type => Types.Unit_Type,
+           Return_Types => Ast.From_Single_Return (Types.Unit_Type),
            Parameters  => Formals,
            The_Body    => Ast.Empty_Body_Statement,
            Native      => (Present => False));
@@ -91,12 +94,15 @@ package body Lovelace.Compiler.Tests.Intrinsics is
         Intrinsics.Match_Intrinsic
           (Module_Name     => "augusta.std.io",
            Subroutine_Name => "print",
-           Return_Type     => Lir_Types.Unit,
+           Return_Types    => Lir_Types.Empty_Sequence,
            Parameters      => Params);
       AUnit.Assertions.Assert (not Matched.Present, "legacy augusta.std.io LIR name is rejected");
       Matched :=
         Intrinsics.Match_Intrinsic
-          (Module_Name => "std.io", Subroutine_Name => "print", Return_Type => Lir_Types.Unit, Parameters => Params);
+          (Module_Name     => "std.io",
+           Subroutine_Name => "print",
+           Return_Types    => Lir_Types.Empty_Sequence,
+           Parameters      => Params);
       AUnit.Assertions.Assert (Matched.Present, "std.io print matches LIR table");
    end Test_Module_Name_Table;
 
