@@ -72,7 +72,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          = Expected_Name & "." & Expected_Name,
          Message & ": subroutine name");
       AUnit.Assertions.Assert
-        (The_Signature.Return_Type = Lovelace.Lir.Types.Unit,
+        (Lovelace.Lir.Types.Length (The_Signature.Return_Types) = 0,
          Message & ": return Unit");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Types.Length (The_Signature.Parameters) = 0,
@@ -732,7 +732,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
            Filename    => Source.Absent_Filename,
            Span        => Unit_Span,
            Flags       => Ast.Export_Flag,
-           Return_Type => Types.Unit_Type,
+           Return_Types => Ast.From_Single_Return (Types.Unit_Type),
            Parameters  => Ast.Empty_Parameter_Sequence,
            The_Body    => Ast.Empty_Body_Statement,
            Native      => (Present => False));
@@ -1183,7 +1183,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Filename    => Source.Absent_Filename,
              Span        => Origin,
              Flags       => Ast.Export_Flag,
-             Return_Type => Types.Unit_Type,
+             Return_Types => Ast.From_Single_Return (Types.Unit_Type),
              Parameters  => Ast.Empty_Parameter_Sequence,
              The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
              Native      => (Present => False)));
@@ -2003,7 +2003,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
               Filename    => Source.Absent_Filename,
               Span        => Origin,
               Flags       => Flags,
-              Return_Type => Types.Unit_Type,
+              Return_Types => Ast.From_Single_Return (Types.Unit_Type),
               Parameters  => Parameters,
               The_Body    => Ast.Make_Nested_Block_Statement (Sub_Body),
               Native      => Native);
@@ -2463,7 +2463,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                   Filename    => Source.Absent_Filename,
                   Span        => Origin,
                   Flags       => Ast.Export_Flag,
-                  Return_Type => Types.Unit_Type,
+                  Return_Types => Ast.From_Single_Return (Types.Unit_Type),
                   Parameters  => Ast.Empty_Parameter_Sequence,
                   The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
                   Native      => (Present => False)));
@@ -2721,7 +2721,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                   Filename    => Source.Absent_Filename,
                   Span        => Origin,
                   Flags       => Ast.Export_Flag,
-                  Return_Type => Types.Unit_Type,
+                  Return_Types => Ast.From_Single_Return (Types.Unit_Type),
                   Parameters  => Ast.Empty_Parameter_Sequence,
                   The_Body    =>
                     Ast.Make_Result_Assignment_Statement (One_Value),
@@ -3114,7 +3114,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                 Filename    => Source.Absent_Filename,
                 Span        => Origin,
                 Flags       => Ast.Export_Flag,
-                Return_Type => Types.Unit_Type,
+                Return_Types => Ast.From_Single_Return (Types.Unit_Type),
                 Parameters  => Ast.Empty_Parameter_Sequence,
                 The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
                 Native      => (Present => False)));
@@ -3211,7 +3211,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          = "MyModule.Whatever",
          "module procedure params: name");
       AUnit.Assertions.Assert
-        (The_Signature.Return_Type = Lovelace.Lir.Types.Unit,
+        (Lovelace.Lir.Types.Length (The_Signature.Return_Types) = 0,
          "module procedure params: Unit");
       AUnit.Assertions.Assert
         (not Subroutines.Has_Export (Flags),
@@ -3602,7 +3602,10 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
         (Ada.Strings.Unbounded.To_String (Fun_Sig.Name) = "Math.Double",
          "function: LIR name");
       AUnit.Assertions.Assert
-        (Fun_Sig.Return_Type = Lovelace.Lir.Types.I32, "function: return I32");
+        (Lovelace.Lir.Types.Length (Fun_Sig.Return_Types) = 1
+         and then Lovelace.Lir.Types.Element (Fun_Sig.Return_Types, 1)
+                 = Lovelace.Lir.Types.I32,
+         "function: return I32");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Types.Length (Fun_Sig.Parameters) = 1,
          "function: one param");

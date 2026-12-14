@@ -22,6 +22,13 @@ package body Lovelace.Compiler.Ast is
    end Append;
 
    procedure Append
+     (Sequence : in out Type_Expression_Sequence;
+      The_Type : Types.Type_Expression) is
+   begin
+      Sequence.Items.Append (The_Type);
+   end Append;
+
+   procedure Append
      (Sequence   : in out Assignment_Target_Sequence;
       The_Target : Assignment_Target) is
    begin
@@ -84,6 +91,22 @@ package body Lovelace.Compiler.Ast is
       return Block_Expression_Data (The_Expression.Yielding.all).The_Block;
    end Block_Of;
 
+   function Body_Arity (The_Subroutine : Subroutine) return Natural is
+   begin
+      return Length (The_Subroutine.Body_Expressions_Value);
+   end Body_Arity;
+
+   function Body_Expressions
+     (The_Subroutine : Subroutine) return Expression_Sequence is
+   begin
+      return The_Subroutine.Body_Expressions_Value;
+   end Body_Expressions;
+
+   function Call_Of (The_Expression : Expression) return Call_Statement is
+   begin
+      return Call_Expression_Data (The_Expression.Yielding.all).The_Call;
+   end Call_Of;
+
    function Call_Of (The_Statement : Statement) return Call_Statement is
    begin
       return The_Statement.Data.The_Call;
@@ -125,33 +148,34 @@ package body Lovelace.Compiler.Ast is
    end Create_Module;
 
    function Create_Subroutine
-     (Name            : String;
-      Module_Name     : String;
-      Name_Span       : Source.Source_Span;
-      Filename        : Source.Filename_Option;
-      Span            : Source.Source_Span;
-      Flags           : Subroutine_Flags;
-      Return_Type     : Types.Type_Expression;
-      Parameters      : Parameter_Sequence;
-      The_Body        : Statement;
-      Native          : Native_Binding_Option;
-      Body_Expression : Expression_Option := (Present => False))
+     (Name             : String;
+      Module_Name      : String;
+      Name_Span        : Source.Source_Span;
+      Filename         : Source.Filename_Option;
+      Span             : Source.Source_Span;
+      Flags            : Subroutine_Flags;
+      Return_Types     : Type_Expression_Sequence;
+      Parameters       : Parameter_Sequence;
+      The_Body         : Statement;
+      Native           : Native_Binding_Option;
+      Body_Expressions : Expression_Sequence := Empty_Expression_Sequence)
       return Subroutine is
    begin
       return
-        (Subroutine_Name   => Ada.Strings.Unbounded.To_Unbounded_String (Name),
-         Full_Name_Value   =>
+        (Subroutine_Name        =>
+           Ada.Strings.Unbounded.To_Unbounded_String (Name),
+         Full_Name_Value        =>
            Ada.Strings.Unbounded.To_Unbounded_String
              (Module_Name & "." & Name),
-         Name_Span_Value   => Name_Span,
-         Filename_Value    => Filename,
-         Span_Value        => Span,
-         Flags_Value       => Flags,
-         Return_Type_Value => Return_Type,
-         Parameters_Value  => Parameters,
-         Body_Value        => The_Body,
-         Native_Value      => Native,
-         Expression_Value  => Body_Expression);
+         Name_Span_Value        => Name_Span,
+         Filename_Value         => Filename,
+         Span_Value             => Span,
+         Flags_Value            => Flags,
+         Return_Types_Value     => Return_Types,
+         Parameters_Value       => Parameters,
+         Body_Value             => The_Body,
+         Native_Value           => Native,
+         Body_Expressions_Value => Body_Expressions);
    end Create_Subroutine;
 
    function Element
@@ -162,6 +186,13 @@ package body Lovelace.Compiler.Ast is
 
    function Element
      (Sequence : Expression_Sequence; Index : Positive) return Expression is
+   begin
+      return Sequence.Items.Element (Index);
+   end Element;
+
+   function Element
+     (Sequence : Type_Expression_Sequence; Index : Positive)
+      return Types.Type_Expression is
    begin
       return Sequence.Items.Element (Index);
    end Element;
@@ -289,6 +320,11 @@ package body Lovelace.Compiler.Ast is
       return (Items => Subroutine_Vectors.Empty_Vector);
    end Empty_Subroutine_Sequence;
 
+   function Empty_Type_Expression_Sequence return Type_Expression_Sequence is
+   begin
+      return (Items => Type_Expression_Vectors.Empty_Vector);
+   end Empty_Type_Expression_Sequence;
+
    function Empty_Using_Sequence return Using_Sequence is
    begin
       return (Items => Using_Vectors.Empty_Vector);
@@ -296,7 +332,7 @@ package body Lovelace.Compiler.Ast is
 
    function Expression_Body (The_Subroutine : Subroutine) return Expression is
    begin
-      return The_Subroutine.Expression_Value.Value;
+      return Element (The_Subroutine.Body_Expressions_Value, 1);
    end Expression_Body;
 
    function Filename (The_Module : Module) return Source.Filename_Option is
@@ -329,6 +365,20 @@ package body Lovelace.Compiler.Ast is
    begin
       return The_Statement.Data.The_Loop.The_To;
    end For_To;
+
+   function From_Single_Return
+     (The_Type : Types.Type_Expression) return Type_Expression_Sequence
+   is
+      Result : Type_Expression_Sequence := Empty_Type_Expression_Sequence;
+   begin
+      case The_Type.Kind is
+         when Types.Unit =>
+            null;
+         when others =>
+            Append (Result, The_Type);
+      end case;
+      return Result;
+   end From_Single_Return;
 
    function Full_Name (The_Subroutine : Subroutine) return String is
    begin
@@ -380,7 +430,7 @@ package body Lovelace.Compiler.Ast is
 
    function Has_Expression_Body (The_Subroutine : Subroutine) return Boolean is
    begin
-      return The_Subroutine.Expression_Value.Present;
+      return Length (The_Subroutine.Body_Expressions_Value) > 0;
    end Has_Expression_Body;
 
    function Has_Intrinsic (Flags : Subroutine_Flags) return Boolean is
@@ -430,6 +480,11 @@ package body Lovelace.Compiler.Ast is
    end Length;
 
    function Length (Sequence : Expression_Sequence) return Natural is
+   begin
+      return Natural (Sequence.Items.Length);
+   end Length;
+
+   function Length (Sequence : Type_Expression_Sequence) return Natural is
    begin
       return Natural (Sequence.Items.Length);
    end Length;
@@ -539,6 +594,18 @@ package body Lovelace.Compiler.Ast is
          Filename => Filename,
          others   => <>);
    end Make_Boolean_Literal;
+
+   function Make_Call_Expression
+     (The_Call : Call_Statement; Span : Source.Source_Span) return Expression is
+   begin
+      return
+        (Kind     => Call_Expression,
+         Lexeme   => The_Call.Callee_Name,
+         Span     => Span,
+         Filename => The_Call.Filename,
+         Yielding => new Call_Expression_Data'(The_Call => The_Call),
+         others   => <>);
+   end Make_Call_Expression;
 
    function Make_Call_Statement (The_Call : Call_Statement) return Statement is
    begin
@@ -803,11 +870,34 @@ package body Lovelace.Compiler.Ast is
       return The_Statement.Data.The_Result_Values;
    end Result_Values;
 
+   function Return_Arity (The_Subroutine : Subroutine) return Natural is
+   begin
+      return Length (The_Subroutine.Return_Types_Value);
+   end Return_Arity;
+
    function Return_Type
      (The_Subroutine : Subroutine) return Types.Type_Expression is
    begin
-      return The_Subroutine.Return_Type_Value;
+      if Length (The_Subroutine.Return_Types_Value) = 0 then
+         return Types.Unit_Type;
+      end if;
+      return Element (The_Subroutine.Return_Types_Value, 1);
    end Return_Type;
+
+   function Return_Types
+     (The_Subroutine : Subroutine) return Type_Expression_Sequence is
+   begin
+      return The_Subroutine.Return_Types_Value;
+   end Return_Types;
+
+   function Singleton_Expression
+     (The_Expression : Expression) return Expression_Sequence
+   is
+      Result : Expression_Sequence := Empty_Expression_Sequence;
+   begin
+      Append (Result, The_Expression);
+      return Result;
+   end Singleton_Expression;
 
    function Span (The_Module : Module) return Source.Source_Span is
    begin

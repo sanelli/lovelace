@@ -16,10 +16,10 @@ todos:
     status: completed
   - id: "5"
     content: "5. LIR: Return_Types sequence + binary/text encode/decode + Drop (114); validate; AUnit; docs."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. AST: Call_Expression + Return_Types + Body_Expressions; migrate constructors/accessors; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Parser: returns T1, T2, …; multi-expr is body; call expression primary; AUnit; grammar docs."
     status: pending

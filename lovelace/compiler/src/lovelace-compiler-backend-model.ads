@@ -134,7 +134,8 @@ package Lovelace.Compiler.Backend.Model is
       Block_Empty,
       Loop_Empty,
       Br,
-      Br_If);
+      Br_If,
+      Drop);
 
    --  @field Target_Index 1-based guest core function index for Call_Function.
    --  @field Import_Index 0-based import slot for Call_Import.

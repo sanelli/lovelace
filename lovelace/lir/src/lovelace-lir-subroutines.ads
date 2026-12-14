@@ -44,15 +44,16 @@ package Lovelace.Lir.Subroutines is
       end case;
    end record;
 
-   --  Name, return type, and named parameters.
+   --  Name, result types, and named parameters.
    --  @field Name UTF-8 subroutine name.
-   --  @field Return_Type Result type; Unit means a procedure (no stack
-   --  result) for the Lovelace backend.
+   --  @field Return_Types Ordered result types; empty means a procedure
+   --  (unit / no stack results) for the Lovelace backend. Elements must not
+   --  be Unit (Validate rejects Unit in a non-empty list).
    --  @field Parameters Ordered named parameters (name + type each).
    type Signature is record
-      Name        : Ada.Strings.Unbounded.Unbounded_String;
-      Return_Type : Types.Value_Type;
-      Parameters  : Types.Parameter_Sequence;
+      Name         : Ada.Strings.Unbounded.Unbounded_String;
+      Return_Types : Types.Value_Type_Sequence;
+      Parameters   : Types.Parameter_Sequence;
    end record;
 
    --  In-memory source origin for a subroutine (also stored in .lir / .tlir v1.0 layouts).
@@ -81,7 +82,7 @@ package Lovelace.Lir.Subroutines is
    --  Optional dependency-module tag when this subroutine was flattened from
    --  another compilation unit (not the root).
    --  @disc Present True when Module_Name is stored; False when absent.
-   --  @field Module_Name UTF-8 dependency module name (matches a `(dependency â¦)`).
+   --  @field Module_Name UTF-8 dependency module name (matches a `(dependency Ã¢ÂÂ¦)`).
    type From_Dependency_Option (Present : Boolean := False) is record
       case Present is
          when True =>
@@ -99,12 +100,15 @@ package Lovelace.Lir.Subroutines is
    --  @param The_Signature Name and types for the subroutine.
    --  @param Flags Flag bits (export, entrypoint, and others).
    --  @return Subroutine with no instructions and absent origin.
-   function Create (The_Signature : Signature; Flags : Subroutine_Flags := 0) return Subroutine;
+   function Create
+     (The_Signature : Signature; Flags : Subroutine_Flags := 0)
+      return Subroutine;
 
    --  Mark The_Subroutine as coming from Dependency_Module (flattened non-root unit).
    --  @param The_Subroutine Subroutine to update.
    --  @param Dependency_Module UTF-8 module name of the dependency unit.
-   procedure Set_From_Dependency (The_Subroutine : in out Subroutine; Dependency_Module : String);
+   procedure Set_From_Dependency
+     (The_Subroutine : in out Subroutine; Dependency_Module : String);
 
    --  Mark The_Subroutine as `@intrinsic` (sets Intrinsic_Flag; clears Native_Flag and binding).
    --  @param The_Subroutine Subroutine to update.
@@ -114,23 +118,31 @@ package Lovelace.Lir.Subroutines is
    --  @param The_Subroutine Subroutine to update.
    --  @param Library UTF-8 shared-library name.
    --  @param Function_Name UTF-8 native function name.
-   procedure Set_Native_Binding (The_Subroutine : in out Subroutine; Library : String; Function_Name : String);
+   procedure Set_Native_Binding
+     (The_Subroutine : in out Subroutine;
+      Library        : String;
+      Function_Name  : String);
 
    --  Attach The_Origin to The_Subroutine (replaces any previous origin).
    --  @param The_Subroutine Subroutine to update.
    --  @param The_Origin Source location metadata.
-   procedure Set_Origin (The_Subroutine : in out Subroutine; The_Origin : Subroutine_Origin);
+   procedure Set_Origin
+     (The_Subroutine : in out Subroutine; The_Origin : Subroutine_Origin);
 
    --  Append Item to the instruction body of The_Subroutine.
    --  @param The_Subroutine Subroutine to extend.
    --  @param Item Instruction to append.
-   procedure Append_Instruction (The_Subroutine : in out Subroutine; Item : Instructions.Instruction);
+   procedure Append_Instruction
+     (The_Subroutine : in out Subroutine; Item : Instructions.Instruction);
 
    --  Append a named local (flat list; nested scopes are frontend-only).
    --  @param The_Subroutine Subroutine to extend.
    --  @param Name UTF-8 local name.
    --  @param The_Type Local value type.
-   procedure Append_Local (The_Subroutine : in out Subroutine; Name : String; The_Type : Types.Value_Type);
+   procedure Append_Local
+     (The_Subroutine : in out Subroutine;
+      Name           : String;
+      The_Type       : Types.Value_Type);
 
    --  Signature of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -140,7 +152,8 @@ package Lovelace.Lir.Subroutines is
    --  Flat local list of The_Subroutine (after parameters; empty for native/intrinsic).
    --  @param The_Subroutine Subroutine to query.
    --  @return Ordered named locals.
-   function Get_Locals (The_Subroutine : Subroutine) return Types.Parameter_Sequence;
+   function Get_Locals
+     (The_Subroutine : Subroutine) return Types.Parameter_Sequence;
 
    --  Flag bits of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -150,7 +163,8 @@ package Lovelace.Lir.Subroutines is
    --  Instruction body of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
    --  @return Instruction sequence.
-   function Get_Instructions (The_Subroutine : Subroutine) return Instructions.Instruction_Sequence;
+   function Get_Instructions
+     (The_Subroutine : Subroutine) return Instructions.Instruction_Sequence;
 
    --  Optional source origin of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
@@ -160,7 +174,8 @@ package Lovelace.Lir.Subroutines is
    --  Optional from-dependency tag of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.
    --  @return Present dependency module name, or absent for root-unit subroutines.
-   function From_Dependency (The_Subroutine : Subroutine) return From_Dependency_Option;
+   function From_Dependency
+     (The_Subroutine : Subroutine) return From_Dependency_Option;
 
    --  Optional native binding of The_Subroutine.
    --  @param The_Subroutine Subroutine to query.

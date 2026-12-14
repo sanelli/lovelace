@@ -124,7 +124,7 @@ package body Lovelace.Compiler.Tests.Backend is
    is
       The_Signature : constant Subroutines.Signature :=
         (Name        => Ada.Strings.Unbounded.To_Unbounded_String (Name),
-         Return_Type => Types.Unit,
+         Return_Types => Lovelace.Lir.Types.Empty_Sequence,
          Parameters  => Types.Empty_Sequence);
       Result        : Subroutines.Subroutine := Subroutines.Create (The_Signature => The_Signature, Flags => Flags);
    begin
@@ -141,7 +141,9 @@ package body Lovelace.Compiler.Tests.Backend is
       return Subroutines.Subroutine
    is
       The_Signature : constant Subroutines.Signature :=
-        (Name => Ada.Strings.Unbounded.To_Unbounded_String (Name), Return_Type => Types.Unit, Parameters => Parameters);
+        (Name         => Ada.Strings.Unbounded.To_Unbounded_String (Name),
+         Return_Types => Lovelace.Lir.Types.Empty_Sequence,
+         Parameters   => Parameters);
    begin
       return Subroutines.Create (The_Signature => The_Signature, Flags => Flags);
    end Make_Unit_Subroutine_With_Parameters;
@@ -1498,7 +1500,7 @@ package body Lovelace.Compiler.Tests.Backend is
       The_Module        : Modules.Module := Modules.Create ("Lib");
       The_Signature     : constant Subroutines.Signature :=
         (Name        => Ada.Strings.Unbounded.To_Unbounded_String ("Get"),
-         Return_Type => Types.I32,
+         Return_Types => Lovelace.Lir.Types.From_Single_Return (Types.I32),
          Parameters  => Types.Empty_Sequence);
       Entrypoint_Params : Types.Parameter_Sequence := Types.Empty_Sequence;
       Entrypoint_Module : Modules.Module := Modules.Create ("Lib");

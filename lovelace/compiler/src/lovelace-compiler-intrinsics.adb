@@ -28,7 +28,7 @@ package body Lovelace.Compiler.Intrinsics is
    function Is_Print_Integer_Stdout
      (Module_Name     : String;
       Subroutine_Name : String;
-      Return_Type     : Lovelace.Lir.Types.Value_Type;
+      Return_Types    : Lovelace.Lir.Types.Value_Type_Sequence;
       Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Boolean;
    --  Closed-table check for std.io.print(integer) -> Unit.
 
@@ -43,14 +43,14 @@ package body Lovelace.Compiler.Intrinsics is
    function Is_Print_Integer_Stdout
      (Module_Name     : String;
       Subroutine_Name : String;
-      Return_Type     : Lovelace.Lir.Types.Value_Type;
+      Return_Types    : Lovelace.Lir.Types.Value_Type_Sequence;
       Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Boolean is
    begin
       if Module_Name /= "std.io" or else Subroutine_Name /= "print" then
          return False;
       end if;
 
-      if Return_Type /= Lovelace.Lir.Types.Unit then
+      if Lir_Types.Length (Return_Types) /= 0 then
          return False;
       end if;
 
@@ -68,10 +68,10 @@ package body Lovelace.Compiler.Intrinsics is
    function Match_Intrinsic
      (Module_Name     : String;
       Subroutine_Name : String;
-      Return_Type     : Lovelace.Lir.Types.Value_Type;
+      Return_Types    : Lovelace.Lir.Types.Value_Type_Sequence;
       Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Intrinsic_Kind_Option is
    begin
-      if Is_Print_Integer_Stdout (Module_Name, Subroutine_Name, Return_Type, Parameters) then
+      if Is_Print_Integer_Stdout (Module_Name, Subroutine_Name, Return_Types, Parameters) then
          return (Present => True, Kind => Print_Integer_Stdout);
       end if;
 

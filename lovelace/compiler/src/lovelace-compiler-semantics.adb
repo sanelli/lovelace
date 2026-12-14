@@ -614,6 +614,10 @@ package body Lovelace.Compiler.Semantics is
          when Ast.Block_Expression | Ast.Loop_Expression =>
             Analyze_Yielding_Expression
               (The_Context, The_Expression, The_Type);
+
+         when Ast.Call_Expression                        =>
+            --  Call-expression typing lands with macro step 21 (plan step 8).
+            null;
       end case;
    end Analyze_Expression;
 

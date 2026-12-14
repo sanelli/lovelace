@@ -167,7 +167,7 @@ package body Lovelace.Main.Tests.Compile_Run is
       Written  : Lovelace.Lir.Binary.Write_Result;
       Sig      : constant Subroutines.Signature :=
         (Name        => Ada.Strings.Unbounded.To_Unbounded_String ("Get"),
-         Return_Type => Types.I32,
+         Return_Types => Types.From_Single_Return (Types.I32),
          Parameters  => Types.Empty_Sequence);
    begin
       Write_Minimal (Work);
@@ -812,7 +812,7 @@ package body Lovelace.Main.Tests.Compile_Run is
       Written  : Lovelace.Lir.Binary.Write_Result;
       Sig      : constant Subroutines.Signature :=
         (Name        => Ada.Strings.Unbounded.To_Unbounded_String ("Get"),
-         Return_Type => Types.I32,
+         Return_Types => Types.From_Single_Return (Types.I32),
          Parameters  => Types.Empty_Sequence);
    begin
       Write_Minimal (Work);

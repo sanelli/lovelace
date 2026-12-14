@@ -147,7 +147,8 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.Block_Empty       => 16#02#,
       Model.Loop_Empty        => 16#03#,
       Model.Br                => 16#0C#,
-      Model.Br_If             => 16#0D#];
+      Model.Br_If             => 16#0D#,
+      Model.Drop              => 16#1A#];
    --  Leading opcode byte per instruction kind; immediates are appended separately.
 
    procedure Append_Operand

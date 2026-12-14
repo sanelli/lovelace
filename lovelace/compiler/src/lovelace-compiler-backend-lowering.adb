@@ -126,6 +126,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       Opcodes.F32_Demote_F64    => D (Model.F32_Demote_F64),
       Opcodes.Unreachable       => D (Model.Unreachable),
       Opcodes.Eqz_I64           => D (Model.I64_Eqz),
+      Opcodes.Drop              => D (Model.Drop),
       others                    => (others => <>)];
 
    --  0-based index of the first scratch local per core type (valid only when allocated).
@@ -774,7 +775,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       Parameter_Count : constant Natural :=
         Types.Length (The_Signature.Parameters);
    begin
-      if The_Signature.Return_Type /= Types.Unit then
+      if Types.Length (The_Signature.Return_Types) /= 0 then
          return
            Failure
              (Unsupported_Type,
@@ -1054,7 +1055,7 @@ package body Lovelace.Compiler.Backend.Lowering is
         Intrinsics.Match_Intrinsic
           (Module_Name     => Ada.Strings.Unbounded.To_String (Owner_Module),
            Subroutine_Name => Ada.Strings.Unbounded.To_String (Proc_Name),
-           Return_Type     => The_Signature.Return_Type,
+           Return_Types    => The_Signature.Return_Types,
            Parameters      => The_Signature.Parameters);
 
       if not Matched.Present then

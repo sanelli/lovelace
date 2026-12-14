@@ -86,6 +86,9 @@ package body Lovelace.Lir.Text is
      (Item : Instructions.Instruction) return String;
    --  Text form for Call / Local_Get / Local_Set.
    function Instruction_Token (Item : Instructions.Instruction) return String;
+   function Result_Clause
+     (Return_Types : Types.Value_Type_Sequence) return String;
+   --  `(result unit)` when empty; otherwise `(result t1 t2 …)`.
    function Stack_Arithmetic_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Compare_Token (Operation : Opcodes.Opcode) return String;
@@ -94,7 +97,7 @@ package body Lovelace.Lir.Text is
      (Operation : Opcodes.Opcode) return String;
    function Structure_Control_Token
      (Item : Instructions.Instruction) return String;
-   --  Text form for Block / Begin_Loop / End_* / Br / Br_If.
+   --  Text form for Block / Begin_Loop / End_* / Br / Br_If / Drop.
    --  Text form for Add/Sub/Mul/Div_S/Rem_S/Mod nullary opcodes.
    function Type_Token (The_Type : Types.Value_Type) return String;
    function Unsigned_Image (Value : Interfaces.Unsigned_32) return String;
@@ -203,8 +206,7 @@ package body Lovelace.Lir.Text is
                Ada.Strings.Unbounded.Append (Buffer, ")");
             end if;
             Append_Line
-              (Buffer,
-               " (result " & Type_Token (The_Signature.Return_Type) & "))");
+              (Buffer, " " & Result_Clause (The_Signature.Return_Types) & ")");
          end;
       end loop;
       Append_Line (Buffer, Indent (1) & ")");
@@ -436,11 +438,7 @@ package body Lovelace.Lir.Text is
       Append_Subroutine_Origin (Buffer, The_Subroutine);
 
       Append_Line
-        (Buffer,
-         Indent (2)
-         & "(result "
-         & Type_Token (The_Signature.Return_Type)
-         & ")");
+        (Buffer, Indent (2) & Result_Clause (The_Signature.Return_Types));
 
       Append_Subroutine_Flags (Buffer, Subroutines.Get_Flags (The_Subroutine));
       Append_Native (Buffer, The_Subroutine);
@@ -629,13 +627,13 @@ package body Lovelace.Lir.Text is
    is
    begin
       case Item.Operation is
-         when Opcodes.No_Operation                 =>
+         when Opcodes.No_Operation                                 =>
             return "(noop)";
 
          when Opcodes.Constant_I32
             | Opcodes.Constant_I64
             | Opcodes.Constant_F32
-            | Opcodes.Constant_F64                 =>
+            | Opcodes.Constant_F64                                 =>
             return Constant_Instruction_Token (Item);
 
          when Opcodes.Call | Opcodes.Local_Get | Opcodes.Local_Set =>
@@ -646,7 +644,7 @@ package body Lovelace.Lir.Text is
             | Opcodes.Mul_I32
             | Opcodes.Div_S_I32
             | Opcodes.Rem_S_I32
-            | Opcodes.Mod_I32                      =>
+            | Opcodes.Mod_I32                                      =>
             return Stack_Arithmetic_Token (Item.Operation);
 
          when Opcodes.Eq_I32
@@ -656,7 +654,7 @@ package body Lovelace.Lir.Text is
             | Opcodes.Le_S_I32
             | Opcodes.Ge_S_I32
             | Opcodes.Spaceship_I32
-            | Opcodes.And_I32                      =>
+            | Opcodes.And_I32                                      =>
             return Stack_Compare_Token (Item.Operation);
 
          when Opcodes.Or_I32
@@ -671,10 +669,10 @@ package body Lovelace.Lir.Text is
             | Opcodes.If_Result_F32
             | Opcodes.If_Result_F64
             | Opcodes.Else_Result
-            | Opcodes.End_If_Result                =>
+            | Opcodes.End_If_Result                                =>
             return Stack_Boolean_Token (Item.Operation);
 
-         when Opcodes.Div_U_I32 .. Opcodes.Eqz_I64 =>
+         when Opcodes.Div_U_I32 .. Opcodes.Eqz_I64                 =>
             return Derived_Token (Item.Operation);
 
          when Opcodes.Block
@@ -682,7 +680,8 @@ package body Lovelace.Lir.Text is
             | Opcodes.End_Block
             | Opcodes.End_Loop
             | Opcodes.Br
-            | Opcodes.Br_If                        =>
+            | Opcodes.Br_If
+            | Opcodes.Drop                                         =>
             return Structure_Control_Token (Item);
       end case;
    end Instruction_Token;
@@ -699,6 +698,24 @@ package body Lovelace.Lir.Text is
             return (Ok => True);
       end case;
    end Print;
+
+   function Result_Clause
+     (Return_Types : Types.Value_Type_Sequence) return String
+   is
+      Buffer : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      Ada.Strings.Unbounded.Append (Buffer, "(result");
+      if Types.Length (Return_Types) = 0 then
+         Ada.Strings.Unbounded.Append (Buffer, " unit");
+      else
+         for Index in 1 .. Types.Length (Return_Types) loop
+            Ada.Strings.Unbounded.Append
+              (Buffer, " " & Type_Token (Types.Element (Return_Types, Index)));
+         end loop;
+      end if;
+      Ada.Strings.Unbounded.Append (Buffer, ")");
+      return Ada.Strings.Unbounded.To_String (Buffer);
+   end Result_Clause;
 
    function Stack_Arithmetic_Token (Operation : Opcodes.Opcode) return String
    is
@@ -846,6 +863,9 @@ package body Lovelace.Lir.Text is
 
          when Opcodes.Br_If      =>
             return "(br_if " & Unsigned_Image (Item.Label_Depth) & ")";
+
+         when Opcodes.Drop       =>
+            return "(drop)";
 
          when others             =>
             return "(noop)";

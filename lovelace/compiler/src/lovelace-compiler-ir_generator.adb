@@ -820,6 +820,10 @@ package body Lovelace.Compiler.Ir_Generator is
 
          when Ast.Block_Expression | Ast.Loop_Expression =>
             return Yielding_Expression_Type (The_Expression, Locals);
+
+         when Ast.Call_Expression                        =>
+            --  Call-expression typing lands with macro step 21 (plan step 9).
+            return Lovelace_Types.Unknown_Type;
       end case;
    end Expression_Type;
 
@@ -1580,6 +1584,13 @@ package body Lovelace.Compiler.Ir_Generator is
             end if;
             return
               Lower_Loop_Expression (The_Expression, Locals, Lir_Subroutine);
+
+         when Ast.Call_Expression                        =>
+            return
+              Failure
+                (Internal_Error,
+                 The_Expression.Span,
+                 "call expression lowering not implemented yet");
       end case;
    end Lower_Expression;
 
@@ -2514,10 +2525,11 @@ package body Lovelace.Compiler.Ir_Generator is
       Lir_Module : in out Lovelace.Lir.Modules.Module) return Generate_Result
    is
       The_Signature  : constant Lovelace.Lir.Subroutines.Signature :=
-        (Name        => Symbol.Lir_Name,
-         Return_Type =>
-           Map_Value_Type (Ast.Return_Type (Symbol.The_Subroutine)),
-         Parameters  =>
+        (Name         => Symbol.Lir_Name,
+         Return_Types =>
+           Lovelace.Lir.Types.From_Single_Return
+             (Map_Value_Type (Ast.Return_Type (Symbol.The_Subroutine))),
+         Parameters   =>
            Map_Parameters (Ast.Parameters (Symbol.The_Subroutine)));
       Lir_Subroutine : Lovelace.Lir.Subroutines.Subroutine :=
         Lovelace.Lir.Subroutines.Create

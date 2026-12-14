@@ -277,6 +277,29 @@ package body Lovelace.Lir.Tests.Text_Format is
          Support.Assert_Contains (I32_Text, "(result i32)", "result i32");
          Support.Assert_Contains
            (I32_Text, "(1 ""F"" (result i32))", "i32 index entry");
+
+         declare
+            Multi_Mod  : Modules.Module := Modules.Create ("m");
+            Results    : Types.Value_Type_Sequence := Types.Empty_Sequence;
+            Multi_Text : Ada.Strings.Unbounded.Unbounded_String;
+         begin
+            Types.Append (Results, Types.I32);
+            Types.Append (Results, Types.F32);
+            Modules.Append_Subroutine
+              (Multi_Mod,
+               Subroutines.Create
+                 (The_Signature =>
+                    (Name         =>
+                       Ada.Strings.Unbounded.To_Unbounded_String ("Pair"),
+                     Return_Types => Results,
+                     Parameters   => Types.Empty_Sequence),
+                  Flags         => 0));
+            Multi_Text := Support.Must_To_Text (Multi_Mod, "multi");
+            Support.Assert_Contains
+              (Ada.Strings.Unbounded.To_String (Multi_Text),
+               "(result i32 f32)",
+               "multi result clause");
+         end;
          Support.Assert_Contains
            (Param_Text,
             "(locals (1 ""a"" i8 param) (2 ""b"" u8 param) (3 ""c"" f32 param))",

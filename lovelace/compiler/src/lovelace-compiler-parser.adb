@@ -577,26 +577,35 @@ package body Lovelace.Compiler.Parser is
       The_Body        : Ast.Statement;
       Body_Expression : Ast.Expression_Option := (Present => False))
    is
-      Decl_Span : constant Source.Source_Span :=
+      Decl_Span         : constant Source.Source_Span :=
         (First => Header.Decl_First,
          Last  => The_Cursor.Last_Consumed_Span.Last);
+      Body_Expressions  : Ast.Expression_Sequence :=
+        Ast.Empty_Expression_Sequence;
    begin
+      case Body_Expression.Present is
+         when True =>
+            Body_Expressions :=
+              Ast.Singleton_Expression (Body_Expression.Value);
+         when False =>
+            null;
+      end case;
       Ast.Append
         (Sequence       => The_Unit.Subroutines,
          The_Subroutine =>
            Ast.Create_Subroutine
-             (Name            => Ada.Strings.Unbounded.To_String (Header.Name),
-              Module_Name     =>
+             (Name             => Ada.Strings.Unbounded.To_String (Header.Name),
+              Module_Name      =>
                 Ada.Strings.Unbounded.To_String (The_Unit.Module_Name),
-              Name_Span       => Header.Name_Span,
-              Filename        => Header.Filename,
-              Span            => Decl_Span,
-              Flags           => Header.Flags,
-              Return_Type     => Header.Return_Type,
-              Parameters      => Header.Parameters,
-              The_Body        => The_Body,
-              Native          => Header.Native,
-              Body_Expression => Body_Expression));
+              Name_Span        => Header.Name_Span,
+              Filename         => Header.Filename,
+              Span             => Decl_Span,
+              Flags            => Header.Flags,
+              Return_Types     => Ast.From_Single_Return (Header.Return_Type),
+              Parameters       => Header.Parameters,
+              The_Body         => The_Body,
+              Native           => Header.Native,
+              Body_Expressions => Body_Expressions));
    end Append_Procedure;
 
    function At_End (The_Cursor : Cursor) return Boolean is
@@ -5701,7 +5710,7 @@ package body Lovelace.Compiler.Parser is
                     Filename    => The_Unit.Filename,
                     Span        => Unit_Span,
                     Flags       => Ast.Export_Flag or Ast.Entrypoint_Flag,
-                    Return_Type => Types.Unit_Type,
+                    Return_Types => Ast.From_Single_Return (Types.Unit_Type),
                     Parameters  => Ast.Empty_Parameter_Sequence,
                     The_Body    =>
                       Ast.Make_Nested_Block_Statement (The_Unit.Program_Body),

@@ -82,7 +82,8 @@ After metadata, before subroutine records. 1-based position in this table is the
 1. `subroutine_count` — `u32`
 2. For each subroutine, in order (id = 1 .. count):
    - name (encoded string)
-   - return type — encoded `Value_Type`
+   - `result_count` — `u32` (0 ≡ procedure / unit)
+   - `result_count` encoded `Value_Type` bytes (must not be `Unit`; empty list is the procedure encoding)
    - `parameter_count` — `u32`
    - `parameter_count` parameters, each: name (encoded string) + type (`Value_Type`)
    - `offset` — `u32` absolute 0-based file offset to the first byte of that subroutine record
@@ -94,7 +95,7 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 ### Subroutine record
 
 1. Signature name (encoded string)
-2. Return type — encoded `Value_Type` (`Unit` / `0` for procedures)
+2. `result_count` — `u32` (0 ≡ procedure / unit), then that many `Value_Type` bytes (no `Unit` elements)
 3. `parameter_count` — `u32`
 4. `parameter_count` parameters, each:
    - name (encoded string)
@@ -240,6 +241,7 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `End_Loop` | `0x006F` | 0 | 2 bytes |
 | `Br` | `0x0070` | 4 | 6 bytes (u32 depth) |
 | `Br_If` | `0x0071` | 4 | 6 bytes (u32 depth) |
+| `Drop` | `0x0072` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 

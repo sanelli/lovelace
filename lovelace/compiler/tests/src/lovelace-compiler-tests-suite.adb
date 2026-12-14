@@ -1322,6 +1322,18 @@ package body Lovelace.Compiler.Tests.Suite is
               .Tests
               .Ast
               .Test_Cast_Expression_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: call expression accessors",
+            Lovelace.Compiler.Tests.Ast.Test_Call_Expression_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: subroutine return and body sequences",
+            Lovelace
+              .Compiler
+              .Tests
+              .Ast
+              .Test_Subroutine_Return_And_Body_Sequences'Access));
 
       Result.Add_Test
         (Intrinsics_Caller.Create

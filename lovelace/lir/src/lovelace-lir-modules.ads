@@ -60,19 +60,23 @@ package Lovelace.Lir.Modules is
    --  Attach The_Origin to The_Module (replaces any previous origin).
    --  @param The_Module Module to update.
    --  @param The_Origin Source location metadata.
-   procedure Set_Origin (The_Module : in out Module; The_Origin : Module_Origin);
+   procedure Set_Origin
+     (The_Module : in out Module; The_Origin : Module_Origin);
 
    --  Append a dependency module name and version.
    --  @param The_Module Module to extend.
    --  @param Dependency_Name UTF-8 name of a depended-on module.
    --  @param Dependency_Version UTF-8 module version (default Default_Module_Version).
    procedure Append_Dependency
-     (The_Module : in out Module; Dependency_Name : String; Dependency_Version : String := Default_Module_Version);
+     (The_Module         : in out Module;
+      Dependency_Name    : String;
+      Dependency_Version : String := Default_Module_Version);
 
    --  Append The_Subroutine to The_Module.
    --  @param The_Module Module to extend.
    --  @param The_Subroutine Subroutine to append.
-   procedure Append_Subroutine (The_Module : in out Module; The_Subroutine : Subroutines.Subroutine);
+   procedure Append_Subroutine
+     (The_Module : in out Module; The_Subroutine : Subroutines.Subroutine);
 
    --  UTF-8 module-version string (default "0.0.1").
    --  @param The_Module Module to query.
@@ -103,13 +107,15 @@ package Lovelace.Lir.Modules is
    --  @param The_Module Module to query.
    --  @param Index 1-based index.
    --  @return Dependency name bytes.
-   function Dependency_Name (The_Module : Module; Index : Positive) return String;
+   function Dependency_Name
+     (The_Module : Module; Index : Positive) return String;
 
    --  Dependency version at Index (1 .. Dependency_Count).
    --  @param The_Module Module to query.
    --  @param Index 1-based index.
    --  @return Dependency version bytes.
-   function Dependency_Version (The_Module : Module; Index : Positive) return String;
+   function Dependency_Version
+     (The_Module : Module; Index : Positive) return String;
 
    --  Number of subroutines.
    --  @param The_Module Module to query.
@@ -120,14 +126,16 @@ package Lovelace.Lir.Modules is
    --  @param The_Module Module to query.
    --  @param Index 1-based index.
    --  @return Subroutine at Index.
-   function Get_Subroutine (The_Module : Module; Index : Positive) return Subroutines.Subroutine;
+   function Get_Subroutine
+     (The_Module : Module; Index : Positive) return Subroutines.Subroutine;
 
    --  Check names, UTF-8, duplicates, self-depend, and entrypoint count.
    --  Construction may leave The_Module temporarily invalid; call before
    --  Encode or file write. Origins are not validated.
    --  @param The_Module Module to validate.
    --  @return Empty success, or an Error_Code.
-   function Validate (The_Module : Module) return Errors.Validation_Results.Result;
+   function Validate
+     (The_Module : Module) return Errors.Validation_Results.Result;
 
 private
 
@@ -139,10 +147,15 @@ private
       Version : Ada.Strings.Unbounded.Unbounded_String;
    end record;
 
-   package Dependency_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Dependency);
+   package Dependency_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Dependency);
 
    package Subroutine_Vectors is new
-     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Subroutines.Subroutine);
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Subroutines.Subroutine);
 
    type Module is record
       Module_Name          : Ada.Strings.Unbounded.Unbounded_String;

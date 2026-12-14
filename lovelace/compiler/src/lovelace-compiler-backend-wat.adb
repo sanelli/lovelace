@@ -166,7 +166,8 @@ package body Lovelace.Compiler.Backend.Wat is
       Model.Block_Empty       => M ("block"),
       Model.Loop_Empty        => M ("loop"),
       Model.Br                => M ("br"),
-      Model.Br_If             => M ("br_if")];
+      Model.Br_If             => M ("br_if"),
+      Model.Drop              => M ("drop")];
    --  WAT mnemonic per instruction kind; operands are appended by Operand_Text.
 
    function Mnemonic_Name (Kind : Model.Core_Instruction_Kind) return String;
