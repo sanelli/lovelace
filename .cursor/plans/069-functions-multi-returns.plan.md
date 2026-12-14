@@ -28,10 +28,10 @@ todos:
     status: completed
   - id: "9"
     content: "9. IR: lower function expression bodies (incl. multi-expr); valued Call + stmt Drop×n; multi-assign unpack from call tuples; AUnit."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. Backend: multi-result functype / Wasm; Drop → drop; remove Unit-only signature reject; AUnit."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Docs + TextMate fixtures + light sample growth (IO/Overload/Module)."
     status: pending

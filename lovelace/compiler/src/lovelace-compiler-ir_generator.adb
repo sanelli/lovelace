@@ -317,11 +317,12 @@ package body Lovelace.Compiler.Ir_Generator is
    --  Emit left, right, then the typed binary arithmetic / comparison / boolean opcode.
 
    function Lower_Call
-     (The_Call       : Ast.Call_Statement;
-      Symbols        : Flat_Symbol_Vectors.Vector;
-      Locals         : in out Local_Map;
-      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
-      return Generate_Result;
+     (The_Call        : Ast.Call_Statement;
+      Symbols         : Flat_Symbol_Vectors.Vector;
+      Locals          : in out Local_Map;
+      Lir_Subroutine  : in out Lovelace.Lir.Subroutines.Subroutine;
+      Discard_Results : Boolean := False) return Generate_Result;
+   --  Push actuals + Call; when Discard_Results, emit Drop Ã return arity.
 
    function Lower_Cast_Expression
      (The_Expression : Ast.Expression;
@@ -469,9 +470,19 @@ package body Lovelace.Compiler.Ir_Generator is
      (Parameters : Ast.Parameter_Sequence)
       return Lovelace.Lir.Types.Parameter_Sequence;
 
+   function Map_Return_Types
+     (Returns : Ast.Type_Expression_Sequence)
+      return Lovelace.Lir.Types.Value_Type_Sequence;
+   --  Empty â empty LIR sequence (Unit); otherwise Map_Value_Type per component.
+
    function Map_Value_Type
      (The_Type : Lovelace.Compiler.Types.Type_Expression)
       return Lovelace.Lir.Types.Value_Type;
+
+   function Type_From_Return_Types
+     (Return_Types : Ast.Type_Expression_Sequence)
+      return Lovelace_Types.Lovelace_Type;
+   --  Empty â unit; length 1 â scalar; length â¥ 2 â Tuple_Class.
 
    --  Prefer absolute Source_Path from the compilation set; else AST filename.
    function Origin_Filename
@@ -822,8 +833,34 @@ package body Lovelace.Compiler.Ir_Generator is
             return Yielding_Expression_Type (The_Expression, Locals);
 
          when Ast.Call_Expression                        =>
-            --  Call-expression typing lands with macro step 21 (plan step 9).
-            return Lovelace_Types.Unknown_Type;
+            declare
+               The_Call     : constant Ast.Call_Statement :=
+                 Ast.Call_Of (The_Expression);
+               Callee_Text  : constant String :=
+                 Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
+               Actual_Types : Actual_Type_Vectors.Vector;
+               Target_Index : Positive;
+               Callee_Ast   : Ast.Subroutine;
+            begin
+               for Arg_Index in 1 .. Ast.Length (The_Call.Arguments) loop
+                  Actual_Types.Append
+                    (Expression_Type
+                       (Ast.Element (The_Call.Arguments, Arg_Index), Locals));
+               end loop;
+
+               if Find_Symbol
+                    (Callee_Text,
+                     Locals.Symbols,
+                     Actual_Types,
+                     Target_Index,
+                     Callee_Ast)
+               then
+                  return
+                    Type_From_Return_Types (Ast.Return_Types (Callee_Ast));
+               end if;
+
+               return Lovelace_Types.Unknown_Type;
+            end;
       end case;
    end Expression_Type;
 
@@ -1077,7 +1114,9 @@ package body Lovelace.Compiler.Ir_Generator is
          Target_Type : Lovelace_Types.Lovelace_Type;
       begin
          --  Tuple destructure targets were bound with the parallel-assignment path's checks.
-         pragma Annotate (Xcov, Exempt_On, "semantic miss unreachable after typecheck");
+         pragma
+           Annotate
+             (Xcov, Exempt_On, "semantic miss unreachable after typecheck");
          if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
             return
               Failure
@@ -1299,11 +1338,11 @@ package body Lovelace.Compiler.Ir_Generator is
    end Lower_Binary_Expression;
 
    function Lower_Call
-     (The_Call       : Ast.Call_Statement;
-      Symbols        : Flat_Symbol_Vectors.Vector;
-      Locals         : in out Local_Map;
-      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
-      return Generate_Result
+     (The_Call        : Ast.Call_Statement;
+      Symbols         : Flat_Symbol_Vectors.Vector;
+      Locals          : in out Local_Map;
+      Lir_Subroutine  : in out Lovelace.Lir.Subroutines.Subroutine;
+      Discard_Results : Boolean := False) return Generate_Result
    is
       Callee_Text  : constant String :=
         Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
@@ -1355,7 +1394,16 @@ package body Lovelace.Compiler.Ir_Generator is
         (Lir_Subroutine,
          (Operation    => Lovelace.Lir.Opcodes.Call,
           Target_Index => Interfaces.Unsigned_32 (Target_Index)));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+
+      if Discard_Results then
+         for Drop_Index in 1 .. Ast.Return_Arity (Callee_Ast) loop
+            pragma Unreferenced (Drop_Index);
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.Drop));
+         end loop;
+      end if;
+
+      return Success;
    end Lower_Call;
 
    function Lower_Cast_Expression
@@ -1455,7 +1503,10 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If_Result));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         others     => <>);
    end Lower_Elsif_Expr_From;
 
    function Lower_Elsif_From
@@ -1527,7 +1578,10 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         others     => <>);
    end Lower_Elsif_From;
 
    function Lower_Expression
@@ -1538,41 +1592,41 @@ package body Lovelace.Compiler.Ir_Generator is
         Lovelace_Types.Unknown_Type) return Generate_Result is
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal | Ast.Integer_Literal =>
+         when Ast.Boolean_Literal | Ast.Integer_Literal  =>
             return
               Lower_Literal_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Name_Reference                        =>
+         when Ast.Name_Reference                         =>
             return
               Lower_Name_Reference (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.Group_Expression                      =>
+         when Ast.Group_Expression                       =>
             return
               Lower_Expression
                 (The_Expression.Operand.all, Locals, Lir_Subroutine, Context);
 
-         when Ast.Unary_Expression                      =>
+         when Ast.Unary_Expression                       =>
             return
               Lower_Unary_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Binary_Expression                     =>
+         when Ast.Binary_Expression                      =>
             return
               Lower_Binary_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Between_Expression                    =>
+         when Ast.Between_Expression                     =>
             return
               Lower_Between_Expression
                 (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.If_Expression                         =>
+         when Ast.If_Expression                          =>
             return
               Lower_If_Expression
                 (The_Expression, Locals, Lir_Subroutine, Context);
 
-         when Ast.Cast_Expression                       =>
+         when Ast.Cast_Expression                        =>
             return
               Lower_Cast_Expression (The_Expression, Locals, Lir_Subroutine);
 
@@ -1587,10 +1641,12 @@ package body Lovelace.Compiler.Ir_Generator is
 
          when Ast.Call_Expression                        =>
             return
-              Failure
-                (Internal_Error,
-                 The_Expression.Span,
-                 "call expression lowering not implemented yet");
+              Lower_Call
+                (The_Call        => Ast.Call_Of (The_Expression),
+                 Symbols         => Locals.Symbols,
+                 Locals          => Locals,
+                 Lir_Subroutine  => Lir_Subroutine,
+                 Discard_Results => False);
       end case;
    end Lower_Expression;
 
@@ -1668,7 +1724,10 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If_Result));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         others     => <>);
    end Lower_If_Expression;
 
    function Lower_If_Statement
@@ -1755,7 +1814,10 @@ package body Lovelace.Compiler.Ir_Generator is
 
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine, (Operation => Lovelace.Lir.Opcodes.End_If));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         others     => <>);
    end Lower_If_Statement;
 
    function Lower_Intrinsic_Subroutine
@@ -1808,7 +1870,9 @@ package body Lovelace.Compiler.Ir_Generator is
                (Operation     => Lovelace.Lir.Opcodes.Constant_I32,
                 Immediate_I32 => (if Lexeme = "true" then 1 else 0)));
             return
-              (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+              (Ok         => True,
+               The_Module => Lovelace.Lir.Modules.Create (""),
+               others     => <>);
 
          when Ast.Integer_Literal =>
             declare
@@ -2340,7 +2404,10 @@ package body Lovelace.Compiler.Ir_Generator is
       Lovelace.Lir.Subroutines.Append_Instruction
         (Lir_Subroutine,
          (Operation => Lovelace.Lir.Opcodes.End_Short_Circuit));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         others     => <>);
    end Lower_Short_Circuit_Binary;
 
    function Lower_Source_Subroutine
@@ -2382,10 +2449,67 @@ package body Lovelace.Compiler.Ir_Generator is
       end loop;
       Locals.Next_Slot := Param_Count + 1;
 
-      --  Ordinary function expression bodies are typechecked in semantics; valued
-      --  return / call ABI lands in roadmap step 21. Leave an empty instruction body.
       if Ast.Has_Expression_Body (Symbol.The_Subroutine) then
-         return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+         declare
+            Bodies       : constant Ast.Expression_Sequence :=
+              Ast.Body_Expressions (Symbol.The_Subroutine);
+            Returns      : constant Ast.Type_Expression_Sequence :=
+              Ast.Return_Types (Symbol.The_Subroutine);
+            Body_Arity   : constant Natural :=
+              Ast.Body_Arity (Symbol.The_Subroutine);
+            Return_Arity : constant Natural :=
+              Ast.Return_Arity (Symbol.The_Subroutine);
+         begin
+            if Body_Arity = 1 then
+               declare
+                  Expected    : constant Lovelace_Types.Lovelace_Type :=
+                    Type_From_Return_Types (Returns);
+                  Body_Result : constant Generate_Result :=
+                    Lower_Expression
+                      (Ast.Element (Bodies, 1),
+                       Locals,
+                       Lir_Subroutine,
+                       Expected);
+               begin
+                  case Body_Result.Ok is
+                     when False =>
+                        return Body_Result;
+
+                     when True  =>
+                        null;
+                  end case;
+               end;
+            else
+               for Index in 1 .. Body_Arity loop
+                  declare
+                     Expected    : Lovelace_Types.Lovelace_Type :=
+                       Lovelace_Types.Unknown_Type;
+                     Body_Result : Generate_Result;
+                  begin
+                     if Index <= Return_Arity then
+                        Expected :=
+                          From_Expression (Ast.Element (Returns, Index));
+                     end if;
+
+                     Body_Result :=
+                       Lower_Expression
+                         (Ast.Element (Bodies, Index),
+                          Locals,
+                          Lir_Subroutine,
+                          Expected);
+                     case Body_Result.Ok is
+                        when False =>
+                           return Body_Result;
+
+                        when True  =>
+                           null;
+                     end case;
+                  end;
+               end loop;
+            end if;
+
+            return Success;
+         end;
       end if;
 
       return
@@ -2407,10 +2531,11 @@ package body Lovelace.Compiler.Ir_Generator is
          when Ast.Call              =>
             return
               Lower_Call
-                (The_Call       => Ast.Call_Of (The_Statement),
-                 Symbols        => Symbols,
-                 Locals         => Locals,
-                 Lir_Subroutine => Lir_Subroutine);
+                (The_Call        => Ast.Call_Of (The_Statement),
+                 Symbols         => Symbols,
+                 Locals          => Locals,
+                 Lir_Subroutine  => Lir_Subroutine,
+                 Discard_Results => True);
 
          when Ast.Assignment        =>
             return
@@ -2515,7 +2640,10 @@ package body Lovelace.Compiler.Ir_Generator is
       end loop;
 
       Pop_Scope (Locals);
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         others     => <>);
    end Lower_Statement_Body;
 
    function Lower_Symbol
@@ -2527,8 +2655,7 @@ package body Lovelace.Compiler.Ir_Generator is
       The_Signature  : constant Lovelace.Lir.Subroutines.Signature :=
         (Name         => Symbol.Lir_Name,
          Return_Types =>
-           Lovelace.Lir.Types.From_Single_Return
-             (Map_Value_Type (Ast.Return_Type (Symbol.The_Subroutine))),
+           Map_Return_Types (Ast.Return_Types (Symbol.The_Subroutine)),
          Parameters   =>
            Map_Parameters (Ast.Parameters (Symbol.The_Subroutine)));
       Lir_Subroutine : Lovelace.Lir.Subroutines.Subroutine :=
@@ -2679,6 +2806,46 @@ package body Lovelace.Compiler.Ir_Generator is
 
       return Result;
    end Map_Parameters;
+
+   function Map_Return_Types
+     (Returns : Ast.Type_Expression_Sequence)
+      return Lovelace.Lir.Types.Value_Type_Sequence
+   is
+      Result : Lovelace.Lir.Types.Value_Type_Sequence :=
+        Lovelace.Lir.Types.Empty_Sequence;
+   begin
+      for Index in 1 .. Ast.Length (Returns) loop
+         Lovelace.Lir.Types.Append
+           (Result, Map_Value_Type (Ast.Element (Returns, Index)));
+      end loop;
+
+      return Result;
+   end Map_Return_Types;
+
+   function Type_From_Return_Types
+     (Return_Types : Ast.Type_Expression_Sequence)
+      return Lovelace_Types.Lovelace_Type
+   is
+      Count : constant Natural := Ast.Length (Return_Types);
+   begin
+      if Count = 0 then
+         return From_Expression (Lovelace.Compiler.Types.Unit_Type);
+      elsif Count = 1 then
+         return From_Expression (Ast.Element (Return_Types, 1));
+      else
+         declare
+            Components : Lovelace_Types.Component_Sequence :=
+              Lovelace_Types.Empty_Component_Sequence;
+         begin
+            for Index in 1 .. Count loop
+               Lovelace_Types.Append
+                 (Components,
+                  From_Expression (Ast.Element (Return_Types, Index)));
+            end loop;
+            return Lovelace_Types.Tuple_Type (Components);
+         end;
+      end if;
+   end Type_From_Return_Types;
 
    Signed_Integer_Map :
      constant array (Lovelace.Compiler.Types.Integer_Size)
@@ -3232,7 +3399,10 @@ package body Lovelace.Compiler.Ir_Generator is
         (Lir_Subroutine,
          (Operation   => Lovelace.Lir.Opcodes.Local_Get,
           Local_Index => Interfaces.Unsigned_32 (Slot)));
-      return (Ok => True, The_Module => Lovelace.Lir.Modules.Create (""), others => <>);
+      return
+        (Ok         => True,
+         The_Module => Lovelace.Lir.Modules.Create (""),
+         others     => <>);
    end Lower_Name_Reference;
 
    function Lower_Result_Assignment
@@ -3257,8 +3427,11 @@ package body Lovelace.Compiler.Ir_Generator is
          end;
          exit;
       end loop;
-      pragma Annotate
-        (Xcov, Exempt_On, "yielding Length=0 True often missed by gnatcov decision");
+      pragma
+        Annotate
+          (Xcov,
+           Exempt_On,
+           "yielding Length=0 True often missed by gnatcov decision");
       if Natural (Locals.Yielding.Length) = 0 then
          return
            Failure

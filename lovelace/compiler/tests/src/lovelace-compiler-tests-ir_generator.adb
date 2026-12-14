@@ -726,16 +726,16 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          Last  => (Byte_Index => 20, Line => 1, Column => 20));
       Ast_Sub         : constant Ast.Subroutine :=
         Ast.Create_Subroutine
-          (Name        => "Lib",
-           Module_Name => "Lib",
-           Name_Span   => Name_Span,
-           Filename    => Source.Absent_Filename,
-           Span        => Unit_Span,
-           Flags       => Ast.Export_Flag,
+          (Name         => "Lib",
+           Module_Name  => "Lib",
+           Name_Span    => Name_Span,
+           Filename     => Source.Absent_Filename,
+           Span         => Unit_Span,
+           Flags        => Ast.Export_Flag,
            Return_Types => Ast.From_Single_Return (Types.Unit_Type),
-           Parameters  => Ast.Empty_Parameter_Sequence,
-           The_Body    => Ast.Empty_Body_Statement,
-           Native      => (Present => False));
+           Parameters   => Ast.Empty_Parameter_Sequence,
+           The_Body     => Ast.Empty_Body_Statement,
+           Native       => (Present => False));
       Ast_Subroutines : Ast.Subroutine_Sequence :=
         Ast.Empty_Subroutine_Sequence;
       Ast_Module      : Ast.Module;
@@ -1177,16 +1177,16 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
 
       function Make_Sub (Run_Block : Ast.Block) return Ast.Subroutine
       is (Ast.Create_Subroutine
-            (Name        => "Run",
-             Module_Name => "Host",
-             Name_Span   => Origin,
-             Filename    => Source.Absent_Filename,
-             Span        => Origin,
-             Flags       => Ast.Export_Flag,
+            (Name         => "Run",
+             Module_Name  => "Host",
+             Name_Span    => Origin,
+             Filename     => Source.Absent_Filename,
+             Span         => Origin,
+             Flags        => Ast.Export_Flag,
              Return_Types => Ast.From_Single_Return (Types.Unit_Type),
-             Parameters  => Ast.Empty_Parameter_Sequence,
-             The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
-             Native      => (Present => False)));
+             Parameters   => Ast.Empty_Parameter_Sequence,
+             The_Body     => Ast.Make_Nested_Block_Statement (Run_Block),
+             Native       => (Present => False)));
 
       function Name_Ref (Lexeme : String) return Ast.Expression
       is (Ast.Make_Name_Reference (Lexeme, Origin, Source.Absent_Filename));
@@ -1997,16 +1997,16 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       begin
          return
            Ast.Create_Subroutine
-             (Name        => Name,
-              Module_Name => Module_Name,
-              Name_Span   => Origin,
-              Filename    => Source.Absent_Filename,
-              Span        => Origin,
-              Flags       => Flags,
+             (Name         => Name,
+              Module_Name  => Module_Name,
+              Name_Span    => Origin,
+              Filename     => Source.Absent_Filename,
+              Span         => Origin,
+              Flags        => Flags,
               Return_Types => Ast.From_Single_Return (Types.Unit_Type),
-              Parameters  => Parameters,
-              The_Body    => Ast.Make_Nested_Block_Statement (Sub_Body),
-              Native      => Native);
+              Parameters   => Parameters,
+              The_Body     => Ast.Make_Nested_Block_Statement (Sub_Body),
+              Native       => Native);
       end Make_Sub;
    begin
       --  Empty compilation set.
@@ -2452,21 +2452,22 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          --  Single exported Host.Run wrapping Run_Block.
 
          function Host_Run (Run_Block : Ast.Block) return Ast.Module is
-            Run_Subs : Ast.Subroutine_Sequence := Ast.Empty_Subroutine_Sequence;
+            Run_Subs : Ast.Subroutine_Sequence :=
+              Ast.Empty_Subroutine_Sequence;
          begin
             Ast.Append
               (Run_Subs,
                Ast.Create_Subroutine
-                 (Name        => "Run",
-                  Module_Name => "Host",
-                  Name_Span   => Origin,
-                  Filename    => Source.Absent_Filename,
-                  Span        => Origin,
-                  Flags       => Ast.Export_Flag,
+                 (Name         => "Run",
+                  Module_Name  => "Host",
+                  Name_Span    => Origin,
+                  Filename     => Source.Absent_Filename,
+                  Span         => Origin,
+                  Flags        => Ast.Export_Flag,
                   Return_Types => Ast.From_Single_Return (Types.Unit_Type),
-                  Parameters  => Ast.Empty_Parameter_Sequence,
-                  The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
-                  Native      => (Present => False)));
+                  Parameters   => Ast.Empty_Parameter_Sequence,
+                  The_Body     => Ast.Make_Nested_Block_Statement (Run_Block),
+                  Native       => (Present => False)));
             return
               Ast.Create_Module
                 (Name        => "Host",
@@ -2558,8 +2559,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
               (Target : String; Value : Ast.Expression) return Ast.Statement;
             --  X := Value statement.
 
-            procedure Fail_Assign
-              (Value : Ast.Expression; Message : String);
+            procedure Fail_Assign (Value : Ast.Expression; Message : String);
             --  Host.Run with local X := Value; expect Internal_Error.
 
             function Assign_To
@@ -2581,11 +2581,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                    ((Targets => Assign_Targets, Values => Assign_Values));
             end Assign_To;
 
-            procedure Fail_Assign
-              (Value : Ast.Expression; Message : String)
-            is
-               Assign_Locals : Ast.Local_Sequence :=
-                 Ast.Empty_Local_Sequence;
+            procedure Fail_Assign (Value : Ast.Expression; Message : String) is
+               Assign_Locals : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
                Assign_Stmts  : Ast.Statement_Sequence := Ast.Empty_Body;
                Assign_Block  : Ast.Block;
             begin
@@ -2603,8 +2600,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                     Locals     => Assign_Locals,
                     Statements => Assign_Stmts);
                Error :=
-                 Support.Must_Fail_Generate
-                   (Host_Run (Assign_Block), Message);
+                 Support.Must_Fail_Generate (Host_Run (Assign_Block), Message);
                AUnit.Assertions.Assert
                  (Error.Code = Ir_Gen.Internal_Error, Message & ": code");
             end Fail_Assign;
@@ -2693,7 +2689,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
               Locals     => Ast.Empty_Local_Sequence,
               Statements => Stmts);
          Error :=
-           Support.Must_Fail_Generate (Host_Run (Block), "empty result values");
+           Support.Must_Fail_Generate
+             (Host_Run (Block), "empty result values");
          AUnit.Assertions.Assert
            (Error.Code = Ir_Gen.Internal_Error, "empty result values: code");
 
@@ -2715,17 +2712,17 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
             Ast.Append
               (Run_Subs,
                Ast.Create_Subroutine
-                 (Name        => "Run",
-                  Module_Name => "Host",
-                  Name_Span   => Origin,
-                  Filename    => Source.Absent_Filename,
-                  Span        => Origin,
-                  Flags       => Ast.Export_Flag,
+                 (Name         => "Run",
+                  Module_Name  => "Host",
+                  Name_Span    => Origin,
+                  Filename     => Source.Absent_Filename,
+                  Span         => Origin,
+                  Flags        => Ast.Export_Flag,
                   Return_Types => Ast.From_Single_Return (Types.Unit_Type),
-                  Parameters  => Ast.Empty_Parameter_Sequence,
-                  The_Body    =>
+                  Parameters   => Ast.Empty_Parameter_Sequence,
+                  The_Body     =>
                     Ast.Make_Result_Assignment_Statement (One_Value),
-                  Native      => (Present => False)));
+                  Native       => (Present => False)));
             Bare_Mod :=
               Ast.Create_Module
                 (Name        => "Host",
@@ -3108,16 +3105,16 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
 
          function Make_Sub (Run_Block : Ast.Block) return Ast.Subroutine
          is (Ast.Create_Subroutine
-               (Name        => "Run",
-                Module_Name => "Host",
-                Name_Span   => Origin,
-                Filename    => Source.Absent_Filename,
-                Span        => Origin,
-                Flags       => Ast.Export_Flag,
+               (Name         => "Run",
+                Module_Name  => "Host",
+                Name_Span    => Origin,
+                Filename     => Source.Absent_Filename,
+                Span         => Origin,
+                Flags        => Ast.Export_Flag,
                 Return_Types => Ast.From_Single_Return (Types.Unit_Type),
-                Parameters  => Ast.Empty_Parameter_Sequence,
-                The_Body    => Ast.Make_Nested_Block_Statement (Run_Block),
-                Native      => (Present => False)));
+                Parameters   => Ast.Empty_Parameter_Sequence,
+                The_Body     => Ast.Make_Nested_Block_Statement (Run_Block),
+                Native       => (Present => False)));
       begin
          Fail_Loop
            (Ast.Make_While_Statement
@@ -3306,6 +3303,102 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                   = 2,
          "multi: set B");
    end Test_Multi_Assignment;
+
+   procedure Test_Multi_Returns_And_Call_Expressions
+     (The_Test : in out Fixture)
+   is
+      pragma Unreferenced (The_Test);
+      Fun_Source : constant String :=
+        "module Math is"
+        & ASCII.LF
+        & "function Pair(X : integer) returns integer, integer is X, X + 1;"
+        & ASCII.LF
+        & "procedure Run() is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   A : integer;"
+        & ASCII.LF
+        & "   B : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   A, B := Math.Pair(7);"
+        & ASCII.LF
+        & "   Math.Pair(1);"
+        & ASCII.LF
+        & "end;"
+        & ASCII.LF
+        & "end.";
+      Fun_Ast    : constant Ast.Module :=
+        Support.Must_Parse (Fun_Source, "multi returns");
+      Fun_Lir    : constant Modules.Module :=
+        Support.Must_Generate (Fun_Ast, "multi returns");
+      Pair_Sub   : constant Subroutines.Subroutine :=
+        Modules.Get_Subroutine (Fun_Lir, 1);
+      Pair_Sig   : constant Subroutines.Signature :=
+        Subroutines.Get_Signature (Pair_Sub);
+      Pair_Body  : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Pair_Sub);
+      Run_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+        Subroutines.Get_Instructions (Modules.Get_Subroutine (Fun_Lir, 2));
+   begin
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Types.Length (Pair_Sig.Return_Types) = 2
+         and then Lovelace.Lir.Types.Element (Pair_Sig.Return_Types, 1)
+                  = Lovelace.Lir.Types.I32
+         and then Lovelace.Lir.Types.Element (Pair_Sig.Return_Types, 2)
+                  = Lovelace.Lir.Types.I32,
+         "pair: two I32 returns");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Pair_Body) = 4,
+         "pair body: get; get; const 1; add");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Pair_Body, 1).Operation
+         = Lovelace.Lir.Opcodes.Local_Get,
+         "pair: first X");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Pair_Body, 4).Operation
+         = Lovelace.Lir.Opcodes.Add_I32,
+         "pair: add");
+
+      --  A, B := Math.Pair(7); -> const 7; call; local_set B; local_set A
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 1).Immediate_I32 = 7,
+         "run: const 7");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 2).Operation
+         = Lovelace.Lir.Opcodes.Call,
+         "run: call for assign");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 3).Operation
+         = Lovelace.Lir.Opcodes.Local_Set,
+         "run: store B");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 4).Operation
+         = Lovelace.Lir.Opcodes.Local_Set,
+         "run: store A");
+
+      --  Math.Pair(1); -> const 1; call; drop; drop
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 5).Immediate_I32 = 1,
+         "run: stmt const 1");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 6).Operation
+         = Lovelace.Lir.Opcodes.Call,
+         "run: stmt call");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 7).Operation
+         = Lovelace.Lir.Opcodes.Drop,
+         "run: drop 1");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Run_Body, 8).Operation
+         = Lovelace.Lir.Opcodes.Drop,
+         "run: drop 2");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Length (Run_Body) = 8,
+         "run: eight instructions");
+   end Test_Multi_Returns_And_Call_Expressions;
 
    procedure Test_Native_Binding (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
@@ -3604,14 +3697,25 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
       AUnit.Assertions.Assert
         (Lovelace.Lir.Types.Length (Fun_Sig.Return_Types) = 1
          and then Lovelace.Lir.Types.Element (Fun_Sig.Return_Types, 1)
-                 = Lovelace.Lir.Types.I32,
+                  = Lovelace.Lir.Types.I32,
          "function: return I32");
       AUnit.Assertions.Assert
         (Lovelace.Lir.Types.Length (Fun_Sig.Parameters) = 1,
          "function: one param");
       AUnit.Assertions.Assert
-        (Lovelace.Lir.Instructions.Length (Fun_Body) = 0,
-         "function: empty body until valued ABI");
+        (Lovelace.Lir.Instructions.Length (Fun_Body) = 3,
+         "function: local_get + const + mul");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Fun_Body, 1).Operation
+         = Lovelace.Lir.Opcodes.Local_Get,
+         "function: load X");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Fun_Body, 2).Immediate_I32 = 2,
+         "function: const 2");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Instructions.Element (Fun_Body, 3).Operation
+         = Lovelace.Lir.Opcodes.Mul_I32,
+         "function: mul");
 
       AUnit.Assertions.Assert
         (Modules.Subroutine_Count (Prog_Lir) = 2,
@@ -3646,95 +3750,102 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          Index    : Positive) return Interfaces.Integer_32
       is (Lovelace.Lir.Instructions.Element (Body_Seq, Index).Immediate_I32);
 
-      Expr_Src    : constant String :=
+      Expr_Src         : constant String :=
         "module Demo is procedure Run() is declare X : integer; begin "
         & "X := begin := 1; end; end; end.";
-      Drop_Src    : constant String :=
+      Drop_Src         : constant String :=
         "module Demo is procedure Run() is begin begin := 42; end; end; end.";
-      Tup_Src     : constant String :=
+      Tup_Src          : constant String :=
         "module Demo is procedure Run() is declare A, B : integer; begin "
         & "A, B := begin := 1, 2; end; end; end.";
-      Loop_Src    : constant String :=
+      Loop_Src         : constant String :=
         "module Demo is procedure Run() is declare F : boolean; X : integer; begin "
         & "F := true; X := while F do begin := 1; F := false; end; end; end.";
-      If_Src      : constant String :=
+      If_Src           : constant String :=
         "module Demo is procedure Run() is declare X : integer; begin "
         & "X := if true then begin := 1; end else begin := 2; end; end; end.";
-      Join_Src    : constant String :=
+      Join_Src         : constant String :=
         "module Demo is procedure Run() is declare X : integer; begin "
         & "X := begin := 1; := 2; end; end; end.";
-      Nested_Loop_Src : constant String :=
+      Nested_Loop_Src  : constant String :=
         "module Demo is procedure Run() is declare F : boolean; X : integer; begin "
         & "F := true; X := begin := while F do begin := 1; F := false; end; end; "
         & "end; end.";
-      Arity_Src   : constant String :=
+      Arity_Src        : constant String :=
         "module Demo is procedure Run() is declare X : integer; begin "
         & "X := begin := 1; := 1, 2; end; end; end.";
-      Unit_Src    : constant String :=
+      Unit_Src         : constant String :=
         "module Demo is procedure Run() is declare X, Y : integer; begin "
         & "X := begin Y := 1; end; end; end.";
       --  Drive Expression_Type arms for unary / between / cast via := sites.
-      Type_Src    : constant String :=
+      Type_Src         : constant String :=
         "module Demo is procedure Run() is declare X : integer; F : boolean; begin "
         & "X := begin := -1; end; "
         & "F := begin := 5 between 1 and 10; end; "
         & "X := begin := cast<integer>(1); end; end; end.";
-      Expr_Lir    : constant Modules.Module :=
+      Expr_Lir         : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Expr_Src, "yielding expr"), "yielding expr");
-      Drop_Lir    : constant Modules.Module :=
+      Drop_Lir         : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Drop_Src, "yielding drop"), "yielding drop");
-      Tup_Lir     : constant Modules.Module :=
+      Tup_Lir          : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Tup_Src, "yielding tuple"), "yielding tuple");
-      Loop_Lir    : constant Modules.Module :=
+      Loop_Lir         : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Loop_Src, "yielding loop"), "yielding loop");
-      If_Lir      : constant Modules.Module :=
+      If_Lir           : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (If_Src, "yielding if-arm"), "yielding if-arm");
-      Join_Lir    : constant Modules.Module :=
+      Join_Lir         : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Join_Src, "yielding multi-site"),
            "yielding multi-site");
-      Nested_Loop_Lir : constant Modules.Module :=
+      Nested_Loop_Lir  : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Nested_Loop_Src, "yielding nested loop"),
            "yielding nested loop");
-      Arity_Err   : constant Ir_Gen.Ir_Generator_Error :=
+      Arity_Err        : constant Ir_Gen.Ir_Generator_Error :=
         Support.Must_Fail_Generate
           (Support.Must_Parse (Arity_Src, "yielding arity mismatch ir"),
            "yielding arity mismatch ir");
-      Unit_Lir    : constant Modules.Module :=
+      Unit_Lir         : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Unit_Src, "yielding unit expr ir"),
            "yielding unit expr ir");
-      Type_Lir    : constant Modules.Module :=
+      Type_Lir         : constant Modules.Module :=
         Support.Must_Generate
           (Support.Must_Parse (Type_Src, "yielding type arms"),
            "yielding type arms");
-      Expr_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (Expr_Lir, 1));
-      Drop_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (Drop_Lir, 1));
-      Tup_Body    : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (Tup_Lir, 1));
-      Loop_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (Loop_Lir, 1));
-      If_Body     : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (If_Lir, 1));
-      Join_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (Join_Lir, 1));
-      Nested_Loop_Body : constant
-        Lovelace.Lir.Instructions.Instruction_Sequence :=
+      Expr_Body        :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Expr_Lir, 1));
+      Drop_Body        :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Drop_Lir, 1));
+      Tup_Body         :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Tup_Lir, 1));
+      Loop_Body        :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Loop_Lir, 1));
+      If_Body          :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (If_Lir, 1));
+      Join_Body        :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Join_Lir, 1));
+      Nested_Loop_Body :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
           Subroutines.Get_Instructions
             (Modules.Get_Subroutine (Nested_Loop_Lir, 1));
-      Expr_Locals : constant Natural :=
+      Expr_Locals      : constant Natural :=
         Lovelace.Lir.Types.Length
           (Subroutines.Get_Locals (Modules.Get_Subroutine (Expr_Lir, 1)));
-      Type_Body   : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
-        Subroutines.Get_Instructions (Modules.Get_Subroutine (Type_Lir, 1));
+      Type_Body        :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Type_Lir, 1));
    begin
       --  X := begin := 1; end;  -> init result; store 1; get result; set X
       AUnit.Assertions.Assert (Expr_Locals = 2, "expr: X + result.1");
@@ -3808,7 +3919,7 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          and then Local (Tup_Body, 12) = 1,
          "tuple: set A second");
 
-      --  X := loop := 1; exit; end; — result temp around loop / exit.
+      --  X := loop := 1; exit; end; â result temp around loop / exit.
       AUnit.Assertions.Assert
         (Lovelace.Lir.Instructions.Length (Loop_Body) >= 6, "loop: ops");
       declare
