@@ -737,7 +737,8 @@ package body Lovelace.Compiler.Parser is
         Tokens.Until_Keyword     => "keyword ""until""    ",
         Tokens.Forever_Keyword   => "keyword ""forever""  ",
         Tokens.With_Keyword      => "keyword ""with""     ",
-        Tokens.Step_Keyword      => "keyword ""step""     "];
+        Tokens.Step_Keyword      => "keyword ""step""     ",
+        Tokens.Array_Keyword     => "keyword ""array""    "];
 
    Punctuation_Descriptions :
      constant array (Tokens.Punctuation_Subtype) of String (1 .. 17) :=
@@ -758,7 +759,9 @@ package body Lovelace.Compiler.Parser is
         Tokens.Plus              => "punctuation ""+""  ",
         Tokens.Minus             => "punctuation ""-""  ",
         Tokens.Star              => "punctuation ""*""  ",
-        Tokens.Slash             => "punctuation ""/""  "];
+        Tokens.Slash             => "punctuation ""/""  ",
+        Tokens.Left_Bracket      => "punctuation ""[""  ",
+        Tokens.Right_Bracket     => "punctuation ""]""  "];
 
    Directive_Descriptions :
      constant array (Tokens.Directive_Subtype) of String (1 .. 18) :=

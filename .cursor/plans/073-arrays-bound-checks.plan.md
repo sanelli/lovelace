@@ -16,7 +16,7 @@ todos:
     status: completed
   - id: "5"
     content: "5. Tokenizer: keyword array and punctuation [ ]; AUnit; token docs."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. Types + AST: Array_Kind / Array_Class, sized locals, index expressions, indexed assignment targets; AUnit; gnatformat."
     status: pending
@@ -249,7 +249,7 @@ Update in the same work: grammar, parser, tokenizer, semantics, diagnostics, IR,
 2. Sync main; `gh issue develop <n> --name feature/<n>-arrays-bound-checks --checkout --base main`. **Done.**
 3. Save plan as `.cursor/plans/073-arrays-bound-checks.plan.md` with `#73`. **Done.**
 4. Envelope: lock step 23 TBC items (`std.arrays.length`, no empty-`[]` sugar, scalar elements only, `SIZE` / index / DA / layout / diagnostics, temporary `LV90001` for unsized locals); forward-note on 2.002 that unsized locals retire `LV90001`; mark step 23 **In progress**. **Done.**
-5. Tokenizer: keyword `array` and punctuation `[` `]`; AUnit; token docs.
+5. Tokenizer: keyword `array` and punctuation `[` `]`; AUnit; token docs. **Done.**
 6. Types + AST: `Array_Kind` / `Array_Class`, sized locals, index expressions, indexed assignment targets; AUnit; gnatformat.
 7. Parser: array types, `VARIABLE[INDEX]`, indexed assignment look-ahead; AUnit; grammar docs.
 8. Diagnostics `LV00042`–`LV00044` and temporary `LV90001` + reporting / `--no-warnings`; AUnit.

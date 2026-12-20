@@ -70,6 +70,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("tokenizer: assign punctuation", Lovelace.Compiler.Tests.Tokenizer.Test_Assign_Punctuation'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: array keyword", Lovelace.Compiler.Tests.Tokenizer.Test_Array_Keyword'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: comparison punctuation", Lovelace.Compiler.Tests.Tokenizer.Test_Comparison_Punctuation'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create

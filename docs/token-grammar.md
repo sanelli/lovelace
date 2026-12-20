@@ -11,10 +11,11 @@ keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | 
               | "boolean" | "true" | "false" | "mod" | "rem" | "and" | "between"
               | "or" | "not" | "then" | "else" | "if" | "elsif" | "cast"
               | "is" | "function" | "returns"
-              | "while" | "for" | "do" | "repeat" | "until" | "forever" | "with" | "step" ;
+              | "while" | "for" | "do" | "repeat" | "until" | "forever" | "with" | "step"
+              | "array" ;
 punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
               | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
-              | "+" | "-" | "*" | "/" ;
+              | "+" | "-" | "*" | "/" | "[" | "]" ;
 directive     = "#if" | "#elsif" | "#else" | "#end" ;
 string_literal = '"' , { string_character } , '"' ;
 (* no escape sequences in this slice; Lexeme includes both quotes *)
@@ -27,7 +28,7 @@ identifier    = [ "@" ] identifier_first { identifier_continue } ;
 
 integer_literal = [ "+" | "-" ] , prefixed_or_decimal , [ signedness ] , [ size ] ;
 (* Leading +/- is rejected when the previous token ends a primary (identifier, literal,
-   true/false, `)`), so `1+2` is three tokens rather than `1` and `+2`. *)
+   true/false, `)`, `]`), so `1+2` is three tokens rather than `1` and `+2`. *)
 prefixed_or_decimal = "0b" , binary_digits | "0B" , binary_digits
                     | "0o" , octal_digits | "0O" , octal_digits
                     | "0x" , hex_digits | "0X" , hex_digits
@@ -95,3 +96,6 @@ Examples:
 | `programmer` | identifier `programmer` |
 | `modulex` | identifier `modulex` |
 | `@foo` | identifier `@foo` |
+| `array<integer>[10]` | `array` `<` `integer` `>` `[` `10` `]` |
+| `Array` | identifier `Array` |
+| `A[0]+2` | `A` `[` `0` `]` `+` `2` |

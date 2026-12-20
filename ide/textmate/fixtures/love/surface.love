@@ -30,8 +30,10 @@ declare
    M : integer;
    F : float;
    🚀 : boolean;
+   A : array<integer>[4];
 begin
    N := 42;
+   N := A[0];
    N, M := TextMate.Surface.Pair(N);
    N := TextMate.Surface.Double(N);
    N, F := 1, 2.0;
