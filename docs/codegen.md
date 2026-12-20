@@ -195,7 +195,7 @@ In the component type section, bare `(result)` is a separate `defvaltype`; the `
 | `Br` / `Br_If` | Wasm `br` / `br_if` with relative label depth; depth past open Block/Begin_Loop stack → `Invalid_Module` |
 | `Drop` | Wasm `drop` (one value) |
 | `Memory_Allocate` / `Deallocate` / `Save` / `Restore` / `Reset` / `Fill` | `call` of the matching `std.memory.native.$…` helper |
-| `I32_Load8_U` / `I32_Store8` / `I32_Load` / `I32_Store` | Same-named Wasm load/store with an `i64` address |
+| `I32_Load8_U` / `I32_Store8` / `I32_Load` / `I32_Store` / `I64_Load` / `I64_Store` / `F32_Load` / `F32_Store` / `F64_Load` / `F64_Store` | Same-named Wasm load/store with an `i64` address |
 
 Scratch locals are appended after the LIR locals, once per core type that some expanded op in the body needs, and shared by every expansion of that type.
 

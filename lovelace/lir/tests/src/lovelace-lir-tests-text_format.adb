@@ -72,7 +72,7 @@ package body Lovelace.Lir.Tests.Text_Format is
       Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Br, Label_Depth => 2));
       Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Br_If, Label_Depth => 1));
       Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Drop));
-      for Operation in Opcodes.Memory_Allocate .. Opcodes.I32_Store loop
+      for Operation in Opcodes.Memory_Allocate .. Opcodes.F64_Store loop
          declare
             Item : Instructions.Instruction (Operation);
          begin
@@ -121,6 +121,12 @@ package body Lovelace.Lir.Tests.Text_Format is
          Support.Assert_Contains (Text, "(i32.store8)", "i32.store8");
          Support.Assert_Contains (Text, "(i32.load)", "i32.load");
          Support.Assert_Contains (Text, "(i32.store)", "i32.store");
+         Support.Assert_Contains (Text, "(i64.load)", "i64.load");
+         Support.Assert_Contains (Text, "(i64.store)", "i64.store");
+         Support.Assert_Contains (Text, "(f32.load)", "f32.load");
+         Support.Assert_Contains (Text, "(f32.store)", "f32.store");
+         Support.Assert_Contains (Text, "(f64.load)", "f64.load");
+         Support.Assert_Contains (Text, "(f64.store)", "f64.store");
       end;
    end Test_Numeric_Tokens;
 

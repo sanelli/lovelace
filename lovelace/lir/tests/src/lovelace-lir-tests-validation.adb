@@ -16,7 +16,7 @@ package body Lovelace.Lir.Tests.Validation is
       The_Module : Modules.Module := Modules.Create ("m");
       Caller     : Subroutines.Subroutine := Support.Make_Subroutine ("Run", Types.Unit);
    begin
-      for Operation in Lovelace.Lir.Opcodes.Memory_Allocate .. Lovelace.Lir.Opcodes.I32_Store loop
+      for Operation in Lovelace.Lir.Opcodes.Memory_Allocate .. Lovelace.Lir.Opcodes.F64_Store loop
          declare
             Item : Lovelace.Lir.Instructions.Instruction (Operation);
          begin

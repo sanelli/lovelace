@@ -31,10 +31,10 @@ todos:
     status: completed
   - id: "10"
     content: "10. LIR opcodes 125-130 (i64 / f32 / f64 load/store); binary/text codecs; validate; AUnit; lir docs."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Backend: emit the new load/store ops (add float load/store to the model); AUnit."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. IR: array locals as i64, Save/Allocate/Restore, indexing + optional bound checks, synthesized std.arrays.length body; AUnit."
     status: pending
@@ -254,8 +254,8 @@ Update in the same work: grammar, parser, tokenizer, semantics, diagnostics, IR,
 7. Parser: array types, `VARIABLE[INDEX]`, indexed assignment look-ahead; AUnit; grammar docs. **Done.**
 8. Diagnostics `LV00042`–`LV00044` and temporary `LV90001` + reporting / `--no-warnings`; AUnit. **Done.**
 9. Semantics: array typecheck, DA, assignability, indexing, whole-array ban, `length` call; AUnit; [docs/semantics.md](../../docs/semantics.md). **Done.**
-10. LIR opcodes 125–130 (`i64` / `f32` / `f64` load/store); binary/text codecs; validate; AUnit; lir docs.
-11. Backend: emit the new load/store ops (add float load/store to the model); AUnit.
+10. LIR opcodes 125–130 (`i64` / `f32` / `f64` load/store); binary/text codecs; validate; AUnit; lir docs. **Done.**
+11. Backend: emit the new load/store ops (add float load/store to the model); AUnit. **Done.**
 12. IR: array locals as `i64`, Save/Allocate/Restore, indexing + optional bound checks, synthesized `std.arrays.length` body; AUnit.
 13. CLI `--no-array-bound-checks` through compile / Generate; stamp + stale rebuild; help + tests.
 14. Augusta `std.arrays` + closed intrinsic table; light IO sample growth.

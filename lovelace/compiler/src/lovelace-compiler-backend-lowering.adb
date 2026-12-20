@@ -134,6 +134,12 @@ package body Lovelace.Compiler.Backend.Lowering is
       Opcodes.I32_Store8        => D (Model.I32_Store8),
       Opcodes.I32_Load          => D (Model.I32_Load),
       Opcodes.I32_Store         => D (Model.I32_Store),
+      Opcodes.I64_Load          => D (Model.I64_Load),
+      Opcodes.I64_Store         => D (Model.I64_Store),
+      Opcodes.F32_Load          => D (Model.F32_Load),
+      Opcodes.F32_Store         => D (Model.F32_Store),
+      Opcodes.F64_Load          => D (Model.F64_Load),
+      Opcodes.F64_Store         => D (Model.F64_Store),
       others                    => (others => <>)];
 
    --  0-based index of the first scratch local per core type (valid only when allocated).

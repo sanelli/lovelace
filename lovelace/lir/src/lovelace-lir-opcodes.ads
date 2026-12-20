@@ -132,6 +132,12 @@ package Lovelace.Lir.Opcodes is
    --  @enum I32_Store8 Pop ptr:i64 and value:i32; store the low byte of value at that address.
    --  @enum I32_Load Pop ptr:i64; push the i32 at that address.
    --  @enum I32_Store Pop ptr:i64 and value:i32; store value at that address.
+   --  @enum I64_Load Pop ptr:i64; push the i64 at that address.
+   --  @enum I64_Store Pop ptr:i64 and value:i64; store value at that address.
+   --  @enum F32_Load Pop ptr:i64; push the f32 at that address.
+   --  @enum F32_Store Pop ptr:i64 and value:f32; store value at that address.
+   --  @enum F64_Load Pop ptr:i64; push the f64 at that address.
+   --  @enum F64_Store Pop ptr:i64 and value:f64; store value at that address.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -257,7 +263,13 @@ package Lovelace.Lir.Opcodes is
       I32_Load8_U,
       I32_Store8,
       I32_Load,
-      I32_Store);
+      I32_Store,
+      I64_Load,
+      I64_Store,
+      F32_Load,
+      F32_Store,
+      F64_Load,
+      F64_Store);
    for Opcode use
      (No_Operation      => 0,
       Constant_I32      => 1,
@@ -383,7 +395,13 @@ package Lovelace.Lir.Opcodes is
       I32_Load8_U       => 121,
       I32_Store8        => 122,
       I32_Load          => 123,
-      I32_Store         => 124);
+      I32_Store         => 124,
+      I64_Load          => 125,
+      I64_Store         => 126,
+      F32_Load          => 127,
+      F32_Store         => 128,
+      F64_Load          => 129,
+      F64_Store         => 130);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.

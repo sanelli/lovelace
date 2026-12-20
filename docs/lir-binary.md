@@ -252,10 +252,16 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `I32_Store8` | `0x007A` | 0 | 2 bytes |
 | `I32_Load` | `0x007B` | 0 | 2 bytes |
 | `I32_Store` | `0x007C` | 0 | 2 bytes |
+| `I64_Load` | `0x007D` | 0 | 2 bytes |
+| `I64_Store` | `0x007E` | 0 | 2 bytes |
+| `F32_Load` | `0x007F` | 0 | 2 bytes |
+| `F32_Store` | `0x0080` | 0 | 2 bytes |
+| `F64_Load` | `0x0081` | 0 | 2 bytes |
+| `F64_Store` | `0x0082` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 
-Memory opcodes `Memory_Allocate` through `I32_Store` have no immediates. Addresses, sizes, and returned pointers are `i64` stack values; `Memory_Allocate` takes `align` as `i32`. Load/store values stay `i32`. The synthesized runtime helper names `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill` are ordinary UTF-8 subroutine names in the binary image.
+Memory opcodes `Memory_Allocate` through `F64_Store` have no immediates. Addresses, sizes, and returned pointers are `i64` stack values; `Memory_Allocate` takes `align` as `i32`. `i32` load/store values stay `i32`; `i64` / `f32` / `f64` load/store use that value type. The synthesized runtime helper names `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill` are ordinary UTF-8 subroutine names in the binary image.
 
 ### End of file
 

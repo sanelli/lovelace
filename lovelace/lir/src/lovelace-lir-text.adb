@@ -66,7 +66,7 @@ package body Lovelace.Lir.Text is
    --  Text form for Call / Local_Get / Local_Set.
    function Instruction_Token (Item : Instructions.Instruction) return String;
    function Memory_Access_Token (Operation : Opcodes.Opcode) return String;
-   --  Text token for i64-addressed i32 load/store opcodes.
+   --  Text token for i64-addressed load/store opcodes.
    function Memory_Helper_Token (Operation : Opcodes.Opcode) return String;
    --  Text token for Memory_* helper opcodes.
    function Memory_Token (Operation : Opcodes.Opcode) return String;
@@ -570,7 +570,13 @@ package body Lovelace.Lir.Text is
             | Opcodes.I32_Load8_U
             | Opcodes.I32_Store8
             | Opcodes.I32_Load
-            | Opcodes.I32_Store                                                                         =>
+            | Opcodes.I32_Store
+            | Opcodes.I64_Load
+            | Opcodes.I64_Store
+            | Opcodes.F32_Load
+            | Opcodes.F32_Store
+            | Opcodes.F64_Load
+            | Opcodes.F64_Store                                                                         =>
             return Memory_Token (Item.Operation);
       end case;
    end Instruction_Token;
@@ -589,6 +595,24 @@ package body Lovelace.Lir.Text is
 
          when Opcodes.I32_Store   =>
             return "(i32.store)";
+
+         when Opcodes.I64_Load    =>
+            return "(i64.load)";
+
+         when Opcodes.I64_Store   =>
+            return "(i64.store)";
+
+         when Opcodes.F32_Load    =>
+            return "(f32.load)";
+
+         when Opcodes.F32_Store   =>
+            return "(f32.store)";
+
+         when Opcodes.F64_Load    =>
+            return "(f64.load)";
+
+         when Opcodes.F64_Store   =>
+            return "(f64.store)";
 
          when others              =>
             return "(noop)";
@@ -632,7 +656,16 @@ package body Lovelace.Lir.Text is
             | Opcodes.Memory_Fill                                                             =>
             return Memory_Helper_Token (Operation);
 
-         when Opcodes.I32_Load8_U | Opcodes.I32_Store8 | Opcodes.I32_Load | Opcodes.I32_Store =>
+         when Opcodes.I32_Load8_U
+            | Opcodes.I32_Store8
+            | Opcodes.I32_Load
+            | Opcodes.I32_Store
+            | Opcodes.I64_Load
+            | Opcodes.I64_Store
+            | Opcodes.F32_Load
+            | Opcodes.F32_Store
+            | Opcodes.F64_Load
+            | Opcodes.F64_Store                                                              =>
             return Memory_Access_Token (Operation);
 
          when others                                                                          =>
