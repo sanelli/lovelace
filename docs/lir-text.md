@@ -187,6 +187,16 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(br N)` | `Br` (decimal u32 depth) |
 | `(br_if N)` | `Br_If` (decimal u32 depth) |
 | `(drop)` | `Drop` |
+| `(memory.allocate)` | `Memory_Allocate` (`size:i64`, `align:i32` → `ptr:i64`) |
+| `(memory.deallocate)` | `Memory_Deallocate` (`ptr:i64`, `size:i64`) |
+| `(memory.save)` | `Memory_Save` (`→ mark:i64`) |
+| `(memory.restore)` | `Memory_Restore` (`mark:i64`) |
+| `(memory.reset)` | `Memory_Reset` |
+| `(memory.fill)` | `Memory_Fill` (`ptr:i64`, `value:i32`, `size:i64`) |
+| `(i32.load8_u)` | `I32_Load8_U` (`ptr:i64` → `value:i32`) |
+| `(i32.store8)` | `I32_Store8` (`ptr:i64`, `value:i32`) |
+| `(i32.load)` | `I32_Load` (`ptr:i64` → `value:i32`) |
+| `(i32.store)` | `I32_Store` (`ptr:i64`, `value:i32`) |
 
 ## Quoted strings
 

@@ -63,7 +63,7 @@ Origins support diagnostics and frontend lowering. Codecs round-trip them when p
 
 `Validate` rejects native/entrypoint together, intrinsic/entrypoint together, intrinsic+native together, `Native_Flag` without a binding (or the reverse), native/intrinsic with a non-empty instruction body, and empty library/function strings (`Invalid_Native_Binding` / `Empty_Name`).
 
-Opcodes in this slice (words are contiguous `0`–`114`; `32`+ added for full numeric arithmetic and `cast<>`, `108`–`113` for structured loops, `114` `Drop` in format **1.0**):
+Opcodes in this slice (words are contiguous `0`–`124`; `32`+ added for full numeric arithmetic and `cast<>`, `108`–`113` for structured loops, `114` `Drop`, `115`–`124` memory allocate / load / store in format **1.0**):
 
 | Opcode | Word | Text | Immediates |
 | --- | ---: | --- | --- |
@@ -182,6 +182,18 @@ Opcodes in this slice (words are contiguous `0`–`114`; `32`+ added for full nu
 | `Br` | `112` | `(br N)` | u32 relative label depth (0 = innermost) |
 | `Br_If` | `113` | `(br_if N)` | u32 relative label depth; pops i32 and branches if ≠ 0 |
 | `Drop` | `114` | `(drop)` | none (pop and discard one stack value) |
+| `Memory_Allocate` | `115` | `(memory.allocate)` | none (`size:i64`, `align:i32` → `ptr:i64`) |
+| `Memory_Deallocate` | `116` | `(memory.deallocate)` | none (`ptr:i64`, `size:i64`) |
+| `Memory_Save` | `117` | `(memory.save)` | none (`→ mark:i64`) |
+| `Memory_Restore` | `118` | `(memory.restore)` | none (`mark:i64`) |
+| `Memory_Reset` | `119` | `(memory.reset)` | none |
+| `Memory_Fill` | `120` | `(memory.fill)` | none (`ptr:i64`, `value:i32`, `size:i64`) |
+| `I32_Load8_U` | `121` | `(i32.load8_u)` | none (`ptr:i64` → `value:i32`) |
+| `I32_Store8` | `122` | `(i32.store8)` | none (`ptr:i64`, `value:i32`) |
+| `I32_Load` | `123` | `(i32.load)` | none (`ptr:i64` → `value:i32`) |
+| `I32_Store` | `124` | `(i32.store)` | none (`ptr:i64`, `value:i32`) |
+
+Memory addresses and sizes are **`i64`**. Align stays **`i32`**. Load/store values stay `i32`; only the address is 64-bit. Reserved helper names for the later synthesized runtime are `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill` (the `$` subroutine part is a Lovelace system variable, so source cannot declare or call those names; module `std.memory.native` is reserved). `Validate` adds no extra checks for these opcodes beyond an otherwise valid module.
 
 `Validate` rejects `Call` when `Target_Index` is `0` or greater than `Subroutine_Count` (`Invalid_Call_Target`). `Local_Get` / `Local_Set` reject `Local_Index` `0` or past `Param_Count + Local_Count` (`Invalid_Local_Index`). `Return_Types` that contain `Unit` → `Invalid_Return_Types` (empty sequence is the procedure encoding). See native rules above. The backend lowers these to 0-based Wasm `local.get` / `local.set` ([codegen.md](codegen.md)); `Drop` → Wasm `drop`.
 

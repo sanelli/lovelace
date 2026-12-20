@@ -122,6 +122,16 @@ package Lovelace.Lir.Opcodes is
    --  @enum Br Unconditional branch; u32 relative label depth immediate.
    --  @enum Br_If Pop i32; branch if nonzero; u32 relative label depth immediate.
    --  @enum Drop Pop one stack value and discard it.
+   --  @enum Memory_Allocate Pop size:i64 and align:i32; push an allocated i64 pointer.
+   --  @enum Memory_Deallocate Pop ptr:i64 and size:i64; reclaim that block when it is the arena top.
+   --  @enum Memory_Save Push an i64 region mark for the current thread.
+   --  @enum Memory_Restore Pop mark:i64 and rewind the current thread to that mark.
+   --  @enum Memory_Reset Rewind the current thread to its region base.
+   --  @enum Memory_Fill Pop ptr:i64, value:i32, and size:i64; fill that span with the low byte of value.
+   --  @enum I32_Load8_U Pop ptr:i64; push the unsigned byte at that address as i32.
+   --  @enum I32_Store8 Pop ptr:i64 and value:i32; store the low byte of value at that address.
+   --  @enum I32_Load Pop ptr:i64; push the i32 at that address.
+   --  @enum I32_Store Pop ptr:i64 and value:i32; store value at that address.
    type Opcode is
      (No_Operation,
       Constant_I32,
@@ -237,7 +247,17 @@ package Lovelace.Lir.Opcodes is
       End_Loop,
       Br,
       Br_If,
-      Drop);
+      Drop,
+      Memory_Allocate,
+      Memory_Deallocate,
+      Memory_Save,
+      Memory_Restore,
+      Memory_Reset,
+      Memory_Fill,
+      I32_Load8_U,
+      I32_Store8,
+      I32_Load,
+      I32_Store);
    for Opcode use
      (No_Operation      => 0,
       Constant_I32      => 1,
@@ -353,12 +373,21 @@ package Lovelace.Lir.Opcodes is
       End_Loop          => 111,
       Br                => 112,
       Br_If             => 113,
-      Drop              => 114);
+      Drop              => 114,
+      Memory_Allocate   => 115,
+      Memory_Deallocate => 116,
+      Memory_Save       => 117,
+      Memory_Restore    => 118,
+      Memory_Reset      => 119,
+      Memory_Fill       => 120,
+      I32_Load8_U       => 121,
+      I32_Store8        => 122,
+      I32_Load          => 123,
+      I32_Store         => 124);
    for Opcode'Size use 16;
 
    --  Optional Opcode when decoding a raw word.
-   package Opcode_Options is new
-     Lovelace.Common.Option (Element_Type => Opcode);
+   package Opcode_Options is new Lovelace.Common.Option (Element_Type => Opcode);
 
    --  Little-endian stream word for Operation.
    --  @param Operation Opcode to encode.
@@ -368,8 +397,7 @@ package Lovelace.Lir.Opcodes is
    --  Opcode for Word, or absent when Word is not a known opcode.
    --  @param Word Encoded opcode word from the stream.
    --  @return Present option with the opcode, or None.
-   function From_Word
-     (Word : Interfaces.Unsigned_16) return Opcode_Options.Option;
+   function From_Word (Word : Interfaces.Unsigned_16) return Opcode_Options.Option;
 
    --  Number of immediate bytes after the opcode word.
    --  @param Operation Opcode whose immediates are counted.

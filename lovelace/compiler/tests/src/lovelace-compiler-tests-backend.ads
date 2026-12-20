@@ -61,6 +61,14 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Full_Numeric_Body (The_Test : in out Fixture);
 
+   --  Guest wasm64 memory, i64 globals, atomics, grow/size/fill/copy, and i64-addressed load/store emit.
+   --  @param The_Test Unused fixture.
+   procedure Test_Guest_Memory_Emit (The_Test : in out Fixture);
+
+   --  Shared guest wasm64 memory declares a maximum and the shared flag.
+   --  @param The_Test Unused fixture.
+   procedure Test_Guest_Shared_Memory_Emit (The_Test : in out Fixture);
+
    --  If_I32 / Else_Branch / End_If lower to void Wasm `if` / `else` / `end`; unbalanced delimiters fail.
    --  @param The_Test Unused fixture.
    procedure Test_If_Body (The_Test : in out Fixture);

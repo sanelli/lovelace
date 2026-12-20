@@ -31,10 +31,10 @@ todos:
     status: completed
   - id: "10"
     content: "10. LIR opcodes 115-124 with i64 addresses/sizes; binary/text codecs; validate; AUnit; lir docs."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Backend model: wasm64 memory, i64 globals, atomics for grow lock, grow/size/fill/copy, i64-addressed load/store; Wasm+WAT emit; AUnit."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Synthesize thread-safe arena allocator (per-thread bump, overflow-safe grow, zero-fill, trap OOM, save/restore); reserved std.memory.native.$… helpers; guest owns memory; AUnit."
     status: pending
