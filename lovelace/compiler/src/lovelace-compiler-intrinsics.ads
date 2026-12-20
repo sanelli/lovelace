@@ -10,7 +10,9 @@ package Lovelace.Compiler.Intrinsics is
    --  Known compiler-synthesized intrinsic bodies.
    --  @enum Print_Integer_Stdout Decimal ASCII + WASI 0.3 stdout write for
    --  `std.io.print(integer)`.
-   type Intrinsic_Kind is (Print_Integer_Stdout);
+   --  @enum Arrays_Length Load the u32 length field of an array pointer for
+   --  `std.arrays.length` (every legal element type). IR emits an ordinary body.
+   type Intrinsic_Kind is (Print_Integer_Stdout, Arrays_Length);
 
    --  Optional Intrinsic_Kind (table miss -> absent).
    --  @disc Present True when Kind is set.

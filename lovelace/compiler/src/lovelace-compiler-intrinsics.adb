@@ -22,6 +22,16 @@ package body Lovelace.Compiler.Intrinsics is
    function Ast_Length (Sequence : Ast.Parameter_Sequence) return Natural renames Ast.Length;
    function Ast_Element (Sequence : Ast.Parameter_Sequence; Index : Positive) return Ast.Parameter renames Ast.Element;
 
+   function Is_Arrays_Length_Ast (Module_Name : String; The_Subroutine : Ast.Subroutine) return Boolean;
+   --  Closed-table check for std.arrays.length(array<T>) -> unsigned integer<32>.
+
+   function Is_Arrays_Length_Lir
+     (Module_Name     : String;
+      Subroutine_Name : String;
+      Return_Types    : Lovelace.Lir.Types.Value_Type_Sequence;
+      Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Boolean;
+   --  Closed-table check for std.arrays.length LIR: i64 pointer -> U32.
+
    function Is_Default_Integer (The_Type : Lovelace.Compiler.Types.Type_Expression) return Boolean;
    --  True for signed integer / integer (Bits_32).
 
@@ -31,6 +41,58 @@ package body Lovelace.Compiler.Intrinsics is
       Return_Types    : Lovelace.Lir.Types.Value_Type_Sequence;
       Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Boolean;
    --  Closed-table check for std.io.print(integer) -> Unit.
+
+   function Is_Unsigned_32 (The_Type : Lovelace.Compiler.Types.Type_Expression) return Boolean;
+   --  True for unsigned integer<32>.
+
+   function Is_Arrays_Length_Ast (Module_Name : String; The_Subroutine : Ast.Subroutine) return Boolean is
+      Return_Type : constant Compiler_Types.Type_Expression := Ast_Return_Type (The_Subroutine);
+      Formals     : constant Ast.Parameter_Sequence := Ast_Parameters (The_Subroutine);
+   begin
+      if Module_Name /= "std.arrays" or else Ast_Name (The_Subroutine) /= "length" then
+         return False;
+      end if;
+
+      if not Is_Unsigned_32 (Return_Type) or else Ast_Length (Formals) /= 1 then
+         return False;
+      end if;
+
+      declare
+         First : constant Ast.Parameter := Ast_Element (Formals, 1);
+      begin
+         return First.Parameter_Type.Kind = Compiler_Types.Array_Kind;
+      end;
+   end Is_Arrays_Length_Ast;
+
+   function Is_Arrays_Length_Lir
+     (Module_Name     : String;
+      Subroutine_Name : String;
+      Return_Types    : Lovelace.Lir.Types.Value_Type_Sequence;
+      Parameters      : Lovelace.Lir.Types.Parameter_Sequence) return Boolean
+   is
+   begin
+      if Module_Name /= "std.arrays" or else Subroutine_Name /= "length" then
+         return False;
+      end if;
+
+      if Lir_Types.Length (Return_Types) /= 1 then
+         return False;
+      end if;
+
+      if Lir_Types.Element (Return_Types, 1) /= Lir_Types.U32 then
+         return False;
+      end if;
+
+      if Lir_Length (Parameters) /= 1 then
+         return False;
+      end if;
+
+      declare
+         First : constant Lir_Types.Parameter := Lir_Element (Parameters, 1);
+      begin
+         return First.The_Type = Lir_Types.I64;
+      end;
+   end Is_Arrays_Length_Lir;
 
    function Is_Default_Integer (The_Type : Lovelace.Compiler.Types.Type_Expression) return Boolean is
    begin
@@ -65,6 +127,14 @@ package body Lovelace.Compiler.Intrinsics is
       end;
    end Is_Print_Integer_Stdout;
 
+   function Is_Unsigned_32 (The_Type : Lovelace.Compiler.Types.Type_Expression) return Boolean is
+   begin
+      return
+        The_Type.Kind = Lovelace.Compiler.Types.Integer_Kind
+        and then The_Type.The_Signedness = Lovelace.Compiler.Types.Unsigned
+        and then The_Type.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_32;
+   end Is_Unsigned_32;
+
    function Match_Intrinsic
      (Module_Name     : String;
       Subroutine_Name : String;
@@ -73,6 +143,10 @@ package body Lovelace.Compiler.Intrinsics is
    begin
       if Is_Print_Integer_Stdout (Module_Name, Subroutine_Name, Return_Types, Parameters) then
          return (Present => True, Kind => Print_Integer_Stdout);
+      end if;
+
+      if Is_Arrays_Length_Lir (Module_Name, Subroutine_Name, Return_Types, Parameters) then
+         return (Present => True, Kind => Arrays_Length);
       end if;
 
       return (Present => False);
@@ -94,6 +168,10 @@ package body Lovelace.Compiler.Intrinsics is
                return (Present => True, Kind => Print_Integer_Stdout);
             end if;
          end;
+      end if;
+
+      if Is_Arrays_Length_Ast (Module_Name, The_Subroutine) then
+         return (Present => True, Kind => Arrays_Length);
       end if;
 
       return (Present => False);

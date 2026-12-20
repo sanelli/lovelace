@@ -37,7 +37,7 @@ todos:
     status: completed
   - id: "12"
     content: "12. IR: array locals as i64, Save/Allocate/Restore, indexing + optional bound checks, synthesized std.arrays.length body; AUnit."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. CLI --no-array-bound-checks through compile / Generate; stamp + stale rebuild; help + tests."
     status: pending
@@ -256,7 +256,7 @@ Update in the same work: grammar, parser, tokenizer, semantics, diagnostics, IR,
 9. Semantics: array typecheck, DA, assignability, indexing, whole-array ban, `length` call; AUnit; [docs/semantics.md](../../docs/semantics.md). **Done.**
 10. LIR opcodes 125–130 (`i64` / `f32` / `f64` load/store); binary/text codecs; validate; AUnit; lir docs. **Done.**
 11. Backend: emit the new load/store ops (add float load/store to the model); AUnit. **Done.**
-12. IR: array locals as `i64`, Save/Allocate/Restore, indexing + optional bound checks, synthesized `std.arrays.length` body; AUnit.
+12. IR: array locals as `i64`, Save/Allocate/Restore, indexing + optional bound checks, synthesized `std.arrays.length` body; AUnit. **Done.**
 13. CLI `--no-array-bound-checks` through compile / Generate; stamp + stale rebuild; help + tests.
 14. Augusta `std.arrays` + closed intrinsic table; light IO sample growth.
 15. Docs (grammar, parser, semantics, diagnostics including temporary `LV90001`, IR, LIR, codegen, CLI, augusta, samples) + TextMate `.love` / `.tlir` fixtures.

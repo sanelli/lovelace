@@ -11,6 +11,10 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Expressions (The_Test : in out Fixture);
 
+   --  Array locals as i64, Save/Allocate/Restore, indexing, bound checks, and std.arrays.length body.
+   --  @param The_Test Unused fixture.
+   procedure Test_Array_Ir (The_Test : in out Fixture);
+
    --  Boolean eager/short-circuit ops and unary not lower to And/Or/Eqz and delimited short-circuit.
    --  @param The_Test Unused fixture.
    procedure Test_Boolean_Expressions (The_Test : in out Fixture);

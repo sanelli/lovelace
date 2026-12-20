@@ -217,6 +217,314 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          "arith: rem");
    end Test_Arithmetic_Expressions;
 
+   procedure Test_Array_Ir (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      package Op renames Lovelace.Lir.Opcodes;
+
+      function Count_Op
+        (Body_Seq : Lovelace.Lir.Instructions.Instruction_Sequence;
+         Expected : Op.Opcode) return Natural;
+      --  Number of Expected opcodes in Body_Seq.
+
+      function Find_Named
+        (Lir_Module : Modules.Module; Needle : String)
+         return Subroutines.Subroutine;
+      --  First subroutine whose signature name contains Needle.
+
+      function Count_Op
+        (Body_Seq : Lovelace.Lir.Instructions.Instruction_Sequence;
+         Expected : Op.Opcode) return Natural
+      is
+         Count : Natural := 0;
+      begin
+         for Index in 1 .. Lovelace.Lir.Instructions.Length (Body_Seq) loop
+            if Lovelace.Lir.Instructions.Element (Body_Seq, Index).Operation
+              = Expected
+            then
+               Count := Count + 1;
+            end if;
+         end loop;
+         return Count;
+      end Count_Op;
+
+      function Find_Named
+        (Lir_Module : Modules.Module; Needle : String)
+         return Subroutines.Subroutine is
+      begin
+         for Index in 1 .. Modules.Subroutine_Count (Lir_Module) loop
+            declare
+               Item : constant Subroutines.Subroutine :=
+                 Modules.Get_Subroutine (Lir_Module, Index);
+               Name : constant String :=
+                 Ada.Strings.Unbounded.To_String
+                   (Subroutines.Get_Signature (Item).Name);
+            begin
+               if Name'Length >= Needle'Length
+                 and then Name (Name'Last - Needle'Length + 1 .. Name'Last)
+                          = Needle
+               then
+                  return Item;
+               end if;
+            end;
+         end loop;
+         return Modules.Get_Subroutine (Lir_Module, 1);
+      end Find_Named;
+
+      Layout_Src    : constant String :=
+        "program Demo is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   A : array<integer>[2];"
+        & ASCII.LF
+        & "   X : integer;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   A[0] := 1;"
+        & ASCII.LF
+        & "   X := A[0];"
+        & ASCII.LF
+        & "end.";
+      Nested_Src    : constant String :=
+        "program Demo is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   A : array<integer>[1];"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   declare"
+        & ASCII.LF
+        & "      B : array<integer>[1];"
+        & ASCII.LF
+        & "   begin"
+        & ASCII.LF
+        & "      B[0] := 1;"
+        & ASCII.LF
+        & "   end;"
+        & ASCII.LF
+        & "   A[0] := 2;"
+        & ASCII.LF
+        & "end.";
+      Zero_Src      : constant String :=
+        "program Demo is declare A : array<integer>[0]; begin end.";
+      Size_Src      : constant String :=
+        "module M is procedure Run(N : unsigned integer<32>) is"
+        & " declare A : array<integer>[N]; begin A[0] := 1; end; end.";
+      Group_Src     : constant String :=
+        "program Demo is declare A, B : array<integer>[2]; begin"
+        & " A[0] := 1; B[0] := 2; end.";
+      Wide_Src      : constant String :=
+        "program Demo is"
+        & ASCII.LF
+        & "declare"
+        & ASCII.LF
+        & "   F : array<float>[1];"
+        & ASCII.LF
+        & "   D : array<float<64>>[1];"
+        & ASCII.LF
+        & "   W : array<integer<64>>[1];"
+        & ASCII.LF
+        & "   FV : float;"
+        & ASCII.LF
+        & "   DV : float<64>;"
+        & ASCII.LF
+        & "   WV : integer<64>;"
+        & ASCII.LF
+        & "begin"
+        & ASCII.LF
+        & "   FV := F[0];"
+        & ASCII.LF
+        & "   DV := D[0];"
+        & ASCII.LF
+        & "   WV := W[0];"
+        & ASCII.LF
+        & "end.";
+      Length_Lib    : constant String :=
+        "module std.arrays is export @intrinsic function length"
+        & "(values : array<integer>) returns unsigned integer<32>; end.";
+      Length_Src    : constant String :=
+        "using std.arrays; program Caller is"
+        & " declare A : array<integer>[2]; N : unsigned integer; begin"
+        & " N := std.arrays.length(A); N := N + 0; end.";
+      Layout_Ast    : constant Ast.Module :=
+        Support.Must_Parse (Layout_Src, "array layout");
+      Nested_Ast    : constant Ast.Module :=
+        Support.Must_Parse (Nested_Src, "array nested");
+      Zero_Ast      : constant Ast.Module :=
+        Support.Must_Parse (Zero_Src, "array size 0");
+      Size_Ast      : constant Ast.Module :=
+        Support.Must_Parse (Size_Src, "array size param");
+      Group_Ast     : constant Ast.Module :=
+        Support.Must_Parse (Group_Src, "array group");
+      Wide_Ast      : constant Ast.Module :=
+        Support.Must_Parse (Wide_Src, "array wide");
+      Layout_Lir    : constant Modules.Module :=
+        Support.Must_Generate (Layout_Ast, "array layout");
+      Nested_Lir    : constant Modules.Module :=
+        Support.Must_Generate (Nested_Ast, "array nested");
+      Zero_Lir      : constant Modules.Module :=
+        Support.Must_Generate (Zero_Ast, "array size 0");
+      Size_Lir      : constant Modules.Module :=
+        Support.Must_Generate (Size_Ast, "array size param");
+      Group_Lir     : constant Modules.Module :=
+        Support.Must_Generate (Group_Ast, "array group");
+      Wide_Lir      : constant Modules.Module :=
+        Support.Must_Generate (Wide_Ast, "array wide");
+      Layout_Sub    : constant Subroutines.Subroutine :=
+        Modules.Get_Subroutine (Layout_Lir, 1);
+      Layout_Body   :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Layout_Sub);
+      Layout_Locals : constant Lovelace.Lir.Types.Parameter_Sequence :=
+        Subroutines.Get_Locals (Layout_Sub);
+      Nested_Body   :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions
+            (Modules.Get_Subroutine (Nested_Lir, 1));
+      Zero_Body     :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Zero_Lir, 1));
+      Size_Body     :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Size_Lir, 1));
+      Group_Body    :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Group_Lir, 1));
+      Wide_Body     :
+        constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+          Subroutines.Get_Instructions (Modules.Get_Subroutine (Wide_Lir, 1));
+      Unchecked     : Ir_Gen.Generate_Result;
+      Length_Units  : Unit_Graph.Compilation_Set;
+      Length_Ok     : Ir_Gen.Generate_Result;
+   begin
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Types.Length (Layout_Locals) >= 1,
+         "array local present");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Unbounded.To_String
+           (Lovelace.Lir.Types.Element (Layout_Locals, 1).Name)
+         = "A",
+         "array local name");
+      AUnit.Assertions.Assert
+        (Lovelace.Lir.Types.Element (Layout_Locals, 1).The_Type
+         = Lovelace.Lir.Types.I64,
+         "array local is i64");
+      AUnit.Assertions.Assert
+        (Count_Op (Layout_Body, Op.Memory_Save) = 1, "layout save");
+      AUnit.Assertions.Assert
+        (Count_Op (Layout_Body, Op.Memory_Allocate) = 1, "layout allocate");
+      AUnit.Assertions.Assert
+        (Count_Op (Layout_Body, Op.Memory_Restore) = 1, "layout restore");
+      AUnit.Assertions.Assert
+        (Count_Op (Layout_Body, Op.I32_Store) >= 2,
+         "length and element store");
+      AUnit.Assertions.Assert
+        (Count_Op (Layout_Body, Op.I32_Load) >= 2, "length and element load");
+      AUnit.Assertions.Assert
+        (Count_Op (Layout_Body, Op.Ge_U_I32) >= 2, "bound checks on access");
+      AUnit.Assertions.Assert
+        (Count_Op (Layout_Body, Op.Unreachable) >= 2, "bound trap");
+
+      Unchecked := Ir_Gen.Generate (Layout_Ast, Bound_Checks => False);
+      AUnit.Assertions.Assert (Unchecked.Ok, "unchecked generate");
+      declare
+         Unchecked_Body :
+           constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+             Subroutines.Get_Instructions
+               (Modules.Get_Subroutine (Unchecked.The_Module, 1));
+      begin
+         AUnit.Assertions.Assert
+           (Count_Op (Unchecked_Body, Op.Ge_U_I32) = 0,
+            "no bound compare without checks");
+         AUnit.Assertions.Assert
+           (Count_Op (Unchecked_Body, Op.Memory_Allocate) = 1,
+            "allocate remains without checks");
+         AUnit.Assertions.Assert
+           (Count_Op (Unchecked_Body, Op.Unreachable) >= 1,
+            "SIZE range traps remain without checks");
+      end;
+
+      AUnit.Assertions.Assert
+        (Count_Op (Nested_Body, Op.Memory_Save) = 2, "nested save");
+      AUnit.Assertions.Assert
+        (Count_Op (Nested_Body, Op.Memory_Restore) = 2, "nested restore");
+      AUnit.Assertions.Assert
+        (Count_Op (Nested_Body, Op.Memory_Allocate) = 2, "nested allocate");
+
+      AUnit.Assertions.Assert
+        (Count_Op (Zero_Body, Op.Memory_Allocate) = 1, "SIZE 0 allocate");
+      AUnit.Assertions.Assert
+        (Count_Op (Zero_Body, Op.Memory_Save) = 1, "SIZE 0 save");
+
+      AUnit.Assertions.Assert
+        (Count_Op (Size_Body, Op.Local_Get) >= 1, "SIZE from parameter");
+      AUnit.Assertions.Assert
+        (Count_Op (Size_Body, Op.I64_Extend_I32_U) >= 1,
+         "unsigned SIZE zero-extend");
+      AUnit.Assertions.Assert
+        (Count_Op (Size_Body, Op.Memory_Allocate) = 1, "SIZE param allocate");
+
+      AUnit.Assertions.Assert
+        (Count_Op (Group_Body, Op.Memory_Allocate) = 2,
+         "group allocates twice");
+      AUnit.Assertions.Assert
+        (Count_Op (Group_Body, Op.I32_Wrap_I64) = 1,
+         "group evaluates SIZE once");
+
+      AUnit.Assertions.Assert
+        (Count_Op (Wide_Body, Op.F32_Load) = 1, "float element load");
+      AUnit.Assertions.Assert
+        (Count_Op (Wide_Body, Op.F64_Load) = 1, "f64 element load");
+      AUnit.Assertions.Assert
+        (Count_Op (Wide_Body, Op.I64_Load) = 1, "i64 element load");
+
+      Length_Units.Append
+        (Unit_Graph.Loaded_Unit'
+           (The_Module  => Support.Must_Parse (Length_Src, "length caller"),
+            Source_Path =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("Caller.love"),
+            Source_Text => Ada.Strings.Unbounded.To_Unbounded_String (""),
+            Version     =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
+      Length_Units.Append
+        (Unit_Graph.Loaded_Unit'
+           (The_Module  => Support.Must_Parse (Length_Lib, "length lib"),
+            Source_Path =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("std.arrays.love"),
+            Source_Text => Ada.Strings.Unbounded.To_Unbounded_String (""),
+            Version     =>
+              Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
+      Length_Ok := Ir_Gen.Generate (Length_Units);
+      AUnit.Assertions.Assert (Length_Ok.Ok, "length generate");
+      declare
+         Length_Sub   : constant Subroutines.Subroutine :=
+           Find_Named (Length_Ok.The_Module, "length");
+         Length_Body  :
+           constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+             Subroutines.Get_Instructions (Length_Sub);
+         Length_Flags : constant Subroutines.Subroutine_Flags :=
+           Subroutines.Get_Flags (Length_Sub);
+      begin
+         AUnit.Assertions.Assert
+           (not Subroutines.Has_Intrinsic (Length_Flags),
+            "length is ordinary LIR");
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Length (Length_Body) = 2,
+            "length body two ops");
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Length_Body, 1).Operation
+            = Op.Local_Get,
+            "length local.get");
+         AUnit.Assertions.Assert
+           (Lovelace.Lir.Instructions.Element (Length_Body, 2).Operation
+            = Op.I32_Load,
+            "length i32.load");
+      end;
+   end Test_Array_Ir;
+
    procedure Test_Assignment_And_Local_Access (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Assign_Source : constant String :=

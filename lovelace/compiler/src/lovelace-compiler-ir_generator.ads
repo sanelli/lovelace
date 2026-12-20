@@ -48,12 +48,16 @@ package Lovelace.Compiler.Ir_Generator is
 
    --  Lower a single compilation-unit AST into LIR (thin wrap over the multi-unit API).
    --  @param The_Module Frontend compilation-unit AST.
+   --  @param Bound_Checks True (default) emits unsigned INDEX >= length traps on array access.
    --  @return LIR module, or a located IR error.
-   function Generate (The_Module : Ast.Module) return Generate_Result;
+   function Generate
+     (The_Module : Ast.Module; Bound_Checks : Boolean := True) return Generate_Result;
 
    --  Flatten Units (root first) into one LIR module; units must have passed Semantics.Analyze.
    --  @param Units Compilation set from Unit_Graph.Load (root at index 1).
+   --  @param Bound_Checks True (default) emits unsigned INDEX >= length traps on array access.
    --  @return Combined LIR module, or a located IR error.
-   function Generate (Units : Unit_Graph.Compilation_Set) return Generate_Result;
+   function Generate
+     (Units : Unit_Graph.Compilation_Set; Bound_Checks : Boolean := True) return Generate_Result;
 
 end Lovelace.Compiler.Ir_Generator;

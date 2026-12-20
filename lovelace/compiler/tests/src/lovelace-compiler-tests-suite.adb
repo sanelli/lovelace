@@ -439,6 +439,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Ir_Generator_Caller.Create
            ("ir generator: overload calls", Lovelace.Compiler.Tests.Ir_Generator.Test_Overload_Calls'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
+           ("ir generator: arrays", Lovelace.Compiler.Tests.Ir_Generator.Test_Array_Ir'Access));
 
       Result.Add_Test
         (Backend_Caller.Create ("backend: export only", Lovelace.Compiler.Tests.Backend.Test_Export_Only'Access));
