@@ -25,10 +25,10 @@ todos:
     status: completed
   - id: "8"
     content: "8. Diagnostics LV00042-LV00044, temporary LV90001, + reporting / --no-warnings; AUnit."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. Semantics: array typecheck, DA, assignability, indexing, whole-array ban, length call; AUnit; docs/semantics.md."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. LIR opcodes 125-130 (i64 / f32 / f64 load/store); binary/text codecs; validate; AUnit; lir docs."
     status: pending
@@ -252,8 +252,8 @@ Update in the same work: grammar, parser, tokenizer, semantics, diagnostics, IR,
 5. Tokenizer: keyword `array` and punctuation `[` `]`; AUnit; token docs. **Done.**
 6. Types + AST: `Array_Kind` / `Array_Class`, sized locals, index expressions, indexed assignment targets; AUnit; gnatformat. **Done.**
 7. Parser: array types, `VARIABLE[INDEX]`, indexed assignment look-ahead; AUnit; grammar docs. **Done.**
-8. Diagnostics `LV00042`–`LV00044` and temporary `LV90001` + reporting / `--no-warnings`; AUnit.
-9. Semantics: array typecheck, DA, assignability, indexing, whole-array ban, `length` call; AUnit; [docs/semantics.md](../../docs/semantics.md).
+8. Diagnostics `LV00042`–`LV00044` and temporary `LV90001` + reporting / `--no-warnings`; AUnit. **Done.**
+9. Semantics: array typecheck, DA, assignability, indexing, whole-array ban, `length` call; AUnit; [docs/semantics.md](../../docs/semantics.md). **Done.**
 10. LIR opcodes 125–130 (`i64` / `f32` / `f64` load/store); binary/text codecs; validate; AUnit; lir docs.
 11. Backend: emit the new load/store ops (add float load/store to the model); AUnit.
 12. IR: array locals as `i64`, Save/Allocate/Restore, indexing + optional bound checks, synthesized `std.arrays.length` body; AUnit.

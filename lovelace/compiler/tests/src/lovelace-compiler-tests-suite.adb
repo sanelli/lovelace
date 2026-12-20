@@ -683,6 +683,9 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: array semantics", Lovelace.Compiler.Tests.Semantics.Test_Array_Semantics'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: array types", Lovelace.Compiler.Tests.Semantics.Test_Array_Types'Access));
       Result.Add_Test
         (Semantics_Caller.Create

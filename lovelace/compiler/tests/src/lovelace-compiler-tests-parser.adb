@@ -328,9 +328,11 @@ package body Lovelace.Compiler.Tests.Parser is
            Ast.Assignment_Of (Ast.Element (Stmts, 1));
          Load   : constant Ast.Assignment_Statement :=
            Ast.Assignment_Of (Ast.Element (Stmts, 2));
-         Lhs    : constant Ast.Assignment_Target := Ast.Element (Store.Targets, 1);
+         Lhs    : constant Ast.Assignment_Target :=
+           Ast.Element (Store.Targets, 1);
       begin
-         AUnit.Assertions.Assert (Ast.Length (Locals) = 3, "array local count");
+         AUnit.Assertions.Assert
+           (Ast.Length (Locals) = 3, "array local count");
          AUnit.Assertions.Assert
            (First.Parameter_Type.Kind = Types.Array_Kind, "A array kind");
          AUnit.Assertions.Assert
@@ -344,8 +346,7 @@ package body Lovelace.Compiler.Tests.Parser is
          AUnit.Assertions.Assert (Second.Size.Present, "B shares size");
          AUnit.Assertions.Assert
            (Third.Parameter_Type.Kind = Types.Array_Kind, "U unsized array");
-         AUnit.Assertions.Assert
-           (not Third.Size.Present, "U has no size");
+         AUnit.Assertions.Assert (not Third.Size.Present, "U has no size");
          AUnit.Assertions.Assert (Lhs.Index.Present, "indexed lhs");
          AUnit.Assertions.Assert
            (Ast.Element (Store.Values, 1).Kind = Ast.Integer_Literal,
@@ -400,7 +401,8 @@ package body Lovelace.Compiler.Tests.Parser is
          AUnit.Assertions.Assert
            (Ast.Length (Assign.Targets) = 2, "multi lhs count");
          AUnit.Assertions.Assert
-           (Ast.Element (Assign.Targets, 1).Index.Present, "multi indexed lhs");
+           (Ast.Element (Assign.Targets, 1).Index.Present,
+            "multi indexed lhs");
          AUnit.Assertions.Assert
            (not Ast.Element (Assign.Targets, 2).Index.Present,
             "multi scalar lhs");
@@ -410,13 +412,28 @@ package body Lovelace.Compiler.Tests.Parser is
       Support.Assert_Parser_Error_Code
         (Sized_Param,
          1,
-         Lovelace.Compiler.Parser.Unexpected_Token,
+         Lovelace.Compiler.Parser.Illegal_Array_Declaration,
          "sized param code");
       Support.Assert_Parser_Error_Count (Empty_Brackets, 1, "empty brackets");
+      Support.Assert_Parser_Error_Code
+        (Empty_Brackets,
+         1,
+         Lovelace.Compiler.Parser.Illegal_Array_Declaration,
+         "empty brackets code");
       Support.Assert_Parser_Error_Count (Missing_Close, 1, "missing size ]");
+      Support.Assert_Parser_Error_Code
+        (Missing_Close,
+         1,
+         Lovelace.Compiler.Parser.Unexpected_Token,
+         "missing size ] code");
       Support.Assert_Parser_Error_Count (Missing_Index, 1, "missing index ]");
       Support.Assert_Parser_Error_Count (Nested_Index, 1, "nested index");
       Support.Assert_Parser_Error_Count (Nested_Type, 1, "nested array type");
+      Support.Assert_Parser_Error_Code
+        (Nested_Type,
+         1,
+         Lovelace.Compiler.Parser.Illegal_Array_Declaration,
+         "nested array type code");
    end Test_Array_Syntax;
 
    procedure Test_Assignment_Statements (The_Test : in out Fixture) is

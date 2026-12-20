@@ -23,6 +23,7 @@ package Lovelace.Compiler.Parser is
    --  @enum Invalid_Module_Version `@version("...")` string is not a valid module version.
    --  @enum Export_On_Program_Local `export` on a program-local subroutine.
    --  @enum Assignment_Arity_Mismatch Multi-assignment LHS count differs from RHS count.
+   --  @enum Illegal_Array_Declaration Sized parameter, nested array element, or empty `[]` form.
    type Parser_Error_Code is
      (Internal_Error,
       Unexpected_End_Of_Input,
@@ -32,7 +33,8 @@ package Lovelace.Compiler.Parser is
       Invalid_Flavor_Condition,
       Invalid_Module_Version,
       Export_On_Program_Local,
-      Assignment_Arity_Mismatch);
+      Assignment_Arity_Mismatch,
+      Illegal_Array_Declaration);
 
    --  One located parser diagnostic.
    --  @field Code Predefined parser error code.
@@ -77,7 +79,9 @@ package Lovelace.Compiler.Parser is
    --  @param Active_Flavor Flavor used to select #if $flavor = "wasi"|"native"|"web" arms.
    --  @return Module AST, or a single located error.
    function Parse
-     (Source_Text : String; Token_List : Tokens.Token_Sequence; Active_Flavor : Flavor.Flavor) return Parse_Result;
+     (Source_Text   : String;
+      Token_List    : Tokens.Token_Sequence;
+      Active_Flavor : Flavor.Flavor) return Parse_Result;
 
    --  Empty error sequence.
    --  @return Sequence with no elements.
@@ -92,11 +96,15 @@ package Lovelace.Compiler.Parser is
    --  @param Errors Error list.
    --  @param Index 1-based index.
    --  @return Error at Index.
-   function Element (Errors : Parser_Error_Sequence; Index : Positive) return Parser_Error;
+   function Element
+     (Errors : Parser_Error_Sequence; Index : Positive) return Parser_Error;
 
 private
 
-   package Error_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Parser_Error);
+   package Error_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Parser_Error);
 
    type Parser_Error_Sequence is record
       Items : Error_Vectors.Vector;

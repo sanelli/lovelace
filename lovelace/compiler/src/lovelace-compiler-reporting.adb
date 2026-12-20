@@ -38,8 +38,13 @@ package body Lovelace.Compiler.Reporting is
         Semantics.Result_Arity_Mismatch     =>
           Error_Codes.Result_Arity_Mismatch,
         Semantics.Unused_Result             => Error_Codes.Unused_Result,
-        Semantics.Forever_With_Result       =>
-          Error_Codes.Forever_With_Result];
+        Semantics.Forever_With_Result       => Error_Codes.Forever_With_Result,
+        Semantics.Whole_Array_Assignment    =>
+          Error_Codes.Whole_Array_Assignment,
+        Semantics.Invalid_Array_Length      =>
+          Error_Codes.Invalid_Array_Length,
+        Semantics.Unsized_Array_Local       =>
+          Error_Codes.Unsized_Array_Local];
 
    Parser_Map :
      constant array (Parser.Parser_Error_Code) of Error_Codes.Error_Code :=
@@ -55,7 +60,9 @@ package body Lovelace.Compiler.Reporting is
         Parser.Export_On_Program_Local   =>
           Error_Codes.Export_On_Program_Local,
         Parser.Assignment_Arity_Mismatch =>
-          Error_Codes.Assignment_Arity_Mismatch];
+          Error_Codes.Assignment_Arity_Mismatch,
+        Parser.Illegal_Array_Declaration =>
+          Error_Codes.Illegal_Array_Declaration];
 
    Tokenizer_Map :
      constant array (Tokenizer.Tokenizer_Error_Code)

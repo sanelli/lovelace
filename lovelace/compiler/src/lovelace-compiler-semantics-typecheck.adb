@@ -348,6 +348,42 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       return Mismatch (Target, Source);
    end Check_Float_Target;
 
+   function Check_Index
+     (Index : Lovelace_Types.Lovelace_Type) return Assign_Result is
+   begin
+      case Index.Class is
+         when Lovelace_Types.Unknown_Class         =>
+            return (Ok => True);
+
+         when Lovelace_Types.Integer_Literal_Class =>
+            case Index.Literal_Value < 0 is
+               when True  =>
+                  return
+                    Failure ("array index literal must be in 0 .. 2^32-1");
+
+               when False =>
+                  return (Ok => True);
+            end case;
+
+         when Lovelace_Types.Integer_Class         =>
+            if Index.Expression.The_Signedness = Types.Unsigned
+              and then Index.Expression.Integer_Bit_Size /= Types.Bits_64
+            then
+               return (Ok => True);
+            end if;
+
+         when others                               =>
+            null;
+      end case;
+
+      return
+        Failure
+          ("array index must be unsigned integer<8>, unsigned integer<16>,"
+           & " unsigned integer<32>, or an integer literal in 0 .. 2^32-1,"
+           & " found "
+           & Lovelace_Types.Image (Index));
+   end Check_Index;
+
    function Check_Integer_Target
      (Target : Lovelace_Types.Lovelace_Type;
       Source : Lovelace_Types.Lovelace_Type) return Assign_Result is

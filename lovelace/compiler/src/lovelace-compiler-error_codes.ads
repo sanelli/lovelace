@@ -45,6 +45,10 @@ package Lovelace.Compiler.Error_Codes is
    --  @enum Result_Arity_Mismatch Semantics: bare-`:=` arity clash, or multi-expr body vs returns (LV00039).
    --  @enum Unused_Result Warning: statement drops block/loop or valued-function results (LV00040).
    --  @enum Forever_With_Result Warning: `forever` contains bare `:=` (never yields) (LV00041).
+   --  @enum Illegal_Array_Declaration Parser: sized parameter, nested array element, or empty `[]` (LV00042).
+   --  @enum Whole_Array_Assignment Semantics: `ARRAY := EXPR` is not a valid assignment (LV00043).
+   --  @enum Invalid_Array_Length Semantics: foldable SIZE is negative or greater than 2^32-1 (LV00044).
+   --  @enum Unsized_Array_Local Temporary: local declare of unsized `array<T>` (LV90001).
    type Error_Code is
      (Internal_Error,
       Unrecognized_Symbol,
@@ -86,7 +90,11 @@ package Lovelace.Compiler.Error_Codes is
       Illegal_Result_Assignment,
       Result_Arity_Mismatch,
       Unused_Result,
-      Forever_With_Result);
+      Forever_With_Result,
+      Illegal_Array_Declaration,
+      Whole_Array_Assignment,
+      Invalid_Array_Length,
+      Unsized_Array_Local);
 
    --  Diagnostic severity for Code (warnings include Unused_Variable / Unused_Assignment /
    --  Unused_Using / Redundant_Cast / Unused_Result / Forever_With_Result).

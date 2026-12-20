@@ -529,6 +529,11 @@ package body Lovelace.Compiler.Parser is
    function Last_Consumed_Is_Semicolon (The_Cursor : Cursor) return Boolean;
    --  True when the most recently consumed token is ";".
    function Peek (The_Cursor : Cursor) return Tokens.Token;
+   function Reject_Array_Size_Suffix
+     (The_Cursor  : Cursor;
+      Source_Text : String;
+      The_Type    : Types.Type_Expression) return Step_Result;
+   --  Sized `array<T>[...]` is illegal outside a local declare.
    function Reject_Self_Usings (The_Unit : Unit_Parse) return Step_Result;
    function Starts_Subroutine
      (Source_Text : String; The_Token : Tokens.Token) return Boolean;
@@ -1260,7 +1265,7 @@ package body Lovelace.Compiler.Parser is
          begin
             return
               Make_Failure
-                (Code     => Unexpected_Token,
+                (Code     => Illegal_Array_Declaration,
                  Span     => Current.Span,
                  Filename => Current.Filename,
                  Detail   =>
@@ -2149,6 +2154,19 @@ package body Lovelace.Compiler.Parser is
       end if;
 
       Step :=
+        Reject_Array_Size_Suffix
+          (The_Cursor  => The_Cursor,
+           Source_Text => Source_Text,
+           The_Type    => Target_Type);
+      case Step.Ok is
+         when False =>
+            return Step;
+
+         when True  =>
+            null;
+      end case;
+
+      Step :=
         Expect_Punctuation
           (The_Cursor  => The_Cursor,
            Source_Text => Source_Text,
@@ -3011,6 +3029,32 @@ package body Lovelace.Compiler.Parser is
                        Detail   =>
                          "expected "";"", found "
                          & Describe_Token (Source_Text, Found));
+               end;
+            end if;
+
+            if Has_Token_At (The_Cursor, 1)
+              and then Is_Punctuation
+                         (Peek_At (The_Cursor, 1), Tokens.Right_Bracket)
+            then
+               declare
+                  Open_Bracket : constant Tokens.Token := Peek (The_Cursor);
+               begin
+                  Advance (The_Cursor);
+                  declare
+                     Close_Bracket : constant Tokens.Token :=
+                       Peek (The_Cursor);
+                  begin
+                     Advance (The_Cursor);
+                     return
+                       Make_Failure
+                         (Code     => Illegal_Array_Declaration,
+                          Span     =>
+                            (First => Open_Bracket.Span.First,
+                             Last  => Close_Bracket.Span.Last),
+                          Filename => Open_Bracket.Filename,
+                          Detail   =>
+                            "empty array size brackets are not supported");
+                  end;
                end;
             end if;
 
@@ -5121,6 +5165,14 @@ package body Lovelace.Compiler.Parser is
 
       if Step.Ok then
          Step :=
+           Reject_Array_Size_Suffix
+             (The_Cursor  => The_Cursor,
+              Source_Text => Source_Text,
+              The_Type    => The_Type);
+      end if;
+
+      if Step.Ok then
+         Step :=
            Add_Parameters
              (Names,
               The_Type,
@@ -5791,6 +5843,19 @@ package body Lovelace.Compiler.Parser is
                Ast.Append (Header.Return_Types, The_Type);
          end case;
 
+         Step :=
+           Reject_Array_Size_Suffix
+             (The_Cursor  => The_Cursor,
+              Source_Text => Source_Text,
+              The_Type    => The_Type);
+         case Step.Ok is
+            when False =>
+               return Step;
+
+            when True  =>
+               null;
+         end case;
+
          if At_End (The_Cursor) then
             return (Ok => True);
          elsif Is_Punctuation (Peek (The_Cursor), Tokens.Comma) then
@@ -5992,6 +6057,32 @@ package body Lovelace.Compiler.Parser is
       return
         Tokens.Element (The_Cursor.Token_List, The_Cursor.Next_Index + Offset);
    end Peek_At;
+
+   function Reject_Array_Size_Suffix
+     (The_Cursor  : Cursor;
+      Source_Text : String;
+      The_Type    : Types.Type_Expression) return Step_Result is
+   begin
+      if The_Type.Kind = Types.Array_Kind
+        and then not At_End (The_Cursor)
+        and then Is_Punctuation (Peek (The_Cursor), Tokens.Left_Bracket)
+      then
+         declare
+            Found : constant Tokens.Token := Peek (The_Cursor);
+         begin
+            return
+              Make_Failure
+                (Code     => Illegal_Array_Declaration,
+                 Span     => Found.Span,
+                 Filename => Found.Filename,
+                 Detail   =>
+                   "array size brackets are not allowed in this type, found "
+                   & Describe_Token (Source_Text, Found));
+         end;
+      end if;
+
+      return (Ok => True);
+   end Reject_Array_Size_Suffix;
 
    function Reject_Self_Usings (The_Unit : Unit_Parse) return Step_Result is
       Unit_Name : constant String :=

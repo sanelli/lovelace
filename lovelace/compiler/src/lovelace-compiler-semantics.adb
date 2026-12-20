@@ -1,3 +1,6 @@
+with Interfaces;
+
+with Lovelace.Compiler.Literals;
 with Lovelace.Compiler.Semantics.Definite_Assignment;
 with Lovelace.Compiler.Semantics.Environment;
 with Lovelace.Compiler.Semantics.Lovelace_Types;
@@ -8,10 +11,15 @@ with Lovelace.Compiler.Types;
 
 package body Lovelace.Compiler.Semantics is
 
+   use type Ast.Binary_Operator;
+   use type Ast.Expression_Kind;
    use type Ast.Loop_Kind;
    use type Ast.Statement_Kind;
+   use type Ast.Unary_Operator;
    use type Environment.Entity_Kind;
+   use type Interfaces.Integer_64;
    use type Lovelace_Types.Type_Class;
+   use type Types.Type_Kind;
 
    package Id_Vectors is new
      Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Positive);
@@ -50,6 +58,10 @@ package body Lovelace.Compiler.Semantics is
       Span        : Source.Source_Span;
       Detail      : String);
 
+   procedure Analyze_Array_Size
+     (The_Context : in out Context; Size : Ast.Expression);
+   --  Typecheck SIZE, require an integral type, and reject foldable out-of-range values.
+
    procedure Analyze_Assignment
      (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement);
 
@@ -73,6 +85,12 @@ package body Lovelace.Compiler.Semantics is
       The_Block   : Ast.Block;
       Finished    : out Result_State);
    --  Analyze a nested block (statement or expression) as one result construct.
+
+   procedure Analyze_Block_Locals
+     (The_Context : in out Context;
+      Locals      : Ast.Local_Sequence;
+      Local_Ids   : in out Id_Vectors.Vector);
+   --  Bind locals, analyze array SIZE in declaration order, and mark arrays assigned.
 
    procedure Analyze_Boolean_Condition
      (The_Context    : in out Context;
@@ -120,6 +138,19 @@ package body Lovelace.Compiler.Semantics is
    procedure Analyze_If_Statement
      (The_Context : in out Context; The_Statement : Ast.Statement);
    --  Path-sensitive DA join across then / elsif / else arms.
+
+   procedure Analyze_Index_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
+   --  Typecheck `VARIABLE[INDEX]` and publish the element type.
+
+   procedure Analyze_Indexed_Target
+     (The_Context : in out Context;
+      The_Target  : Ast.Assignment_Target;
+      Element     : out Lovelace_Types.Lovelace_Type;
+      Found       : out Boolean);
+   --  Resolve an indexed assignment target and typecheck INDEX.
 
    procedure Analyze_Loop_Body
      (The_Context : in out Context; The_Body : Ast.Statement);
@@ -205,6 +236,26 @@ package body Lovelace.Compiler.Semantics is
 
    procedure Emit_Unused_Usings (The_Context : in out Context);
 
+   procedure Reject_Array_Value
+     (The_Context : in out Context;
+      The_Type    : Lovelace_Types.Lovelace_Type;
+      Span        : Source.Source_Span;
+      Detail      : String);
+   --  Arrays are illegal as function results, if-expression values, and bare `:=`.
+
+   type Fold_Result is record
+      Ok    : Boolean := False;
+      Value : Interfaces.Integer_64 := 0;
+   end record;
+
+   function Same_Size_Group
+     (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean;
+   --  True when two locals share one declaration-group SIZE expression.
+
+   function Try_Fold_Integer
+     (The_Expression : Ast.Expression) return Fold_Result;
+   --  Fold a compile-time integer expression when every leaf is a literal.
+
    procedure Add_Error
      (The_Context : in out Context;
       Code        : Semantics_Error_Code;
@@ -247,6 +298,46 @@ package body Lovelace.Compiler.Semantics is
       return Analyze (Units);
    end Analyze;
 
+   procedure Analyze_Array_Size
+     (The_Context : in out Context; Size : Ast.Expression)
+   is
+      Size_Type : Lovelace_Types.Lovelace_Type;
+      Folded    : Fold_Result;
+      Maximum   : constant Interfaces.Integer_64 := 4_294_967_295;
+   begin
+      Analyze_Expression (The_Context, Size, Size_Type);
+      case Lovelace_Types.Is_Integral (Size_Type)
+        or else Size_Type.Class = Lovelace_Types.Unknown_Class
+      is
+         when True  =>
+            null;
+
+         when False =>
+            Add_Error
+              (The_Context,
+               Type_Mismatch,
+               Size.Span,
+               "array size must be integral, found "
+               & Lovelace_Types.Image (Size_Type));
+            return;
+      end case;
+
+      Folded := Try_Fold_Integer (Size);
+      case Folded.Ok is
+         when False =>
+            null;
+
+         when True  =>
+            if Folded.Value < 0 or else Folded.Value > Maximum then
+               Add_Error
+                 (The_Context,
+                  Invalid_Array_Length,
+                  Size.Span,
+                  "array size must be in 0 .. 2^32-1");
+            end if;
+      end case;
+   end Analyze_Array_Size;
+
    procedure Analyze_Assignment
      (The_Context : in out Context; The_Assignment : Ast.Assignment_Statement)
    is
@@ -265,10 +356,23 @@ package body Lovelace.Compiler.Semantics is
       --  Typecheck Value_Type into Targets(Index), then DA-mark and note the store.
 
       procedure Analyze_Pair (Index : Positive) is
+         The_Target : constant Ast.Assignment_Target :=
+           Ast.Element (The_Assignment.Targets, Index);
          The_Value  : constant Ast.Expression :=
            Ast.Element (The_Assignment.Values, Index);
          Value_Type : Lovelace_Types.Lovelace_Type;
+         Element    : Lovelace_Types.Lovelace_Type;
+         Found      : Boolean;
       begin
+         case The_Target.Index.Present is
+            when True  =>
+               Analyze_Indexed_Target
+                 (The_Context, The_Target, Element, Found);
+
+            when False =>
+               null;
+         end case;
+
          --  Right-hand side is evaluated (and counted as reads) before the store.
          Analyze_Expression (The_Context, The_Value, Value_Type);
          Store_Target (Index, Value_Type, The_Value.Span);
@@ -280,7 +384,25 @@ package body Lovelace.Compiler.Semantics is
          Value_Type  : Lovelace_Types.Lovelace_Type;
          Value_Count : Natural;
          Unpacks     : Boolean;
+         Element     : Lovelace_Types.Lovelace_Type;
+         Found       : Boolean;
       begin
+         for Index in 1 .. Target_Count loop
+            declare
+               The_Target : constant Ast.Assignment_Target :=
+                 Ast.Element (The_Assignment.Targets, Index);
+            begin
+               case The_Target.Index.Present is
+                  when True  =>
+                     Analyze_Indexed_Target
+                       (The_Context, The_Target, Element, Found);
+
+                  when False =>
+                     null;
+               end case;
+            end;
+         end loop;
+
          Analyze_Expression (The_Context, The_Value, Value_Type);
          Value_Count :=
            (if Value_Type.Class = Lovelace_Types.Tuple_Class
@@ -336,6 +458,48 @@ package body Lovelace.Compiler.Semantics is
                "'"
                & Target_Name
                & "' does not name a visible local or parameter");
+            return;
+         end if;
+
+         case The_Target.Index.Present is
+            when True  =>
+               if Target.Value.Value_Type.Class = Lovelace_Types.Array_Class
+               then
+                  Check :=
+                    Typecheck.Check_Assignable
+                      (Lovelace_Types.Array_Element (Target.Value.Value_Type),
+                       Value_Type);
+                  case Check.Ok is
+                     when True  =>
+                        null;
+
+                     when False =>
+                        Add_Error
+                          (The_Context,
+                           Type_Mismatch,
+                           Value_Span,
+                           "assignment to '"
+                           & Target_Name
+                           & "[...]': "
+                           & Ada.Strings.Unbounded.To_String (Check.Detail));
+                  end case;
+               end if;
+               Unused.Note_Read (The_Context.Usage, Target.Value.Variable_Id);
+               return;
+
+            when False =>
+               null;
+         end case;
+
+         if Target.Value.Value_Type.Class = Lovelace_Types.Array_Class then
+            Add_Error
+              (The_Context,
+               Whole_Array_Assignment,
+               The_Target.Name_Span,
+               "whole-array assignment to '"
+               & Target_Name
+               & "' is not allowed");
+            Unused.Note_Read (The_Context.Usage, Target.Value.Variable_Id);
             return;
          end if;
 
@@ -434,35 +598,7 @@ package body Lovelace.Compiler.Semantics is
          end;
       end loop;
 
-      for Index in 1 .. Ast.Length (Block_Locals) loop
-         declare
-            The_Local : constant Ast.Local_Variable :=
-              Ast.Element (Block_Locals, Index);
-            Id        : Positive;
-            Dummy     : Positive;
-         begin
-            Definite_Assignment.Declare_Variable
-              (The_Context.Assigned, Assigned => False, Id => Id);
-            Unused.Declare_Variable
-              (The_Context.Usage,
-               Ada.Strings.Unbounded.To_String (The_Local.Parameter_Name),
-               The_Local.Name_Span,
-               Is_Parameter => False,
-               Id           => Dummy);
-            Local_Ids.Append (Id);
-            Environment.Declare_Entity
-              (The_Context.Scope,
-               (Kind             => Environment.Local_Entity,
-                Name             => The_Local.Parameter_Name,
-                Span             => The_Local.Name_Span,
-                Value_Type       =>
-                  Lovelace_Types.From_Expression (The_Local.Parameter_Type),
-                Variable_Id      => Id,
-                Unit_Index       => 0,
-                Subroutine_Index => 0,
-                Used             => False));
-         end;
-      end loop;
+      Analyze_Block_Locals (The_Context, Block_Locals, Local_Ids);
 
       for Index in 1 .. Ast.Length (Body_Items) loop
          Analyze_Statement (The_Context, Ast.Element (Body_Items, Index));
@@ -487,6 +623,94 @@ package body Lovelace.Compiler.Semantics is
       Analyze_Block (The_Context, The_Block);
       Leave_Result_Construct (The_Context, Saved, Finished);
    end Analyze_Block_Construct;
+
+   procedure Analyze_Block_Locals
+     (The_Context : in out Context;
+      Locals      : Ast.Local_Sequence;
+      Local_Ids   : in out Id_Vectors.Vector)
+   is
+      procedure Bind_Local (The_Local : Ast.Local_Variable; Id : out Positive);
+
+      procedure Bind_Local (The_Local : Ast.Local_Variable; Id : out Positive)
+      is
+         Dummy : Positive;
+      begin
+         Definite_Assignment.Declare_Variable
+           (The_Context.Assigned, Assigned => False, Id => Id);
+         Unused.Declare_Variable
+           (The_Context.Usage,
+            Ada.Strings.Unbounded.To_String (The_Local.Parameter_Name),
+            The_Local.Name_Span,
+            Is_Parameter => False,
+            Id           => Dummy);
+         Local_Ids.Append (Id);
+         Environment.Declare_Entity
+           (The_Context.Scope,
+            (Kind             => Environment.Local_Entity,
+             Name             => The_Local.Parameter_Name,
+             Span             => The_Local.Name_Span,
+             Value_Type       =>
+               Lovelace_Types.From_Expression (The_Local.Parameter_Type),
+             Variable_Id      => Id,
+             Unit_Index       => 0,
+             Subroutine_Index => 0,
+             Used             => False));
+      end Bind_Local;
+
+      Index : Positive := 1;
+   begin
+      while Index <= Ast.Length (Locals) loop
+         declare
+            The_Local : constant Ast.Local_Variable :=
+              Ast.Element (Locals, Index);
+            Id        : Positive;
+            Group_End : Positive := Index;
+         begin
+            Bind_Local (The_Local, Id);
+
+            if The_Local.Parameter_Type.Kind = Types.Array_Kind then
+               case The_Local.Size.Present is
+                  when False =>
+                     Add_Error
+                       (The_Context,
+                        Unsized_Array_Local,
+                        The_Local.Name_Span,
+                        "unsized array local '"
+                        & Ada.Strings.Unbounded.To_String
+                            (The_Local.Parameter_Name)
+                        & "' is not supported yet");
+                     Definite_Assignment.Mark_Assigned
+                       (The_Context.Assigned, Id);
+
+                  when True  =>
+                     while Group_End < Ast.Length (Locals)
+                       and then Same_Size_Group
+                                  (The_Local,
+                                   Ast.Element (Locals, Group_End + 1))
+                     loop
+                        Group_End := Group_End + 1;
+                        declare
+                           Next_Local : constant Ast.Local_Variable :=
+                             Ast.Element (Locals, Group_End);
+                           Next_Id    : Positive;
+                        begin
+                           Bind_Local (Next_Local, Next_Id);
+                        end;
+                     end loop;
+
+                     Analyze_Array_Size (The_Context, The_Local.Size.Value);
+
+                     for Slot in Index .. Group_End loop
+                        Definite_Assignment.Mark_Assigned
+                          (The_Context.Assigned, Local_Ids.Element (Slot));
+                     end loop;
+                     Index := Group_End;
+               end case;
+            end if;
+         end;
+         Index := Index + 1;
+      end loop;
+   end Analyze_Block_Locals;
 
    procedure Analyze_Boolean_Condition
      (The_Context    : in out Context;
@@ -655,7 +879,7 @@ package body Lovelace.Compiler.Semantics is
             Analyze_Call_Expression (The_Context, The_Expression, The_Type);
 
          when Ast.Index_Expression                       =>
-            The_Type := Lovelace_Types.Unknown_Type;
+            Analyze_Index_Expression (The_Context, The_Expression, The_Type);
       end case;
    end Analyze_Expression;
 
@@ -679,6 +903,27 @@ package body Lovelace.Compiler.Semantics is
 
       First_Body := Ast.Element (Bodies, 1);
       First_Span := First_Body.Span;
+
+      if Expected.Class = Lovelace_Types.Array_Class then
+         Add_Error
+           (The_Context,
+            Type_Mismatch,
+            First_Span,
+            "function '"
+            & Ast.Name (The_Subroutine)
+            & "' cannot return an array");
+      elsif Expected.Class = Lovelace_Types.Tuple_Class then
+         for Component_Index in 1 .. Lovelace_Types.Component_Count (Expected)
+         loop
+            Reject_Array_Value
+              (The_Context,
+               Lovelace_Types.Component (Expected, Component_Index),
+               First_Span,
+               "function '"
+               & Ast.Name (The_Subroutine)
+               & "' cannot return an array");
+         end loop;
+      end if;
 
       if Body_Arity = 1 then
          Analyze_Expression (The_Context, First_Body, Body_Type);
@@ -779,6 +1024,11 @@ package body Lovelace.Compiler.Semantics is
       Analyze_Value_Arm (The_Expression.Right.all);
 
       Definite_Assignment.Restore (The_Context.Assigned, Pre);
+      Reject_Array_Value
+        (The_Context,
+         Join,
+         The_Expression.Span,
+         "if expression cannot yield an array");
       The_Type := Join;
    end Analyze_If_Expression;
 
@@ -816,6 +1066,113 @@ package body Lovelace.Compiler.Semantics is
 
       Definite_Assignment.Restore (The_Context.Assigned, Join);
    end Analyze_If_Statement;
+
+   procedure Analyze_Index_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type)
+   is
+      Name       : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+      Entity     : constant Environment.Lookup_Result :=
+        Environment.Lookup_Variable (The_Context.Scope, Name);
+      Index_Type : Lovelace_Types.Lovelace_Type;
+      Check      : Typecheck.Assign_Result;
+   begin
+      The_Type := Lovelace_Types.Unknown_Type;
+      if not Entity.Found then
+         Add_Error
+           (The_Context,
+            Unresolved_Name,
+            The_Expression.Span,
+            "'" & Name & "' does not name a visible local or parameter");
+         Analyze_Expression
+           (The_Context, The_Expression.Operand.all, Index_Type);
+         return;
+      end if;
+
+      Unused.Note_Read (The_Context.Usage, Entity.Value.Variable_Id);
+      if not Definite_Assignment.Is_Assigned
+               (The_Context.Assigned, Entity.Value.Variable_Id)
+      then
+         Add_Error
+           (The_Context,
+            Use_Before_Assignment,
+            The_Expression.Span,
+            "local '" & Name & "' is read before it is assigned");
+      end if;
+
+      if Entity.Value.Value_Type.Class /= Lovelace_Types.Array_Class
+        and then Entity.Value.Value_Type.Class /= Lovelace_Types.Unknown_Class
+      then
+         Add_Error
+           (The_Context,
+            Type_Mismatch,
+            The_Expression.Span,
+            "'" & Name & "' is not an array and cannot be indexed");
+      end if;
+
+      Analyze_Expression (The_Context, The_Expression.Operand.all, Index_Type);
+      Check := Typecheck.Check_Index (Index_Type);
+      case Check.Ok is
+         when True  =>
+            declare
+               Index_Node : constant Ast.Expression :=
+                 The_Expression.Operand.all;
+               Folded     : constant Fold_Result :=
+                 Try_Fold_Integer (Index_Node);
+               Maximum    : constant Interfaces.Integer_64 := 4_294_967_295;
+            begin
+               case Folded.Ok is
+                  when False =>
+                     null;
+
+                  when True  =>
+                     if Folded.Value < 0 or else Folded.Value > Maximum then
+                        Add_Error
+                          (The_Context,
+                           Type_Mismatch,
+                           Index_Node.Span,
+                           "array index must be in 0 .. 2^32-1");
+                     end if;
+               end case;
+            end;
+
+         when False =>
+            declare
+               Index_Node : constant Ast.Expression :=
+                 The_Expression.Operand.all;
+            begin
+               Add_Error
+                 (The_Context,
+                  Type_Mismatch,
+                  Index_Node.Span,
+                  Ada.Strings.Unbounded.To_String (Check.Detail));
+            end;
+      end case;
+
+      if Entity.Value.Value_Type.Class = Lovelace_Types.Array_Class then
+         The_Type := Lovelace_Types.Array_Element (Entity.Value.Value_Type);
+      end if;
+   end Analyze_Index_Expression;
+
+   procedure Analyze_Indexed_Target
+     (The_Context : in out Context;
+      The_Target  : Ast.Assignment_Target;
+      Element     : out Lovelace_Types.Lovelace_Type;
+      Found       : out Boolean)
+   is
+      Index_Expr : constant Ast.Expression := The_Target.Index.Value;
+      Indexed    : constant Ast.Expression :=
+        Ast.Make_Index_Expression
+          (Name     => Ada.Strings.Unbounded.To_String (The_Target.Name),
+           Index    => Index_Expr,
+           Span     => The_Target.Name_Span,
+           Filename => The_Target.Filename);
+   begin
+      Analyze_Index_Expression (The_Context, Indexed, Element);
+      Found := True;
+   end Analyze_Indexed_Target;
 
    procedure Analyze_Loop_Body
      (The_Context : in out Context; The_Body : Ast.Statement) is
@@ -1040,6 +1397,11 @@ package body Lovelace.Compiler.Semantics is
       for Index in 1 .. Count loop
          Analyze_Expression
            (The_Context, Ast.Element (Values, Index), Value_Type);
+         Reject_Array_Value
+           (The_Context,
+            Value_Type,
+            Ast.Element (Values, Index).Span,
+            "bare ':=' cannot yield an array");
          Lovelace_Types.Append (Components, Value_Type);
       end loop;
       Site_Type :=
@@ -1400,10 +1762,117 @@ package body Lovelace.Compiler.Semantics is
       The_Context.Block_Loop_Depth := The_Context.Block_Loop_Depth - 1;
    end Leave_Result_Construct;
 
+   procedure Reject_Array_Value
+     (The_Context : in out Context;
+      The_Type    : Lovelace_Types.Lovelace_Type;
+      Span        : Source.Source_Span;
+      Detail      : String) is
+   begin
+      if The_Type.Class = Lovelace_Types.Array_Class then
+         Add_Error (The_Context, Type_Mismatch, Span, Detail);
+      end if;
+   end Reject_Array_Value;
+
+   function Same_Size_Group
+     (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean
+   is
+      use type Source.Source_Span;
+   begin
+      return
+        Left.Parameter_Type.Kind = Types.Array_Kind
+        and then Right.Parameter_Type.Kind = Types.Array_Kind
+        and then Left.Size.Present
+        and then Right.Size.Present
+        and then Left.Size.Value.Span = Right.Size.Value.Span;
+   end Same_Size_Group;
+
    function Succeeded (Result : Analysis_Result) return Boolean is
    begin
       return Result.Errors.Is_Empty;
    end Succeeded;
+
+   function Try_Fold_Integer
+     (The_Expression : Ast.Expression) return Fold_Result
+   is
+      Left_Fold  : Fold_Result;
+      Right_Fold : Fold_Result;
+      Operand    : Fold_Result;
+   begin
+      case The_Expression.Kind is
+         when Ast.Integer_Literal   =>
+            declare
+               Evaluated : constant Literals.Integer_32_Results.Result :=
+                 Literals.To_Integer_32
+                   (Ada.Strings.Unbounded.To_String (The_Expression.Lexeme));
+            begin
+               case Evaluated.Ok is
+                  when False =>
+                     return (Ok => False, Value => 0);
+
+                  when True  =>
+                     return
+                       (Ok    => True,
+                        Value => Interfaces.Integer_64 (Evaluated.Value));
+               end case;
+            end;
+
+         when Ast.Group_Expression  =>
+            return Try_Fold_Integer (The_Expression.Operand.all);
+
+         when Ast.Unary_Expression  =>
+            Operand := Try_Fold_Integer (The_Expression.Operand.all);
+            case Operand.Ok is
+               when False =>
+                  return Operand;
+
+               when True  =>
+                  case The_Expression.Unary_Op is
+                     when Ast.Unary_Plus  =>
+                        return Operand;
+
+                     when Ast.Unary_Minus =>
+                        return (Ok => True, Value => -Operand.Value);
+
+                     when Ast.Unary_Not   =>
+                        return (Ok => False, Value => 0);
+                  end case;
+            end case;
+
+         when Ast.Binary_Expression =>
+            Left_Fold := Try_Fold_Integer (The_Expression.Left.all);
+            Right_Fold := Try_Fold_Integer (The_Expression.Right.all);
+            if not Left_Fold.Ok or else not Right_Fold.Ok then
+               return (Ok => False, Value => 0);
+            end if;
+
+            case The_Expression.Binary_Op is
+               when Ast.Add      =>
+                  return
+                    (Ok => True, Value => Left_Fold.Value + Right_Fold.Value);
+
+               when Ast.Subtract =>
+                  return
+                    (Ok => True, Value => Left_Fold.Value - Right_Fold.Value);
+
+               when Ast.Multiply =>
+                  return
+                    (Ok => True, Value => Left_Fold.Value * Right_Fold.Value);
+
+               when Ast.Divide   =>
+                  if Right_Fold.Value = 0 then
+                     return (Ok => False, Value => 0);
+                  end if;
+                  return
+                    (Ok => True, Value => Left_Fold.Value / Right_Fold.Value);
+
+               when others       =>
+                  return (Ok => False, Value => 0);
+            end case;
+
+         when others                =>
+            return (Ok => False, Value => 0);
+      end case;
+   end Try_Fold_Integer;
 
    function Type_From_Return_Types
      (Return_Types : Ast.Type_Expression_Sequence)
