@@ -7,6 +7,32 @@ package Lovelace.Compiler.Tests.Backend is
    --  Fixture for backend WIT / WAT emit tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  Hand-built LIR allocate / overlap / zero-size / zero-fill / save-restore / grow traps
+   --  unless the arena runtime behaves as locked. Runs under wasmtime when it is on PATH.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Allocate_Runtime (The_Test : in out Fixture);
+
+   --  LIR Call indices stay on user subroutines when arena helpers are appended.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Call_Preserved (The_Test : in out Fixture);
+
+   --  A memory opcode forces wasm64 guest memory, reserved helpers, overflow-safe page math,
+   --  the atomic grow lock, $tid, and the thread-arena table.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Helpers_Emit (The_Test : in out Fixture);
+
+   --  arena-large WAT contains per-thread i64 large-cursor state and occupied-span routing.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Large_Emit (The_Test : in out Fixture);
+
+   --  arena-large large alloc, small alloc, and save/restore reuse the spilled large cursor.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Large_Runtime (The_Test : in out Fixture);
+
+   --  A module with no memory opcodes and no stdout emit has no linear memory.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Unused_Emit (The_Test : in out Fixture);
+
    --  i32 arithmetic opcodes lower to Wasm ops; Mod_I32 expands with scratch locals.
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Body (The_Test : in out Fixture);
@@ -61,6 +87,14 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Full_Numeric_Body (The_Test : in out Fixture);
 
+   --  Guest wasm64 memory, i64 globals, atomics, grow/size/fill/copy, and i64-addressed load/store emit.
+   --  @param The_Test Unused fixture.
+   procedure Test_Guest_Memory_Emit (The_Test : in out Fixture);
+
+   --  Shared guest wasm64 memory declares a maximum and the shared flag.
+   --  @param The_Test Unused fixture.
+   procedure Test_Guest_Shared_Memory_Emit (The_Test : in out Fixture);
+
    --  If_I32 / Else_Branch / End_If lower to void Wasm `if` / `else` / `end`; unbalanced delimiters fail.
    --  @param The_Test Unused fixture.
    procedure Test_If_Body (The_Test : in out Fixture);
@@ -105,7 +139,7 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Native_Empty_Body (The_Test : in out Fixture);
 
-   --  native-print-integer synthesizes stdout import + stream builtins in WAT/WIT.
+   --  native-print-integer uses wasm64 arena scratch, i64 Canonical ABI pointers, and still prints.
    --  @param The_Test Unused fixture.
    procedure Test_Native_Print_Integer (The_Test : in out Fixture);
 

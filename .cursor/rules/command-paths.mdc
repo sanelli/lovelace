@@ -1,0 +1,23 @@
+---
+description: Run commands from PATH or with paths relative to this repository
+alwaysApply: true
+---
+
+# Command paths
+
+Invoke installed tools by name and assume they are on `PATH`: `alr`, `python3`, `pwsh`, `wasm-tools`, `wasmtime`, `gh`.
+
+For a binary built in this repository, use a path relative to the repository root, for example `./lovelace/lovelace/bin/lovelace` or `./lovelace/compiler/tests/bin/lovelace_compiler_tests`.
+
+Do not use absolute paths under the home directory or this repository. If a toolchain program is not on `PATH`, run it through Alire (`alr exec -- gnatformat …`) instead of a home-directory path.
+
+```powershell
+# BAD
+/Users/stefano/devel/tools/alire/bin/alr build
+/Users/stefano/devel/repos/lovelace/lovelace/lovelace/bin/lovelace --help
+
+# GOOD
+alr build
+./lovelace/lovelace/bin/lovelace --help
+alr exec -- gnatformat lovelace/common/src/example.adb
+```

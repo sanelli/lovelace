@@ -61,6 +61,8 @@ package Lovelace.Compiler.Backend.Model is
       I32_Extend16_S,
       I32_Store8,
       I32_Load8_U,
+      I32_Load,
+      I32_Store,
       I32_Wrap_I64,
       I64_Add,
       I64_Sub,
@@ -69,6 +71,8 @@ package Lovelace.Compiler.Backend.Model is
       I64_Div_U,
       I64_Rem_S,
       I64_Rem_U,
+      I64_And,
+      I64_Xor,
       I64_Eqz,
       I64_Eq,
       I64_Ne,
@@ -85,6 +89,8 @@ package Lovelace.Compiler.Backend.Model is
       I64_Shr_U,
       I64_Extend_I32_S,
       I64_Extend_I32_U,
+      I64_Load,
+      I64_Store,
       F32_Add,
       F32_Sub,
       F32_Mul,
@@ -135,7 +141,18 @@ package Lovelace.Compiler.Backend.Model is
       Loop_Empty,
       Br,
       Br_If,
-      Drop);
+      Drop,
+      Global_Get,
+      Global_Set,
+      Memory_Size,
+      Memory_Grow,
+      Memory_Fill,
+      Memory_Copy,
+      I32_Atomic_Load,
+      I32_Atomic_Store,
+      I32_Atomic_Rmw_Cmpxchg,
+      I64_Atomic_Load,
+      I64_Atomic_Store);
 
    --  @field Target_Index 1-based guest core function index for Call_Function.
    --  @field Import_Index 0-based import slot for Call_Import.
@@ -145,8 +162,8 @@ package Lovelace.Compiler.Backend.Model is
    --  @field Value_F64_Bits IEEE-754 binary64 bit pattern for F64_Constant.
    --  @field Local_Index 0-based local index (params then locals).
    --  @field Label_Depth Relative label depth for Br / Br_If.
-   type Core_Instruction (Kind : Core_Instruction_Kind := Call_Function) is
-   record
+   --  @field Global_Index 0-based global index for Global_Get / Global_Set.
+   type Core_Instruction (Kind : Core_Instruction_Kind := Call_Function) is record
       case Kind is
          when Call_Function =>
             Target_Index : Positive := 1;
@@ -172,6 +189,9 @@ package Lovelace.Compiler.Backend.Model is
          when Br | Br_If =>
             Label_Depth : Natural := 0;
 
+         when Global_Get | Global_Set =>
+            Global_Index : Natural := 0;
+
          when others =>
             null;
       end case;
@@ -188,8 +208,7 @@ package Lovelace.Compiler.Backend.Model is
    --  Append Item to Sequence.
    --  @param Sequence Sequence to extend.
    --  @param Item Instruction to append.
-   procedure Append
-     (Sequence : in out Instruction_Sequence; Item : Core_Instruction);
+   procedure Append (Sequence : in out Instruction_Sequence; Item : Core_Instruction);
 
    --  Number of instructions in Sequence.
    --  @param Sequence Instruction list.
@@ -200,9 +219,7 @@ package Lovelace.Compiler.Backend.Model is
    --  @param Sequence Instruction list.
    --  @param Index 1-based index.
    --  @return Instruction at Index.
-   function Element
-     (Sequence : Instruction_Sequence; Index : Positive)
-      return Core_Instruction;
+   function Element (Sequence : Instruction_Sequence; Index : Positive) return Core_Instruction;
 
    --  Core WASM value type used in functypes (after LIR numeric widening).
    --  @enum I32 32-bit integer (also widened I8/I16/U8/U16/U32).
@@ -210,6 +227,20 @@ package Lovelace.Compiler.Backend.Model is
    --  @enum F32 32-bit float.
    --  @enum F64 64-bit float.
    type Core_Value_Type is (I32, I64, F32, F64);
+
+   --  One core global in the guest module.
+   --  @field Name UTF-8 global name used in WAT labels.
+   --  @field Value_Type Core type of the global (I32 or I64 in this slice).
+   --  @field Mutable True for a mutable global.
+   --  @field Initial_I32 Initial value when Value_Type is I32.
+   --  @field Initial_I64 Initial value when Value_Type is I64.
+   type Core_Global is record
+      Name        : Ada.Strings.Unbounded.Unbounded_String;
+      Value_Type  : Core_Value_Type;
+      Mutable     : Boolean;
+      Initial_I32 : Interfaces.Integer_32;
+      Initial_I64 : Interfaces.Integer_64;
+   end record;
 
    --  Ordered list of core parameter types for a Core_Function.
    type Core_Parameter_Sequence is private;
@@ -221,8 +252,7 @@ package Lovelace.Compiler.Backend.Model is
    --  Append The_Type to the end of Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Type Core parameter type.
-   procedure Append
-     (Sequence : in out Core_Parameter_Sequence; The_Type : Core_Value_Type);
+   procedure Append (Sequence : in out Core_Parameter_Sequence; The_Type : Core_Value_Type);
 
    --  Number of parameters in Sequence.
    --  @param Sequence Parameter list.
@@ -233,9 +263,7 @@ package Lovelace.Compiler.Backend.Model is
    --  @param Sequence Parameter list.
    --  @param Index 1-based index.
    --  @return Core value type at Index.
-   function Element
-     (Sequence : Core_Parameter_Sequence; Index : Positive)
-      return Core_Value_Type;
+   function Element (Sequence : Core_Parameter_Sequence; Index : Positive) return Core_Value_Type;
 
    --  Ordered list of local types (after parameters) for a Core_Function.
    type Core_Local_Sequence is private;
@@ -247,8 +275,7 @@ package Lovelace.Compiler.Backend.Model is
    --  Append The_Type to Sequence.
    --  @param Sequence Sequence to extend.
    --  @param The_Type Local value type.
-   procedure Append
-     (Sequence : in out Core_Local_Sequence; The_Type : Core_Value_Type);
+   procedure Append (Sequence : in out Core_Local_Sequence; The_Type : Core_Value_Type);
 
    --  Number of locals in Sequence.
    --  @param Sequence Local list.
@@ -259,8 +286,7 @@ package Lovelace.Compiler.Backend.Model is
    --  @param Sequence Local list.
    --  @param Index 1-based index.
    --  @return Core value type at Index.
-   function Element
-     (Sequence : Core_Local_Sequence; Index : Positive) return Core_Value_Type;
+   function Element (Sequence : Core_Local_Sequence; Index : Positive) return Core_Value_Type;
 
    --  One core function in the nested core module.
    --  @field Name UTF-8 core function name (LIR name or "_start").
@@ -312,8 +338,7 @@ package Lovelace.Compiler.Backend.Model is
    --  @param The_Model Model to query.
    --  @param Index 1-based index.
    --  @return Core function at Index.
-   function Get_Function
-     (The_Model : Component_Model; Index : Positive) return Core_Function;
+   function Get_Function (The_Model : Component_Model; Index : Positive) return Core_Function;
 
    --  Number of component exports (lifted).
    --  @param The_Model Model to query.
@@ -324,8 +349,7 @@ package Lovelace.Compiler.Backend.Model is
    --  @param The_Model Model to query.
    --  @param Index 1-based index.
    --  @return Lifted export at Index.
-   function Get_Export
-     (The_Model : Component_Model; Index : Positive) return Lifted_Export;
+   function Get_Export (The_Model : Component_Model; Index : Positive) return Lifted_Export;
 
    --  True when the model includes a run export (entrypoint was present).
    --  @param The_Model Model to query.
@@ -337,6 +361,42 @@ package Lovelace.Compiler.Backend.Model is
    --  @return True iff native-print-integer wiring is present.
    function Has_Wasi_Stdout (The_Model : Component_Model) return Boolean;
 
+   --  Core global at Index (1 .. Global_Count).
+   --  @param The_Model Model to query.
+   --  @param Index 1-based index.
+   --  @return Core global at Index.
+   function Get_Global (The_Model : Component_Model; Index : Positive) return Core_Global;
+
+   --  Number of core globals.
+   --  @param The_Model Model to query.
+   --  @return Global count.
+   function Global_Count (The_Model : Component_Model) return Natural;
+
+   --  True when the guest owns wasm64 linear memory.
+   --  @param The_Model Model to query.
+   --  @return True iff Enable_Guest_Memory was called.
+   function Has_Guest_Memory (The_Model : Component_Model) return Boolean;
+
+   --  True when guest memory declares a maximum page count.
+   --  @param The_Model Model to query.
+   --  @return True iff a maximum was set.
+   function Memory_Has_Maximum (The_Model : Component_Model) return Boolean;
+
+   --  True when guest memory is marked shared.
+   --  @param The_Model Model to query.
+   --  @return True iff the memory is shared.
+   function Memory_Is_Shared (The_Model : Component_Model) return Boolean;
+
+   --  Declared maximum guest-memory pages (0 when no maximum).
+   --  @param The_Model Model to query.
+   --  @return Maximum page count.
+   function Memory_Maximum_Pages (The_Model : Component_Model) return Interfaces.Unsigned_64;
+
+   --  Initial guest-memory page count.
+   --  @param The_Model Model to query.
+   --  @return Minimum page count.
+   function Memory_Minimum_Pages (The_Model : Component_Model) return Interfaces.Unsigned_64;
+
    --  Module version used when Create is not given one.
    Default_Module_Version : constant String := "0.0.1";
 
@@ -344,9 +404,7 @@ package Lovelace.Compiler.Backend.Model is
    --  @param Name UTF-8 LIR module name.
    --  @param Version UTF-8 module version (WIT package version).
    --  @return Empty Component_Model.
-   function Create
-     (Name : String; Version : String := Default_Module_Version)
-      return Component_Model;
+   function Create (Name : String; Version : String := Default_Module_Version) return Component_Model;
 
    --  One LIR dependency recorded for component metadata (name + version).
    --  @field Name UTF-8 depended-on module name (may be dotted).
@@ -360,25 +418,40 @@ package Lovelace.Compiler.Backend.Model is
    --  @param The_Model Model to extend.
    --  @param Name UTF-8 module name.
    --  @param Version UTF-8 module version.
-   procedure Append_Dependency
-     (The_Model : in out Component_Model; Name : String; Version : String);
+   procedure Append_Dependency (The_Model : in out Component_Model; Name : String; Version : String);
 
    --  Append The_Export to The_Model.
    --  @param The_Model Model to extend.
    --  @param The_Export Lifted export to append.
-   procedure Append_Export
-     (The_Model : in out Component_Model; The_Export : Lifted_Export);
+   procedure Append_Export (The_Model : in out Component_Model; The_Export : Lifted_Export);
 
    --  Append The_Function to The_Model.
    --  @param The_Model Model to extend.
    --  @param The_Function Core function to append.
-   procedure Append_Function
-     (The_Model : in out Component_Model; The_Function : Core_Function);
+   procedure Append_Function (The_Model : in out Component_Model; The_Function : Core_Function);
+
+   --  Append The_Global to The_Model.
+   --  @param The_Model Model to extend.
+   --  @param The_Global Core global to append.
+   procedure Append_Global (The_Model : in out Component_Model; The_Global : Core_Global);
 
    --  Number of recorded dependencies.
    --  @param The_Model Model to query.
    --  @return Dependency count.
    function Dependency_Count (The_Model : Component_Model) return Natural;
+
+   --  Give the guest a wasm64 linear memory (index 0). Shared memories require a maximum.
+   --  @param The_Model Model to update.
+   --  @param Minimum_Pages Initial page count (wasm64).
+   --  @param Shared True to mark the memory shared (3.004); step 22 stays unshared.
+   --  @param Has_Maximum True when Maximum_Pages is declared.
+   --  @param Maximum_Pages Declared maximum page count when Has_Maximum is True.
+   procedure Enable_Guest_Memory
+     (The_Model     : in out Component_Model;
+      Minimum_Pages : Interfaces.Unsigned_64 := 1;
+      Shared        : Boolean := False;
+      Has_Maximum   : Boolean := False;
+      Maximum_Pages : Interfaces.Unsigned_64 := 0);
 
    --  Mark The_Model as needing WASI 0.3 stdout imports + memory + stream builtins.
    --  @param The_Model Model to update.
@@ -388,24 +461,19 @@ package Lovelace.Compiler.Backend.Model is
    --  @param The_Model Model to query.
    --  @param Index 1-based index.
    --  @return Dependency record.
-   function Get_Dependency
-     (The_Model : Component_Model; Index : Positive) return Dependency;
+   function Get_Dependency (The_Model : Component_Model; Index : Positive) return Dependency;
 
 private
 
    package Instruction_Vectors is new
-     Ada.Containers.Indefinite_Vectors
-       (Index_Type   => Positive,
-        Element_Type => Core_Instruction);
+     Ada.Containers.Indefinite_Vectors (Index_Type => Positive, Element_Type => Core_Instruction);
 
    type Instruction_Sequence is record
       Items : Instruction_Vectors.Vector;
    end record;
 
    package Core_Parameter_Vectors is new
-     Ada.Containers.Vectors
-       (Index_Type   => Positive,
-        Element_Type => Core_Value_Type);
+     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Core_Value_Type);
 
    type Core_Parameter_Sequence is record
       Items : Core_Parameter_Vectors.Vector;
@@ -415,29 +483,28 @@ private
       Items : Core_Parameter_Vectors.Vector;
    end record;
 
-   package Function_Vectors is new
-     Ada.Containers.Vectors
-       (Index_Type   => Positive,
-        Element_Type => Core_Function);
+   package Function_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Core_Function);
 
-   package Export_Vectors is new
-     Ada.Containers.Vectors
-       (Index_Type   => Positive,
-        Element_Type => Lifted_Export);
+   package Export_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Lifted_Export);
 
-   package Dependency_Vectors is new
-     Ada.Containers.Vectors
-       (Index_Type   => Positive,
-        Element_Type => Dependency);
+   package Dependency_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Dependency);
+
+   package Global_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Core_Global);
 
    type Component_Model is record
-      Module_Name_Value    : Ada.Strings.Unbounded.Unbounded_String;
-      Module_Version_Value : Ada.Strings.Unbounded.Unbounded_String :=
+      Module_Name_Value      : Ada.Strings.Unbounded.Unbounded_String;
+      Module_Version_Value   : Ada.Strings.Unbounded.Unbounded_String :=
         Ada.Strings.Unbounded.To_Unbounded_String (Default_Module_Version);
-      Functions            : Function_Vectors.Vector;
-      Exports              : Export_Vectors.Vector;
-      Dependencies         : Dependency_Vectors.Vector;
-      Wasi_Stdout_Enabled  : Boolean := False;
+      Functions              : Function_Vectors.Vector;
+      Exports                : Export_Vectors.Vector;
+      Dependencies           : Dependency_Vectors.Vector;
+      Globals                : Global_Vectors.Vector;
+      Wasi_Stdout_Enabled    : Boolean := False;
+      Guest_Memory_Enabled   : Boolean := False;
+      Guest_Memory_Shared    : Boolean := False;
+      Guest_Memory_Has_Max   : Boolean := False;
+      Guest_Memory_Min_Pages : Interfaces.Unsigned_64 := 1;
+      Guest_Memory_Max_Pages : Interfaces.Unsigned_64 := 0;
    end record;
 
 end Lovelace.Compiler.Backend.Model;

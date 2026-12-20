@@ -31,25 +31,14 @@ package body Lovelace.Compiler.Module_Path is
    end Append_Unique_Root;
 
    function Augusta_Root return String is
+      Root : constant String := Install_Root;
    begin
       if Env_Nonempty ("AUGUSTA_HOME") then
          return Env.Value ("AUGUSTA_HOME");
-      elsif Env_Nonempty ("LOVELACE_HOME") then
-         return
-           Join_Root
-             (Join_Root (Join_Root (Env.Value ("LOVELACE_HOME"), "lib"), "augusta"), Lovelace.Common.Release.Version);
+      elsif Root'Length = 0 then
+         return "";
       else
-         declare
-            Home : constant String := Expand_User_Home;
-         begin
-            if Home'Length = 0 then
-               return "";
-            end if;
-            return
-              Join_Root
-                (Join_Root (Join_Root (Join_Root (Home, ".lovelace"), "lib"), "augusta"),
-                 Lovelace.Common.Release.Version);
-         end;
+         return Join_Root (Join_Root (Join_Root (Root, Lovelace.Common.Release.Version), "lib"), "augusta");
       end if;
    end Augusta_Root;
 
@@ -114,6 +103,22 @@ package body Lovelace.Compiler.Module_Path is
          return "";
       end if;
    end Expand_User_Home;
+
+   function Install_Root return String is
+   begin
+      if Env_Nonempty ("LOVELACE_HOME") then
+         return Env.Value ("LOVELACE_HOME");
+      else
+         declare
+            Home : constant String := Expand_User_Home;
+         begin
+            if Home'Length = 0 then
+               return "";
+            end if;
+            return Join_Root (Home, ".lovelace");
+         end;
+      end if;
+   end Install_Root;
 
    function Is_Directory (Path : String) return Boolean is
    begin

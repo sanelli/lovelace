@@ -15,30 +15,33 @@ package body Lovelace.Compiler.Backend.Lowering is
 
    package Errors renames Lovelace.Lir.Errors;
    package Instructions renames Lovelace.Lir.Instructions;
+   package Memory renames Lovelace.Compiler.Backend.Memory;
    package Modules renames Lovelace.Lir.Modules;
    package Opcodes renames Lovelace.Lir.Opcodes;
    package Subroutines renames Lovelace.Lir.Subroutines;
    package Types renames Lovelace.Lir.Types;
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Get_Signature
-     (The_Subroutine : Subroutines.Subroutine) return Subroutines.Signature
+   function Get_Signature (The_Subroutine : Subroutines.Subroutine) return Subroutines.Signature
    renames Subroutines.Get_Signature;
    function Instruction_At
-     (Sequence : Instructions.Instruction_Sequence; Index : Positive)
-      return Instructions.Instruction
+     (Sequence : Instructions.Instruction_Sequence; Index : Positive) return Instructions.Instruction
    renames Instructions.Element;
-   function Unbounded_Text
-     (Source : Ada.Strings.Unbounded.Unbounded_String) return String
+   function Unbounded_Text (Source : Ada.Strings.Unbounded.Unbounded_String) return String
    renames Ada.Strings.Unbounded.To_String;
+   function Module_Needs_Memory (The_Module : Modules.Module) return Boolean renames Memory.Module_Needs_Memory;
+   function Helper_Index (Helper_Base : Positive; Offset : Natural) return Positive renames Memory.Helper_Index;
+   procedure Append_Runtime
+     (The_Model   : in out Model.Component_Model;
+      Helper_Base : Positive;
+      Strategy    : Memory.Memory_Strategy := Memory.Arena)
+   renames Memory.Append_Runtime;
 
    --  Pending short-circuit blocks (innermost last): True = And_Then_I32, False = Or_Else_I32.
-   package Pending_Vectors is new
-     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
+   package Pending_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
 
    --  Open Block / Begin_Loop markers (innermost last): True = Block, False = Begin_Loop.
-   package Structure_Vectors is new
-     Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
+   package Structure_Vectors is new Ada.Containers.Vectors (Index_Type => Positive, Element_Type => Boolean);
 
    type Direct_Entry is record
       Present : Boolean := False;
@@ -127,6 +130,10 @@ package body Lovelace.Compiler.Backend.Lowering is
       Opcodes.Unreachable       => D (Model.Unreachable),
       Opcodes.Eqz_I64           => D (Model.I64_Eqz),
       Opcodes.Drop              => D (Model.Drop),
+      Opcodes.I32_Load8_U       => D (Model.I32_Load8_U),
+      Opcodes.I32_Store8        => D (Model.I32_Store8),
+      Opcodes.I32_Load          => D (Model.I32_Load),
+      Opcodes.I32_Store         => D (Model.I32_Store),
       others                    => (others => <>)];
 
    --  0-based index of the first scratch local per core type (valid only when allocated).
@@ -193,17 +200,9 @@ package body Lovelace.Compiler.Backend.Lowering is
       Precision : Interfaces.Integer_64;
    end record;
 
-   Facts_Of :
-     constant array (Model.Core_Value_Type range Model.F32 .. Model.F64)
-     of Float_Facts :=
-       [Model.F32 =>
-          (Plus_One  => 16#3F80_0000#,
-           Minus_One => 16#BF80_0000#,
-           Precision => 24),
-        Model.F64 =>
-          (Plus_One  => 16#3FF0_0000_0000_0000#,
-           Minus_One => 16#BFF0_0000_0000_0000#,
-           Precision => 53)];
+   Facts_Of : constant array (Model.Core_Value_Type range Model.F32 .. Model.F64) of Float_Facts :=
+     [Model.F32 => (Plus_One => 16#3F80_0000#, Minus_One => 16#BF80_0000#, Precision => 24),
+      Model.F64 => (Plus_One => 16#3FF0_0000_0000_0000#, Minus_One => 16#BFF0_0000_0000_0000#, Precision => 53)];
 
    use type Interfaces.Integer_64;
    use type Interfaces.Unsigned_32;
@@ -219,33 +218,23 @@ package body Lovelace.Compiler.Backend.Lowering is
       Scratch          : out Scratch_Slots);
    --  Append the scratch locals the expanders in The_Instructions need; record their first indices.
 
-   procedure Append_Constant
-     (Item     : Instructions.Instruction;
-      Body_Out : in out Model.Instruction_Sequence);
+   procedure Append_Constant (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence);
    --  Lower Constant_I32 / I64 / F32 / F64.
 
    procedure Append_Convert_Ties_Away
-     (Operation : Opcodes.Opcode;
-      Body_Out  : in out Model.Instruction_Sequence;
-      Base      : Natural);
+     (Operation : Opcodes.Opcode; Body_Out : in out Model.Instruction_Sequence; Base : Natural);
    --  Integer -> float rounding to nearest with ties away from zero (Wasm converts tie to even).
    --  Base .. Base + 2 are i64 scratch locals (value, magnitude, shift).
 
    procedure Append_Float_Constant
-     (Body_Out : in out Model.Instruction_Sequence;
-      Target   : Model.Core_Value_Type;
-      Bits     : Interfaces.Unsigned_64);
+     (Body_Out : in out Model.Instruction_Sequence; Target : Model.Core_Value_Type; Bits : Interfaces.Unsigned_64);
    --  f32.const / f64.const with an IEEE bit pattern.
 
-   procedure Append_Kind
-     (Body_Out : in out Model.Instruction_Sequence;
-      Kind     : Model.Core_Instruction_Kind);
+   procedure Append_Kind (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind);
    --  Append one immediate-free core instruction.
 
    procedure Append_Local
-     (Body_Out : in out Model.Instruction_Sequence;
-      Kind     : Model.Core_Instruction_Kind;
-      Index    : Natural);
+     (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind; Index : Natural);
    --  Append local.get / local.set Index.
 
    procedure Append_Magnitude_To_Float
@@ -262,67 +251,50 @@ package body Lovelace.Compiler.Backend.Lowering is
       Rem_Local     : Natural);
    --  Expand Ada `mod` (sign follows divisor) on i32 / i64 from stack [a, b] using scratch locals.
 
-   procedure Append_Reference
-     (Item     : Instructions.Instruction;
-      Body_Out : in out Model.Instruction_Sequence);
+   procedure Append_Reference (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence);
    --  Lower Call / Local_Get / Local_Set (1-based LIR indices to Wasm indices).
 
    procedure Append_Spaceship_Ordered
-     (Body_Out  : in out Model.Instruction_Sequence;
-      Core_Type : Model.Core_Value_Type;
-      Base      : Natural);
+     (Body_Out : in out Model.Instruction_Sequence; Core_Type : Model.Core_Value_Type; Base : Natural);
    --  Expand spaceship as (a > b) - (a < b) for i64 / f32 / f64 (unordered floats give 0).
 
-   procedure Append_Zero
-     (Body_Out  : in out Model.Instruction_Sequence;
-      Core_Type : Model.Core_Value_Type);
+   procedure Append_Zero (Body_Out : in out Model.Instruction_Sequence; Core_Type : Model.Core_Value_Type);
    --  i32.const 0 or i64.const 0.
 
    procedure Lower_Expanded
-     (Operation : Opcodes.Opcode;
-      Body_Out  : in out Model.Instruction_Sequence;
-      Scratch   : Scratch_Slots);
+     (Operation : Opcodes.Opcode; Body_Out : in out Model.Instruction_Sequence; Scratch : Scratch_Slots);
    --  Lower opcodes that expand to several core instructions (mod, spaceship, ties-away converts).
 
-   function Scratch_Type_Of
-     (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type)
-      return Boolean;
+   function Scratch_Type_Of (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type) return Boolean;
    --  True when Operation needs scratch locals of Core_Type.
 
-   procedure Append_Kebab_Byte
-     (Byte : Character; Buffer : in out String; Last : in out Natural);
+   procedure Append_Kebab_Byte (Byte : Character; Buffer : in out String; Last : in out Natural);
    --  Map one source byte into Buffer as lowercase alnum or a single '-'.
 
-   procedure Append_Start_Function
-     (The_Model : in out Model.Component_Model; Entrypoint_Index : Positive);
+   procedure Append_Start_Function (The_Model : in out Model.Component_Model; Entrypoint_Index : Positive);
    --  Append the synthesized `_start` wrapper and its WASI run export.
 
-   function Check_Signature
-     (The_Subroutine : Subroutines.Subroutine) return Lower_Result;
+   function Check_Signature (The_Subroutine : Subroutines.Subroutine) return Lower_Result;
    --  Reject entrypoints with parameters.
 
-   function Failure
-     (Code : Backend_Error_Code; Detail : String) return Lower_Result;
+   function Failure (Code : Backend_Error_Code; Detail : String) return Lower_Result;
    --  Build a Lower_Result failure.
 
    function Is_Component_Export
-     (The_Flags       : Subroutines.Subroutine_Flags;
-      Parameter_Count : Natural;
-      Return_Count    : Natural) return Boolean;
+     (The_Flags : Subroutines.Subroutine_Flags; Parameter_Count : Natural; Return_Count : Natural) return Boolean;
    --  True for exported Unit subroutines with no parameters (component-level export).
 
    function Kebab_Export_Name (Name : String) return String;
    --  Component/WIT extern name: ASCII letters/digits lowercased; other bytes become '-'.
 
    procedure Close_Short_Circuit
-     (Body_Out : in out Model.Instruction_Sequence;
-      Pending  : in out Pending_Vectors.Vector;
-      Balanced : in out Boolean);
+     (Body_Out : in out Model.Instruction_Sequence; Pending : in out Pending_Vectors.Vector; Balanced : in out Boolean);
    --  Close the innermost And_Then_I32 / Or_Else_I32 block; clear Balanced when none is open.
 
    procedure Lower_Instruction_Body
      (The_Instructions : Instructions.Instruction_Sequence;
       Parameter_Count  : Natural;
+      Helper_Base      : Natural;
       Local_Types      : in out Model.Core_Local_Sequence;
       Body_Out         : out Model.Instruction_Sequence;
       Outcome          : out Lower_Result);
@@ -333,14 +305,20 @@ package body Lovelace.Compiler.Backend.Lowering is
       The_Model       : in out Model.Component_Model;
       The_Subroutine  : Subroutines.Subroutine;
       Parameter_Types : Model.Core_Parameter_Sequence;
+      Helper_Base     : Natural;
       Local_Types     : out Model.Core_Local_Sequence;
       Body_Out        : out Model.Instruction_Sequence) return Lower_Result;
    --  Synthesize the body of a matched intrinsic.
 
+   procedure Lower_Memory_Helper
+     (Operation : Opcodes.Opcode; Helper_Base : Natural; Body_Out : in out Model.Instruction_Sequence);
+   --  Lower Memory_Allocate / Deallocate / Save / Restore / Reset / Fill to reserved helper calls.
+
    procedure Lower_One_Instruction
-     (Item     : Instructions.Instruction;
-      Body_Out : in out Model.Instruction_Sequence;
-      Scratch  : Scratch_Slots);
+     (Item        : Instructions.Instruction;
+      Helper_Base : Natural;
+      Body_Out    : in out Model.Instruction_Sequence;
+      Scratch     : Scratch_Slots);
    --  Append the lowered form of one LIR instruction (short-circuit delimiters are handled by Lower_Short_Circuit).
 
    procedure Lower_Short_Circuit
@@ -377,6 +355,7 @@ package body Lovelace.Compiler.Backend.Lowering is
      (The_Module       : Modules.Module;
       The_Model        : in out Model.Component_Model;
       Subroutine_Index : Positive;
+      Helper_Base      : Natural;
       Entrypoint_Index : in out Natural) return Lower_Result;
    --  Lower one LIR subroutine into The_Model (function, export, entrypoint tracking).
 
@@ -385,13 +364,12 @@ package body Lovelace.Compiler.Backend.Lowering is
       The_Model       : in out Model.Component_Model;
       The_Subroutine  : Subroutines.Subroutine;
       Parameter_Types : Model.Core_Parameter_Sequence;
+      Helper_Base     : Natural;
       Local_Types     : out Model.Core_Local_Sequence;
       Body_Out        : out Model.Instruction_Sequence) return Lower_Result;
    --  Produce locals and body for an intrinsic, native, or ordinary subroutine.
 
-   function Map_Core_Parameter_Type
-     (The_Type : Types.Value_Type; Mapped : out Model.Core_Value_Type)
-      return Boolean;
+   function Map_Core_Parameter_Type (The_Type : Types.Value_Type; Mapped : out Model.Core_Value_Type) return Boolean;
    --  Map a non-Unit LIR parameter type to a core WASM value type. False when unsupported.
 
    function Map_Locals
@@ -403,8 +381,7 @@ package body Lovelace.Compiler.Backend.Lowering is
    function Map_Parameters
      (Parameters : Types.Parameter_Sequence;
       Mapped     : in out Model.Core_Parameter_Sequence;
-      Detail     : in out Ada.Strings.Unbounded.Unbounded_String)
-      return Boolean;
+      Detail     : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean;
    --  Map LIR named parameters to core types. False when a parameter type is unsupported.
 
    function Map_Results
@@ -413,10 +390,12 @@ package body Lovelace.Compiler.Backend.Lowering is
       Detail  : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean;
    --  Map LIR return types to core result types. False when a result type is unsupported.
 
+   function Module_Has_Stdout (The_Module : Modules.Module) return Boolean;
+   --  True when any subroutine is the stdout print intrinsic.
+
    function Record_Entrypoint
-     (The_Flags        : Subroutines.Subroutine_Flags;
-      Subroutine_Index : Positive;
-      Entrypoint_Index : in out Natural) return Lower_Result;
+     (The_Flags : Subroutines.Subroutine_Flags; Subroutine_Index : Positive; Entrypoint_Index : in out Natural)
+      return Lower_Result;
    --  Remember the entrypoint index; fail on a duplicate.
 
    function Success return Lower_Result;
@@ -431,15 +410,13 @@ package body Lovelace.Compiler.Backend.Lowering is
       Local_Types      : in out Model.Core_Local_Sequence;
       Scratch          : out Scratch_Slots)
    is
-      Needed    : array (Model.Core_Value_Type) of Boolean :=
-        [others => False];
+      Needed    : array (Model.Core_Value_Type) of Boolean := [others => False];
       Core_Type : Model.Core_Value_Type;
    begin
       Scratch := [others => 0];
       for Index in 1 .. Instructions.Length (The_Instructions) loop
          declare
-            Item : constant Lovelace.Lir.Instructions.Instruction :=
-              Instruction_At (The_Instructions, Index);
+            Item : constant Lovelace.Lir.Instructions.Instruction := Instruction_At (The_Instructions, Index);
          begin
             if Scratch_Type_Of (Item.Operation, Core_Type) then
                Needed (Core_Type) := True;
@@ -449,8 +426,7 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       for Slot_Type in Model.Core_Value_Type loop
          if Needed (Slot_Type) then
-            Scratch (Slot_Type) :=
-              Parameter_Count + Model.Length (Local_Types);
+            Scratch (Slot_Type) := Parameter_Count + Model.Length (Local_Types);
             for Unused in 1 .. Scratch_Width (Slot_Type) loop
                Model.Append (Local_Types, Slot_Type);
             end loop;
@@ -458,32 +434,20 @@ package body Lovelace.Compiler.Backend.Lowering is
       end loop;
    end Allocate_Scratch;
 
-   procedure Append_Constant
-     (Item     : Instructions.Instruction;
-      Body_Out : in out Model.Instruction_Sequence) is
+   procedure Append_Constant (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence) is
    begin
       case Item.Operation is
          when Opcodes.Constant_I32 =>
-            Model.Append
-              (Body_Out,
-               (Kind => Model.I32_Constant, Value => Item.Immediate_I32));
+            Model.Append (Body_Out, (Kind => Model.I32_Constant, Value => Item.Immediate_I32));
 
          when Opcodes.Constant_I64 =>
-            Model.Append
-              (Body_Out,
-               (Kind => Model.I64_Constant, Value_I64 => Item.Immediate_I64));
+            Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Item.Immediate_I64));
 
          when Opcodes.Constant_F32 =>
-            Model.Append
-              (Body_Out,
-               (Kind           => Model.F32_Constant,
-                Value_F32_Bits => Item.Immediate_F32));
+            Model.Append (Body_Out, (Kind => Model.F32_Constant, Value_F32_Bits => Item.Immediate_F32));
 
          when Opcodes.Constant_F64 =>
-            Model.Append
-              (Body_Out,
-               (Kind           => Model.F64_Constant,
-                Value_F64_Bits => Item.Immediate_F64));
+            Model.Append (Body_Out, (Kind => Model.F64_Constant, Value_F64_Bits => Item.Immediate_F64));
 
          when others               =>
             null;
@@ -491,17 +455,13 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Append_Constant;
 
    procedure Append_Convert_Ties_Away
-     (Operation : Opcodes.Opcode;
-      Body_Out  : in out Model.Instruction_Sequence;
-      Base      : Natural)
+     (Operation : Opcodes.Opcode; Body_Out : in out Model.Instruction_Sequence; Base : Natural)
    is
       Value     : constant Natural := Base;
       Magnitude : constant Natural := Base + 1;
       Shift     : constant Natural := Base + 2;
       Target    : constant Model.Core_Value_Type :=
-        (if Operation in Opcodes.F64_Convert_I64_S .. Opcodes.F64_Convert_I64_U
-         then Model.F64
-         else Model.F32);
+        (if Operation in Opcodes.F64_Convert_I64_S .. Opcodes.F64_Convert_I64_U then Model.F64 else Model.F32);
       Signed    : constant Boolean :=
         Operation = Opcodes.F32_Convert_I32_S
         or else Operation = Opcodes.F32_Convert_I64_S
@@ -548,23 +508,16 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Append_Convert_Ties_Away;
 
    procedure Append_Float_Constant
-     (Body_Out : in out Model.Instruction_Sequence;
-      Target   : Model.Core_Value_Type;
-      Bits     : Interfaces.Unsigned_64) is
+     (Body_Out : in out Model.Instruction_Sequence; Target : Model.Core_Value_Type; Bits : Interfaces.Unsigned_64) is
    begin
       if Target = Model.F32 then
-         Model.Append
-           (Body_Out,
-            (Kind           => Model.F32_Constant,
-             Value_F32_Bits => Interfaces.Unsigned_32 (Bits)));
+         Model.Append (Body_Out, (Kind => Model.F32_Constant, Value_F32_Bits => Interfaces.Unsigned_32 (Bits)));
       else
-         Model.Append
-           (Body_Out, (Kind => Model.F64_Constant, Value_F64_Bits => Bits));
+         Model.Append (Body_Out, (Kind => Model.F64_Constant, Value_F64_Bits => Bits));
       end if;
    end Append_Float_Constant;
 
-   procedure Append_Kebab_Byte
-     (Byte : Character; Buffer : in out String; Last : in out Natural) is
+   procedure Append_Kebab_Byte (Byte : Character; Buffer : in out String; Last : in out Natural) is
    begin
       if Byte in 'A' .. 'Z' then
          Last := Last + 1;
@@ -579,26 +532,19 @@ package body Lovelace.Compiler.Backend.Lowering is
       end if;
    end Append_Kebab_Byte;
 
-   procedure Append_Kind
-     (Body_Out : in out Model.Instruction_Sequence;
-      Kind     : Model.Core_Instruction_Kind)
-   is
+   procedure Append_Kind (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind) is
       Item : Model.Core_Instruction (Kind);
    begin
       Model.Append (Body_Out, Item);
    end Append_Kind;
 
    procedure Append_Local
-     (Body_Out : in out Model.Instruction_Sequence;
-      Kind     : Model.Core_Instruction_Kind;
-      Index    : Natural) is
+     (Body_Out : in out Model.Instruction_Sequence; Kind : Model.Core_Instruction_Kind; Index : Natural) is
    begin
       if Kind = Model.Local_Set then
-         Model.Append
-           (Body_Out, (Kind => Model.Local_Set, Local_Index => Index));
+         Model.Append (Body_Out, (Kind => Model.Local_Set, Local_Index => Index));
       else
-         Model.Append
-           (Body_Out, (Kind => Model.Local_Get, Local_Index => Index));
+         Model.Append (Body_Out, (Kind => Model.Local_Get, Local_Index => Index));
       end if;
    end Append_Local;
 
@@ -609,14 +555,12 @@ package body Lovelace.Compiler.Backend.Lowering is
       Shift     : Natural)
    is
       Kinds     : constant Typed_Kinds := Kinds_Of (Target);
-      Exact_Clz : constant Interfaces.Integer_64 :=
-        64 - Facts_Of (Target).Precision;
+      Exact_Clz : constant Interfaces.Integer_64 := 64 - Facts_Of (Target).Precision;
    begin
       --  At most Precision significant bits (clz >= 64 - Precision): the convert is exact.
       Append_Local (Body_Out, Model.Local_Get, Magnitude);
       Append_Kind (Body_Out, Model.I64_Clz);
-      Model.Append
-        (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
+      Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
       Append_Kind (Body_Out, Model.I64_Ge_U);
       Append_Kind (Body_Out, Kinds.If_Result);
       Append_Local (Body_Out, Model.Local_Get, Magnitude);
@@ -624,8 +568,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       Append_Kind (Body_Out, Model.Else_Op);
 
       --  Shift := bits dropped; keep one extra bit, add one, drop it: round half up on |n|.
-      Model.Append
-        (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
+      Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Exact_Clz));
       Append_Local (Body_Out, Model.Local_Get, Magnitude);
       Append_Kind (Body_Out, Model.I64_Clz);
       Append_Kind (Body_Out, Model.I64_Sub);
@@ -688,24 +631,17 @@ package body Lovelace.Compiler.Backend.Lowering is
       Append_Kind (Body_Out, Model.End_Op);
    end Append_Mod;
 
-   procedure Append_Reference
-     (Item     : Instructions.Instruction;
-      Body_Out : in out Model.Instruction_Sequence) is
+   procedure Append_Reference (Item : Instructions.Instruction; Body_Out : in out Model.Instruction_Sequence) is
    begin
       case Item.Operation is
          when Opcodes.Call      =>
-            Model.Append
-              (Body_Out,
-               (Kind         => Model.Call_Function,
-                Target_Index => Positive (Item.Target_Index)));
+            Model.Append (Body_Out, (Kind => Model.Call_Function, Target_Index => Positive (Item.Target_Index)));
 
          when Opcodes.Local_Get =>
-            Append_Local
-              (Body_Out, Model.Local_Get, Natural (Item.Local_Index) - 1);
+            Append_Local (Body_Out, Model.Local_Get, Natural (Item.Local_Index) - 1);
 
          when Opcodes.Local_Set =>
-            Append_Local
-              (Body_Out, Model.Local_Set, Natural (Item.Local_Index) - 1);
+            Append_Local (Body_Out, Model.Local_Set, Natural (Item.Local_Index) - 1);
 
          when others            =>
             null;
@@ -713,9 +649,7 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Append_Reference;
 
    procedure Append_Spaceship_Ordered
-     (Body_Out  : in out Model.Instruction_Sequence;
-      Core_Type : Model.Core_Value_Type;
-      Base      : Natural)
+     (Body_Out : in out Model.Instruction_Sequence; Core_Type : Model.Core_Value_Type; Base : Natural)
    is
       Left_Local  : constant Natural := Base;
       Right_Local : constant Natural := Base + 1;
@@ -731,24 +665,18 @@ package body Lovelace.Compiler.Backend.Lowering is
       Append_Kind (Body_Out, Model.I32_Sub);
    end Append_Spaceship_Ordered;
 
-   procedure Append_Start_Function
-     (The_Model : in out Model.Component_Model; Entrypoint_Index : Positive)
-   is
+   procedure Append_Start_Function (The_Model : in out Model.Component_Model; Entrypoint_Index : Positive) is
       Start_Body    : Model.Instruction_Sequence := Model.Empty_Instructions;
-      Start_Index   : constant Positive :=
-        Model.Function_Count (The_Model) + 1;
+      Start_Index   : constant Positive := Model.Function_Count (The_Model) + 1;
       Start_Results : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
    begin
-      Model.Append
-        (Start_Body,
-         (Kind => Model.Call_Function, Target_Index => Entrypoint_Index));
+      Model.Append (Start_Body, (Kind => Model.Call_Function, Target_Index => Entrypoint_Index));
       Model.Append (Start_Body, (Kind => Model.I32_Constant, Value => 0));
       Model.Append (Sequence => Start_Results, The_Type => Model.I32);
 
       Model.Append_Function
         (The_Model,
-         (Name            =>
-            Ada.Strings.Unbounded.To_Unbounded_String ("_start"),
+         (Name            => Ada.Strings.Unbounded.To_Unbounded_String ("_start"),
           Parameter_Types => Model.Empty_Parameters,
           Local_Types     => Model.Empty_Locals,
           Result_Types    => Start_Results,
@@ -757,16 +685,12 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       Model.Append_Export
         (The_Model,
-         (Export_Name         =>
-            Ada.Strings.Unbounded.To_Unbounded_String
-              (Model.Wasi_Cli_Run_Export_Name),
+         (Export_Name         => Ada.Strings.Unbounded.To_Unbounded_String (Model.Wasi_Cli_Run_Export_Name),
           Core_Function_Index => Start_Index,
           Returns_Result      => True));
    end Append_Start_Function;
 
-   procedure Append_Zero
-     (Body_Out  : in out Model.Instruction_Sequence;
-      Core_Type : Model.Core_Value_Type) is
+   procedure Append_Zero (Body_Out : in out Model.Instruction_Sequence; Core_Type : Model.Core_Value_Type) is
    begin
       if Core_Type = Model.I64 then
          Model.Append (Body_Out, (Kind => Model.I64_Constant, Value_I64 => 0));
@@ -775,19 +699,12 @@ package body Lovelace.Compiler.Backend.Lowering is
       end if;
    end Append_Zero;
 
-   function Check_Signature
-     (The_Subroutine : Subroutines.Subroutine) return Lower_Result
-   is
-      The_Signature   : constant Subroutines.Signature :=
-        Subroutines.Get_Signature (The_Subroutine);
-      Source_Name     : constant String :=
-        Ada.Strings.Unbounded.To_String (The_Signature.Name);
-      Parameter_Count : constant Natural :=
-        Types.Length (The_Signature.Parameters);
+   function Check_Signature (The_Subroutine : Subroutines.Subroutine) return Lower_Result is
+      The_Signature   : constant Subroutines.Signature := Subroutines.Get_Signature (The_Subroutine);
+      Source_Name     : constant String := Ada.Strings.Unbounded.To_String (The_Signature.Name);
+      Parameter_Count : constant Natural := Types.Length (The_Signature.Parameters);
    begin
-      if Subroutines.Has_Entrypoint (Subroutines.Get_Flags (The_Subroutine))
-        and then Parameter_Count > 0
-      then
+      if Subroutines.Has_Entrypoint (Subroutines.Get_Flags (The_Subroutine)) and then Parameter_Count > 0 then
          return
            Failure
              (Unsupported_Type,
@@ -799,9 +716,8 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Check_Signature;
 
    procedure Close_Short_Circuit
-     (Body_Out : in out Model.Instruction_Sequence;
-      Pending  : in out Pending_Vectors.Vector;
-      Balanced : in out Boolean) is
+     (Body_Out : in out Model.Instruction_Sequence; Pending : in out Pending_Vectors.Vector; Balanced : in out Boolean)
+   is
    begin
       if Pending.Is_Empty then
          Balanced := False;
@@ -816,21 +732,15 @@ package body Lovelace.Compiler.Backend.Lowering is
       Pending.Delete_Last;
    end Close_Short_Circuit;
 
-   function Failure
-     (Code : Backend_Error_Code; Detail : String) return Lower_Result is
+   function Failure (Code : Backend_Error_Code; Detail : String) return Lower_Result is
    begin
       return (Ok => False, Error => Make_Error (Code, Detail));
    end Failure;
 
    function Is_Component_Export
-     (The_Flags       : Subroutines.Subroutine_Flags;
-      Parameter_Count : Natural;
-      Return_Count    : Natural) return Boolean is
+     (The_Flags : Subroutines.Subroutine_Flags; Parameter_Count : Natural; Return_Count : Natural) return Boolean is
    begin
-      return
-        Subroutines.Has_Export (The_Flags)
-        and then Parameter_Count = 0
-        and then Return_Count = 0;
+      return Subroutines.Has_Export (The_Flags) and then Parameter_Count = 0 and then Return_Count = 0;
    end Is_Component_Export;
 
    function Kebab_Export_Name (Name : String) return String is
@@ -846,18 +756,13 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Kebab_Export_Name;
 
    function Lower
-     (The_Module : Lovelace.Lir.Modules.Module) return Lower_Result
+     (The_Module : Lovelace.Lir.Modules.Module; Strategy : Memory.Memory_Strategy := Memory.Arena) return Lower_Result
    is
-      Validation : constant Errors.Validation_Results.Result :=
-        Modules.Validate (The_Module);
+      Validation : constant Errors.Validation_Results.Result := Modules.Validate (The_Module);
    begin
       case Validation.Ok is
          when False =>
-            return
-              Failure
-                (Invalid_Module,
-                 "LIR Validate failed: "
-                 & Errors.Error_Code'Image (Validation.Error));
+            return Failure (Invalid_Module, "LIR Validate failed: " & Errors.Error_Code'Image (Validation.Error));
 
          when True  =>
             null;
@@ -865,26 +770,26 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       declare
          The_Model        : Model.Component_Model :=
-           Model.Create
-             (Modules.Name (The_Module), Modules.Module_Version (The_Module));
+           Model.Create (Modules.Name (The_Module), Modules.Module_Version (The_Module));
          Entrypoint_Index : Natural := 0;
+         Needs_Memory     : constant Boolean := Module_Needs_Memory (The_Module) or else Module_Has_Stdout (The_Module);
+         Helper_Base      : constant Natural := (if Needs_Memory then Modules.Subroutine_Count (The_Module) + 1 else 0);
       begin
-         for Dependency_Index in 1 .. Modules.Dependency_Count (The_Module)
-         loop
+         for Dependency_Index in 1 .. Modules.Dependency_Count (The_Module) loop
             Model.Append_Dependency
               (The_Model,
                Modules.Dependency_Name (The_Module, Dependency_Index),
                Modules.Dependency_Version (The_Module, Dependency_Index));
          end loop;
 
-         for Subroutine_Index in 1 .. Modules.Subroutine_Count (The_Module)
-         loop
+         for Subroutine_Index in 1 .. Modules.Subroutine_Count (The_Module) loop
             declare
                Outcome : constant Lower_Result :=
                  Lower_Subroutine
                    (The_Module       => The_Module,
                     The_Model        => The_Model,
                     Subroutine_Index => Subroutine_Index,
+                    Helper_Base      => Helper_Base,
                     Entrypoint_Index => Entrypoint_Index);
             begin
                if not Outcome.Ok then
@@ -892,6 +797,10 @@ package body Lovelace.Compiler.Backend.Lowering is
                end if;
             end;
          end loop;
+
+         if Helper_Base /= 0 then
+            Append_Runtime (The_Model, Positive (Helper_Base), Strategy);
+         end if;
 
          if Entrypoint_Index /= 0 then
             Append_Start_Function (The_Model, Entrypoint_Index);
@@ -902,50 +811,36 @@ package body Lovelace.Compiler.Backend.Lowering is
    end Lower;
 
    procedure Lower_Expanded
-     (Operation : Opcodes.Opcode;
-      Body_Out  : in out Model.Instruction_Sequence;
-      Scratch   : Scratch_Slots) is
+     (Operation : Opcodes.Opcode; Body_Out : in out Model.Instruction_Sequence; Scratch : Scratch_Slots) is
    begin
       case Operation is
          when Opcodes.Mod_I32       =>
-            Append_Mod
-              (Body_Out,
-               Model.I32,
-               Scratch (Model.I32),
-               Scratch (Model.I32) + 1);
+            Append_Mod (Body_Out, Model.I32, Scratch (Model.I32), Scratch (Model.I32) + 1);
 
          when Opcodes.Spaceship_I32 =>
-            Append_Spaceship_Ordered
-              (Body_Out, Model.I32, Scratch (Model.I32));
+            Append_Spaceship_Ordered (Body_Out, Model.I32, Scratch (Model.I32));
 
          when Opcodes.Mod_I64       =>
-            Append_Mod
-              (Body_Out,
-               Model.I64,
-               Scratch (Model.I64),
-               Scratch (Model.I64) + 1);
+            Append_Mod (Body_Out, Model.I64, Scratch (Model.I64), Scratch (Model.I64) + 1);
 
          when Opcodes.Spaceship_I64 =>
-            Append_Spaceship_Ordered
-              (Body_Out, Model.I64, Scratch (Model.I64));
+            Append_Spaceship_Ordered (Body_Out, Model.I64, Scratch (Model.I64));
 
          when Opcodes.Spaceship_F32 =>
-            Append_Spaceship_Ordered
-              (Body_Out, Model.F32, Scratch (Model.F32));
+            Append_Spaceship_Ordered (Body_Out, Model.F32, Scratch (Model.F32));
 
          when Opcodes.Spaceship_F64 =>
-            Append_Spaceship_Ordered
-              (Body_Out, Model.F64, Scratch (Model.F64));
+            Append_Spaceship_Ordered (Body_Out, Model.F64, Scratch (Model.F64));
 
          when others                =>
-            Append_Convert_Ties_Away
-              (Operation, Body_Out, Scratch (Model.I64));
+            Append_Convert_Ties_Away (Operation, Body_Out, Scratch (Model.I64));
       end case;
    end Lower_Expanded;
 
    procedure Lower_Instruction_Body
      (The_Instructions : Instructions.Instruction_Sequence;
       Parameter_Count  : Natural;
+      Helper_Base      : Natural;
       Local_Types      : in out Model.Core_Local_Sequence;
       Body_Out         : out Model.Instruction_Sequence;
       Outcome          : out Lower_Result)
@@ -960,46 +855,38 @@ package body Lovelace.Compiler.Backend.Lowering is
    begin
       Body_Out := Model.Empty_Instructions;
 
-      Allocate_Scratch
-        (The_Instructions, Parameter_Count, Local_Types, Scratch);
+      Allocate_Scratch (The_Instructions, Parameter_Count, Local_Types, Scratch);
 
       for Index in 1 .. Instructions.Length (The_Instructions) loop
          --  LIR Validate already rejected zero Target_Index / Local_Index.
          declare
-            Item : constant Instructions.Instruction :=
-              Instructions.Element (The_Instructions, Index);
+            Item : constant Instructions.Instruction := Instructions.Element (The_Instructions, Index);
          begin
             case Item.Operation is
-               when Opcodes.And_Then_I32
-                  | Opcodes.Or_Else_I32
-                  | Opcodes.End_Short_Circuit                             =>
-                  Lower_Short_Circuit
-                    (Item.Operation, Body_Out, Pending, Sc_Balanced);
+               when Opcodes.And_Then_I32 | Opcodes.Or_Else_I32 | Opcodes.End_Short_Circuit =>
+                  Lower_Short_Circuit (Item.Operation, Body_Out, Pending, Sc_Balanced);
 
-               when Opcodes.If_I32 | Opcodes.Else_Branch | Opcodes.End_If =>
-                  Lower_Structured_If
-                    (Item.Operation, Body_Out, If_Depth, If_Balanced);
+               when Opcodes.If_I32 | Opcodes.Else_Branch | Opcodes.End_If                  =>
+                  Lower_Structured_If (Item.Operation, Body_Out, If_Depth, If_Balanced);
 
                when Opcodes.If_Result_I32
                   | Opcodes.If_Result_I64
                   | Opcodes.If_Result_F32
                   | Opcodes.If_Result_F64
                   | Opcodes.Else_Result
-                  | Opcodes.End_If_Result                                 =>
-                  Lower_Result_If
-                    (Item.Operation, Body_Out, If_Depth, If_Balanced);
+                  | Opcodes.End_If_Result                                                  =>
+                  Lower_Result_If (Item.Operation, Body_Out, If_Depth, If_Balanced);
 
                when Opcodes.Block
                   | Opcodes.Begin_Loop
                   | Opcodes.End_Block
                   | Opcodes.End_Loop
                   | Opcodes.Br
-                  | Opcodes.Br_If                                         =>
-                  Lower_Structured_Loop
-                    (Item, Body_Out, Structures, Loop_Balanced);
+                  | Opcodes.Br_If                                                          =>
+                  Lower_Structured_Loop (Item, Body_Out, Structures, Loop_Balanced);
 
-               when others                                                =>
-                  Lower_One_Instruction (Item, Body_Out, Scratch);
+               when others                                                                 =>
+                  Lower_One_Instruction (Item, Helper_Base, Body_Out, Scratch);
             end case;
          end;
       end loop;
@@ -1011,22 +898,13 @@ package body Lovelace.Compiler.Backend.Lowering is
          function Balance_Outcome return Lower_Result is
          begin
             if not Sc_Balanced or else not Pending.Is_Empty then
-               return
-                 Failure
-                   (Invalid_Module,
-                    "unbalanced short-circuit delimiters in LIR subroutine body");
+               return Failure (Invalid_Module, "unbalanced short-circuit delimiters in LIR subroutine body");
             end if;
             if not If_Balanced or else If_Depth /= 0 then
-               return
-                 Failure
-                   (Invalid_Module,
-                    "unbalanced if delimiters in LIR subroutine body");
+               return Failure (Invalid_Module, "unbalanced if delimiters in LIR subroutine body");
             end if;
             if not Loop_Balanced or else not Structures.Is_Empty then
-               return
-                 Failure
-                   (Invalid_Module,
-                    "unbalanced block/loop delimiters in LIR subroutine body");
+               return Failure (Invalid_Module, "unbalanced block/loop delimiters in LIR subroutine body");
             end if;
             return Success;
          end Balance_Outcome;
@@ -1040,14 +918,13 @@ package body Lovelace.Compiler.Backend.Lowering is
       The_Model       : in out Model.Component_Model;
       The_Subroutine  : Subroutines.Subroutine;
       Parameter_Types : Model.Core_Parameter_Sequence;
+      Helper_Base     : Natural;
       Local_Types     : out Model.Core_Local_Sequence;
       Body_Out        : out Model.Instruction_Sequence) return Lower_Result
    is
       pragma Unreferenced (Parameter_Types);
-      The_Signature : constant Subroutines.Signature :=
-        Subroutines.Get_Signature (The_Subroutine);
-      Source_Name   : constant String :=
-        Ada.Strings.Unbounded.To_String (The_Signature.Name);
+      The_Signature : constant Subroutines.Signature := Subroutines.Get_Signature (The_Subroutine);
+      Source_Name   : constant String := Ada.Strings.Unbounded.To_String (The_Signature.Name);
       Owner_Module  : Ada.Strings.Unbounded.Unbounded_String;
       Proc_Name     : Ada.Strings.Unbounded.Unbounded_String;
       Matched       : Intrinsics.Intrinsic_Kind_Option;
@@ -1065,35 +942,79 @@ package body Lovelace.Compiler.Backend.Lowering is
            Parameters      => The_Signature.Parameters);
 
       if not Matched.Present then
-         return
-           Failure
-             (Internal_Error,
-              "backend intrinsic table miss for subroutine " & Source_Name);
+         return Failure (Internal_Error, "backend intrinsic table miss for subroutine " & Source_Name);
+      end if;
+
+      if Helper_Base = 0 then
+         return Failure (Internal_Error, "stdout print requires the arena helper base");
       end if;
 
       case Matched.Kind is
          when Intrinsics.Print_Integer_Stdout =>
             --  Match_Intrinsic already requires a single I32 parameter.
-            Native_Print.Synthesize (Local_Types, Body_Out);
+            Native_Print.Synthesize (Positive (Helper_Base), Local_Types, Body_Out);
             Model.Enable_Wasi_Stdout (The_Model);
       end case;
 
       return Success;
    end Lower_Intrinsic_Body;
 
+   procedure Lower_Memory_Helper
+     (Operation : Opcodes.Opcode; Helper_Base : Natural; Body_Out : in out Model.Instruction_Sequence) is
+   begin
+      case Operation is
+         when Opcodes.Memory_Allocate   =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Allocate_Helper_Offset)));
+
+         when Opcodes.Memory_Deallocate =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Deallocate_Helper_Offset)));
+
+         when Opcodes.Memory_Save       =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Save_Helper_Offset)));
+
+         when Opcodes.Memory_Restore    =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Restore_Helper_Offset)));
+
+         when Opcodes.Memory_Reset      =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Reset_Helper_Offset)));
+
+         when Opcodes.Memory_Fill       =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Fill_Helper_Offset)));
+
+         when others                    =>
+            null;
+      end case;
+   end Lower_Memory_Helper;
+
    procedure Lower_One_Instruction
-     (Item     : Instructions.Instruction;
-      Body_Out : in out Model.Instruction_Sequence;
-      Scratch  : Scratch_Slots) is
+     (Item        : Instructions.Instruction;
+      Helper_Base : Natural;
+      Body_Out    : in out Model.Instruction_Sequence;
+      Scratch     : Scratch_Slots) is
    begin
       case Item.Operation is
-         when Opcodes.Constant_I32
-            | Opcodes.Constant_I64
-            | Opcodes.Constant_F32
-            | Opcodes.Constant_F64                                 =>
+         when Opcodes.Constant_I32 | Opcodes.Constant_I64 | Opcodes.Constant_F32 | Opcodes.Constant_F64 =>
             Append_Constant (Item, Body_Out);
 
-         when Opcodes.Call | Opcodes.Local_Get | Opcodes.Local_Set =>
+         when Opcodes.Call | Opcodes.Local_Get | Opcodes.Local_Set                                      =>
             Append_Reference (Item, Body_Out);
 
          when Opcodes.Mod_I32
@@ -1107,10 +1028,18 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.F32_Convert_I64_S
             | Opcodes.F32_Convert_I64_U
             | Opcodes.F64_Convert_I64_S
-            | Opcodes.F64_Convert_I64_U                            =>
+            | Opcodes.F64_Convert_I64_U                                                                 =>
             Lower_Expanded (Item.Operation, Body_Out, Scratch);
 
-         when others                                               =>
+         when Opcodes.Memory_Allocate
+            | Opcodes.Memory_Deallocate
+            | Opcodes.Memory_Save
+            | Opcodes.Memory_Restore
+            | Opcodes.Memory_Reset
+            | Opcodes.Memory_Fill                                                                       =>
+            Lower_Memory_Helper (Item.Operation, Helper_Base, Body_Out);
+
+         when others                                                                                    =>
             --  Structured delimiters are lowered by Lower_Short_Circuit / Lower_Structured_If /
             --  Lower_Result_If; No_Operation has no direct entry.
             if Direct_Kinds (Item.Operation).Present then
@@ -1247,8 +1176,7 @@ package body Lovelace.Compiler.Backend.Lowering is
          if Depth >= Natural (Open.Length) then
             Balanced := False;
          elsif Conditional then
-            Model.Append
-              (Body_Out, (Kind => Model.Br_If, Label_Depth => Depth));
+            Model.Append (Body_Out, (Kind => Model.Br_If, Label_Depth => Depth));
          else
             Model.Append (Body_Out, (Kind => Model.Br, Label_Depth => Depth));
          end if;
@@ -1284,21 +1212,16 @@ package body Lovelace.Compiler.Backend.Lowering is
      (The_Module       : Modules.Module;
       The_Model        : in out Model.Component_Model;
       Subroutine_Index : Positive;
+      Helper_Base      : Natural;
       Entrypoint_Index : in out Natural) return Lower_Result
    is
-      The_Subroutine    : constant Subroutines.Subroutine :=
-        Modules.Get_Subroutine (The_Module, Subroutine_Index);
-      The_Signature     : constant Subroutines.Signature :=
-        Subroutines.Get_Signature (The_Subroutine);
-      The_Flags         : constant Subroutines.Subroutine_Flags :=
-        Subroutines.Get_Flags (The_Subroutine);
-      Source_Name       : constant String :=
-        Ada.Strings.Unbounded.To_String (The_Signature.Name);
+      The_Subroutine    : constant Subroutines.Subroutine := Modules.Get_Subroutine (The_Module, Subroutine_Index);
+      The_Signature     : constant Subroutines.Signature := Subroutines.Get_Signature (The_Subroutine);
+      The_Flags         : constant Subroutines.Subroutine_Flags := Subroutines.Get_Flags (The_Subroutine);
+      Source_Name       : constant String := Ada.Strings.Unbounded.To_String (The_Signature.Name);
       Component_Export  : constant Boolean :=
         Is_Component_Export
-          (The_Flags,
-           Types.Length (The_Signature.Parameters),
-           Types.Length (The_Signature.Return_Types));
+          (The_Flags, Types.Length (The_Signature.Parameters), Types.Length (The_Signature.Return_Types));
       Body_Out          : Model.Instruction_Sequence;
       Local_Types       : Model.Core_Local_Sequence;
       Parameter_Types   : Model.Core_Parameter_Sequence;
@@ -1308,17 +1231,14 @@ package body Lovelace.Compiler.Backend.Lowering is
       --  Do not keep a mutable Lower_Result across Ok True/False: assigning a
       --  different discriminant finalizes/adjusts controlled The_Model and
       --  CONSTRAINT_ERROR/PROGRAM_ERROR under gnatcov (build-in-place).
-      Signature_Outcome : constant Lower_Result :=
-        Check_Signature (The_Subroutine);
+      Signature_Outcome : constant Lower_Result := Check_Signature (The_Subroutine);
    begin
       if not Signature_Outcome.Ok then
          return Signature_Outcome;
       end if;
 
       if not Map_Parameters
-               (Parameters => The_Signature.Parameters,
-                Mapped     => Parameter_Types,
-                Detail     => Parameter_Detail)
+               (Parameters => The_Signature.Parameters, Mapped => Parameter_Types, Detail => Parameter_Detail)
       then
          return
            Failure
@@ -1329,16 +1249,8 @@ package body Lovelace.Compiler.Backend.Lowering is
               & Ada.Strings.Unbounded.To_String (Parameter_Detail));
       end if;
 
-      pragma
-        Annotate
-          (Xcov,
-           Exempt_On,
-           "Unit in Return_Types rejected by LIR Validate before Map_Results");
-      if not Map_Results
-               (Returns => The_Signature.Return_Types,
-                Mapped  => Result_Types,
-                Detail  => Result_Detail)
-      then
+      pragma Annotate (Xcov, Exempt_On, "Unit in Return_Types rejected by LIR Validate before Map_Results");
+      if not Map_Results (Returns => The_Signature.Return_Types, Mapped => Result_Types, Detail => Result_Detail) then
          return
            Failure
              (Unsupported_Type,
@@ -1356,6 +1268,7 @@ package body Lovelace.Compiler.Backend.Lowering is
               The_Model       => The_Model,
               The_Subroutine  => The_Subroutine,
               Parameter_Types => Parameter_Types,
+              Helper_Base     => Helper_Base,
               Local_Types     => Local_Types,
               Body_Out        => Body_Out);
       begin
@@ -1368,9 +1281,7 @@ package body Lovelace.Compiler.Backend.Lowering is
         (The_Model,
          (Name            =>
             Ada.Strings.Unbounded.To_Unbounded_String
-              (if Component_Export
-               then Kebab_Export_Name (Source_Name)
-               else Source_Name),
+              (if Component_Export then Kebab_Export_Name (Source_Name) else Source_Name),
           Parameter_Types => Parameter_Types,
           Local_Types     => Local_Types,
           Result_Types    => Result_Types,
@@ -1380,9 +1291,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       if Component_Export then
          Model.Append_Export
            (The_Model,
-            (Export_Name         =>
-               Ada.Strings.Unbounded.To_Unbounded_String
-                 (Kebab_Export_Name (Source_Name)),
+            (Export_Name         => Ada.Strings.Unbounded.To_Unbounded_String (Kebab_Export_Name (Source_Name)),
              Core_Function_Index => Subroutine_Index,
              Returns_Result      => False));
       end if;
@@ -1395,11 +1304,11 @@ package body Lovelace.Compiler.Backend.Lowering is
       The_Model       : in out Model.Component_Model;
       The_Subroutine  : Subroutines.Subroutine;
       Parameter_Types : Model.Core_Parameter_Sequence;
+      Helper_Base     : Natural;
       Local_Types     : out Model.Core_Local_Sequence;
       Body_Out        : out Model.Instruction_Sequence) return Lower_Result
    is
-      The_Flags : constant Subroutines.Subroutine_Flags :=
-        Subroutines.Get_Flags (The_Subroutine);
+      The_Flags : constant Subroutines.Subroutine_Flags := Subroutines.Get_Flags (The_Subroutine);
    begin
       Local_Types := Model.Empty_Locals;
       Body_Out := Model.Empty_Instructions;
@@ -1411,6 +1320,7 @@ package body Lovelace.Compiler.Backend.Lowering is
               The_Model       => The_Model,
               The_Subroutine  => The_Subroutine,
               Parameter_Types => Parameter_Types,
+              Helper_Base     => Helper_Base,
               Local_Types     => Local_Types,
               Body_Out        => Body_Out);
       end if;
@@ -1424,26 +1334,17 @@ package body Lovelace.Compiler.Backend.Lowering is
          Local_Detail : Ada.Strings.Unbounded.Unbounded_String;
          Locals_Ok    : constant Boolean :=
            Map_Locals
-             (Locals => Subroutines.Get_Locals (The_Subroutine),
-              Mapped => Local_Types,
-              Detail => Local_Detail);
+             (Locals => Subroutines.Get_Locals (The_Subroutine), Mapped => Local_Types, Detail => Local_Detail);
       begin
          if not Locals_Ok then
             declare
-               The_Signature   : constant Subroutines.Signature :=
-                 Get_Signature (The_Subroutine);
-               Subroutine_Name : constant String :=
-                 Unbounded_Text (The_Signature.Name);
-               Detail_Text     : constant String :=
-                 Unbounded_Text (Local_Detail);
+               The_Signature   : constant Subroutines.Signature := Get_Signature (The_Subroutine);
+               Subroutine_Name : constant String := Unbounded_Text (The_Signature.Name);
+               Detail_Text     : constant String := Unbounded_Text (Local_Detail);
             begin
                return
                  Failure
-                   (Unsupported_Type,
-                    "unsupported local type in subroutine "
-                    & Subroutine_Name
-                    & ": "
-                    & Detail_Text);
+                   (Unsupported_Type, "unsupported local type in subroutine " & Subroutine_Name & ": " & Detail_Text);
             end;
          end if;
       end;
@@ -1454,6 +1355,7 @@ package body Lovelace.Compiler.Backend.Lowering is
          Lower_Instruction_Body
            (The_Instructions => Subroutines.Get_Instructions (The_Subroutine),
             Parameter_Count  => Model.Length (Parameter_Types),
+            Helper_Base      => Helper_Base,
             Local_Types      => Local_Types,
             Body_Out         => Body_Out,
             Outcome          => Body_Outcome);
@@ -1461,32 +1363,25 @@ package body Lovelace.Compiler.Backend.Lowering is
       end;
    end Lower_Subroutine_Body;
 
-   function Map_Core_Parameter_Type
-     (The_Type : Types.Value_Type; Mapped : out Model.Core_Value_Type)
-      return Boolean is
+   function Map_Core_Parameter_Type (The_Type : Types.Value_Type; Mapped : out Model.Core_Value_Type) return Boolean is
    begin
       case The_Type is
-         when Types.Unit            =>
+         when Types.Unit                                                          =>
             return False;
 
-         when Types.I8
-            | Types.I16
-            | Types.I32
-            | Types.U8
-            | Types.U16
-            | Types.U32             =>
+         when Types.I8 | Types.I16 | Types.I32 | Types.U8 | Types.U16 | Types.U32 =>
             Mapped := Model.I32;
             return True;
 
-         when Types.I64 | Types.U64 =>
+         when Types.I64 | Types.U64                                               =>
             Mapped := Model.I64;
             return True;
 
-         when Types.F32             =>
+         when Types.F32                                                           =>
             Mapped := Model.F32;
             return True;
 
-         when Types.F64             =>
+         when Types.F64                                                           =>
             Mapped := Model.F64;
             return True;
       end case;
@@ -1502,8 +1397,7 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       for Index in 1 .. Types.Length (Locals) loop
          declare
-            The_Local : constant Types.Parameter :=
-              Types.Element (Locals, Index);
+            The_Local : constant Types.Parameter := Types.Element (Locals, Index);
             Core_Type : Model.Core_Value_Type;
          begin
             if not Map_Core_Parameter_Type (The_Local.The_Type, Core_Type) then
@@ -1525,20 +1419,17 @@ package body Lovelace.Compiler.Backend.Lowering is
    function Map_Parameters
      (Parameters : Types.Parameter_Sequence;
       Mapped     : in out Model.Core_Parameter_Sequence;
-      Detail     : in out Ada.Strings.Unbounded.Unbounded_String)
-      return Boolean is
+      Detail     : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean is
    begin
       Mapped := Model.Empty_Parameters;
       Detail := Ada.Strings.Unbounded.Null_Unbounded_String;
 
       for Index in 1 .. Types.Length (Parameters) loop
          declare
-            The_Parameter : constant Types.Parameter :=
-              Types.Element (Parameters, Index);
+            The_Parameter : constant Types.Parameter := Types.Element (Parameters, Index);
             Core_Type     : Model.Core_Value_Type;
          begin
-            if not Map_Core_Parameter_Type (The_Parameter.The_Type, Core_Type)
-            then
+            if not Map_Core_Parameter_Type (The_Parameter.The_Type, Core_Type) then
                Detail :=
                  Ada.Strings.Unbounded.To_Unbounded_String
                    (Ada.Strings.Unbounded.To_String (The_Parameter.Name)
@@ -1557,27 +1448,19 @@ package body Lovelace.Compiler.Backend.Lowering is
    function Map_Results
      (Returns : Types.Value_Type_Sequence;
       Mapped  : in out Model.Core_Parameter_Sequence;
-      Detail  : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean
-   is
+      Detail  : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean is
    begin
       Mapped := Model.Empty_Parameters;
       Detail := Ada.Strings.Unbounded.Null_Unbounded_String;
 
       for Index in 1 .. Types.Length (Returns) loop
          declare
-            The_Type  : constant Types.Value_Type :=
-              Types.Element (Returns, Index);
+            The_Type  : constant Types.Value_Type := Types.Element (Returns, Index);
             Core_Type : Model.Core_Value_Type;
          begin
-            pragma
-              Annotate
-                (Xcov,
-                 Exempt_On,
-                 "Unit result types rejected by LIR Validate");
+            pragma Annotate (Xcov, Exempt_On, "Unit result types rejected by LIR Validate");
             if not Map_Core_Parameter_Type (The_Type, Core_Type) then
-               Detail :=
-                 Ada.Strings.Unbounded.To_Unbounded_String
-                   (Types.Value_Type'Image (The_Type));
+               Detail := Ada.Strings.Unbounded.To_Unbounded_String (Types.Value_Type'Image (The_Type));
                return False;
             end if;
             pragma Annotate (Xcov, Exempt_Off);
@@ -1589,10 +1472,46 @@ package body Lovelace.Compiler.Backend.Lowering is
       return True;
    end Map_Results;
 
+   function Module_Has_Stdout (The_Module : Modules.Module) return Boolean is
+   begin
+      for Subroutine_Index in 1 .. Modules.Subroutine_Count (The_Module) loop
+         declare
+            The_Subroutine : constant Subroutines.Subroutine := Modules.Get_Subroutine (The_Module, Subroutine_Index);
+            The_Flags      : constant Subroutines.Subroutine_Flags := Subroutines.Get_Flags (The_Subroutine);
+         begin
+            if Subroutines.Has_Intrinsic (The_Flags) then
+               declare
+                  The_Signature : constant Subroutines.Signature := Subroutines.Get_Signature (The_Subroutine);
+                  Source_Name   : constant String := Ada.Strings.Unbounded.To_String (The_Signature.Name);
+                  Owner_Module  : Ada.Strings.Unbounded.Unbounded_String;
+                  Proc_Name     : Ada.Strings.Unbounded.Unbounded_String;
+                  Matched       : Intrinsics.Intrinsic_Kind_Option;
+               begin
+                  Intrinsics.Split_Lir_Subroutine_Name
+                    (Root_Module_Name => Modules.Name (The_Module),
+                     Lir_Name         => Source_Name,
+                     Module_Name      => Owner_Module,
+                     Subroutine_Name  => Proc_Name);
+                  Matched :=
+                    Intrinsics.Match_Intrinsic
+                      (Module_Name     => Ada.Strings.Unbounded.To_String (Owner_Module),
+                       Subroutine_Name => Ada.Strings.Unbounded.To_String (Proc_Name),
+                       Return_Types    => The_Signature.Return_Types,
+                       Parameters      => The_Signature.Parameters);
+                  if Matched.Present then
+                     return True;
+                  end if;
+               end;
+            end if;
+         end;
+      end loop;
+
+      return False;
+   end Module_Has_Stdout;
+
    function Record_Entrypoint
-     (The_Flags        : Subroutines.Subroutine_Flags;
-      Subroutine_Index : Positive;
-      Entrypoint_Index : in out Natural) return Lower_Result is
+     (The_Flags : Subroutines.Subroutine_Flags; Subroutine_Index : Positive; Entrypoint_Index : in out Natural)
+      return Lower_Result is
    begin
       if Subroutines.Has_Entrypoint (The_Flags) then
          --  LIR Validate already rejected a second Entrypoint_Flag.
@@ -1602,9 +1521,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       return Success;
    end Record_Entrypoint;
 
-   function Scratch_Type_Of
-     (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type)
-      return Boolean is
+   function Scratch_Type_Of (Operation : Opcodes.Opcode; Core_Type : out Model.Core_Value_Type) return Boolean is
    begin
       Core_Type := Model.I32;
       case Operation is
@@ -1638,8 +1555,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       return (Ok => True, The_Model => Model.Create (""));
    end Success;
 
-   function Trim_Kebab_Dashes (Buffer : String; Last : Natural) return String
-   is
+   function Trim_Kebab_Dashes (Buffer : String; Last : Natural) return String is
       First : Natural := 1;
       Stop  : Natural := Last;
    begin

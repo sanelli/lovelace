@@ -50,15 +50,15 @@ Thresholds live in the scripts and must match this table:
 
 | Metric | Gate |
 | --- | --- |
-| Statement coverage | ≥ **95%** |
+| Statement coverage | ≥ **97%** |
 | Decision coverage | ≥ **95%** |
-| Subprogram / fun_call (combined Function+call fully covered) | ≥ **95%** |
+| Subprogram / fun_call (combined Function+call fully covered) | ≥ **97%** |
 | Cyclomatic complexity (per unit) | ≤ **10** |
 | Essential complexity (per unit) | ≤ **10** |
 | Max loop nesting (per unit) | ≤ **4** |
-| CRAP (per joined unit) | ≤ **30** |
-| Average CRAP | ≤ **4** |
-| Uncovered call sites (report count) | ≤ **75** |
+| CRAP (per joined unit) | ≤ **15** |
+| Average CRAP | ≤ **3** |
+| Uncovered call sites (report count) | ≤ **55** |
 
 Coupling and extra exits are **info only**.
 

@@ -89,6 +89,9 @@ package body Lovelace.Main.Tests.Help is
       AUnit.Assertions.Assert
         (Ada.Strings.Fixed.Index (Ada.Strings.Unbounded.To_String (Contents), "--no-warnings") > 0,
          "help compile mentions --no-warnings");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Fixed.Index (Ada.Strings.Unbounded.To_String (Contents), "--memory-strategy") > 0,
+         "help compile mentions --memory-strategy");
    end Test_Help_Build_Topic;
 
    procedure Test_Help_General (The_Test : in out Fixture) is
@@ -165,6 +168,18 @@ package body Lovelace.Main.Tests.Help is
       AUnit.Assertions.Assert (Capture_Help (Help_Topic, Path), "help help");
       AUnit.Assertions.Assert
         (Ada.Strings.Fixed.Index (Read_And_Delete (Path), "lovelace help") > 0, "help topic text");
+
+      Help_Topic.Clear;
+      Help_Topic.Append ("list-versions");
+      AUnit.Assertions.Assert (Capture_Help (Help_Topic, Path), "help list-versions");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Fixed.Index (Read_And_Delete (Path), "list-versions") > 0, "list-versions topic text");
+
+      Help_Topic.Clear;
+      Help_Topic.Append ("switch-version");
+      AUnit.Assertions.Assert (Capture_Help (Help_Topic, Path), "help switch-version");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Fixed.Index (Read_And_Delete (Path), "switch-version") > 0, "switch-version topic text");
 
       Version_Topic.Append ("version");
       AUnit.Assertions.Assert (Capture_Help (Version_Topic, Path), "help version");

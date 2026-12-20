@@ -103,8 +103,7 @@ package body Lovelace.Lir.Tests.Suite is
         (Text_Caller.Create
            ("text .tlir: subroutine goldens", Lovelace.Lir.Tests.Text_Format.Test_Subroutine_Goldens'Access));
       Result.Add_Test
-        (Text_Caller.Create
-           ("text .tlir: numeric tokens", Lovelace.Lir.Tests.Text_Format.Test_Numeric_Tokens'Access));
+        (Text_Caller.Create ("text .tlir: numeric tokens", Lovelace.Lir.Tests.Text_Format.Test_Numeric_Tokens'Access));
       Result.Add_Test
         (Text_Caller.Create ("text .tlir: write file", Lovelace.Lir.Tests.Text_Format.Test_Write_Tlir'Access));
       Result.Add_Test
@@ -124,6 +123,9 @@ package body Lovelace.Lir.Tests.Suite is
         (Types_Caller.Create
            ("type codes: numeric opcode words", Lovelace.Lir.Tests.Type_Codes.Test_Numeric_Opcode_Words'Access));
 
+      Result.Add_Test
+        (Validate_Caller.Create
+           ("validation: memory opcodes", Lovelace.Lir.Tests.Validation.Test_Memory_Opcodes_Validate'Access));
       Result.Add_Test
         (Validate_Caller.Create
            ("validation: reject invalid modules", Lovelace.Lir.Tests.Validation.Test_Validate_Failures'Access));

@@ -242,8 +242,20 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 | `Br` | `0x0070` | 4 | 6 bytes (u32 depth) |
 | `Br_If` | `0x0071` | 4 | 6 bytes (u32 depth) |
 | `Drop` | `0x0072` | 0 | 2 bytes |
+| `Memory_Allocate` | `0x0073` | 0 | 2 bytes |
+| `Memory_Deallocate` | `0x0074` | 0 | 2 bytes |
+| `Memory_Save` | `0x0075` | 0 | 2 bytes |
+| `Memory_Restore` | `0x0076` | 0 | 2 bytes |
+| `Memory_Reset` | `0x0077` | 0 | 2 bytes |
+| `Memory_Fill` | `0x0078` | 0 | 2 bytes |
+| `I32_Load8_U` | `0x0079` | 0 | 2 bytes |
+| `I32_Store8` | `0x007A` | 0 | 2 bytes |
+| `I32_Load` | `0x007B` | 0 | 2 bytes |
+| `I32_Store` | `0x007C` | 0 | 2 bytes |
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
+
+Memory opcodes `Memory_Allocate` through `I32_Store` have no immediates. Addresses, sizes, and returned pointers are `i64` stack values; `Memory_Allocate` takes `align` as `i32`. Load/store values stay `i32`. The synthesized runtime helper names `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill` are ordinary UTF-8 subroutine names in the binary image.
 
 ### End of file
 

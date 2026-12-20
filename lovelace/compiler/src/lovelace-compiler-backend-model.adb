@@ -33,15 +33,26 @@ package body Lovelace.Compiler.Backend.Model is
       The_Model.Functions.Append (The_Function);
    end Append_Function;
 
+   procedure Append_Global (The_Model : in out Component_Model; The_Global : Core_Global) is
+   begin
+      The_Model.Globals.Append (The_Global);
+   end Append_Global;
+
    function Create (Name : String; Version : String := Default_Module_Version) return Component_Model is
    begin
       return
-        (Module_Name_Value    => Ada.Strings.Unbounded.To_Unbounded_String (Name),
-         Module_Version_Value => Ada.Strings.Unbounded.To_Unbounded_String (Version),
-         Functions            => Function_Vectors.Empty_Vector,
-         Exports              => Export_Vectors.Empty_Vector,
-         Dependencies         => Dependency_Vectors.Empty_Vector,
-         Wasi_Stdout_Enabled  => False);
+        (Module_Name_Value      => Ada.Strings.Unbounded.To_Unbounded_String (Name),
+         Module_Version_Value   => Ada.Strings.Unbounded.To_Unbounded_String (Version),
+         Functions              => Function_Vectors.Empty_Vector,
+         Exports                => Export_Vectors.Empty_Vector,
+         Dependencies           => Dependency_Vectors.Empty_Vector,
+         Globals                => Global_Vectors.Empty_Vector,
+         Wasi_Stdout_Enabled    => False,
+         Guest_Memory_Enabled   => False,
+         Guest_Memory_Shared    => False,
+         Guest_Memory_Has_Max   => False,
+         Guest_Memory_Min_Pages => 1,
+         Guest_Memory_Max_Pages => 0);
    end Create;
 
    function Dependency_Count (The_Model : Component_Model) return Natural is
@@ -79,6 +90,20 @@ package body Lovelace.Compiler.Backend.Model is
       return (Items => Core_Parameter_Vectors.Empty_Vector);
    end Empty_Parameters;
 
+   procedure Enable_Guest_Memory
+     (The_Model     : in out Component_Model;
+      Minimum_Pages : Interfaces.Unsigned_64 := 1;
+      Shared        : Boolean := False;
+      Has_Maximum   : Boolean := False;
+      Maximum_Pages : Interfaces.Unsigned_64 := 0) is
+   begin
+      The_Model.Guest_Memory_Enabled := True;
+      The_Model.Guest_Memory_Min_Pages := Minimum_Pages;
+      The_Model.Guest_Memory_Shared := Shared;
+      The_Model.Guest_Memory_Has_Max := Has_Maximum;
+      The_Model.Guest_Memory_Max_Pages := Maximum_Pages;
+   end Enable_Guest_Memory;
+
    procedure Enable_Wasi_Stdout (The_Model : in out Component_Model) is
    begin
       The_Model.Wasi_Stdout_Enabled := True;
@@ -108,6 +133,21 @@ package body Lovelace.Compiler.Backend.Model is
    begin
       return The_Model.Functions.Element (Index);
    end Get_Function;
+
+   function Get_Global (The_Model : Component_Model; Index : Positive) return Core_Global is
+   begin
+      return The_Model.Globals.Element (Index);
+   end Get_Global;
+
+   function Global_Count (The_Model : Component_Model) return Natural is
+   begin
+      return Natural (The_Model.Globals.Length);
+   end Global_Count;
+
+   function Has_Guest_Memory (The_Model : Component_Model) return Boolean is
+   begin
+      return The_Model.Guest_Memory_Enabled;
+   end Has_Guest_Memory;
 
    function Has_Run_Export (The_Model : Component_Model) return Boolean is
    begin
@@ -143,6 +183,26 @@ package body Lovelace.Compiler.Backend.Model is
    begin
       return Natural (Sequence.Items.Length);
    end Length;
+
+   function Memory_Has_Maximum (The_Model : Component_Model) return Boolean is
+   begin
+      return The_Model.Guest_Memory_Has_Max;
+   end Memory_Has_Maximum;
+
+   function Memory_Is_Shared (The_Model : Component_Model) return Boolean is
+   begin
+      return The_Model.Guest_Memory_Shared;
+   end Memory_Is_Shared;
+
+   function Memory_Maximum_Pages (The_Model : Component_Model) return Interfaces.Unsigned_64 is
+   begin
+      return The_Model.Guest_Memory_Max_Pages;
+   end Memory_Maximum_Pages;
+
+   function Memory_Minimum_Pages (The_Model : Component_Model) return Interfaces.Unsigned_64 is
+   begin
+      return The_Model.Guest_Memory_Min_Pages;
+   end Memory_Minimum_Pages;
 
    function Module_Name (The_Model : Component_Model) return String is
    begin

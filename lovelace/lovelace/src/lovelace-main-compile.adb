@@ -8,6 +8,7 @@ with GNAT.OS_Lib;
 with Lovelace.Common.Source;
 with Lovelace.Compiler.Ast;
 with Lovelace.Compiler.Backend;
+with Lovelace.Compiler.Backend.Memory;
 with Lovelace.Compiler.Backend.Wasm;
 with Lovelace.Compiler.Backend.Wat;
 with Lovelace.Compiler.Error_Codes;
@@ -33,6 +34,7 @@ package body Lovelace.Main.Compile is
    package Source renames Lovelace.Common.Source;
    package Ast renames Lovelace.Compiler.Ast;
    package Backend renames Lovelace.Compiler.Backend;
+   package Backend_Memory renames Lovelace.Compiler.Backend.Memory;
    package Backend_Wasm renames Lovelace.Compiler.Backend.Wasm;
    package Backend_Wat renames Lovelace.Compiler.Backend.Wat;
    package Diagnostics renames Lovelace.Compiler.Diagnostics;
@@ -51,30 +53,31 @@ package body Lovelace.Main.Compile is
    package Modules renames Lovelace.Lir.Modules;
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
-   function Loaded_Unit_At
-     (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit
-     renames Unit_Graph.Loaded_Unit_Vectors.Element;
-   function Unbounded_Text
-     (Source : Ada.Strings.Unbounded.Unbounded_String) return String
-     renames Ada.Strings.Unbounded.To_String;
-   function Write_Binary_Lir
-     (The_Module : Modules.Module; Path : String) return Lir_Binary.Write_Result
-     renames Lir_Binary.Write;
-   function Write_Text_Lir
-     (The_Module : Modules.Module; Path : String) return Lir_Text.Write_Result
-     renames Lir_Text.Write;
+   function Loaded_Unit_At (Units : Unit_Graph.Compilation_Set; Index : Positive) return Unit_Graph.Loaded_Unit
+   renames Unit_Graph.Loaded_Unit_Vectors.Element;
+   function Unbounded_Text (Source : Ada.Strings.Unbounded.Unbounded_String) return String
+   renames Ada.Strings.Unbounded.To_String;
+   function Write_Binary_Lir (The_Module : Modules.Module; Path : String) return Lir_Binary.Write_Result
+   renames Lir_Binary.Write;
+   function Write_Text_Lir (The_Module : Modules.Module; Path : String) return Lir_Text.Write_Result
+   renames Lir_Text.Write;
+   function Get_Unit_Name (The_Module : Ast.Module) return String renames Ast.Name;
+   function Memory_Strategy_Name (Strategy : Backend_Memory.Memory_Strategy) return String renames Backend_Memory.Name;
+   function Try_Parse_Memory_Strategy (Text : String; Strategy : out Backend_Memory.Memory_Strategy) return Boolean
+   renames Backend_Memory.Try_Parse_Name;
 
    type Compile_Options is record
-      Source_Path    : Ada.Strings.Unbounded.Unbounded_String;
-      Output_Root    : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.To_Unbounded_String (".output");
-      No_Wit         : Boolean := False;
-      Force          : Boolean := False;
-      Generate_Tlir  : Boolean := False;
-      Output_Format  : Output_Format_Set;
-      The_Flavor     : Flavor.Flavor := Flavor.Default;
-      Include_Paths  : Module_Path.Path_Sequence;
-      The_Policy     : Diagnostics.Policy := Diagnostics.Default_Policy;
-      Module_Version : Versioning.Version_Option;
+      Source_Path     : Ada.Strings.Unbounded.Unbounded_String;
+      Output_Root     : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.To_Unbounded_String (".output");
+      No_Wit          : Boolean := False;
+      Force           : Boolean := False;
+      Generate_Tlir   : Boolean := False;
+      Output_Format   : Output_Format_Set;
+      The_Flavor      : Flavor.Flavor := Flavor.Default;
+      Include_Paths   : Module_Path.Path_Sequence;
+      The_Policy      : Diagnostics.Policy := Diagnostics.Default_Policy;
+      Module_Version  : Versioning.Version_Option;
+      Memory_Strategy : Backend_Memory.Memory_Strategy := Backend_Memory.Arena;
    end record;
 
    Origin_Span : constant Source.Source_Span :=
@@ -82,13 +85,14 @@ package body Lovelace.Main.Compile is
 
    --  Artifact directories and file paths for one compile.
    type Artifact_Paths is record
-      Obj_Dir : Ada.Strings.Unbounded.Unbounded_String;
-      Bin_Dir : Ada.Strings.Unbounded.Unbounded_String;
-      Lir     : Ada.Strings.Unbounded.Unbounded_String;
-      Tlir    : Ada.Strings.Unbounded.Unbounded_String;
-      Wasm    : Ada.Strings.Unbounded.Unbounded_String;
-      Wat     : Ada.Strings.Unbounded.Unbounded_String;
-      Wit     : Ada.Strings.Unbounded.Unbounded_String;
+      Obj_Dir  : Ada.Strings.Unbounded.Unbounded_String;
+      Bin_Dir  : Ada.Strings.Unbounded.Unbounded_String;
+      Lir      : Ada.Strings.Unbounded.Unbounded_String;
+      Tlir     : Ada.Strings.Unbounded.Unbounded_String;
+      Wasm     : Ada.Strings.Unbounded.Unbounded_String;
+      Wat      : Ada.Strings.Unbounded.Unbounded_String;
+      Wit      : Ada.Strings.Unbounded.Unbounded_String;
+      Strategy : Ada.Strings.Unbounded.Unbounded_String;
    end record;
 
    --  Backend artifacts that must be (re)generated.
@@ -100,6 +104,7 @@ package body Lovelace.Main.Compile is
 
    function Apply_Flavor (Value : String; Options : in out Compile_Options) return Boolean;
    procedure Apply_Include_Path (Value : String; Options : in out Compile_Options);
+   function Apply_Memory_Strategy (Value : String; Options : in out Compile_Options) return Boolean;
    function Apply_Module_Version (Value : String; Options : in out Compile_Options) return Boolean;
    function Apply_No_Warnings (Value : String; Options : in out Compile_Options) return Boolean;
    procedure Apply_Output_Folder (Value : String; Options : in out Compile_Options);
@@ -108,22 +113,29 @@ package body Lovelace.Main.Compile is
      (Token : String; Options : in out Compile_Options; Have_Source : in out Boolean) return Boolean;
    procedure Apply_Switch (Token : String; Options : in out Compile_Options);
    function Apply_Value_Option (Token : String; Value : String; Options : in out Compile_Options) return Boolean;
+   function Check_Reserved_Units (Units : Unit_Graph.Compilation_Set) return Boolean;
    function Check_Unit_Name (Root_Module : Ast.Module; Source_Path : String; Source_Text : String) return Boolean;
    function Compose_Path (Left, Right : String) return String;
    function Decide_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Backend_Needs;
    function Emit_Outputs
-     (Needs : Backend_Needs; Source_Path : String; Paths : Artifact_Paths; The_Module : Modules.Module) return Boolean;
+     (Needs       : Backend_Needs;
+      Source_Path : String;
+      Paths       : Artifact_Paths;
+      The_Module  : Modules.Module;
+      Strategy    : Backend_Memory.Memory_Strategy) return Boolean;
    function Emit_Wasm_Stage
      (Needs         : Backend_Needs;
       Source_Path   : String;
       Wasm_Path     : String;
       The_Module    : Modules.Module;
+      Strategy      : Backend_Memory.Memory_Strategy;
       Wit_Text      : in out Ada.Strings.Unbounded.Unbounded_String;
       Have_Wit_Text : in out Boolean) return Boolean;
    function Emit_Wat_Stage
      (Source_Path   : String;
       Wat_Path      : String;
       The_Module    : Modules.Module;
+      Strategy      : Backend_Memory.Memory_Strategy;
       Wit_Text      : in out Ada.Strings.Unbounded.Unbounded_String;
       Have_Wit_Text : in out Boolean) return Boolean;
    function Emit_Wit_Stage
@@ -146,6 +158,7 @@ package body Lovelace.Main.Compile is
    function Is_Switch (Token : String) return Boolean;
    function Is_Unknown_Option (Token : String) return Boolean;
    function Is_Value_Option (Token : String) return Boolean;
+   function Memory_Strategy_Is_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Boolean;
    function Needs_Backend (Needs : Backend_Needs) return Boolean;
    function Needs_Wasm_Pass (Needs : Backend_Needs) return Boolean;
    function Output_Needed (Wanted : Boolean; Force : Boolean; Output_Path : String; Lir_Path : String) return Boolean;
@@ -209,6 +222,7 @@ package body Lovelace.Main.Compile is
       The_Module  : out Modules.Module) return Boolean;
    procedure Set_Program_Paths (Paths : in out Artifact_Paths; Program_Name : String);
    function Write_Bytes (Path : String; Bytes : Backend.Byte_Sequence) return Boolean;
+   function Write_Memory_Strategy (Path : String; Strategy : Backend_Memory.Memory_Strategy) return Boolean;
    function Write_Text (Path : String; Text : String) return Boolean;
    function Write_Tlir (The_Module : Modules.Module; Tlir_Path : String) return Boolean;
 
@@ -228,6 +242,18 @@ package body Lovelace.Main.Compile is
    begin
       Options.Include_Paths.Append (Value);
    end Apply_Include_Path;
+
+   function Apply_Memory_Strategy (Value : String; Options : in out Compile_Options) return Boolean is
+      Parsed : Backend_Memory.Memory_Strategy;
+      Result : constant Boolean := Try_Parse_Memory_Strategy (Value, Parsed);
+   begin
+      if Result then
+         Options.Memory_Strategy := Parsed;
+      else
+         Report_Cli_Error ("invalid --memory-strategy '" & Value & "'; expected arena or arena-large");
+      end if;
+      return Result;
+   end Apply_Memory_Strategy;
 
    function Apply_Module_Version (Value : String; Options : in out Compile_Options) return Boolean is
       Result : constant Boolean := Versioning.Is_Valid_Version (Value);
@@ -309,6 +335,8 @@ package body Lovelace.Main.Compile is
          Result := Apply_Flavor (Value, Options);
       elsif Token = "--include-path" or else Token = "-I" then
          Apply_Include_Path (Value, Options);
+      elsif Token = "--memory-strategy" then
+         Result := Apply_Memory_Strategy (Value, Options);
       elsif Token = "--module-version" then
          Result := Apply_Module_Version (Value, Options);
       elsif Token = "--output-format" then
@@ -319,6 +347,22 @@ package body Lovelace.Main.Compile is
       end if;
       return Result;
    end Apply_Value_Option;
+
+   function Check_Reserved_Units (Units : Unit_Graph.Compilation_Set) return Boolean is
+   begin
+      for Unit_Index in 1 .. Natural (Units.Length) loop
+         declare
+            Unit : constant Unit_Graph.Loaded_Unit := Loaded_Unit_At (Units, Unit_Index);
+         begin
+            if Get_Unit_Name (Unit.The_Module) = "std.memory.native" then
+               Report_Cli_Error ("unit name 'std.memory.native' is reserved");
+               return False;
+            end if;
+         end;
+      end loop;
+
+      return True;
+   end Check_Reserved_Units;
 
    function Check_Unit_Name (Root_Module : Ast.Module; Source_Path : String; Source_Text : String) return Boolean is
       Result : constant Boolean := Reporting.Unit_Name_Matches_File (Root_Module, Source_Path);
@@ -347,20 +391,23 @@ package body Lovelace.Main.Compile is
 
    function Decide_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Backend_Needs is
       Lir_Path : constant String := Ada.Strings.Unbounded.To_String (Paths.Lir);
+      Force    : constant Boolean := Options.Force or else Memory_Strategy_Is_Stale (Options, Paths);
    begin
       return
         (Wasm =>
            Output_Needed
-             (Options.Output_Format.Want_Wasm, Options.Force, Ada.Strings.Unbounded.To_String (Paths.Wasm), Lir_Path),
+             (Options.Output_Format.Want_Wasm, Force, Ada.Strings.Unbounded.To_String (Paths.Wasm), Lir_Path),
          Wat  =>
-           Output_Needed
-             (Options.Output_Format.Want_Wat, Options.Force, Ada.Strings.Unbounded.To_String (Paths.Wat), Lir_Path),
-         Wit  =>
-           Output_Needed (not Options.No_Wit, Options.Force, Ada.Strings.Unbounded.To_String (Paths.Wit), Lir_Path));
+           Output_Needed (Options.Output_Format.Want_Wat, Force, Ada.Strings.Unbounded.To_String (Paths.Wat), Lir_Path),
+         Wit  => Output_Needed (not Options.No_Wit, Force, Ada.Strings.Unbounded.To_String (Paths.Wit), Lir_Path));
    end Decide_Stale;
 
    function Emit_Outputs
-     (Needs : Backend_Needs; Source_Path : String; Paths : Artifact_Paths; The_Module : Modules.Module) return Boolean
+     (Needs       : Backend_Needs;
+      Source_Path : String;
+      Paths       : Artifact_Paths;
+      The_Module  : Modules.Module;
+      Strategy    : Backend_Memory.Memory_Strategy) return Boolean
    is
       Wit_Text      : Ada.Strings.Unbounded.Unbounded_String;
       Have_Wit_Text : Boolean := False;
@@ -373,6 +420,7 @@ package body Lovelace.Main.Compile is
               Source_Path   => Source_Path,
               Wasm_Path     => Ada.Strings.Unbounded.To_String (Paths.Wasm),
               The_Module    => The_Module,
+              Strategy      => Strategy,
               Wit_Text      => Wit_Text,
               Have_Wit_Text => Have_Wit_Text);
       end if;
@@ -382,6 +430,7 @@ package body Lovelace.Main.Compile is
              (Source_Path   => Source_Path,
               Wat_Path      => Ada.Strings.Unbounded.To_String (Paths.Wat),
               The_Module    => The_Module,
+              Strategy      => Strategy,
               Wit_Text      => Wit_Text,
               Have_Wit_Text => Have_Wit_Text);
       end if;
@@ -402,6 +451,7 @@ package body Lovelace.Main.Compile is
       Source_Path   : String;
       Wasm_Path     : String;
       The_Module    : Modules.Module;
+      Strategy      : Backend_Memory.Memory_Strategy;
       Wit_Text      : in out Ada.Strings.Unbounded.Unbounded_String;
       Have_Wit_Text : in out Boolean) return Boolean
    is
@@ -409,7 +459,7 @@ package body Lovelace.Main.Compile is
    begin
       Terminal.Put_Info ("Emitting WASM");
       declare
-         Emit_Result : constant Backend.Wasm_Emit_Result := Backend_Wasm.Emit_Wasm (The_Module);
+         Emit_Result : constant Backend.Wasm_Emit_Result := Backend_Wasm.Emit_Wasm (The_Module, Strategy);
       begin
          Result := Emit_Result.Ok;
          if Emit_Result.Ok then
@@ -433,6 +483,7 @@ package body Lovelace.Main.Compile is
      (Source_Path   : String;
       Wat_Path      : String;
       The_Module    : Modules.Module;
+      Strategy      : Backend_Memory.Memory_Strategy;
       Wit_Text      : in out Ada.Strings.Unbounded.Unbounded_String;
       Have_Wit_Text : in out Boolean) return Boolean
    is
@@ -440,7 +491,7 @@ package body Lovelace.Main.Compile is
    begin
       Terminal.Put_Info ("Emitting WAT");
       declare
-         Emit_Result : constant Backend.Wat_Emit_Result := Backend_Wat.Emit_Wat (The_Module);
+         Emit_Result : constant Backend.Wat_Emit_Result := Backend_Wat.Emit_Wat (The_Module, Strategy);
       begin
          Result := Emit_Result.Ok;
          if Emit_Result.Ok then
@@ -530,8 +581,7 @@ package body Lovelace.Main.Compile is
             The_Module := Generate_Result.The_Module;
             Terminal.Put_Info ("Writing " & Lir_Path);
             declare
-               Write_Outcome : constant Lir_Binary.Write_Result :=
-                 Write_Binary_Lir (The_Module, Lir_Path);
+               Write_Outcome : constant Lir_Binary.Write_Result := Write_Binary_Lir (The_Module, Lir_Path);
             begin
                Result := Write_Outcome.Ok;
             end;
@@ -572,9 +622,41 @@ package body Lovelace.Main.Compile is
        or else Token = "--flavor"
        or else Token = "--include-path"
        or else Token = "-I"
+       or else Token = "--memory-strategy"
        or else Token = "--module-version"
        or else Token = "--output-format"
        or else Token = "--output-folder");
+
+   function Memory_Strategy_Is_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Boolean is
+      Stamp_Path : constant String := Ada.Strings.Unbounded.To_String (Paths.Strategy);
+      Contents   : Ada.Strings.Unbounded.Unbounded_String;
+      Text       : String (1 .. 32);
+      Last       : Natural := 0;
+   begin
+      if not Ada.Directories.Exists (Stamp_Path) then
+         return True;
+      end if;
+
+      if not Read_Entire_File (Stamp_Path, Contents) then
+         return True;
+      end if;
+
+      declare
+         Raw : constant String := Ada.Strings.Unbounded.To_String (Contents);
+      begin
+         for Index in Raw'Range loop
+            if Raw (Index) /= ASCII.LF and then Raw (Index) /= ASCII.CR then
+               if Last = Text'Last then
+                  return True;
+               end if;
+               Last := Last + 1;
+               Text (Last) := Raw (Index);
+            end if;
+         end loop;
+      end;
+
+      return Text (1 .. Last) /= Memory_Strategy_Name (Options.Memory_Strategy);
+   end Memory_Strategy_Is_Stale;
 
    function Needs_Backend (Needs : Backend_Needs) return Boolean
    is (Needs.Wasm or else Needs.Wat or else Needs.Wit);
@@ -594,16 +676,17 @@ package body Lovelace.Main.Compile is
       Argument_Count : constant Natural := Natural (Command_Arguments.Length);
    begin
       Options :=
-        (Source_Path    => Ada.Strings.Unbounded.Null_Unbounded_String,
-         Output_Root    => Ada.Strings.Unbounded.To_Unbounded_String (".output"),
-         No_Wit         => False,
-         Force          => False,
-         Generate_Tlir  => False,
-         Output_Format  => (Want_Wasm => True, Want_Wat => False),
-         The_Flavor     => Flavor.Default,
-         Include_Paths  => Module_Path.Path_Vectors.Empty_Vector,
-         The_Policy     => Diagnostics.Default_Policy,
-         Module_Version => (Present => False));
+        (Source_Path     => Ada.Strings.Unbounded.Null_Unbounded_String,
+         Output_Root     => Ada.Strings.Unbounded.To_Unbounded_String (".output"),
+         No_Wit          => False,
+         Force           => False,
+         Generate_Tlir   => False,
+         Output_Format   => (Want_Wasm => True, Want_Wat => False),
+         The_Flavor      => Flavor.Default,
+         Include_Paths   => Module_Path.Path_Vectors.Empty_Vector,
+         The_Policy      => Diagnostics.Default_Policy,
+         Module_Version  => (Present => False),
+         Memory_Strategy => Backend_Memory.Arena);
 
       while Result and then Index <= Argument_Count loop
          Result :=
@@ -767,6 +850,8 @@ package body Lovelace.Main.Compile is
          Report_Invalid_Warning_Suppression ("--no-warnings requires a comma-separated LV list");
       elsif Token = "--flavor" then
          Report_Cli_Error ("--flavor requires a value (wasi, native, or web)");
+      elsif Token = "--memory-strategy" then
+         Report_Cli_Error ("--memory-strategy requires a value (arena or arena-large)");
       elsif Token = "--module-version" then
          Report_Cli_Error ("--module-version requires a version string");
       elsif Token = "--output-format" then
@@ -851,7 +936,13 @@ package body Lovelace.Main.Compile is
          if Result then
             Needs := Decide_Stale (Options, Paths);
             if Needs_Backend (Needs) then
-               Result := Emit_Outputs (Needs, Ada.Strings.Unbounded.To_String (Source_Path), Paths, The_Module);
+               Result :=
+                 Emit_Outputs
+                   (Needs, Ada.Strings.Unbounded.To_String (Source_Path), Paths, The_Module, Options.Memory_Strategy);
+               if Result then
+                  Result :=
+                    Write_Memory_Strategy (Ada.Strings.Unbounded.To_String (Paths.Strategy), Options.Memory_Strategy);
+               end if;
             else
                Terminal.Put_Info ("Artifacts up to date, skipping backend");
             end if;
@@ -938,7 +1029,10 @@ package body Lovelace.Main.Compile is
       Result       : Boolean;
    begin
       if Load_Result.Ok then
-         Result := Run_Generate_Stage (Options, Source_Path, Source_Text, Load_Result.Units, Paths, The_Module);
+         Result := Check_Reserved_Units (Load_Result.Units);
+         if Result then
+            Result := Run_Generate_Stage (Options, Source_Path, Source_Text, Load_Result.Units, Paths, The_Module);
+         end if;
       else
          Result := False;
          Report_Located
@@ -1058,6 +1152,8 @@ package body Lovelace.Main.Compile is
       Paths.Wasm := Ada.Strings.Unbounded.To_Unbounded_String (Compose_Path (Bin_Dir, Program_Name & ".wasm"));
       Paths.Wat := Ada.Strings.Unbounded.To_Unbounded_String (Compose_Path (Bin_Dir, Program_Name & ".wat"));
       Paths.Wit := Ada.Strings.Unbounded.To_Unbounded_String (Compose_Path (Bin_Dir, Program_Name & ".wit"));
+      Paths.Strategy :=
+        Ada.Strings.Unbounded.To_Unbounded_String (Compose_Path (Obj_Dir, Program_Name & ".memory-strategy"));
    end Set_Program_Paths;
 
    function Try_Apply_No_Warnings
@@ -1088,17 +1184,13 @@ package body Lovelace.Main.Compile is
          end if;
 
          if not Error_Codes.Try_From_Label (Entry_Text, Code) then
-            Detail :=
-              Ada.Strings.Unbounded.To_Unbounded_String
-                ("unknown warning code '" & Entry_Text & "'");
+            Detail := Ada.Strings.Unbounded.To_Unbounded_String ("unknown warning code '" & Entry_Text & "'");
             return False;
          end if;
 
          Diagnostics.Suppress_Warning (The_Policy, Code, Ok);
          if not Ok then
-            Detail :=
-              Ada.Strings.Unbounded.To_Unbounded_String
-                ("'" & Entry_Text & "' is not a warning code");
+            Detail := Ada.Strings.Unbounded.To_Unbounded_String ("'" & Entry_Text & "' is not a warning code");
             return False;
          end if;
 
@@ -1125,8 +1217,7 @@ package body Lovelace.Main.Compile is
       loop
          declare
             Comma      : constant Natural := Next_Comma (First);
-            Slice_Last : constant Natural :=
-              (if Comma = 0 then Text'Last else Comma - 1);
+            Slice_Last : constant Natural := (if Comma = 0 then Text'Last else Comma - 1);
          begin
             if not Apply_One_Entry (Text (First .. Slice_Last), The_Policy, Detail) then
                return False;
@@ -1189,6 +1280,15 @@ package body Lovelace.Main.Compile is
       return True;
    end Write_Bytes;
 
+   function Write_Memory_Strategy (Path : String; Strategy : Backend_Memory.Memory_Strategy) return Boolean is
+      Result : constant Boolean := Write_Text (Path, Memory_Strategy_Name (Strategy) & ASCII.LF);
+   begin
+      if not Result then
+         Report_Cli_Error ("failed to write " & Path);
+      end if;
+      return Result;
+   end Write_Memory_Strategy;
+
    function Write_Text (Path : String; Text : String) return Boolean is
       Descriptor : constant GNAT.OS_Lib.File_Descriptor := GNAT.OS_Lib.Create_File (Path, GNAT.OS_Lib.Binary);
    begin
@@ -1222,8 +1322,7 @@ package body Lovelace.Main.Compile is
    begin
       Terminal.Put_Info ("Writing " & Tlir_Path);
       declare
-         Write_Outcome : constant Lir_Text.Write_Result :=
-           Write_Text_Lir (The_Module, Tlir_Path);
+         Write_Outcome : constant Lir_Text.Write_Result := Write_Text_Lir (The_Module, Tlir_Path);
       begin
          Result := Write_Outcome.Ok;
       end;

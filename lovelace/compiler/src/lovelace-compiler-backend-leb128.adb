@@ -49,4 +49,23 @@ package body Lovelace.Compiler.Backend.Leb128 is
       end loop;
    end Append_Unsigned;
 
+   procedure Append_Unsigned_64 (Sequence : in out Byte_Sequence; Value : Interfaces.Unsigned_64) is
+      use type Interfaces.Unsigned_64;
+
+      Remaining : Interfaces.Unsigned_64 := Value;
+      Byte      : Interfaces.Unsigned_8;
+   begin
+      loop
+         Byte := Interfaces.Unsigned_8 (Remaining and 16#7F#);
+         Remaining := Interfaces.Shift_Right (Remaining, 7);
+
+         if Remaining /= 0 then
+            Byte := Byte or 16#80#;
+         end if;
+
+         Append (Sequence, Byte);
+         exit when Remaining = 0;
+      end loop;
+   end Append_Unsigned_64;
+
 end Lovelace.Compiler.Backend.Leb128;

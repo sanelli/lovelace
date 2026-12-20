@@ -59,7 +59,7 @@ Early but usable for a minimal path: empty-body `.love` programs can be built to
 ```text
 alr -C lovelace/lovelace build
 lovelace/lovelace/bin/lovelace --no-logo build samples/io/Io.love -I augusta/lovelace --output-format wasm,wat
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wasm
+wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y .output/bin/Io.wasm
 ```
 
 CLI reference: [docs/cli.md](docs/cli.md). Diagnostics (`LV#####`): [docs/diagnostics.md](docs/diagnostics.md). Semantics (scopes, DA, types, resolve): [docs/semantics.md](docs/semantics.md). Samples: [docs/samples.md](docs/samples.md). Design and conventions live in `.cursor/rules/`. Contributions should follow those rules (Alire, strict Ada, AUnit tests, no extra third-party libraries except the allowed Wasmtime C, libgit2, and AUnit bindings).

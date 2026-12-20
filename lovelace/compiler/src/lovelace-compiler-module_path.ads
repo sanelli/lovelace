@@ -46,9 +46,14 @@ package Lovelace.Compiler.Module_Path is
    --  @return Unique path, not-found, or ambiguous with the colliding paths.
    function Resolve_Module_File (Name : String; Roots : Path_Sequence) return Resolve_Result;
 
+   --  Install root for side-by-side Lovelace versions: LOVELACE_HOME when set,
+   --  else ~/.lovelace. Empty string when neither LOVELACE_HOME nor a home
+   --  directory can be formed.
+   --  @return Install root path (may not exist on disk).
+   function Install_Root return String;
+
    --  Mutually exclusive Augusta stdlib root: AUGUSTA_HOME, else
-   --  LOVELACE_HOME/lib/augusta/<product-version>, else
-   --  ~/.lovelace/lib/augusta/<product-version> (version without git hash).
+   --  Install_Root/<product-version>/lib/augusta (version without git hash).
    --  Empty string when the chosen slot cannot be formed.
    --  @return Chosen Augusta root path (may not exist on disk).
    function Augusta_Root return String;

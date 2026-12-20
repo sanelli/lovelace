@@ -7,8 +7,7 @@ package Lovelace.Compiler.Tests.Module_Path is
    --  Fixture for module path tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
-   --  Augusta_Root prefers AUGUSTA_HOME, else LOVELACE_HOME/lib/augusta/<version>,
-   --  else ~/.lovelace/lib/augusta/<version>.
+   --  Augusta_Root prefers AUGUSTA_HOME, else Install_Root/<version>/lib/augusta.
    --  @param The_Test Unused fixture.
    procedure Test_Augusta_Root_Slot (The_Test : in out Fixture);
 
@@ -36,8 +35,7 @@ package Lovelace.Compiler.Tests.Module_Path is
 
    --  Resolve_Module_File deduplicates repeated roots and ignores invalid roots.
    --  @param The_Test Unused fixture.
-   procedure Test_Resolve_Duplicate_And_Invalid_Roots
-     (The_Test : in out Fixture);
+   procedure Test_Resolve_Duplicate_And_Invalid_Roots (The_Test : in out Fixture);
 
    --  Module_To_Relative_Candidates enumerates mixed slash/dot forms stably.
    --  @param The_Test Unused fixture.

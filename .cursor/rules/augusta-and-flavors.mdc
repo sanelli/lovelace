@@ -18,7 +18,7 @@ Layout under `augusta/`:
 | `augusta/libaugusta/` | Freestanding Ada native backing (`--flavor native`; planned) |
 | `augusta/libaugusta-js/` | JavaScript glue (`--flavor web`; planned) |
 
-Default install search slot (when `AUGUSTA_HOME` is unset): `LOVELACE_HOME/lib/augusta/<product-version>` or `~/.lovelace/lib/augusta/<product-version>` (`<product-version>` has no git hash).
+Default install search slot (when `AUGUSTA_HOME` is unset): `LOVELACE_HOME/<product-version>/lib/augusta` or `~/.lovelace/<product-version>/lib/augusta` (`<product-version>` has no git hash).
 
 ## Flavors
 

@@ -15,7 +15,7 @@ package Lovelace.Compiler.Tests.Unit_Graph is
    --  @param The_Test Unused fixture.
    procedure Test_Load_Failures (The_Test : in out Fixture);
 
-   --  Nested `using` inside begin ... end still loads the dependency module.
+   --  Nested `using` inside begin, elsif, and loop bodies still loads the dependency module.
    --  @param The_Test Unused fixture.
    procedure Test_Load_Nested_Using (The_Test : in out Fixture);
 

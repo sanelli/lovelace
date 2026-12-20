@@ -18,6 +18,7 @@ With **no command**, the CLI prints the same text as `lovelace help` on **stderr
 | --- | --- |
 | `--no-logo` | Do not print the startup banner |
 | `--no-colour` | Disable ANSI colours (`[info]` green, `[err]` / `[LVxxxxx]` red) |
+| `--use-version <ver>` | Re-invoke the installed `lovelace` for `<ver>` with the remaining arguments. The version must exist under the install root; otherwise the CLI prints `[err]` and exits non-zero. |
 
 British spelling: the flag is `--no-colour`, not `--no-color`.
 
@@ -27,6 +28,8 @@ British spelling: the flag is `--no-colour`, not `--no-color`.
 | --- | --- |
 | `compile` | Compile a `.love` file through tokenize → parse → semantics → LIR → WASM/WAT/WIT |
 | `help` | General help, or `lovelace help <command>` |
+| `list-versions` | List installed versions under `LOVELACE_HOME`, or `~/.lovelace` when `LOVELACE_HOME` is unset |
+| `switch-version` | Point `LOVELACE_HOME/latest` or `~/.lovelace/latest` at an installed version |
 | `version` | Print `0.0.1-alpha.1 @ <short-git-hash>` (`nogit` if unavailable at build time) |
 
 Other commands (`run`, `doc`, `format`, project/solution) are not implemented yet.
@@ -41,6 +44,8 @@ Prints one line to stdout. The short git hash is generated at `alr build` by [`s
 | --- | --- |
 | `lovelace help` | General usage (stdout) |
 | `lovelace help compile` | Compile usage and options |
+| `lovelace help list-versions` | List-versions usage |
+| `lovelace help switch-version` | Switch-version usage |
 | `lovelace help version` | Version usage |
 
 ### `lovelace compile`
@@ -60,6 +65,7 @@ A `.love` path is **required** for now. Future builds may accept `.pjlove` / `.s
 | `--output-folder <path>` | Output root (default `.output` in the current working directory) |
 | `--flavor <name>` | Active compile-time flavor for `#if` selection: `wasi` (default), `native`, or `web`. See [directives.md](directives.md). |
 | `--include-path <dir>` / `-I <dir>` | Extra module search root (repeatable; `-Idir` glued form also accepted). See module search below. |
+| `--memory-strategy <name>` | Allocator synthesized when the module needs memory: `arena` (default) or `arena-large`. Unknown name or missing value → CLI `[err]` (no `LV` code), same class as a bad `--flavor`. See [codegen.md](codegen.md). |
 | `--module-version <ver>` | Fallback module version for every loaded unit when no `@version` attribute and no library `.loveversion` applies (see [Module versions](#module-versions)). Must match `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]`; otherwise a CLI `[err]` block. |
 | `--warning-as-errors` | Promote every warning to an error (fail the build) |
 | `--no-warnings <ids>` | Suppress warning codes (comma-separated `LV` ids, one argv value). Invalid / non-warning ids → [`LV00030`](diagnostics.md) |
@@ -77,10 +83,12 @@ Module names from `using` declarations are resolved under an ordered list of sea
 3. Each `--include-path` / `-I` directory (CLI order)
 4. Augusta stdlib root — **exactly one** slot:
    - `AUGUSTA_HOME` if set
-   - else `LOVELACE_HOME/lib/augusta/<product-version>` if `LOVELACE_HOME` is set
-   - else `~/.lovelace/lib/augusta/<product-version>`
+   - else `LOVELACE_HOME/<product-version>/lib/augusta` if `LOVELACE_HOME` is set
+   - else `~/.lovelace/<product-version>/lib/augusta`
 
 `<product-version>` is the Lovelace product version without the git hash (e.g. `0.0.1-alpha.1`). That slot is a normal search root: `using std.io;` looks for `std.io.love` / `std/io.love` (and the other mixed forms) **under** the slot. For the in-tree sources, set `AUGUSTA_HOME` to [`augusta/lovelace/`](../augusta/lovelace/) (or pass `-I augusta/lovelace`). Details: [augusta.md](augusta.md).
+
+Installed versions live under `LOVELACE_HOME/<version>/` (default `LOVELACE_HOME` is `~/.lovelace`). The installer also maintains `latest` and puts `LOVELACE_HOME/latest` or `~/.lovelace/latest` on `$PATH`. See [roadmap 1.006](roadmap/1.006-roadmap-installer.md).
 
 For module `a.b.c`, every mixed slash/dot relative form is a candidate (`a/b/c.love`, `a/b.c.love`, `a.b/c.love`, `a.b.c.love`). Exactly one existing file must match; zero → [`LV00016`](diagnostics.md); two or more → [`LV00020`](diagnostics.md). See [ir-generator.md](ir-generator.md).
 
@@ -136,18 +144,28 @@ lovelace --no-logo compile samples/io/Io.love -I augusta/lovelace --force
 lovelace compile samples/module/ExportDemo.love --generate-tlir
 lovelace compile samples/overload/OverloadCaller.love --output-format wasm,wat --output-folder /tmp/out
 lovelace compile samples/module/ModuleDemo.love -I augusta/lovelace --no-wit --output-format wat
+lovelace compile samples/io/Io.love -I augusta/lovelace --memory-strategy arena-large
+lovelace list-versions
+lovelace switch-version 0.0.1-alpha.1
+lovelace --use-version 0.0.1-alpha.1 compile samples/io/Io.love --force
 ```
+
+Roadmap step **23** will add `--no-array-bound-checks`. That flag is not implemented yet.
 
 Samples: the four sets under [`samples/`](../samples/) (`io/`, `module/`, `overload/`, `flavor/`). Policy: [samples.md](samples.md).
 
 #### Running the artifact
 
-With an entrypoint, plain Wasmtime finds `wasi:cli/run@0.3.0`:
+With an entrypoint, Wasmtime finds `wasi:cli/run@0.3.0`. Stdout programs emit wasm64 memory, so wasmtime 51.0.2 needs component-model memory64, and `wasm-tools` 1.264.0 needs `--features cm64`:
 
 ```text
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wasm
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wat
+wasm-tools validate --features cm64 .output/bin/Io.wasm
+wasm-tools validate --features cm64 .output/bin/Io.wat
+wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y .output/bin/Io.wasm
+wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y .output/bin/Io.wat
 ```
+
+Programs that emit no memory still run with `-Sp3 -W component-model-async=y`. If a wasmtime build disables the threads proposal, also pass `-W threads=y`. Later [3.004](roadmap/3.004-roadmap-native-libraries.md) shared memory needs `-W shared-memory=y`; experimental `wasi-threads` is `-S threads=y`.
 
 Modules without an entrypoint are compile-only (do not expect `wasmtime run` to succeed).
 
