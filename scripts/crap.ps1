@@ -2,7 +2,7 @@
 # (roadmap 1.002 macro step 7 / #47).
 #
 # CRAP(m) = CC(m)^2 * (1 - cov(m)/100)^3 + CC(m)
-# Gates: every joined unit CRAP <= 30; average CRAP <= 4
+# Gates: every joined unit CRAP <= 15; average CRAP <= 3
 #
 # Join key: source basename + unit/scope name + start line
 #   metrics: .metrics/units.json (from scripts/metrics.ps1)
@@ -33,8 +33,8 @@ $CoverageXmlDir = Join-Path $RepoRoot '.coverage' 'xml'
 $SummaryPath = Join-Path $RepoRoot '.coverage' 'crap-summary.json'
 $ScoresPath = Join-Path $RepoRoot '.coverage' 'crap-scores.json'
 
-$CrapMaximum = 30
-$AverageCrapMaximum = 4
+$CrapMaximum = 15
+$AverageCrapMaximum = 3
 
 function Write-Fail([string] $Message, [int] $Code) {
     Write-Error $Message

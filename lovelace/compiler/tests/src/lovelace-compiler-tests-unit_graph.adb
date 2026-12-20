@@ -356,9 +356,9 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
 
    procedure Test_Load_Nested_Using (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Root_Dir   : constant String := Temp_Dir ("nested");
-      Lib_Path   : constant String := Paths.Join_Root (Root_Dir, "SomeMod.love");
-      Else_Src : constant String :=
+      Root_Dir  : constant String := Temp_Dir ("nested");
+      Lib_Path  : constant String := Paths.Join_Root (Root_Dir, "SomeMod.love");
+      Else_Src  : constant String :=
         "program Caller is"
         & ASCII.LF
         & "begin"
@@ -378,7 +378,7 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
         & "      end;"
         & ASCII.LF
         & "end.";
-      Then_Src : constant String :=
+      Then_Src  : constant String :=
         "program ThenOnly is"
         & ASCII.LF
         & "begin"
@@ -392,10 +392,10 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
         & "      end;"
         & ASCII.LF
         & "end.";
-      Caller   : constant Ast.Module := Support.Must_Parse (Else_Src, "parse nested using else");
+      Caller    : constant Ast.Module := Support.Must_Parse (Else_Src, "parse nested using else");
       Then_Only : constant Ast.Module := Support.Must_Parse (Then_Src, "parse nested using then");
-      Roots    : Paths.Path_Sequence;
-      Result   : Graph.Load_Result;
+      Roots     : Paths.Path_Sequence;
+      Result    : Graph.Load_Result;
    begin
       Write_Text_File (Lib_Path, "module SomeMod is" & ASCII.LF & "end.");
       Roots.Append (Root_Dir);
@@ -423,6 +423,67 @@ package body Lovelace.Compiler.Tests.Unit_Graph is
            Cli_Version      => (Present => False));
       AUnit.Assertions.Assert (Result.Ok, "nested using then load ok");
       AUnit.Assertions.Assert (Natural (Result.Units.Length) = 2, "then: root + SomeMod");
+
+      declare
+         Elsif_Src    : constant String :=
+           "program ElsifCaller is"
+           & ASCII.LF
+           & "begin"
+           & ASCII.LF
+           & "   if false then"
+           & ASCII.LF
+           & "      begin"
+           & ASCII.LF
+           & "      end;"
+           & ASCII.LF
+           & "   elsif true then"
+           & ASCII.LF
+           & "      using SomeMod;"
+           & ASCII.LF
+           & "      begin"
+           & ASCII.LF
+           & "      end;"
+           & ASCII.LF
+           & "end.";
+         Loop_Src     : constant String :=
+           "program LoopCaller is"
+           & ASCII.LF
+           & "begin"
+           & ASCII.LF
+           & "   forever"
+           & ASCII.LF
+           & "      using SomeMod;"
+           & ASCII.LF
+           & "      begin"
+           & ASCII.LF
+           & "      end;"
+           & ASCII.LF
+           & "end.";
+         Elsif_Caller : constant Ast.Module := Support.Must_Parse (Elsif_Src, "parse nested using elsif");
+         Loop_Caller  : constant Ast.Module := Support.Must_Parse (Loop_Src, "parse nested using loop");
+      begin
+         Result :=
+           Graph.Load
+             (Root_Module      => Elsif_Caller,
+              Root_Source_Path => Paths.Join_Root (Root_Dir, "ElsifCaller.love"),
+              Root_Source_Text => Elsif_Src,
+              Search_Roots     => Roots,
+              Active_Flavor    => Flavor.Default,
+              Cli_Version      => (Present => False));
+         AUnit.Assertions.Assert (Result.Ok, "nested using elsif load ok");
+         AUnit.Assertions.Assert (Natural (Result.Units.Length) = 2, "elsif: root + SomeMod");
+
+         Result :=
+           Graph.Load
+             (Root_Module      => Loop_Caller,
+              Root_Source_Path => Paths.Join_Root (Root_Dir, "LoopCaller.love"),
+              Root_Source_Text => Loop_Src,
+              Search_Roots     => Roots,
+              Active_Flavor    => Flavor.Default,
+              Cli_Version      => (Present => False));
+         AUnit.Assertions.Assert (Result.Ok, "nested using loop load ok");
+         AUnit.Assertions.Assert (Natural (Result.Units.Length) = 2, "loop: root + SomeMod");
+      end;
    end Test_Load_Nested_Using;
 
    procedure Test_Load_Shared_And_Transitive (The_Test : in out Fixture) is

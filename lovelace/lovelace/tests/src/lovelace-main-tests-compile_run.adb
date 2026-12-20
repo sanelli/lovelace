@@ -684,11 +684,11 @@ package body Lovelace.Main.Tests.Compile_Run is
       Path   : constant String := Ada.Directories.Compose (Work, "std.memory.native.love");
       Result : Run_Result;
    begin
-      Write_Source (Path, "module std.memory.native is" & ASCII.LF & "begin" & ASCII.LF & "end." & ASCII.LF);
+      Write_Source (Path, "module std.memory.native is" & ASCII.LF & "end." & ASCII.LF);
       Result := Run_Compile (Work, Make_Args (Path, "--force", "--output-folder", Out_Dir (Work)));
       AUnit.Assertions.Assert (not Result.Ok, "reserved unit name fails");
       AUnit.Assertions.Assert
-        (Contains (Ada.Strings.Unbounded.To_String (Result.Stderr), "std.memory.native"), "reports reserved unit name");
+        (Contains (Ada.Strings.Unbounded.To_String (Result.Stderr), "reserved"), "reports reserved unit name");
       Remove (Work);
    end Test_Reserved_Memory_Native;
 

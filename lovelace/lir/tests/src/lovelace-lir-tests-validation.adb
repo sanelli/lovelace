@@ -1,3 +1,4 @@
+with Ada.Strings.Unbounded;
 with AUnit.Assertions;
 
 with Lovelace.Lir.Errors;
@@ -50,6 +51,22 @@ package body Lovelace.Lir.Tests.Validation is
 
       Modules.Append_Dependency (Self_Depend, "m");
       Support.Assert_Validate_Error (Self_Depend, Errors.Self_Dependency, "self depend");
+
+      declare
+         Unit_Return : Modules.Module := Modules.Create ("m");
+         Returns     : Types.Value_Type_Sequence := Types.Empty_Sequence;
+         Unit_Sub    : Subroutines.Subroutine;
+      begin
+         Types.Append (Returns, Types.Unit);
+         Unit_Sub :=
+           Subroutines.Create
+             (The_Signature =>
+                (Name         => Ada.Strings.Unbounded.To_Unbounded_String ("Bad"),
+                 Return_Types => Returns,
+                 Parameters   => Types.Empty_Sequence));
+         Modules.Append_Subroutine (Unit_Return, Unit_Sub);
+         Support.Assert_Validate_Error (Unit_Return, Errors.Invalid_Return_Types, "unit in return types");
+      end;
 
       declare
          Empty_Param  : Modules.Module := Modules.Create ("m");

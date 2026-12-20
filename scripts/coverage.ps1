@@ -2,7 +2,7 @@
 #
 # Instruments unit-test crates, runs them, consolidates traces, writes
 # .coverage/ reports + summary JSON, and gates statement / fun_call at
-# >= 95% and decision at >= 95% fully covered.
+# >= 97% and decision at >= 95% fully covered.
 #
 # Preconditions:
 #   alr install gnatcov
@@ -40,10 +40,10 @@ $GprShare = Join-Path $AlireHome 'share' 'gpr'
 $LibDir = Join-Path $AlireHome 'lib'
 
 $CoverageLevel = 'stmt+decision+fun_call'
-$StatementMinimum = 95
+$StatementMinimum = 97
 $DecisionMinimum = 95
-$FunCallMinimum = 95
-$CallUncoveredMaximum = 75
+$FunCallMinimum = 97
+$CallUncoveredMaximum = 55
 $RtsProject = 'gnatcov_rts.gpr'
 
 $UnitTestCrates = @(

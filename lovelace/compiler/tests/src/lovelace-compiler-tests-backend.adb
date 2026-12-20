@@ -1511,6 +1511,48 @@ package body Lovelace.Compiler.Tests.Backend is
             "(memory (export ""memory"") i64 1 2)",
             "unshared wasm64 memory with maximum");
       end;
+
+      declare
+         Bare_Model    : Model.Component_Model := Model.Create ("Guest_Bare_Load");
+         Bare_Instrs   : Model.Instruction_Sequence := Model.Empty_Instructions;
+         Bare_Func     : Model.Core_Function;
+         Bare_Wat      : Lovelace.Compiler.Backend.Wat_Emit_Result;
+         Bare_Wasm     : Lovelace.Compiler.Backend.Wasm_Emit_Result;
+         Import_Model  : Model.Component_Model := Model.Create ("Guest_Unknown_Import");
+         Import_Instrs : Model.Instruction_Sequence := Model.Empty_Instructions;
+         Import_Func   : Model.Core_Function;
+         Import_Wat    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      begin
+         Model.Append (Bare_Instrs, (Kind => Model.I64_Constant, Value_I64 => 0));
+         Model.Append (Bare_Instrs, (Kind => Model.I32_Load));
+         Model.Append (Bare_Instrs, (Kind => Model.Drop));
+         Bare_Func :=
+           (Name            => Ada.Strings.Unbounded.To_Unbounded_String ("probe"),
+            Parameter_Types => Model.Empty_Parameters,
+            Local_Types     => Model.Empty_Locals,
+            Result_Types    => Model.Empty_Parameters,
+            Instructions    => Bare_Instrs,
+            Core_Exported   => False);
+         Model.Append_Function (Bare_Model, Bare_Func);
+         Bare_Wat := Wat_Backend.Emit_Wat (Bare_Model);
+         Bare_Wasm := Wasm_Backend.Emit_Wasm (Bare_Model);
+         AUnit.Assertions.Assert (Bare_Wat.Ok, "load without guest memory wat emit");
+         AUnit.Assertions.Assert (Bare_Wasm.Ok, "load without guest memory wasm emit");
+
+         Model.Append (Import_Instrs, (Kind => Model.Call_Import, Import_Index => 6));
+         Import_Func :=
+           (Name            => Ada.Strings.Unbounded.To_Unbounded_String ("probe"),
+            Parameter_Types => Model.Empty_Parameters,
+            Local_Types     => Model.Empty_Locals,
+            Result_Types    => Model.Empty_Parameters,
+            Instructions    => Import_Instrs,
+            Core_Exported   => False);
+         Model.Append_Function (Import_Model, Import_Func);
+         Import_Wat := Wat_Backend.Emit_Wat (Import_Model);
+         AUnit.Assertions.Assert (Import_Wat.Ok, "unknown import wat emit");
+         Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Import_Wat.Wat_Text), "call $import-6", "unknown import name");
+      end;
    end Test_Guest_Memory_Emit;
 
    procedure Test_Guest_Shared_Memory_Emit (The_Test : in out Fixture) is
