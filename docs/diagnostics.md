@@ -108,6 +108,10 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00039` | Result_Arity_Mismatch | Semantics: disagreeing bare-`:=` arities in one value-yielding construct, or multi-expr function body arity ≠ `returns` arity |
 | `LV00040` | Unused_Result | Warning: statement-form block/loop drops bare-`:=` result(s), or statement call of a valued function discards results |
 | `LV00041` | Forever_With_Result | Warning: `forever` contains bare `:=` (never yields) |
+| `LV00042` | Illegal_Array_Declaration | Parser: sized parameter, nested array element, or empty `[]` |
+| `LV00043` | Whole_Array_Assignment | Semantics: `ARRAY := EXPR` is not a valid assignment |
+| `LV00044` | Invalid_Array_Length | Semantics: foldable `SIZE` is negative or greater than `2^32-1` |
+| `LV90001` | Unsized_Array_Local | Temporary: local / nested `declare` of unsized `array<T>`. Later [2.002](roadmap/2.002-roadmap-arrays-type-records.md) / [2.003](roadmap/2.003-roadmap-allocation-pointers.md) will allow unsized locals that the user allocates at runtime, then retire this code |
 
 Stage-local enums (tokenizer, parser, semantics, IR generator, unit graph, …) map to these labels at report time via `Lovelace.Compiler.Reporting` (unit-graph failures also expose `Unit_Graph.Surface_Error_Code`).
 

@@ -13,8 +13,50 @@ package body Lovelace.Compiler.Tests.Intrinsics is
    package Lir_Types renames Lovelace.Lir.Types;
    package Source renames Lovelace.Common.Source;
 
+   use type Intrinsics.Intrinsic_Kind;
+
    Origin : constant Source.Source_Span :=
      (First => (Byte_Index => 1, Line => 1, Column => 1), Last => (Byte_Index => 1, Line => 1, Column => 1));
+
+   procedure Test_Arrays_Length_Match (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Formals : Ast.Parameter_Sequence := Ast.Empty_Parameter_Sequence;
+      Sub     : Ast.Subroutine;
+      Params  : Lir_Types.Parameter_Sequence := Lir_Types.Empty_Sequence;
+      Matched : Intrinsics.Intrinsic_Kind_Option;
+   begin
+      Ast.Append
+        (Formals,
+         (Parameter_Name => Ada.Strings.Unbounded.To_Unbounded_String ("values"),
+          Name_Span      => Origin,
+          Filename       => Source.Absent_Filename,
+          Parameter_Type => Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32))));
+      Sub :=
+        Ast.Create_Subroutine
+          (Name         => "length",
+           Module_Name  => "std.arrays",
+           Name_Span    => Origin,
+           Filename     => Source.Absent_Filename,
+           Span         => Origin,
+           Flags        => Ast.Intrinsic_Flag,
+           Return_Types => Ast.From_Single_Return (Types.Integer_Type (Types.Unsigned, Types.Bits_32)),
+           Parameters   => Formals,
+           The_Body     => Ast.Empty_Body_Statement,
+           Native       => (Present => False));
+      Matched := Intrinsics.Match_Intrinsic ("std.arrays", Sub);
+      AUnit.Assertions.Assert (Matched.Present, "std.arrays.length matches AST table");
+      AUnit.Assertions.Assert (Matched.Kind = Intrinsics.Arrays_Length, "AST kind is Arrays_Length");
+
+      Lir_Types.Append (Params, "values", Lir_Types.I64);
+      Matched :=
+        Intrinsics.Match_Intrinsic
+          (Module_Name     => "std.arrays",
+           Subroutine_Name => "length",
+           Return_Types    => Lir_Types.From_Single_Return (Lir_Types.U32),
+           Parameters      => Params);
+      AUnit.Assertions.Assert (Matched.Present, "std.arrays.length matches LIR table");
+      AUnit.Assertions.Assert (Matched.Kind = Intrinsics.Arrays_Length, "LIR kind is Arrays_Length");
+   end Test_Arrays_Length_Match;
 
    procedure Test_Ast_Non_Default_Integer (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

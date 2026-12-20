@@ -802,6 +802,10 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Intrinsics_Caller.Create
+           ("intrinsics: arrays length match",
+            Lovelace.Compiler.Tests.Intrinsics.Test_Arrays_Length_Match'Access));
+      Result.Add_Test
+        (Intrinsics_Caller.Create
            ("intrinsics: ast non-default integer",
             Lovelace.Compiler.Tests.Intrinsics.Test_Ast_Non_Default_Integer'Access));
       Result.Add_Test

@@ -40,16 +40,16 @@ todos:
     status: completed
   - id: "13"
     content: "13. CLI --no-array-bound-checks through compile / Generate; stamp + stale rebuild; help + tests."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Augusta std.arrays + closed intrinsic table; light IO sample growth."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Docs (grammar, parser, semantics, diagnostics including temporary LV90001, IR, LIR, codegen, CLI, augusta, samples) + TextMate .love / .tlir fixtures."
-    status: pending
+    status: completed
   - id: "16"
     content: "16. Envelope: mark roadmap 1.002 step 23 Done."
-    status: pending
+    status: completed
   - id: "17"
     content: "17. Quality gates: run-tests; coverage (statement >= 97%, decision >= 95%, fun_call >= 97%, uncovered calls <= 55, no gnatcov dotted-name warnings); metrics (CC/essential <= 10, nesting <= 4); crap (<= 15, average <= 3); check-encoding last."
     status: pending
@@ -257,9 +257,9 @@ Update in the same work: grammar, parser, tokenizer, semantics, diagnostics, IR,
 10. LIR opcodes 125–130 (`i64` / `f32` / `f64` load/store); binary/text codecs; validate; AUnit; lir docs. **Done.**
 11. Backend: emit the new load/store ops (add float load/store to the model); AUnit. **Done.**
 12. IR: array locals as `i64`, Save/Allocate/Restore, indexing + optional bound checks, synthesized `std.arrays.length` body; AUnit. **Done.**
-13. CLI `--no-array-bound-checks` through compile / Generate; stamp + stale rebuild; help + tests.
-14. Augusta `std.arrays` + closed intrinsic table; light IO sample growth.
-15. Docs (grammar, parser, semantics, diagnostics including temporary `LV90001`, IR, LIR, codegen, CLI, augusta, samples) + TextMate `.love` / `.tlir` fixtures.
-16. Envelope: mark roadmap 1.002 step 23 **Done**.
+13. CLI `--no-array-bound-checks` through compile / Generate; stamp + stale rebuild; help + tests. **Done.**
+14. Augusta `std.arrays` + closed intrinsic table; light IO sample growth. **Done.**
+15. Docs (grammar, parser, semantics, diagnostics including temporary `LV90001`, IR, LIR, codegen, CLI, augusta, samples) + TextMate `.love` / `.tlir` fixtures. **Done.**
+16. Envelope: mark roadmap 1.002 step 23 **Done**. **Done.**
 17. Quality gates: `run-tests`; `coverage` (statement ≥ 97%, decision ≥ 95%, fun_call ≥ 97%, uncovered calls ≤ 55, no gnatcov dotted-name warnings); `metrics` (CC/essential ≤ 10, nesting ≤ 4); `crap` (≤ 15, average ≤ 3); `check-encoding` last.
 18. Push and open PR closing `#73` only if gates passed.

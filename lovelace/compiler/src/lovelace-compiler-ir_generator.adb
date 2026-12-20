@@ -4170,15 +4170,16 @@ package body Lovelace.Compiler.Ir_Generator is
           Local_Index => Interfaces.Unsigned_32 (Idx_Slot)));
 
       if Locals.Bound_Checks then
+         --  Trap when INDEX >= length (unsigned). Stack order is index, then length.
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+             Local_Index => Interfaces.Unsigned_32 (Idx_Slot)));
          Lovelace.Lir.Subroutines.Append_Instruction
            (Lir_Subroutine,
             (Operation   => Lovelace.Lir.Opcodes.Local_Get,
              Local_Index => Interfaces.Unsigned_32 (Ptr_Slot)));
          Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I32_Load);
-         Lovelace.Lir.Subroutines.Append_Instruction
-           (Lir_Subroutine,
-            (Operation   => Lovelace.Lir.Opcodes.Local_Get,
-             Local_Index => Interfaces.Unsigned_32 (Idx_Slot)));
          Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Ge_U_I32);
          Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.If_I32);
          Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Unreachable);

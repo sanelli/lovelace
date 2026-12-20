@@ -194,6 +194,7 @@ Examples (all valid when tokenized then parsed):
 | `module MyModule is procedure Whatever(x : integer; y, z : float<32>) is begin end; end.` | Module procedure with Ada-style params |
 | `module Lib is export procedure Print(Value : integer) is begin end; end.` | Exported module procedure (`Export_Flag`) |
 | `module Lib is export @intrinsic procedure print(value : integer); end.` | Intrinsic (`Intrinsic_Flag`; no `is` body; IR matches closed table) |
+| `program P is declare A : array<integer>[2]; begin A[0] := 1; end.` | Sized array local and indexed assignment |
 | `module Lib is export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `is` body) |
 | `module Calls is procedure Sink(V : integer) is begin end; procedure Run() is begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
 | `module Math is function Pair(X : integer) returns integer, integer is X, X + 1; end.` | Multi-value `returns` + multi-expr `is` body |

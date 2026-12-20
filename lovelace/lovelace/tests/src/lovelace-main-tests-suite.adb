@@ -162,6 +162,10 @@ package body Lovelace.Main.Tests.Suite is
            ("compile in-process: loaded dependency", Lovelace.Main.Tests.Compile_Run.Test_Loaded_Dependency'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create
+           ("compile in-process: array bound checks",
+            Lovelace.Main.Tests.Compile_Run.Test_Array_Bound_Checks'Access));
+      Result.Add_Test
+        (Compile_Run_Caller.Create
            ("compile in-process: memory strategy", Lovelace.Main.Tests.Compile_Run.Test_Memory_Strategy'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create

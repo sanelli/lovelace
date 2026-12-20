@@ -245,7 +245,7 @@ Unsized `array<T>` and sized `array<T>[SIZE]` share semantic type `array<T>`. `S
 | Parameter | Unsized `array<T>` |
 | `SIZE` | Full integral expression (any integer width or integer literal). Not required to be constant. Foldable `SIZE` that is negative or `> 2^32-1` → `Invalid_Array_Length` (`LV00044`). Non-integral `SIZE` → `LV00027`. `SIZE = 0` is legal |
 | Declaration group | `A, B : array<T>[SIZE];` analyzes `SIZE` once |
-| Index read / write | `INDEX` is `unsigned integer<8>` / `<16>` / `<32>`, or an integer-literal expression whose foldable value is in `0 .. 2^32-1`. Signed integers, `unsigned integer<64>`, floats, booleans, and foldable negative indexes → `LV00027`. Result type is the element type |
+| Index read / write | `INDEX` is `unsigned integer<8>` / `<16>` / `<32>`, or an integer-literal expression whose foldable value is in `0 .. 2^32-1`. Signed integers, `unsigned integer<64>`, floats, booleans, and foldable negative indexes → `LV00027`. Result type is the element type. Valid indices are `0 .. length-1`. Default codegen traps when `INDEX >= length`; `--no-array-bound-checks` omits that trap |
 | Illegal uses | Array identifier in arithmetic, comparison, `if` conditions, if-expression values, function / program results, or bare result `:=` → `LV00027`. Array `=` / `<>` stay illegal |
 | `std.arrays.length` | Call actual may be any array type. Result type is `unsigned integer<32>`. Resolve matches `std.arrays.length` for every element type `T` |
 | Unused | Passing the array, indexing, indexed store, or `length` is a use. Unused-array rules reuse `LV00028` / `LV00029` |

@@ -78,6 +78,7 @@ package body Lovelace.Main.Compile is
       The_Policy      : Diagnostics.Policy := Diagnostics.Default_Policy;
       Module_Version  : Versioning.Version_Option;
       Memory_Strategy : Backend_Memory.Memory_Strategy := Backend_Memory.Arena;
+      Bound_Checks    : Boolean := True;
    end record;
 
    Origin_Span : constant Source.Source_Span :=
@@ -91,8 +92,9 @@ package body Lovelace.Main.Compile is
       Tlir     : Ada.Strings.Unbounded.Unbounded_String;
       Wasm     : Ada.Strings.Unbounded.Unbounded_String;
       Wat      : Ada.Strings.Unbounded.Unbounded_String;
-      Wit      : Ada.Strings.Unbounded.Unbounded_String;
-      Strategy : Ada.Strings.Unbounded.Unbounded_String;
+      Wit          : Ada.Strings.Unbounded.Unbounded_String;
+      Strategy     : Ada.Strings.Unbounded.Unbounded_String;
+      Bound_Checks : Ada.Strings.Unbounded.Unbounded_String;
    end record;
 
    --  Backend artifacts that must be (re)generated.
@@ -113,6 +115,8 @@ package body Lovelace.Main.Compile is
      (Token : String; Options : in out Compile_Options; Have_Source : in out Boolean) return Boolean;
    procedure Apply_Switch (Token : String; Options : in out Compile_Options);
    function Apply_Value_Option (Token : String; Value : String; Options : in out Compile_Options) return Boolean;
+   function Array_Bound_Checks_Is_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Boolean;
+   function Array_Bound_Checks_Name (Bound_Checks : Boolean) return String;
    function Check_Reserved_Units (Units : Unit_Graph.Compilation_Set) return Boolean;
    function Check_Unit_Name (Root_Module : Ast.Module; Source_Path : String; Source_Text : String) return Boolean;
    function Compose_Path (Left, Right : String) return String;
@@ -146,13 +150,14 @@ package body Lovelace.Main.Compile is
       Have_Wit_Text : Boolean) return Boolean;
    function File_Is_Newer_Or_Equal (Candidate, Reference : String) return Boolean;
    function Frontend_Is_Stale
-     (Options : Compile_Options; Units : Unit_Graph.Compilation_Set; Lir_Path : String) return Boolean;
+     (Options : Compile_Options; Units : Unit_Graph.Compilation_Set; Paths : Artifact_Paths) return Boolean;
    function Generate_Lir
-     (Units       : Unit_Graph.Compilation_Set;
-      Source_Path : String;
-      Source_Text : String;
-      Lir_Path    : String;
-      The_Module  : out Modules.Module) return Boolean;
+     (Units        : Unit_Graph.Compilation_Set;
+      Source_Path  : String;
+      Source_Text  : String;
+      Lir_Path     : String;
+      Bound_Checks : Boolean;
+      The_Module   : out Modules.Module) return Boolean;
    function Is_Attached_Include (Token : String) return Boolean;
    function Is_Stale (Output_Path, Input_Path : String) return Boolean;
    function Is_Switch (Token : String) return Boolean;
@@ -221,6 +226,8 @@ package body Lovelace.Main.Compile is
       Paths       : in out Artifact_Paths;
       The_Module  : out Modules.Module) return Boolean;
    procedure Set_Program_Paths (Paths : in out Artifact_Paths; Program_Name : String);
+   function Stamp_Text_Equals (Stamp_Path : String; Expected : String) return Boolean;
+   function Write_Array_Bound_Checks (Path : String; Bound_Checks : Boolean) return Boolean;
    function Write_Bytes (Path : String; Bytes : Backend.Byte_Sequence) return Boolean;
    function Write_Memory_Strategy (Path : String; Strategy : Backend_Memory.Memory_Strategy) return Boolean;
    function Write_Text (Path : String; Text : String) return Boolean;
@@ -316,6 +323,8 @@ package body Lovelace.Main.Compile is
    begin
       if Token = "--no-wit" then
          Options.No_Wit := True;
+      elsif Token = "--no-array-bound-checks" then
+         Options.Bound_Checks := False;
       elsif Token = "--force" then
          Options.Force := True;
       elsif Token = "--warning-as-errors" then
@@ -347,6 +356,15 @@ package body Lovelace.Main.Compile is
       end if;
       return Result;
    end Apply_Value_Option;
+
+   function Array_Bound_Checks_Is_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Boolean is
+      Stamp_Path : constant String := Ada.Strings.Unbounded.To_String (Paths.Bound_Checks);
+   begin
+      return not Stamp_Text_Equals (Stamp_Path, Array_Bound_Checks_Name (Options.Bound_Checks));
+   end Array_Bound_Checks_Is_Stale;
+
+   function Array_Bound_Checks_Name (Bound_Checks : Boolean) return String
+   is (if Bound_Checks then "on" else "off");
 
    function Check_Reserved_Units (Units : Unit_Graph.Compilation_Set) return Boolean is
    begin
@@ -391,7 +409,10 @@ package body Lovelace.Main.Compile is
 
    function Decide_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Backend_Needs is
       Lir_Path : constant String := Ada.Strings.Unbounded.To_String (Paths.Lir);
-      Force    : constant Boolean := Options.Force or else Memory_Strategy_Is_Stale (Options, Paths);
+      Force    : constant Boolean :=
+        Options.Force
+        or else Memory_Strategy_Is_Stale (Options, Paths)
+        or else Array_Bound_Checks_Is_Stale (Options, Paths);
    begin
       return
         (Wasm =>
@@ -548,9 +569,10 @@ package body Lovelace.Main.Compile is
    end File_Is_Newer_Or_Equal;
 
    function Frontend_Is_Stale
-     (Options : Compile_Options; Units : Unit_Graph.Compilation_Set; Lir_Path : String) return Boolean
+     (Options : Compile_Options; Units : Unit_Graph.Compilation_Set; Paths : Artifact_Paths) return Boolean
    is
-      Result : Boolean := Options.Force;
+      Lir_Path : constant String := Ada.Strings.Unbounded.To_String (Paths.Lir);
+      Result   : Boolean := Options.Force or else Array_Bound_Checks_Is_Stale (Options, Paths);
    begin
       for Unit_Index in 1 .. Natural (Units.Length) loop
          exit when Result;
@@ -564,38 +586,46 @@ package body Lovelace.Main.Compile is
    end Frontend_Is_Stale;
 
    function Generate_Lir
-     (Units       : Unit_Graph.Compilation_Set;
-      Source_Path : String;
-      Source_Text : String;
-      Lir_Path    : String;
-      The_Module  : out Modules.Module) return Boolean
+     (Units        : Unit_Graph.Compilation_Set;
+      Source_Path  : String;
+      Source_Text  : String;
+      Lir_Path     : String;
+      Bound_Checks : Boolean;
+      The_Module   : out Modules.Module) return Boolean
    is
       Result : Boolean;
    begin
       Terminal.Put_Info ("Generating LIR");
       declare
-         Generate_Result : constant Ir_Generator.Generate_Result := Ir_Generator.Generate (Units);
+         Generate_Result : constant Ir_Generator.Generate_Result :=
+           Ir_Generator.Generate (Units, Bound_Checks => Bound_Checks);
       begin
          Result := Generate_Result.Ok;
-         if Generate_Result.Ok then
-            The_Module := Generate_Result.The_Module;
-            Terminal.Put_Info ("Writing " & Lir_Path);
-            declare
-               Write_Outcome : constant Lir_Binary.Write_Result := Write_Binary_Lir (The_Module, Lir_Path);
-            begin
-               Result := Write_Outcome.Ok;
-            end;
-            if not Result then
-               Report_Cli_Error ("failed to write LIR file " & Lir_Path);
-            end if;
-         else
-            Report_Located
-              (Filename    => Source_Path,
-               Span        => Generate_Result.Error.Span,
-               Source_Text => Source_Text,
-               Code        => Reporting.To_Error_Code (Generate_Result.Error.Code),
-               Description => Ada.Strings.Unbounded.To_String (Generate_Result.Error.Detail));
-         end if;
+         case Generate_Result.Ok is
+            when True =>
+               The_Module := Generate_Result.The_Module;
+               Terminal.Put_Info ("Writing " & Lir_Path);
+               declare
+                  Write_Outcome : constant Lir_Binary.Write_Result := Write_Binary_Lir (The_Module, Lir_Path);
+               begin
+                  Result := Write_Outcome.Ok;
+               end;
+               case Result is
+                  when True =>
+                     null;
+
+                  when False =>
+                     Report_Cli_Error ("failed to write LIR file " & Lir_Path);
+               end case;
+
+            when False =>
+               Report_Located
+                 (Filename    => Source_Path,
+                  Span        => Generate_Result.Error.Span,
+                  Source_Text => Source_Text,
+                  Code        => Reporting.To_Error_Code (Generate_Result.Error.Code),
+                  Description => Ada.Strings.Unbounded.To_String (Generate_Result.Error.Detail));
+         end case;
       end;
       return Result;
    end Generate_Lir;
@@ -610,6 +640,7 @@ package body Lovelace.Main.Compile is
 
    function Is_Switch (Token : String) return Boolean
    is (Token = "--no-wit"
+       or else Token = "--no-array-bound-checks"
        or else Token = "--force"
        or else Token = "--warning-as-errors"
        or else Token = "--generate-tlir");
@@ -629,33 +660,8 @@ package body Lovelace.Main.Compile is
 
    function Memory_Strategy_Is_Stale (Options : Compile_Options; Paths : Artifact_Paths) return Boolean is
       Stamp_Path : constant String := Ada.Strings.Unbounded.To_String (Paths.Strategy);
-      Contents   : Ada.Strings.Unbounded.Unbounded_String;
-      Text       : String (1 .. 32);
-      Last       : Natural := 0;
    begin
-      if not Ada.Directories.Exists (Stamp_Path) then
-         return True;
-      end if;
-
-      if not Read_Entire_File (Stamp_Path, Contents) then
-         return True;
-      end if;
-
-      declare
-         Raw : constant String := Ada.Strings.Unbounded.To_String (Contents);
-      begin
-         for Index in Raw'Range loop
-            if Raw (Index) /= ASCII.LF and then Raw (Index) /= ASCII.CR then
-               if Last = Text'Last then
-                  return True;
-               end if;
-               Last := Last + 1;
-               Text (Last) := Raw (Index);
-            end if;
-         end loop;
-      end;
-
-      return Text (1 .. Last) /= Memory_Strategy_Name (Options.Memory_Strategy);
+      return not Stamp_Text_Equals (Stamp_Path, Memory_Strategy_Name (Options.Memory_Strategy));
    end Memory_Strategy_Is_Stale;
 
    function Needs_Backend (Needs : Backend_Needs) return Boolean
@@ -686,7 +692,8 @@ package body Lovelace.Main.Compile is
          Include_Paths   => Module_Path.Path_Vectors.Empty_Vector,
          The_Policy      => Diagnostics.Default_Policy,
          Module_Version  => (Present => False),
-         Memory_Strategy => Backend_Memory.Arena);
+         Memory_Strategy => Backend_Memory.Arena,
+         Bound_Checks    => True);
 
       while Result and then Index <= Argument_Count loop
          Result :=
@@ -996,8 +1003,14 @@ package body Lovelace.Main.Compile is
       Report_Loaded_Units (Units);
       Result := Run_Semantics (Units, Options.The_Policy);
       if Result then
-         if Frontend_Is_Stale (Options, Units, Lir_Path) then
-            Result := Generate_Lir (Units, Source_Path, Source_Text, Lir_Path, The_Module);
+         if Frontend_Is_Stale (Options, Units, Paths) then
+            Result :=
+              Generate_Lir (Units, Source_Path, Source_Text, Lir_Path, Options.Bound_Checks, The_Module);
+            if Result then
+               Result :=
+                 Write_Array_Bound_Checks
+                   (Ada.Strings.Unbounded.To_String (Paths.Bound_Checks), Options.Bound_Checks);
+            end if;
          else
             Result := Read_Lir (Lir_Path, The_Module);
          end if;
@@ -1154,7 +1167,39 @@ package body Lovelace.Main.Compile is
       Paths.Wit := Ada.Strings.Unbounded.To_Unbounded_String (Compose_Path (Bin_Dir, Program_Name & ".wit"));
       Paths.Strategy :=
         Ada.Strings.Unbounded.To_Unbounded_String (Compose_Path (Obj_Dir, Program_Name & ".memory-strategy"));
+      Paths.Bound_Checks :=
+        Ada.Strings.Unbounded.To_Unbounded_String (Compose_Path (Obj_Dir, Program_Name & ".array-bound-checks"));
    end Set_Program_Paths;
+
+   function Stamp_Text_Equals (Stamp_Path : String; Expected : String) return Boolean is
+      Contents : Ada.Strings.Unbounded.Unbounded_String;
+      Text     : String (1 .. 32);
+      Last     : Natural := 0;
+   begin
+      if not Ada.Directories.Exists (Stamp_Path) then
+         return False;
+      end if;
+
+      if not Read_Entire_File (Stamp_Path, Contents) then
+         return False;
+      end if;
+
+      declare
+         Raw : constant String := Ada.Strings.Unbounded.To_String (Contents);
+      begin
+         for Index in Raw'Range loop
+            if Raw (Index) /= ASCII.LF and then Raw (Index) /= ASCII.CR then
+               if Last = Text'Last then
+                  return False;
+               end if;
+               Last := Last + 1;
+               Text (Last) := Raw (Index);
+            end if;
+         end loop;
+      end;
+
+      return Text (1 .. Last) = Expected;
+   end Stamp_Text_Equals;
 
    function Try_Apply_No_Warnings
      (Text : String; The_Policy : in out Diagnostics.Policy; Detail : out Ada.Strings.Unbounded.Unbounded_String)
@@ -1250,6 +1295,15 @@ package body Lovelace.Main.Compile is
          return False;
       end if;
    end Try_Parse_Output_Format;
+
+   function Write_Array_Bound_Checks (Path : String; Bound_Checks : Boolean) return Boolean is
+      Result : constant Boolean := Write_Text (Path, Array_Bound_Checks_Name (Bound_Checks) & ASCII.LF);
+   begin
+      if not Result then
+         Report_Cli_Error ("failed to write " & Path);
+      end if;
+      return Result;
+   end Write_Array_Bound_Checks;
 
    function Write_Bytes (Path : String; Bytes : Backend.Byte_Sequence) return Boolean is
       Descriptor : constant GNAT.OS_Lib.File_Descriptor := GNAT.OS_Lib.Create_File (Path, GNAT.OS_Lib.Binary);

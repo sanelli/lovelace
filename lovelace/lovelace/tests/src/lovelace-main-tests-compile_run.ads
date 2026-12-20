@@ -7,6 +7,10 @@ package Lovelace.Main.Tests.Compile_Run is
    --  Fixture for in-process compile command tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  --no-array-bound-checks is accepted; stamp mismatch regenerates LIR.
+   --  @param The_Test Unused fixture.
+   procedure Test_Array_Bound_Checks (The_Test : in out Fixture);
+
    --  Valid .lir that fails backend emit is reported via Report_Backend_Error.
    --  @param The_Test Unused fixture.
    procedure Test_Backend_Emit_Failure (The_Test : in out Fixture);

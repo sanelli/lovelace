@@ -106,7 +106,7 @@ package body Lovelace.Main.Integration_Tests.Hello_Compile is
          Unit_Name       => "Io",
          Message         => "Io",
          Status          => Run_Status,
-         Expected_Stdout => "2052");
+         Expected_Stdout => "20527");
 
       if Validate_Status = Helpers.Missing or else Run_Status = Helpers.Missing
       then

@@ -71,7 +71,7 @@ See [compilation-unit-grammar.md](compilation-unit-grammar.md) for the full EBNF
 - `@intrinsic` / `@native`: signature only — **no** `is` body (procedures and functions); still take a `returns` list on functions.
 - Program: `program` name `is` { program-local subroutine } block `.` — `export` on a program-local → `Export_On_Program_Local` (`LV00036`). Nested scopes: **no shadowing** → `Name_Clash` (`LV00011`).
 - Module: `module` qualified-name `is` { declaration } `end` `.`
-- Intrinsic: `[ export ] @intrinsic procedure` name `(` [parameter list] `)` `;` — **no** body; AST sets `Intrinsic_Flag` (signature checked in IR).
+- Intrinsic: `[ export ] @intrinsic procedure` name `(` [parameter list] `)` `;` or `@intrinsic function` … `returns` … `;` — **no** body; AST sets `Intrinsic_Flag` (signature checked in IR).
 - Native FFI: `[ export ] @native ( string , string ) procedure` name `(` [parameter list] `)` `;` — **no** body; AST sets `Native_Flag` and stores library/function (quotes stripped).
 - Bare `native(…)` procedure headers are not accepted (`native` is an ordinary identifier; use `@intrinsic` / `@native`).
 - Call statements: qualified call `MODULE.SUBROUTINE(` [expressions] `);` — callee must contain at least one `.`.
