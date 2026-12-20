@@ -194,9 +194,26 @@ package body Lovelace.Compiler.Backend.Wasm is
    function Core_Name_Contents (The_Model : Model.Component_Model; Function_Base : Natural) return Byte_Sequence;
    --  Custom core name section storing canonical UTF-8 function names.
 
+   procedure Append_Atomic_Memory_Instruction
+     (Sequence : in out Byte_Sequence; The_Model : Model.Component_Model; Item : Model.Core_Instruction);
+   --  Encode atomic load/store/cmpxchg immediates for Item.
+
+   procedure Append_Block_Type (Sequence : in out Byte_Sequence; Kind : Model.Core_Instruction_Kind);
+   --  Encode the blocktype immediate for structured control Kind.
+
+   procedure Append_Bulk_Memory_Instruction (Sequence : in out Byte_Sequence; Kind : Model.Core_Instruction_Kind);
+   --  Encode memory.size / grow / fill / copy immediates for Kind.
+
+   procedure Append_Float_Constant (Sequence : in out Byte_Sequence; Item : Model.Core_Instruction);
+   --  Encode an f32 or f64 constant payload.
+
    procedure Append_Instruction
      (Sequence : in out Byte_Sequence; The_Model : Model.Component_Model; Item : Model.Core_Instruction);
    --  Encode one core instruction.
+
+   procedure Append_Load_Store_Instruction
+     (Sequence : in out Byte_Sequence; The_Model : Model.Component_Model; Kind : Model.Core_Instruction_Kind);
+   --  Encode the memarg for a load or store Kind.
 
    procedure Append_Locals (Sequence : in out Byte_Sequence; The_Function : Model.Core_Function);
    --  Local declarations vector (grouped by consecutive equal type).
@@ -372,6 +389,78 @@ package body Lovelace.Compiler.Backend.Wasm is
       end if;
    end Append_Alias_Section;
 
+   procedure Append_Atomic_Memory_Instruction
+     (Sequence : in out Byte_Sequence; The_Model : Model.Component_Model; Item : Model.Core_Instruction) is
+   begin
+      case Item.Kind is
+         when Model.I32_Atomic_Load        =>
+            Leb128.Append_Unsigned (Sequence, 16#10#);
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
+
+         when Model.I32_Atomic_Store       =>
+            Leb128.Append_Unsigned (Sequence, 16#17#);
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
+
+         when Model.I32_Atomic_Rmw_Cmpxchg =>
+            Leb128.Append_Unsigned (Sequence, 16#48#);
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
+
+         when Model.I64_Atomic_Load        =>
+            Leb128.Append_Unsigned (Sequence, 16#11#);
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
+
+         when Model.I64_Atomic_Store       =>
+            Leb128.Append_Unsigned (Sequence, 16#18#);
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
+
+         when others                       =>
+            null;
+      end case;
+   end Append_Atomic_Memory_Instruction;
+
+   procedure Append_Block_Type (Sequence : in out Byte_Sequence; Kind : Model.Core_Instruction_Kind) is
+   begin
+      case Kind is
+         when Model.If_Empty | Model.Block_Empty | Model.Loop_Empty =>
+            Append (Sequence, 16#40#); -- empty blocktype
+
+         when Model.If_I32                                          =>
+            Append (Sequence, 16#7F#); -- blocktype: single i32 result
+
+         when Model.If_F32                                          =>
+            Append (Sequence, 16#7D#); -- blocktype: single f32 result
+
+         when Model.If_F64                                          =>
+            Append (Sequence, 16#7C#); -- blocktype: single f64 result
+
+         when Model.If_I64                                          =>
+            Append (Sequence, 16#7E#); -- blocktype: single i64 result
+
+         when others                                                =>
+            null;
+      end case;
+   end Append_Block_Type;
+
+   procedure Append_Bulk_Memory_Instruction (Sequence : in out Byte_Sequence; Kind : Model.Core_Instruction_Kind) is
+   begin
+      case Kind is
+         when Model.Memory_Size | Model.Memory_Grow =>
+            Append (Sequence, 0); -- memory index 0
+
+         when Model.Memory_Fill                     =>
+            Leb128.Append_Unsigned (Sequence, 16#0B#);
+            Append (Sequence, 0);
+
+         when Model.Memory_Copy                     =>
+            Leb128.Append_Unsigned (Sequence, 16#0A#);
+            Append (Sequence, 0);
+            Append (Sequence, 0);
+
+         when others                                =>
+            null;
+      end case;
+   end Append_Bulk_Memory_Instruction;
+
    procedure Append_Canon_Lifts
      (Component_Bytes : in out Byte_Sequence;
       The_Model       : Model.Component_Model;
@@ -513,6 +602,20 @@ package body Lovelace.Compiler.Backend.Wasm is
       Append_Section (Component_Bytes, 11, Contents);
    end Append_Export_Section;
 
+   procedure Append_Float_Constant (Sequence : in out Byte_Sequence; Item : Model.Core_Instruction) is
+   begin
+      case Item.Kind is
+         when Model.F32_Constant =>
+            Append_Little_Endian (Sequence, Interfaces.Unsigned_64 (Item.Value_F32_Bits), 4);
+
+         when Model.F64_Constant =>
+            Append_Little_Endian (Sequence, Item.Value_F64_Bits, 8);
+
+         when others             =>
+            null;
+      end case;
+   end Append_Float_Constant;
+
    procedure Append_Import_Func (Contents : in out Byte_Sequence; Field : String; Type_Index : Natural) is
    begin
       Append_Name (Contents, "");
@@ -536,72 +639,42 @@ package body Lovelace.Compiler.Backend.Wasm is
             | Model.Br
             | Model.Br_If
             | Model.Global_Get
-            | Model.Global_Set                                      =>
+            | Model.Global_Set
+         =>
             Append_Operand (Sequence, The_Model, Item);
 
-         when Model.I32_Store8 | Model.I32_Load8_U                  =>
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 0);
+         when Model.I32_Store8 | Model.I32_Load8_U | Model.I32_Load | Model.I32_Store | Model.I64_Load | Model.I64_Store
+         =>
+            Append_Load_Store_Instruction (Sequence, The_Model, Item.Kind);
 
-         when Model.I32_Load | Model.I32_Store                      =>
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
+         when Model.Memory_Size | Model.Memory_Grow | Model.Memory_Fill | Model.Memory_Copy
+         =>
+            Append_Bulk_Memory_Instruction (Sequence, Item.Kind);
 
-         when Model.I64_Load | Model.I64_Store                      =>
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
+         when Model.I32_Atomic_Load
+            | Model.I32_Atomic_Store
+            | Model.I32_Atomic_Rmw_Cmpxchg
+            | Model.I64_Atomic_Load
+            | Model.I64_Atomic_Store
+         =>
+            Append_Atomic_Memory_Instruction (Sequence, The_Model, Item);
 
-         when Model.Memory_Size | Model.Memory_Grow                 =>
-            Append (Sequence, 0); -- memory index 0
+         when Model.If_Empty
+            | Model.Block_Empty
+            | Model.Loop_Empty
+            | Model.If_I32
+            | Model.If_F32
+            | Model.If_F64
+            | Model.If_I64
+         =>
+            Append_Block_Type (Sequence, Item.Kind);
 
-         when Model.Memory_Fill                                     =>
-            Leb128.Append_Unsigned (Sequence, 16#0B#);
-            Append (Sequence, 0);
+         when Model.F32_Constant | Model.F64_Constant
+         =>
+            Append_Float_Constant (Sequence, Item);
 
-         when Model.Memory_Copy                                     =>
-            Leb128.Append_Unsigned (Sequence, 16#0A#);
-            Append (Sequence, 0);
-            Append (Sequence, 0);
-
-         when Model.I32_Atomic_Load                                 =>
-            Leb128.Append_Unsigned (Sequence, 16#10#);
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
-
-         when Model.I32_Atomic_Store                                =>
-            Leb128.Append_Unsigned (Sequence, 16#17#);
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
-
-         when Model.I32_Atomic_Rmw_Cmpxchg                          =>
-            Leb128.Append_Unsigned (Sequence, 16#48#);
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
-
-         when Model.I64_Atomic_Load                                 =>
-            Leb128.Append_Unsigned (Sequence, 16#11#);
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
-
-         when Model.I64_Atomic_Store                                =>
-            Leb128.Append_Unsigned (Sequence, 16#18#);
-            Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
-
-         when Model.If_Empty | Model.Block_Empty | Model.Loop_Empty =>
-            Append (Sequence, 16#40#); -- empty blocktype
-
-         when Model.If_I32                                          =>
-            Append (Sequence, 16#7F#); -- blocktype: single i32 result
-
-         when Model.If_F32                                          =>
-            Append (Sequence, 16#7D#); -- blocktype: single f32 result
-
-         when Model.If_F64                                          =>
-            Append (Sequence, 16#7C#); -- blocktype: single f64 result
-
-         when Model.If_I64                                          =>
-            Append (Sequence, 16#7E#); -- blocktype: single i64 result
-
-         when Model.F32_Constant                                    =>
-            Append_Little_Endian (Sequence, Interfaces.Unsigned_64 (Item.Value_F32_Bits), 4);
-
-         when Model.F64_Constant                                    =>
-            Append_Little_Endian (Sequence, Item.Value_F64_Bits, 8);
-
-         when others                                                =>
+         when others
+         =>
             null;
       end case;
    end Append_Instruction;
@@ -629,6 +702,24 @@ package body Lovelace.Compiler.Backend.Wasm is
          Remaining := Interfaces.Shift_Right (Remaining, 8);
       end loop;
    end Append_Little_Endian;
+
+   procedure Append_Load_Store_Instruction
+     (Sequence : in out Byte_Sequence; The_Model : Model.Component_Model; Kind : Model.Core_Instruction_Kind) is
+   begin
+      case Kind is
+         when Model.I32_Store8 | Model.I32_Load8_U =>
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 0);
+
+         when Model.I32_Load | Model.I32_Store     =>
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
+
+         when Model.I64_Load | Model.I64_Store     =>
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
+
+         when others                               =>
+            null;
+      end case;
+   end Append_Load_Store_Instruction;
 
    procedure Append_Locals (Sequence : in out Byte_Sequence; The_Function : Model.Core_Function) is
       use type Model.Core_Value_Type;

@@ -65,6 +65,10 @@ package body Lovelace.Lir.Text is
    function Indexed_Operand_Token (Item : Instructions.Instruction) return String;
    --  Text form for Call / Local_Get / Local_Set.
    function Instruction_Token (Item : Instructions.Instruction) return String;
+   function Memory_Access_Token (Operation : Opcodes.Opcode) return String;
+   --  Text token for i64-addressed i32 load/store opcodes.
+   function Memory_Helper_Token (Operation : Opcodes.Opcode) return String;
+   --  Text token for Memory_* helper opcodes.
    function Memory_Token (Operation : Opcodes.Opcode) return String;
    --  Text token for Memory_* and i64-addressed load/store opcodes.
    function Result_Clause (Return_Types : Types.Value_Type_Sequence) return String;
@@ -571,7 +575,27 @@ package body Lovelace.Lir.Text is
       end case;
    end Instruction_Token;
 
-   function Memory_Token (Operation : Opcodes.Opcode) return String is
+   function Memory_Access_Token (Operation : Opcodes.Opcode) return String is
+   begin
+      case Operation is
+         when Opcodes.I32_Load8_U =>
+            return "(i32.load8_u)";
+
+         when Opcodes.I32_Store8  =>
+            return "(i32.store8)";
+
+         when Opcodes.I32_Load    =>
+            return "(i32.load)";
+
+         when Opcodes.I32_Store   =>
+            return "(i32.store)";
+
+         when others              =>
+            return "(noop)";
+      end case;
+   end Memory_Access_Token;
+
+   function Memory_Helper_Token (Operation : Opcodes.Opcode) return String is
    begin
       case Operation is
          when Opcodes.Memory_Allocate   =>
@@ -592,19 +616,26 @@ package body Lovelace.Lir.Text is
          when Opcodes.Memory_Fill       =>
             return "(memory.fill)";
 
-         when Opcodes.I32_Load8_U       =>
-            return "(i32.load8_u)";
-
-         when Opcodes.I32_Store8        =>
-            return "(i32.store8)";
-
-         when Opcodes.I32_Load          =>
-            return "(i32.load)";
-
-         when Opcodes.I32_Store         =>
-            return "(i32.store)";
-
          when others                    =>
+            return "(noop)";
+      end case;
+   end Memory_Helper_Token;
+
+   function Memory_Token (Operation : Opcodes.Opcode) return String is
+   begin
+      case Operation is
+         when Opcodes.Memory_Allocate
+            | Opcodes.Memory_Deallocate
+            | Opcodes.Memory_Save
+            | Opcodes.Memory_Restore
+            | Opcodes.Memory_Reset
+            | Opcodes.Memory_Fill                                                             =>
+            return Memory_Helper_Token (Operation);
+
+         when Opcodes.I32_Load8_U | Opcodes.I32_Store8 | Opcodes.I32_Load | Opcodes.I32_Store =>
+            return Memory_Access_Token (Operation);
+
+         when others                                                                          =>
             return "(noop)";
       end case;
    end Memory_Token;

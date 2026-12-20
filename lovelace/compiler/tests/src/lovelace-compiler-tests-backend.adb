@@ -32,6 +32,7 @@ package body Lovelace.Compiler.Tests.Backend is
 
    use type GNAT.OS_Lib.String_Access;
    use type Lovelace.Compiler.Backend.Backend_Error_Code;
+   use type Lovelace.Compiler.Backend.Memory.Memory_Strategy;
    use type Interfaces.Integer_32;
    use type Interfaces.Unsigned_8;
    use type Subroutines.Subroutine_Flags;
@@ -683,7 +684,6 @@ package body Lovelace.Compiler.Tests.Backend is
       Wat_Emitted  : Lovelace.Compiler.Backend.Wat_Emit_Result;
       Wasm_Emitted : Lovelace.Compiler.Backend.Wasm_Emit_Result;
       Wat_Text     : Ada.Strings.Unbounded.Unbounded_String;
-      Wasm_Tools   : GNAT.OS_Lib.String_Access;
    begin
       Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
       Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
@@ -694,7 +694,16 @@ package body Lovelace.Compiler.Tests.Backend is
       Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 0));
       Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 4));
       Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Memory_Fill));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 17408));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Memory_Deallocate));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Memory_Reset));
       Modules.Append_Subroutine (The_Module, The_Sub);
+
+      AUnit.Assertions.Assert
+        (Lovelace.Compiler.Backend.Memory.Default = Lovelace.Compiler.Backend.Memory.Arena,
+         "default memory strategy is arena");
 
       Wat_Emitted := Must_Emit_Wat (The_Module, "arena helpers wat");
       Wasm_Emitted := Must_Emit_Wasm (The_Module, "arena helpers wasm");
@@ -706,10 +715,14 @@ package body Lovelace.Compiler.Tests.Backend is
         (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$allocate", "allocate helper");
       Assert_Contains
         (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$deallocate", "deallocate helper");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "call $std_2ememory_2enative_2e$deallocate", "deallocate call");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$save", "save helper");
       Assert_Contains
         (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$restore", "restore helper");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$reset", "reset helper");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "call $std_2ememory_2enative_2e$reset", "reset call");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$fill", "fill helper");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "(global $tid (mut i32) (i32.const 0))", "tid");
       Assert_Contains
@@ -733,19 +746,8 @@ package body Lovelace.Compiler.Tests.Backend is
       Assert_Not_Contains
         (Ada.Strings.Unbounded.To_String (Wat_Text), "$large_cursor", "default arena has no large cursor");
 
-      Wasm_Tools := GNAT.OS_Lib.Locate_Exec_On_Path ("wasm-tools");
-      if Wasm_Tools /= null then
-         declare
-            Path   : constant String := "obj/arena-helpers.wasm";
-            Status : Integer;
-            Args   : constant GNAT.OS_Lib.Argument_List := [new String'("validate"), new String'(Path)];
-         begin
-            Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, Path);
-            Status := GNAT.OS_Lib.Spawn (Wasm_Tools.all, Args);
-            GNAT.OS_Lib.Free (Wasm_Tools);
-            AUnit.Assertions.Assert (Status = 0, "arena helpers wasm-tools validate");
-         end;
-      end if;
+      Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, "obj/arena-helpers.wasm");
+      Require_Wasm_Tools_Cm64 ("obj/arena-helpers.wasm", "arena helpers wasm-tools validate");
    end Test_Arena_Helpers_Emit;
 
    procedure Test_Arena_Large_Emit (The_Test : in out Fixture) is
@@ -755,7 +757,6 @@ package body Lovelace.Compiler.Tests.Backend is
       Wat_Emitted  : Lovelace.Compiler.Backend.Wat_Emit_Result;
       Wasm_Emitted : Lovelace.Compiler.Backend.Wasm_Emit_Result;
       Wat_Text     : Ada.Strings.Unbounded.Unbounded_String;
-      Wasm_Tools   : GNAT.OS_Lib.String_Access;
    begin
       Subroutines.Append_Instruction
         (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 70000));
@@ -787,19 +788,8 @@ package body Lovelace.Compiler.Tests.Backend is
       Assert_Contains
         (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$allocate", "allocate helper");
 
-      Wasm_Tools := GNAT.OS_Lib.Locate_Exec_On_Path ("wasm-tools");
-      if Wasm_Tools /= null then
-         declare
-            Path   : constant String := "obj/arena-large-helpers.wasm";
-            Status : Integer;
-            Args   : constant GNAT.OS_Lib.Argument_List := [new String'("validate"), new String'(Path)];
-         begin
-            Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, Path);
-            Status := GNAT.OS_Lib.Spawn (Wasm_Tools.all, Args);
-            GNAT.OS_Lib.Free (Wasm_Tools);
-            AUnit.Assertions.Assert (Status = 0, "arena large wasm-tools validate");
-         end;
-      end if;
+      Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, "obj/arena-large-helpers.wasm");
+      Require_Wasm_Tools_Cm64 ("obj/arena-large-helpers.wasm", "arena large wasm-tools validate");
    end Test_Arena_Large_Emit;
 
    procedure Test_Arena_Large_Runtime (The_Test : in out Fixture) is
@@ -1504,6 +1494,23 @@ package body Lovelace.Compiler.Tests.Backend is
       Assert_Bytes_Contain (Wasm_Emitted.Wasm_Bytes, "memory", "wasm memory export");
       AUnit.Assertions.Assert
         (Lovelace.Compiler.Backend.Length (Wasm_Emitted.Wasm_Bytes) > 0, "guest memory wasm non-empty");
+
+      declare
+         Max_Model : Model.Component_Model := Model.Create ("Guest_Memory_Max");
+         Max_Wat   : Lovelace.Compiler.Backend.Wat_Emit_Result;
+         Max_Wasm  : Lovelace.Compiler.Backend.Wasm_Emit_Result;
+      begin
+         Model.Enable_Guest_Memory
+           (Max_Model, Minimum_Pages => 1, Shared => False, Has_Maximum => True, Maximum_Pages => 2);
+         Max_Wat := Wat_Backend.Emit_Wat (Max_Model);
+         Max_Wasm := Wasm_Backend.Emit_Wasm (Max_Model);
+         AUnit.Assertions.Assert (Max_Wat.Ok, "unshared memory with maximum wat emit");
+         AUnit.Assertions.Assert (Max_Wasm.Ok, "unshared memory with maximum wasm emit");
+         Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Max_Wat.Wat_Text),
+            "(memory (export ""memory"") i64 1 2)",
+            "unshared wasm64 memory with maximum");
+      end;
    end Test_Guest_Memory_Emit;
 
    procedure Test_Guest_Shared_Memory_Emit (The_Test : in out Fixture) is
@@ -1528,6 +1535,22 @@ package body Lovelace.Compiler.Tests.Backend is
          "(memory (export ""memory"") i64 1 65536 shared)",
          "shared wasm64 memory");
       Assert_Bytes_Contain (Wasm_Emitted.Wasm_Bytes, "memory", "shared wasm memory export");
+
+      declare
+         Shared_Min_Model : Model.Component_Model := Model.Create ("Guest_Shared_Min");
+         Shared_Min_Wat   : Lovelace.Compiler.Backend.Wat_Emit_Result;
+         Shared_Min_Wasm  : Lovelace.Compiler.Backend.Wasm_Emit_Result;
+      begin
+         Model.Enable_Guest_Memory (Shared_Min_Model, Minimum_Pages => 1, Shared => True, Has_Maximum => False);
+         Shared_Min_Wat := Wat_Backend.Emit_Wat (Shared_Min_Model);
+         Shared_Min_Wasm := Wasm_Backend.Emit_Wasm (Shared_Min_Model);
+         AUnit.Assertions.Assert (Shared_Min_Wat.Ok, "shared memory without explicit maximum wat emit");
+         AUnit.Assertions.Assert (Shared_Min_Wasm.Ok, "shared memory without explicit maximum wasm emit");
+         Assert_Contains
+           (Ada.Strings.Unbounded.To_String (Shared_Min_Wat.Wat_Text),
+            "(memory (export ""memory"") i64 1 1 shared)",
+            "shared wasm64 memory uses minimum as maximum");
+      end;
    end Test_Guest_Shared_Memory_Emit;
 
    procedure Test_If_Body (The_Test : in out Fixture) is

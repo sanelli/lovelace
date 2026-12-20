@@ -310,6 +310,10 @@ package body Lovelace.Compiler.Backend.Lowering is
       Body_Out        : out Model.Instruction_Sequence) return Lower_Result;
    --  Synthesize the body of a matched intrinsic.
 
+   procedure Lower_Memory_Helper
+     (Operation : Opcodes.Opcode; Helper_Base : Natural; Body_Out : in out Model.Instruction_Sequence);
+   --  Lower Memory_Allocate / Deallocate / Save / Restore / Reset / Fill to reserved helper calls.
+
    procedure Lower_One_Instruction
      (Item        : Instructions.Instruction;
       Helper_Base : Natural;
@@ -955,6 +959,51 @@ package body Lovelace.Compiler.Backend.Lowering is
       return Success;
    end Lower_Intrinsic_Body;
 
+   procedure Lower_Memory_Helper
+     (Operation : Opcodes.Opcode; Helper_Base : Natural; Body_Out : in out Model.Instruction_Sequence) is
+   begin
+      case Operation is
+         when Opcodes.Memory_Allocate   =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Allocate_Helper_Offset)));
+
+         when Opcodes.Memory_Deallocate =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Deallocate_Helper_Offset)));
+
+         when Opcodes.Memory_Save       =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Save_Helper_Offset)));
+
+         when Opcodes.Memory_Restore    =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Restore_Helper_Offset)));
+
+         when Opcodes.Memory_Reset      =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Reset_Helper_Offset)));
+
+         when Opcodes.Memory_Fill       =>
+            Model.Append
+              (Body_Out,
+               (Kind         => Model.Call_Function,
+                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Fill_Helper_Offset)));
+
+         when others                    =>
+            null;
+      end case;
+   end Lower_Memory_Helper;
+
    procedure Lower_One_Instruction
      (Item        : Instructions.Instruction;
       Helper_Base : Natural;
@@ -982,41 +1031,13 @@ package body Lovelace.Compiler.Backend.Lowering is
             | Opcodes.F64_Convert_I64_U                                                                 =>
             Lower_Expanded (Item.Operation, Body_Out, Scratch);
 
-         when Opcodes.Memory_Allocate                                                                   =>
-            Model.Append
-              (Body_Out,
-               (Kind         => Model.Call_Function,
-                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Allocate_Helper_Offset)));
-
-         when Opcodes.Memory_Deallocate                                                                 =>
-            Model.Append
-              (Body_Out,
-               (Kind         => Model.Call_Function,
-                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Deallocate_Helper_Offset)));
-
-         when Opcodes.Memory_Save                                                                       =>
-            Model.Append
-              (Body_Out,
-               (Kind         => Model.Call_Function,
-                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Save_Helper_Offset)));
-
-         when Opcodes.Memory_Restore                                                                    =>
-            Model.Append
-              (Body_Out,
-               (Kind         => Model.Call_Function,
-                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Restore_Helper_Offset)));
-
-         when Opcodes.Memory_Reset                                                                      =>
-            Model.Append
-              (Body_Out,
-               (Kind         => Model.Call_Function,
-                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Reset_Helper_Offset)));
-
-         when Opcodes.Memory_Fill                                                                       =>
-            Model.Append
-              (Body_Out,
-               (Kind         => Model.Call_Function,
-                Target_Index => Helper_Index (Positive (Helper_Base), Memory.Fill_Helper_Offset)));
+         when Opcodes.Memory_Allocate
+            | Opcodes.Memory_Deallocate
+            | Opcodes.Memory_Save
+            | Opcodes.Memory_Restore
+            | Opcodes.Memory_Reset
+            | Opcodes.Memory_Fill                                                                       =>
+            Lower_Memory_Helper (Item.Operation, Helper_Base, Body_Out);
 
          when others                                                                                    =>
             --  Structured delimiters are lowered by Lower_Short_Circuit / Lower_Structured_If /

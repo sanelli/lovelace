@@ -161,6 +161,9 @@ package body Lovelace.Compiler.Backend.Memory is
    procedure Emit_Call (Body_Out : in out Model.Instruction_Sequence; Offset : Natural);
    --  Call the helper at Active_Helper_Base + Offset.
 
+   procedure Emit_Control_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind);
+   --  Append a structured-control no-operand instruction.
+
    procedure Emit_Field_Address
      (Body_Out : in out Model.Instruction_Sequence; Record_Local : Natural; Field : Interfaces.Integer_64);
    --  Push rec + Field.
@@ -174,8 +177,19 @@ package body Lovelace.Compiler.Backend.Memory is
    procedure Emit_I32 (Body_Out : in out Model.Instruction_Sequence; Value : Interfaces.Integer_32);
    --  i32.const Value.
 
+   procedure Emit_I32_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind);
+   --  Append an i32 no-operand instruction.
+
    procedure Emit_I64 (Body_Out : in out Model.Instruction_Sequence; Value : Interfaces.Integer_64);
    --  i64.const Value.
+
+   procedure Emit_I64_Compare_Kind
+     (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind);
+   --  Append an i64 arithmetic / comparison no-operand instruction.
+
+   procedure Emit_I64_Operation_Kind
+     (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind);
+   --  Append an i64 load / store / remaining numeric no-operand instruction.
 
    procedure Emit_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind);
    --  Append a no-operand instruction.
@@ -189,6 +203,9 @@ package body Lovelace.Compiler.Backend.Memory is
 
    procedure Emit_Local_Set (Body_Out : in out Model.Instruction_Sequence; Index : Natural);
    --  local.set Index.
+
+   procedure Emit_Memory_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind);
+   --  Append a memory bulk / remaining i64 no-operand instruction.
 
    procedure Emit_Sync_Large_Globals (Body_Out : in out Model.Instruction_Sequence; Record_Local : Natural);
    --  Copy table large_cursor / watermark into the arena-large globals.
@@ -1558,6 +1575,33 @@ package body Lovelace.Compiler.Backend.Memory is
       Emit (Body_Out, (Kind => Model.Call_Function, Target_Index => Helper_Target (Offset)));
    end Emit_Call;
 
+   procedure Emit_Control_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind)
+   is
+   begin
+      case Operation is
+         when Model.Block_Empty =>
+            Emit (Body_Out, (Kind => Model.Block_Empty));
+
+         when Model.Else_Op     =>
+            Emit (Body_Out, (Kind => Model.Else_Op));
+
+         when Model.End_Op      =>
+            Emit (Body_Out, (Kind => Model.End_Op));
+
+         when Model.If_Empty    =>
+            Emit (Body_Out, (Kind => Model.If_Empty));
+
+         when Model.Loop_Empty  =>
+            Emit (Body_Out, (Kind => Model.Loop_Empty));
+
+         when Model.Unreachable =>
+            Emit (Body_Out, (Kind => Model.Unreachable));
+
+         when others            =>
+            Emit (Body_Out, (Kind => Model.Unreachable));
+      end case;
+   end Emit_Control_Kind;
+
    procedure Emit_Field_Address
      (Body_Out : in out Model.Instruction_Sequence; Record_Local : Natural; Field : Interfaces.Integer_64) is
    begin
@@ -1583,23 +1627,9 @@ package body Lovelace.Compiler.Backend.Memory is
       Emit (Body_Out, (Kind => Model.I32_Constant, Value => Value));
    end Emit_I32;
 
-   procedure Emit_I64 (Body_Out : in out Model.Instruction_Sequence; Value : Interfaces.Integer_64) is
-   begin
-      Emit (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Value));
-   end Emit_I64;
-
-   procedure Emit_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind) is
+   procedure Emit_I32_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind) is
    begin
       case Operation is
-         when Model.Block_Empty            =>
-            Emit (Body_Out, (Kind => Model.Block_Empty));
-
-         when Model.Else_Op                =>
-            Emit (Body_Out, (Kind => Model.Else_Op));
-
-         when Model.End_Op                 =>
-            Emit (Body_Out, (Kind => Model.End_Op));
-
          when Model.I32_And                =>
             Emit (Body_Out, (Kind => Model.I32_And));
 
@@ -1627,85 +1657,137 @@ package body Lovelace.Compiler.Backend.Memory is
          when Model.I32_Wrap_I64           =>
             Emit (Body_Out, (Kind => Model.I32_Wrap_I64));
 
-         when Model.I64_Add                =>
+         when others                       =>
+            Emit (Body_Out, (Kind => Model.Unreachable));
+      end case;
+   end Emit_I32_Kind;
+
+   procedure Emit_I64 (Body_Out : in out Model.Instruction_Sequence; Value : Interfaces.Integer_64) is
+   begin
+      Emit (Body_Out, (Kind => Model.I64_Constant, Value_I64 => Value));
+   end Emit_I64;
+
+   procedure Emit_I64_Compare_Kind
+     (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind) is
+   begin
+      case Operation is
+         when Model.I64_Add   =>
             Emit (Body_Out, (Kind => Model.I64_Add));
 
-         when Model.I64_And                =>
+         when Model.I64_And   =>
             Emit (Body_Out, (Kind => Model.I64_And));
 
-         when Model.I64_Atomic_Load        =>
-            Emit (Body_Out, (Kind => Model.I64_Atomic_Load));
-
-         when Model.I64_Atomic_Store       =>
-            Emit (Body_Out, (Kind => Model.I64_Atomic_Store));
-
-         when Model.I64_Div_U              =>
+         when Model.I64_Div_U =>
             Emit (Body_Out, (Kind => Model.I64_Div_U));
 
-         when Model.I64_Eq                 =>
+         when Model.I64_Eq    =>
             Emit (Body_Out, (Kind => Model.I64_Eq));
 
-         when Model.I64_Eqz                =>
+         when Model.I64_Eqz   =>
             Emit (Body_Out, (Kind => Model.I64_Eqz));
 
-         when Model.I64_Extend_I32_U       =>
-            Emit (Body_Out, (Kind => Model.I64_Extend_I32_U));
-
-         when Model.I64_Ge_U               =>
+         when Model.I64_Ge_U  =>
             Emit (Body_Out, (Kind => Model.I64_Ge_U));
 
-         when Model.I64_Gt_U               =>
+         when Model.I64_Gt_U  =>
             Emit (Body_Out, (Kind => Model.I64_Gt_U));
 
-         when Model.I64_Le_U               =>
+         when Model.I64_Le_U  =>
             Emit (Body_Out, (Kind => Model.I64_Le_U));
 
-         when Model.I64_Load               =>
-            Emit (Body_Out, (Kind => Model.I64_Load));
-
-         when Model.I64_Lt_U               =>
+         when Model.I64_Lt_U  =>
             Emit (Body_Out, (Kind => Model.I64_Lt_U));
 
-         when Model.I64_Mul                =>
+         when others          =>
+            Emit (Body_Out, (Kind => Model.Unreachable));
+      end case;
+   end Emit_I64_Compare_Kind;
+
+   procedure Emit_I64_Operation_Kind
+     (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind) is
+   begin
+      case Operation is
+         when Model.I64_Atomic_Load  =>
+            Emit (Body_Out, (Kind => Model.I64_Atomic_Load));
+
+         when Model.I64_Atomic_Store =>
+            Emit (Body_Out, (Kind => Model.I64_Atomic_Store));
+
+         when Model.I64_Extend_I32_U =>
+            Emit (Body_Out, (Kind => Model.I64_Extend_I32_U));
+
+         when Model.I64_Load         =>
+            Emit (Body_Out, (Kind => Model.I64_Load));
+
+         when Model.I64_Mul          =>
             Emit (Body_Out, (Kind => Model.I64_Mul));
 
-         when Model.I64_Ne                 =>
+         when Model.I64_Ne           =>
             Emit (Body_Out, (Kind => Model.I64_Ne));
 
-         when Model.I64_Rem_U              =>
+         when Model.I64_Rem_U        =>
             Emit (Body_Out, (Kind => Model.I64_Rem_U));
 
-         when Model.I64_Store              =>
+         when Model.I64_Store        =>
             Emit (Body_Out, (Kind => Model.I64_Store));
 
-         when Model.I64_Sub                =>
+         when Model.I64_Sub          =>
             Emit (Body_Out, (Kind => Model.I64_Sub));
 
-         when Model.I64_Xor                =>
-            Emit (Body_Out, (Kind => Model.I64_Xor));
-
-         when Model.If_Empty               =>
-            Emit (Body_Out, (Kind => Model.If_Empty));
-
-         when Model.Loop_Empty             =>
-            Emit (Body_Out, (Kind => Model.Loop_Empty));
-
-         when Model.Memory_Copy            =>
-            Emit (Body_Out, (Kind => Model.Memory_Copy));
-
-         when Model.Memory_Fill            =>
-            Emit (Body_Out, (Kind => Model.Memory_Fill));
-
-         when Model.Memory_Grow            =>
-            Emit (Body_Out, (Kind => Model.Memory_Grow));
-
-         when Model.Memory_Size            =>
-            Emit (Body_Out, (Kind => Model.Memory_Size));
-
-         when Model.Unreachable            =>
+         when others                 =>
             Emit (Body_Out, (Kind => Model.Unreachable));
+      end case;
+   end Emit_I64_Operation_Kind;
 
-         when others                       =>
+   procedure Emit_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind) is
+   begin
+      case Operation is
+         when Model.Block_Empty | Model.Else_Op | Model.End_Op | Model.If_Empty | Model.Loop_Empty | Model.Unreachable
+         =>
+            Emit_Control_Kind (Body_Out, Operation);
+
+         when Model.I32_And
+            | Model.I32_Atomic_Load
+            | Model.I32_Atomic_Rmw_Cmpxchg
+            | Model.I32_Atomic_Store
+            | Model.I32_Eqz
+            | Model.I32_Ge_S
+            | Model.I32_Lt_S
+            | Model.I32_Sub
+            | Model.I32_Wrap_I64
+         =>
+            Emit_I32_Kind (Body_Out, Operation);
+
+         when Model.I64_Add
+            | Model.I64_And
+            | Model.I64_Div_U
+            | Model.I64_Eq
+            | Model.I64_Eqz
+            | Model.I64_Ge_U
+            | Model.I64_Gt_U
+            | Model.I64_Le_U
+            | Model.I64_Lt_U
+         =>
+            Emit_I64_Compare_Kind (Body_Out, Operation);
+
+         when Model.I64_Atomic_Load
+            | Model.I64_Atomic_Store
+            | Model.I64_Extend_I32_U
+            | Model.I64_Load
+            | Model.I64_Mul
+            | Model.I64_Ne
+            | Model.I64_Rem_U
+            | Model.I64_Store
+            | Model.I64_Sub
+         =>
+            Emit_I64_Operation_Kind (Body_Out, Operation);
+
+         when Model.I64_Xor | Model.Memory_Copy | Model.Memory_Fill | Model.Memory_Grow | Model.Memory_Size
+         =>
+            Emit_Memory_Kind (Body_Out, Operation);
+
+         when others
+         =>
             Emit (Body_Out, (Kind => Model.Unreachable));
       end case;
    end Emit_Kind;
@@ -1726,6 +1808,29 @@ package body Lovelace.Compiler.Backend.Memory is
    begin
       Emit (Body_Out, (Kind => Model.Local_Set, Local_Index => Index));
    end Emit_Local_Set;
+
+   procedure Emit_Memory_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind) is
+   begin
+      case Operation is
+         when Model.I64_Xor     =>
+            Emit (Body_Out, (Kind => Model.I64_Xor));
+
+         when Model.Memory_Copy =>
+            Emit (Body_Out, (Kind => Model.Memory_Copy));
+
+         when Model.Memory_Fill =>
+            Emit (Body_Out, (Kind => Model.Memory_Fill));
+
+         when Model.Memory_Grow =>
+            Emit (Body_Out, (Kind => Model.Memory_Grow));
+
+         when Model.Memory_Size =>
+            Emit (Body_Out, (Kind => Model.Memory_Size));
+
+         when others            =>
+            Emit (Body_Out, (Kind => Model.Unreachable));
+      end case;
+   end Emit_Memory_Kind;
 
    procedure Emit_Sync_Large_Globals (Body_Out : in out Model.Instruction_Sequence; Record_Local : Natural) is
    begin

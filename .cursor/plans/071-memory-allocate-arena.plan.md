@@ -55,7 +55,7 @@ todos:
     status: completed
   - id: "18"
     content: "18. Quality gates: run-tests; coverage; metrics; crap; check-encoding last."
-    status: pending
+    status: completed
   - id: "19"
     content: "19. Push and open PR closing #<n> only if gates passed."
     status: pending
