@@ -58,11 +58,14 @@ package body Lovelace.Compiler.Backend.Memory is
    In_Use_Field          : constant Interfaces.Integer_64 := 48;
    Last_Alloc_Field      : constant Interfaces.Integer_64 := 56;
 
-   Global_Heap_Base   : constant Natural := 0;
-   Global_Thread_Id   : constant Natural := 1;
-   Global_Heap_Offset : constant Natural := 2;
-   Global_End_Pages   : constant Natural := 3;
-   Global_Live_Bytes  : constant Natural := 4;
+   Global_Heap_Base       : constant Natural := 0;
+   Global_Thread_Id       : constant Natural := 1;
+   Global_Heap_Offset     : constant Natural := 2;
+   Global_End_Pages       : constant Natural := 3;
+   Global_Live_Bytes      : constant Natural := 4;
+   Global_Large_Cursor    : constant Natural := 5;
+   Global_Large_Watermark : constant Natural := 6;
+   Global_Large_High      : constant Natural := 7;
 
    Align_Up_Offset          : constant Natural := 0;
    End_Bytes_Offset         : constant Natural := 1;
@@ -72,17 +75,25 @@ package body Lovelace.Compiler.Backend.Memory is
    Acquire_Grow_Lock_Offset : constant Natural := 5;
    Release_Grow_Lock_Offset : constant Natural := 6;
    Claim_Pages_Offset       : constant Natural := 7;
+   Align_Down_Offset        : constant Natural := 14;
 
    Active_Helper_Base : Positive := 1;
+   Active_Strategy    : Memory_Strategy := Arena;
 
    procedure Append_Acquire_Grow_Lock (The_Model : in out Model.Component_Model);
    --  Spin on the i32 grow lock at address 8.
+
+   procedure Append_Align_Down (The_Model : in out Model.Component_Model);
+   --  i64 align_down.
 
    procedure Append_Align_Up (The_Model : in out Model.Component_Model);
    --  Overflow-safe i64 align_up.
 
    procedure Append_Allocate (The_Model : in out Model.Component_Model);
    --  Arena bump allocate with zero-fill.
+
+   procedure Append_Allocate_Large (The_Model : in out Model.Component_Model);
+   --  arena-large allocate: small bump or downward tail.
 
    procedure Append_Arena_Record (The_Model : in out Model.Component_Model);
    --  Address of arena[$tid].
@@ -92,6 +103,9 @@ package body Lovelace.Compiler.Backend.Memory is
 
    procedure Append_Deallocate (The_Model : in out Model.Component_Model);
    --  LIFO rewind when ptr is the current top; always account live_bytes.
+
+   procedure Append_Deallocate_Large (The_Model : in out Model.Component_Model);
+   --  Large pointers skip LIFO rewind; still account live_bytes.
 
    procedure Append_End_Bytes (The_Model : in out Model.Component_Model);
    --  Refresh end_pages from memory.size and return committed bytes.
@@ -103,7 +117,7 @@ package body Lovelace.Compiler.Backend.Memory is
    --  memory.fill wrapper.
 
    procedure Append_Globals (The_Model : in out Model.Component_Model);
-   --  heap_base, tid, heap_offset, end_pages, live_bytes.
+   --  heap_base, tid, heap_offset, end_pages, live_bytes, and arena-large cursors.
 
    procedure Append_Helper
      (The_Model       : in out Model.Component_Model;
@@ -123,11 +137,20 @@ package body Lovelace.Compiler.Backend.Memory is
    procedure Append_Reset (The_Model : in out Model.Component_Model);
    --  Restore the current thread to region_base.
 
+   procedure Append_Reset_Large (The_Model : in out Model.Component_Model);
+   --  Reset small bump and restore large_cursor / watermark to region_limit.
+
    procedure Append_Restore (The_Model : in out Model.Component_Model);
    --  Rewind heap_offset to a mark inside the current region.
 
+   procedure Append_Restore_Large (The_Model : in out Model.Component_Model);
+   --  Load spilled large_cursor from the mark and rewind the small bump.
+
    procedure Append_Save (The_Model : in out Model.Component_Model);
    --  Return the current thread heap_offset.
+
+   procedure Append_Save_Large (The_Model : in out Model.Component_Model);
+   --  Spill large_cursor into the small arena and return that slot address.
 
    procedure Emit (Body_Out : in out Model.Instruction_Sequence; Item : Model.Core_Instruction);
    --  Append one core instruction.
@@ -163,6 +186,9 @@ package body Lovelace.Compiler.Backend.Memory is
 
    procedure Emit_Local_Set (Body_Out : in out Model.Instruction_Sequence; Index : Natural);
    --  local.set Index.
+
+   procedure Emit_Sync_Large_Globals (Body_Out : in out Model.Instruction_Sequence; Record_Local : Natural);
+   --  Copy table large_cursor / watermark into the arena-large globals.
 
    procedure Emit_Trap (Body_Out : in out Model.Instruction_Sequence);
    --  unreachable inside an already-open if.
@@ -200,6 +226,25 @@ package body Lovelace.Compiler.Backend.Memory is
          Make_Empty_Results,
          Body_Out);
    end Append_Acquire_Grow_Lock;
+
+   procedure Append_Align_Down (The_Model : in out Model.Component_Model) is
+      Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Result_Types    : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Body_Out        : Model.Instruction_Sequence := Model.Empty_Instructions;
+   begin
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Result_Types, Model.I64);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_I64 (Body_Out, 1);
+      Emit_Kind (Body_Out, Model.I64_Sub);
+      Emit_I64 (Body_Out, -1);
+      Emit_Kind (Body_Out, Model.I64_Xor);
+      Emit_Kind (Body_Out, Model.I64_And);
+      Append_Helper
+        (The_Model, "std.memory.native.$align_down", Parameter_Types, Model.Empty_Locals, Result_Types, Body_Out);
+   end Append_Align_Down;
 
    procedure Append_Align_Up (The_Model : in out Model.Component_Model) is
       Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
@@ -356,6 +401,240 @@ package body Lovelace.Compiler.Backend.Memory is
       Append_Helper (The_Model, "std.memory.native.$allocate", Parameter_Types, Local_Types, Result_Types, Body_Out);
    end Append_Allocate;
 
+   procedure Append_Allocate_Large (The_Model : in out Model.Component_Model) is
+      Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Local_Types     : Model.Core_Local_Sequence := Model.Empty_Locals;
+      Result_Types    : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Body_Out        : Model.Instruction_Sequence := Model.Empty_Instructions;
+   begin
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Parameter_Types, Model.I32);
+      Append_Parameter (Result_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+
+      Emit_Call (Body_Out, Ensure_Arena_Offset);
+      Emit_Validate_Align (Body_Out);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Kind (Body_Out, Model.I64_Extend_I32_U);
+      Emit_Local_Set (Body_Out, 6);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Set (Body_Out, 2);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Eqz);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Local_Get (Body_Out, 6);
+      Emit_Local_Set (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.End_Op);
+
+      Emit_Call (Body_Out, Arena_Record_Offset);
+      Emit_Local_Set (Body_Out, 5);
+      Emit_Load_I64_Field (Body_Out, 5, Heap_Offset_Field);
+      Emit_Local_Set (Body_Out, 8);
+      Emit_Local_Get (Body_Out, 8);
+      Emit_Local_Get (Body_Out, 6);
+      Emit_Call (Body_Out, Align_Up_Offset);
+      Emit_Local_Set (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 8);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 8);
+      Emit_Kind (Body_Out, Model.I64_Sub);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Set (Body_Out, 10);
+      Emit_Local_Get (Body_Out, 10);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+
+      Emit_Local_Get (Body_Out, 10);
+      Emit_I64 (Body_Out, Page_Size);
+      Emit_Kind (Body_Out, Model.I64_Le_U);
+      Emit_Kind (Body_Out, Model.If_Empty);
+
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+      Emit_Load_I64_Field (Body_Out, 5, Large_Cursor_Field);
+      Emit_Local_Set (Body_Out, 7);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 7);
+      Emit_Kind (Body_Out, Model.I64_Gt_U);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Call (Body_Out, Claim_Pages_Offset);
+      Emit_Load_I64_Field (Body_Out, 5, Large_Cursor_Field);
+      Emit_Local_Set (Body_Out, 7);
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 7);
+      Emit_Kind (Body_Out, Model.I64_Gt_U);
+      Emit_Trap_If (Body_Out);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Call (Body_Out, End_Bytes_Offset);
+      Emit_Kind (Body_Out, Model.I64_Gt_U);
+      Emit_Trap_If (Body_Out);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_I32 (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.Memory_Fill);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Global_Set (Body_Out, Global_Heap_Offset);
+      Emit_Load_I64_Field (Body_Out, 5, Live_Bytes_Field);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Set (Body_Out, 9);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_I64 (Body_Out, Live_Bytes_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 9);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 9);
+      Emit_Global_Set (Body_Out, Global_Live_Bytes);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_I64 (Body_Out, Last_Alloc_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.I64_Store);
+
+      Emit_Kind (Body_Out, Model.Else_Op);
+
+      Emit_Kind (Body_Out, Model.Block_Empty);
+      Emit_Kind (Body_Out, Model.Loop_Empty);
+      Emit_Load_I64_Field (Body_Out, 5, Large_Cursor_Field);
+      Emit_Local_Set (Body_Out, 7);
+      Emit_Load_I64_Field (Body_Out, 5, Heap_Offset_Field);
+      Emit_Local_Set (Body_Out, 8);
+      Emit_Field_Address (Body_Out, 5, Region_Limit_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 12);
+
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Local_Get (Body_Out, 7);
+      Emit_Kind (Body_Out, Model.I64_Le_U);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Local_Get (Body_Out, 7);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Sub);
+      Emit_Local_Get (Body_Out, 6);
+      Emit_Call (Body_Out, Align_Down_Offset);
+      Emit_Local_Set (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 8);
+      Emit_Kind (Body_Out, Model.I64_Ge_U);
+      Emit (Body_Out, (Kind => Model.Br_If, Label_Depth => 2));
+      Emit_Kind (Body_Out, Model.End_Op);
+
+      --  A live large tail cannot use pages grown above region_limit's old top.
+      Emit_Global_Get (Body_Out, Global_Large_High);
+      Emit_Local_Get (Body_Out, 12);
+      Emit_Kind (Body_Out, Model.I64_Ne);
+      Emit_Trap_If (Body_Out);
+
+      Emit_Local_Get (Body_Out, 7);
+      Emit_Local_Get (Body_Out, 12);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_I64 (Body_Out, Large_Cursor_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 12);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_I64 (Body_Out, Large_Watermark_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 12);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 12);
+      Emit_Global_Set (Body_Out, Global_Large_High);
+      Emit_Sync_Large_Globals (Body_Out, 5);
+      Emit (Body_Out, (Kind => Model.Br, Label_Depth => 1));
+      Emit_Kind (Body_Out, Model.End_Op);
+
+      Emit_Local_Get (Body_Out, 8);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 8);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Call (Body_Out, Claim_Pages_Offset);
+      Emit (Body_Out, (Kind => Model.Br, Label_Depth => 0));
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Kind (Body_Out, Model.End_Op);
+
+      Emit_Local_Get (Body_Out, 3);
+      Emit_I32 (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.Memory_Fill);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_I64 (Body_Out, Large_Cursor_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Load_I64_Field (Body_Out, 5, Large_Watermark_Field);
+      Emit_Local_Set (Body_Out, 11);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 11);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_I64 (Body_Out, Large_Watermark_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Global_Get (Body_Out, Global_Large_High);
+      Emit_Local_Set (Body_Out, 12);
+      Emit_Field_Address (Body_Out, 5, Region_Limit_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Get (Body_Out, 12);
+      Emit_Kind (Body_Out, Model.I64_Eq);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Global_Set (Body_Out, Global_Large_High);
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Sync_Large_Globals (Body_Out, 5);
+      Emit_Load_I64_Field (Body_Out, 5, Live_Bytes_Field);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Set (Body_Out, 9);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_I64 (Body_Out, Live_Bytes_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 9);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 9);
+      Emit_Global_Set (Body_Out, Global_Live_Bytes);
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Local_Get (Body_Out, 3);
+
+      Append_Helper (The_Model, "std.memory.native.$allocate", Parameter_Types, Local_Types, Result_Types, Body_Out);
+   end Append_Allocate_Large;
+
    procedure Append_Arena_Record (The_Model : in out Model.Component_Model) is
       Result_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
       Body_Out     : Model.Instruction_Sequence := Model.Empty_Instructions;
@@ -396,8 +675,18 @@ package body Lovelace.Compiler.Backend.Memory is
       Append_Local (Local_Types, Model.I64);
       Append_Local (Local_Types, Model.I64);
       Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
 
       Emit_Call (Body_Out, Acquire_Grow_Lock_Offset);
+      Emit_Call (Body_Out, Arena_Record_Offset);
+      Emit_Local_Set (Body_Out, 6);
+      Emit_Field_Address (Body_Out, 6, Region_Limit_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 7);
+      Emit_Load_I64_Field (Body_Out, 6, Large_Cursor_Field);
+      Emit_Local_Set (Body_Out, 8);
       Emit_Call (Body_Out, End_Bytes_Offset);
       Emit_Local_Set (Body_Out, 1);
 
@@ -432,11 +721,42 @@ package body Lovelace.Compiler.Backend.Memory is
       Emit_Local_Set (Body_Out, 1);
       Emit_Kind (Body_Out, Model.End_Op);
 
-      Emit_Call (Body_Out, Arena_Record_Offset);
-      Emit_Local_Set (Body_Out, 6);
       Emit_Field_Address (Body_Out, 6, Region_Limit_Field);
       Emit_Local_Get (Body_Out, 1);
       Emit_Kind (Body_Out, Model.I64_Atomic_Store);
+
+      if Active_Strategy = Arena_Large then
+         Emit_Local_Get (Body_Out, 8);
+         Emit_Local_Get (Body_Out, 7);
+         Emit_Kind (Body_Out, Model.I64_Eq);
+         Emit_Kind (Body_Out, Model.If_Empty);
+         Emit_Local_Get (Body_Out, 6);
+         Emit_I64 (Body_Out, Large_Cursor_Field);
+         Emit_Kind (Body_Out, Model.I64_Add);
+         Emit_Local_Get (Body_Out, 1);
+         Emit_Kind (Body_Out, Model.I64_Store);
+         Emit_Load_I64_Field (Body_Out, 6, Large_Watermark_Field);
+         Emit_Local_Get (Body_Out, 7);
+         Emit_Kind (Body_Out, Model.I64_Eq);
+         Emit_Kind (Body_Out, Model.If_Empty);
+         Emit_Local_Get (Body_Out, 6);
+         Emit_I64 (Body_Out, Large_Watermark_Field);
+         Emit_Kind (Body_Out, Model.I64_Add);
+         Emit_Local_Get (Body_Out, 1);
+         Emit_Kind (Body_Out, Model.I64_Store);
+         Emit_Kind (Body_Out, Model.End_Op);
+         Emit_Global_Get (Body_Out, Global_Large_High);
+         Emit_Local_Set (Body_Out, 9);
+         Emit_Local_Get (Body_Out, 9);
+         Emit_Local_Get (Body_Out, 7);
+         Emit_Kind (Body_Out, Model.I64_Eq);
+         Emit_Kind (Body_Out, Model.If_Empty);
+         Emit_Local_Get (Body_Out, 1);
+         Emit_Global_Set (Body_Out, Global_Large_High);
+         Emit_Kind (Body_Out, Model.End_Op);
+         Emit_Sync_Large_Globals (Body_Out, 6);
+         Emit_Kind (Body_Out, Model.End_Op);
+      end if;
 
       Emit_Call (Body_Out, Release_Grow_Lock_Offset);
       Append_Helper
@@ -527,6 +847,98 @@ package body Lovelace.Compiler.Backend.Memory is
         (The_Model, "std.memory.native.$deallocate", Parameter_Types, Local_Types, Make_Empty_Results, Body_Out);
    end Append_Deallocate;
 
+   procedure Append_Deallocate_Large (The_Model : in out Model.Component_Model) is
+      Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Local_Types     : Model.Core_Local_Sequence := Model.Empty_Locals;
+      Body_Out        : Model.Instruction_Sequence := Model.Empty_Instructions;
+   begin
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+
+      Emit_Call (Body_Out, Ensure_Arena_Offset);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Eqz);
+      Emit_Trap_If (Body_Out);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Global_Get (Body_Out, Global_Heap_Base);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+
+      Emit_Call (Body_Out, Arena_Record_Offset);
+      Emit_Local_Set (Body_Out, 2);
+      Emit_Field_Address (Body_Out, 2, Region_Base_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 5);
+      Emit_Field_Address (Body_Out, 2, Region_Limit_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 7);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 7);
+      Emit_Kind (Body_Out, Model.I64_Ge_U);
+      Emit_Trap_If (Body_Out);
+
+      Emit_Load_I64_Field (Body_Out, 2, Large_Watermark_Field);
+      Emit_Local_Set (Body_Out, 8);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 8);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Load_I64_Field (Body_Out, 2, Last_Alloc_Field);
+      Emit_Local_Set (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.I64_Eq);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Global_Set (Body_Out, Global_Heap_Offset);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_I64 (Body_Out, Last_Alloc_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_I64 (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Kind (Body_Out, Model.End_Op);
+
+      Emit_Load_I64_Field (Body_Out, 2, Live_Bytes_Field);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_I64 (Body_Out, 0);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Kind (Body_Out, Model.Else_Op);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Kind (Body_Out, Model.I64_Sub);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_I64 (Body_Out, Live_Bytes_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Global_Set (Body_Out, Global_Live_Bytes);
+
+      Append_Helper
+        (The_Model, "std.memory.native.$deallocate", Parameter_Types, Local_Types, Make_Empty_Results, Body_Out);
+   end Append_Deallocate_Large;
+
    procedure Append_End_Bytes (The_Model : in out Model.Component_Model) is
       Result_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
       Body_Out     : Model.Instruction_Sequence := Model.Empty_Instructions;
@@ -601,6 +1013,11 @@ package body Lovelace.Compiler.Backend.Memory is
       Emit_Global_Set (Body_Out, Global_Heap_Offset);
       Emit_I64 (Body_Out, 0);
       Emit_Global_Set (Body_Out, Global_Live_Bytes);
+      if Active_Strategy = Arena_Large then
+         Emit_Local_Get (Body_Out, 1);
+         Emit_Global_Set (Body_Out, Global_Large_High);
+         Emit_Sync_Large_Globals (Body_Out, 0);
+      end if;
       Emit_Kind (Body_Out, Model.End_Op);
 
       Append_Helper
@@ -664,6 +1081,29 @@ package body Lovelace.Compiler.Backend.Memory is
           Mutable     => True,
           Initial_I32 => 0,
           Initial_I64 => 0));
+      if Active_Strategy = Arena_Large then
+         Append_Global
+           (The_Model,
+            (Name        => Ada.Strings.Unbounded.To_Unbounded_String ("large_cursor"),
+             Value_Type  => Model.I64,
+             Mutable     => True,
+             Initial_I32 => 0,
+             Initial_I64 => 65536));
+         Append_Global
+           (The_Model,
+            (Name        => Ada.Strings.Unbounded.To_Unbounded_String ("large_watermark"),
+             Value_Type  => Model.I64,
+             Mutable     => True,
+             Initial_I32 => 0,
+             Initial_I64 => 65536));
+         Append_Global
+           (The_Model,
+            (Name        => Ada.Strings.Unbounded.To_Unbounded_String ("large_high"),
+             Value_Type  => Model.I64,
+             Mutable     => True,
+             Initial_I32 => 0,
+             Initial_I64 => 65536));
+      end if;
    end Append_Globals;
 
    procedure Append_Helper
@@ -785,6 +1225,62 @@ package body Lovelace.Compiler.Backend.Memory is
         (The_Model, "std.memory.native.$reset", Model.Empty_Parameters, Local_Types, Make_Empty_Results, Body_Out);
    end Append_Reset;
 
+   procedure Append_Reset_Large (The_Model : in out Model.Component_Model) is
+      Local_Types : Model.Core_Local_Sequence := Model.Empty_Locals;
+      Body_Out    : Model.Instruction_Sequence := Model.Empty_Instructions;
+   begin
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Emit_Call (Body_Out, Ensure_Arena_Offset);
+      Emit_Call (Body_Out, Arena_Record_Offset);
+      Emit_Local_Set (Body_Out, 0);
+      Emit_Field_Address (Body_Out, 0, Region_Base_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 1);
+      Emit_Field_Address (Body_Out, 0, Region_Limit_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 2);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Global_Set (Body_Out, Global_Heap_Offset);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_I64 (Body_Out, Live_Bytes_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_I64 (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_I64 (Body_Out, 0);
+      Emit_Global_Set (Body_Out, Global_Live_Bytes);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_I64 (Body_Out, Large_Cursor_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Store);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_I64 (Body_Out, Large_Watermark_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Store);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_I64 (Body_Out, Last_Alloc_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_I64 (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Global_Set (Body_Out, Global_Large_High);
+      Emit_Sync_Large_Globals (Body_Out, 0);
+
+      Append_Helper
+        (The_Model, "std.memory.native.$reset", Model.Empty_Parameters, Local_Types, Make_Empty_Results, Body_Out);
+   end Append_Reset_Large;
+
    procedure Append_Restore (The_Model : in out Model.Component_Model) is
       Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
       Local_Types     : Model.Core_Local_Sequence := Model.Empty_Locals;
@@ -828,9 +1324,105 @@ package body Lovelace.Compiler.Backend.Memory is
         (The_Model, "std.memory.native.$restore", Parameter_Types, Local_Types, Make_Empty_Results, Body_Out);
    end Append_Restore;
 
-   procedure Append_Runtime (The_Model : in out Model.Component_Model; Helper_Base : Positive) is
+   procedure Append_Restore_Large (The_Model : in out Model.Component_Model) is
+      Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Local_Types     : Model.Core_Local_Sequence := Model.Empty_Locals;
+      Body_Out        : Model.Instruction_Sequence := Model.Empty_Instructions;
+   begin
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Emit_Call (Body_Out, Ensure_Arena_Offset);
+      Emit_Call (Body_Out, Arena_Record_Offset);
+      Emit_Local_Set (Body_Out, 1);
+      Emit_Field_Address (Body_Out, 1, Region_Base_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 2);
+      Emit_Load_I64_Field (Body_Out, 1, Heap_Offset_Field);
+      Emit_Local_Set (Body_Out, 3);
+      Emit_Field_Address (Body_Out, 1, Region_Limit_Field);
+      Emit_Kind (Body_Out, Model.I64_Atomic_Load);
+      Emit_Local_Set (Body_Out, 5);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_I64 (Body_Out, 8);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit_Trap_If (Body_Out);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.I64_Gt_U);
+      Emit_Trap_If (Body_Out);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Load);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_Kind (Body_Out, Model.I64_Gt_U);
+      Emit_Trap_If (Body_Out);
+
+      --  A live large start at or above the spilled cursor keeps that cursor.
+      --  Otherwise the saved tail was empty, so reclaim the committed top.
+      Emit_Global_Get (Body_Out, Global_Large_High);
+      Emit_Local_Set (Body_Out, 6);
+      Emit_Local_Get (Body_Out, 6);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Kind (Body_Out, Model.I64_Ge_U);
+      Emit_Local_Get (Body_Out, 6);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_Kind (Body_Out, Model.I64_Ne);
+      Emit_Kind (Body_Out, Model.I32_And);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Kind (Body_Out, Model.Else_Op);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_Local_Set (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_Global_Set (Body_Out, Global_Large_High);
+      Emit_Kind (Body_Out, Model.End_Op);
+
+      Emit_Local_Get (Body_Out, 1);
+      Emit_I64 (Body_Out, Large_Cursor_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_I64 (Body_Out, Large_Watermark_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Global_Set (Body_Out, Global_Heap_Offset);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_I64 (Body_Out, Last_Alloc_Field);
+      Emit_Kind (Body_Out, Model.I64_Add);
+      Emit_I64 (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Sync_Large_Globals (Body_Out, 1);
+
+      Append_Helper
+        (The_Model, "std.memory.native.$restore", Parameter_Types, Local_Types, Make_Empty_Results, Body_Out);
+   end Append_Restore_Large;
+
+   procedure Append_Runtime
+     (The_Model : in out Model.Component_Model; Helper_Base : Positive; Strategy : Memory_Strategy := Arena) is
    begin
       Active_Helper_Base := Helper_Base;
+      Active_Strategy := Strategy;
       Enable_Guest_Memory (The_Model, Minimum_Pages => 1);
       Append_Globals (The_Model);
       Append_Align_Up (The_Model);
@@ -841,12 +1433,21 @@ package body Lovelace.Compiler.Backend.Memory is
       Append_Acquire_Grow_Lock (The_Model);
       Append_Release_Grow_Lock (The_Model);
       Append_Claim_Pages (The_Model);
-      Append_Allocate (The_Model);
-      Append_Deallocate (The_Model);
-      Append_Save (The_Model);
-      Append_Restore (The_Model);
-      Append_Reset (The_Model);
+      if Strategy = Arena_Large then
+         Append_Allocate_Large (The_Model);
+         Append_Deallocate_Large (The_Model);
+         Append_Save_Large (The_Model);
+         Append_Restore_Large (The_Model);
+         Append_Reset_Large (The_Model);
+      else
+         Append_Allocate (The_Model);
+         Append_Deallocate (The_Model);
+         Append_Save (The_Model);
+         Append_Restore (The_Model);
+         Append_Reset (The_Model);
+      end if;
       Append_Fill (The_Model);
+      Append_Align_Down (The_Model);
    end Append_Runtime;
 
    procedure Append_Save (The_Model : in out Model.Component_Model) is
@@ -862,6 +1463,31 @@ package body Lovelace.Compiler.Backend.Memory is
       Emit_Load_I64_Field (Body_Out, 0, Heap_Offset_Field);
       Append_Helper (The_Model, "std.memory.native.$save", Model.Empty_Parameters, Local_Types, Result_Types, Body_Out);
    end Append_Save;
+
+   procedure Append_Save_Large (The_Model : in out Model.Component_Model) is
+      Result_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Local_Types  : Model.Core_Local_Sequence := Model.Empty_Locals;
+      Body_Out     : Model.Instruction_Sequence := Model.Empty_Instructions;
+   begin
+      Append_Parameter (Result_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Emit_Call (Body_Out, Ensure_Arena_Offset);
+      Emit_Call (Body_Out, Arena_Record_Offset);
+      Emit_Local_Set (Body_Out, 0);
+      Emit_Load_I64_Field (Body_Out, 0, Large_Cursor_Field);
+      Emit_Local_Set (Body_Out, 1);
+      Emit_I64 (Body_Out, 8);
+      Emit_I32 (Body_Out, 8);
+      Emit_Call (Body_Out, Allocate_Helper_Offset);
+      Emit_Local_Set (Body_Out, 2);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Kind (Body_Out, Model.I64_Store);
+      Emit_Local_Get (Body_Out, 2);
+      Append_Helper (The_Model, "std.memory.native.$save", Model.Empty_Parameters, Local_Types, Result_Types, Body_Out);
+   end Append_Save_Large;
 
    procedure Emit (Body_Out : in out Model.Instruction_Sequence; Item : Model.Core_Instruction) is
    begin
@@ -906,6 +1532,9 @@ package body Lovelace.Compiler.Backend.Memory is
    procedure Emit_Kind (Body_Out : in out Model.Instruction_Sequence; Operation : Model.Core_Instruction_Kind) is
    begin
       case Operation is
+         when Model.Block_Empty            =>
+            Emit (Body_Out, (Kind => Model.Block_Empty));
+
          when Model.Else_Op                =>
             Emit (Body_Out, (Kind => Model.Else_Op));
 
@@ -965,6 +1594,9 @@ package body Lovelace.Compiler.Backend.Memory is
 
          when Model.I64_Gt_U               =>
             Emit (Body_Out, (Kind => Model.I64_Gt_U));
+
+         when Model.I64_Le_U               =>
+            Emit (Body_Out, (Kind => Model.I64_Le_U));
 
          when Model.I64_Load               =>
             Emit (Body_Out, (Kind => Model.I64_Load));
@@ -1029,6 +1661,14 @@ package body Lovelace.Compiler.Backend.Memory is
    begin
       Emit (Body_Out, (Kind => Model.Local_Set, Local_Index => Index));
    end Emit_Local_Set;
+
+   procedure Emit_Sync_Large_Globals (Body_Out : in out Model.Instruction_Sequence; Record_Local : Natural) is
+   begin
+      Emit_Load_I64_Field (Body_Out, Record_Local, Large_Cursor_Field);
+      Emit_Global_Set (Body_Out, Global_Large_Cursor);
+      Emit_Load_I64_Field (Body_Out, Record_Local, Large_Watermark_Field);
+      Emit_Global_Set (Body_Out, Global_Large_Watermark);
+   end Emit_Sync_Large_Globals;
 
    procedure Emit_Trap (Body_Out : in out Model.Instruction_Sequence) is
    begin

@@ -1,3 +1,4 @@
+with Lovelace.Compiler.Backend.Memory;
 with Lovelace.Compiler.Backend.Model;
 with Lovelace.Lir.Modules;
 
@@ -21,7 +22,9 @@ package Lovelace.Compiler.Backend.Lowering is
 
    --  Validate The_Module and lower it to a component model (_start / run / exports).
    --  @param The_Module LIR module to lower.
+   --  @param Strategy Allocator synthesized when the module needs memory.
    --  @return Component model, or Invalid_Module / Unsupported_Type / Internal_Error.
-   function Lower (The_Module : Lovelace.Lir.Modules.Module) return Lower_Result;
+   function Lower
+     (The_Module : Lovelace.Lir.Modules.Module; Strategy : Memory.Memory_Strategy := Memory.Arena) return Lower_Result;
 
 end Lovelace.Compiler.Backend.Lowering;

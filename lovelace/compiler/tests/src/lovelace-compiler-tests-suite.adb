@@ -461,6 +461,12 @@ package body Lovelace.Compiler.Tests.Suite is
            ("backend: arena helpers emit", Lovelace.Compiler.Tests.Backend.Test_Arena_Helpers_Emit'Access));
       Result.Add_Test
         (Backend_Caller.Create
+           ("backend: arena large emit", Lovelace.Compiler.Tests.Backend.Test_Arena_Large_Emit'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: arena large runtime", Lovelace.Compiler.Tests.Backend.Test_Arena_Large_Runtime'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
            ("backend: arena unused emit", Lovelace.Compiler.Tests.Backend.Test_Arena_Unused_Emit'Access));
       Result.Add_Test
         (Backend_Caller.Create

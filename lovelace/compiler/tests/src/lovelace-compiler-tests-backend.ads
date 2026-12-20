@@ -21,6 +21,14 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Arena_Helpers_Emit (The_Test : in out Fixture);
 
+   --  arena-large WAT contains per-thread i64 large-cursor state and occupied-span routing.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Large_Emit (The_Test : in out Fixture);
+
+   --  arena-large large alloc, small alloc, and save/restore reuse the spilled large cursor.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Large_Runtime (The_Test : in out Fixture);
+
    --  A module with no memory opcodes and no stdout emit has no linear memory.
    --  @param The_Test Unused fixture.
    procedure Test_Arena_Unused_Emit (The_Test : in out Fixture);

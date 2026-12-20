@@ -5,8 +5,13 @@ with Lovelace.Lir.Modules;
 
 package Lovelace.Compiler.Backend.Memory is
 
+   --  Compile-time allocator strategy. LIR opcodes stay identical.
+   --  @enum Arena Upward bump per thread; any size stays in that arena.
+   --  @enum Arena_Large Small bump for occupied span <= 65536; larger spans use the downward tail.
+   type Memory_Strategy is (Arena, Arena_Large);
+
    --  Number of synthesized core functions appended when a module needs memory.
-   Helper_Function_Count : constant Natural := 14;
+   Helper_Function_Count : constant Natural := 15;
 
    --  Offset of std.memory.native.$allocate from Helper_Base (0-based).
    Allocate_Helper_Offset : constant Natural := 8;
@@ -41,6 +46,8 @@ package Lovelace.Compiler.Backend.Memory is
    --  Helpers occupy core indices Helper_Base .. Helper_Base + Helper_Function_Count - 1.
    --  @param The_Model Model to extend.
    --  @param Helper_Base 1-based index of the first helper (must equal Function_Count + 1).
-   procedure Append_Runtime (The_Model : in out Model.Component_Model; Helper_Base : Positive);
+   --  @param Strategy Arena or Arena_Large runtime to synthesize.
+   procedure Append_Runtime
+     (The_Model : in out Model.Component_Model; Helper_Base : Positive; Strategy : Memory_Strategy := Arena);
 
 end Lovelace.Compiler.Backend.Memory;

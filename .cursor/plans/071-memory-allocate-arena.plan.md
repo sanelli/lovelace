@@ -40,7 +40,7 @@ todos:
     status: completed
   - id: "13"
     content: "13. Second strategy arena-large: route occupied span > 65536 to that thread’s downward tail; region marks spill i64 large cursor; AUnit."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. CLI --memory-strategy arena|arena-large (default arena) through compile/Lower/Emit; help + tests."
     status: pending

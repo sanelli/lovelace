@@ -1181,8 +1181,11 @@ package body Lovelace.Compiler.Backend.Wasm is
       end case;
    end Core_Value_Type_Byte;
 
-   function Emit_Wasm (The_Module : Lovelace.Lir.Modules.Module) return Wasm_Emit_Result is
-      Lowered : constant Lowering.Lower_Result := Lowering.Lower (The_Module);
+   function Emit_Wasm
+     (The_Module : Lovelace.Lir.Modules.Module; Strategy : Memory.Memory_Strategy := Memory.Arena)
+      return Wasm_Emit_Result
+   is
+      Lowered : constant Lowering.Lower_Result := Lowering.Lower (The_Module, Strategy);
    begin
       case Lowered.Ok is
          when False =>

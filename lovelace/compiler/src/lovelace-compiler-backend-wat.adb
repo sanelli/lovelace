@@ -709,8 +709,11 @@ package body Lovelace.Compiler.Backend.Wat is
       return "$" & Buffer (1 .. Last);
    end Dollar_Name;
 
-   function Emit_Wat (The_Module : Lovelace.Lir.Modules.Module) return Wat_Emit_Result is
-      Lowered : constant Lowering.Lower_Result := Lowering.Lower (The_Module);
+   function Emit_Wat
+     (The_Module : Lovelace.Lir.Modules.Module; Strategy : Memory.Memory_Strategy := Memory.Arena)
+      return Wat_Emit_Result
+   is
+      Lowered : constant Lowering.Lower_Result := Lowering.Lower (The_Module, Strategy);
    begin
       case Lowered.Ok is
          when False =>

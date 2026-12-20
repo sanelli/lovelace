@@ -3,7 +3,6 @@ with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 with Interfaces;
 
-with Lovelace.Compiler.Backend.Memory;
 with Lovelace.Compiler.Backend.Native_Print;
 with Lovelace.Compiler.Intrinsics;
 with Lovelace.Lir.Errors;
@@ -32,7 +31,10 @@ package body Lovelace.Compiler.Backend.Lowering is
    renames Ada.Strings.Unbounded.To_String;
    function Module_Needs_Memory (The_Module : Modules.Module) return Boolean renames Memory.Module_Needs_Memory;
    function Helper_Index (Helper_Base : Positive; Offset : Natural) return Positive renames Memory.Helper_Index;
-   procedure Append_Runtime (The_Model : in out Model.Component_Model; Helper_Base : Positive)
+   procedure Append_Runtime
+     (The_Model   : in out Model.Component_Model;
+      Helper_Base : Positive;
+      Strategy    : Memory.Memory_Strategy := Memory.Arena)
    renames Memory.Append_Runtime;
 
    --  Pending short-circuit blocks (innermost last): True = And_Then_I32, False = Or_Else_I32.
@@ -745,7 +747,9 @@ package body Lovelace.Compiler.Backend.Lowering is
       return Trim_Kebab_Dashes (Buffer, Last);
    end Kebab_Export_Name;
 
-   function Lower (The_Module : Lovelace.Lir.Modules.Module) return Lower_Result is
+   function Lower
+     (The_Module : Lovelace.Lir.Modules.Module; Strategy : Memory.Memory_Strategy := Memory.Arena) return Lower_Result
+   is
       Validation : constant Errors.Validation_Results.Result := Modules.Validate (The_Module);
    begin
       case Validation.Ok is
@@ -787,7 +791,7 @@ package body Lovelace.Compiler.Backend.Lowering is
          end loop;
 
          if Helper_Base /= 0 then
-            Append_Runtime (The_Model, Positive (Helper_Base));
+            Append_Runtime (The_Model, Positive (Helper_Base), Strategy);
          end if;
 
          if Entrypoint_Index /= 0 then
