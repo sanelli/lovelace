@@ -135,6 +135,8 @@ package body Lovelace.Compiler.Backend.Wat is
       Model.I64_Shr_U              => M ("i64.shr_u"),
       Model.I64_Extend_I32_S       => M ("i64.extend_i32_s"),
       Model.I64_Extend_I32_U       => M ("i64.extend_i32_u"),
+      Model.I64_Load               => M ("i64.load"),
+      Model.I64_Store              => M ("i64.store"),
       Model.F32_Add                => M ("f32.add"),
       Model.F32_Sub                => M ("f32.sub"),
       Model.F32_Mul                => M ("f32.mul"),
@@ -895,10 +897,10 @@ package body Lovelace.Compiler.Backend.Wat is
    function Is_Wat_Id_Char (Byte : Character) return Boolean is
    begin
       case Byte is
-         when 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '-' =>
+         when 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '-' | '$' =>
             return True;
 
-         when others                                           =>
+         when others                                                 =>
             return False;
       end case;
    end Is_Wat_Id_Char;

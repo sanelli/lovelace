@@ -89,6 +89,8 @@ package Lovelace.Compiler.Backend.Model is
       I64_Shr_U,
       I64_Extend_I32_S,
       I64_Extend_I32_U,
+      I64_Load,
+      I64_Store,
       F32_Add,
       F32_Sub,
       F32_Mul,

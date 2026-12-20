@@ -452,6 +452,18 @@ package body Lovelace.Compiler.Tests.Suite is
         (Backend_Caller.Create ("backend: noop body", Lovelace.Compiler.Tests.Backend.Test_Noop_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
+           ("backend: arena allocate runtime", Lovelace.Compiler.Tests.Backend.Test_Arena_Allocate_Runtime'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: arena call preserved", Lovelace.Compiler.Tests.Backend.Test_Arena_Call_Preserved'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: arena helpers emit", Lovelace.Compiler.Tests.Backend.Test_Arena_Helpers_Emit'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: arena unused emit", Lovelace.Compiler.Tests.Backend.Test_Arena_Unused_Emit'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
            ("backend: arithmetic body", Lovelace.Compiler.Tests.Backend.Test_Arithmetic_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create ("backend: boolean body", Lovelace.Compiler.Tests.Backend.Test_Boolean_Body'Access));

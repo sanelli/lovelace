@@ -1,0 +1,46 @@
+with Lovelace.Compiler.Backend.Model;
+with Lovelace.Lir.Modules;
+
+--  Synthesize the thread-safe wasm64 arena runtime and reserved memory helpers.
+
+package Lovelace.Compiler.Backend.Memory is
+
+   --  Number of synthesized core functions appended when a module needs memory.
+   Helper_Function_Count : constant Natural := 14;
+
+   --  Offset of std.memory.native.$allocate from Helper_Base (0-based).
+   Allocate_Helper_Offset : constant Natural := 8;
+
+   --  Offset of std.memory.native.$deallocate from Helper_Base (0-based).
+   Deallocate_Helper_Offset : constant Natural := 9;
+
+   --  Offset of std.memory.native.$save from Helper_Base (0-based).
+   Save_Helper_Offset : constant Natural := 10;
+
+   --  Offset of std.memory.native.$restore from Helper_Base (0-based).
+   Restore_Helper_Offset : constant Natural := 11;
+
+   --  Offset of std.memory.native.$reset from Helper_Base (0-based).
+   Reset_Helper_Offset : constant Natural := 12;
+
+   --  Offset of std.memory.native.$fill from Helper_Base (0-based).
+   Fill_Helper_Offset : constant Natural := 13;
+
+   --  1-based core index of the helper at Offset when helpers start at Helper_Base.
+   --  @param Helper_Base 1-based index of the first synthesized helper.
+   --  @param Offset 0-based helper offset.
+   --  @return 1-based core function index.
+   function Helper_Index (Helper_Base : Positive; Offset : Natural) return Positive;
+
+   --  True when The_Module contains any memory allocate / load / store opcode.
+   --  @param The_Module LIR module to scan.
+   --  @return True iff guest wasm64 memory and the arena runtime are required.
+   function Module_Needs_Memory (The_Module : Lovelace.Lir.Modules.Module) return Boolean;
+
+   --  Enable guest wasm64 memory, accounting globals, and the arena helper functions.
+   --  Helpers occupy core indices Helper_Base .. Helper_Base + Helper_Function_Count - 1.
+   --  @param The_Model Model to extend.
+   --  @param Helper_Base 1-based index of the first helper (must equal Function_Count + 1).
+   procedure Append_Runtime (The_Model : in out Model.Component_Model; Helper_Base : Positive);
+
+end Lovelace.Compiler.Backend.Memory;

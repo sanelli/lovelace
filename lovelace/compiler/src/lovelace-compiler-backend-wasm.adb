@@ -111,6 +111,8 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.I64_Shr_U              => 16#88#,
       Model.I64_Extend_I32_S       => 16#AC#,
       Model.I64_Extend_I32_U       => 16#AD#,
+      Model.I64_Load               => 16#29#,
+      Model.I64_Store              => 16#37#,
       Model.F32_Add                => 16#92#,
       Model.F32_Sub                => 16#93#,
       Model.F32_Mul                => 16#94#,
@@ -518,6 +520,9 @@ package body Lovelace.Compiler.Backend.Wasm is
 
          when Model.I32_Load | Model.I32_Store                      =>
             Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
+
+         when Model.I64_Load | Model.I64_Store                      =>
+            Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
 
          when Model.Memory_Size | Model.Memory_Grow                 =>
             Append (Sequence, 0); -- memory index 0

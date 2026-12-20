@@ -37,7 +37,7 @@ todos:
     status: completed
   - id: "12"
     content: "12. Synthesize thread-safe arena allocator (per-thread bump, overflow-safe grow, zero-fill, trap OOM, save/restore); reserved std.memory.native.$… helpers; guest owns memory; AUnit."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Second strategy arena-large: route occupied span > 65536 to that thread’s downward tail; region marks spill i64 large cursor; AUnit."
     status: pending

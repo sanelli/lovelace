@@ -7,6 +7,24 @@ package Lovelace.Compiler.Tests.Backend is
    --  Fixture for backend WIT / WAT emit tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  Hand-built LIR allocate / overlap / zero-size / zero-fill / save-restore / grow traps
+   --  unless the arena runtime behaves as locked. Runs under wasmtime when it is on PATH.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Allocate_Runtime (The_Test : in out Fixture);
+
+   --  LIR Call indices stay on user subroutines when arena helpers are appended.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Call_Preserved (The_Test : in out Fixture);
+
+   --  A memory opcode forces wasm64 guest memory, reserved helpers, overflow-safe page math,
+   --  the atomic grow lock, $tid, and the thread-arena table.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Helpers_Emit (The_Test : in out Fixture);
+
+   --  A module with no memory opcodes and no stdout emit has no linear memory.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arena_Unused_Emit (The_Test : in out Fixture);
+
    --  i32 arithmetic opcodes lower to Wasm ops; Mod_I32 expands with scratch locals.
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Body (The_Test : in out Fixture);

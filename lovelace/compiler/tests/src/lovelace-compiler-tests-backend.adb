@@ -1,6 +1,9 @@
+with Ada.Directories;
+with Ada.Streams.Stream_IO;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with AUnit.Assertions;
+with GNAT.OS_Lib;
 with Interfaces;
 
 with Lovelace.Compiler.Backend;
@@ -24,6 +27,7 @@ package body Lovelace.Compiler.Tests.Backend is
    package Wasm_Backend renames Lovelace.Compiler.Backend.Wasm;
    package Wat_Backend renames Lovelace.Compiler.Backend.Wat;
 
+   use type GNAT.OS_Lib.String_Access;
    use type Lovelace.Compiler.Backend.Backend_Error_Code;
    use type Interfaces.Integer_32;
    use type Interfaces.Unsigned_8;
@@ -42,6 +46,15 @@ package body Lovelace.Compiler.Tests.Backend is
    procedure Assert_Not_Contains (Text : String; Fragment : String; Message : String);
    --  Assert Text does not contain Fragment.
 
+   procedure Assert_Trap_If_I32 (The_Sub : in out Subroutines.Subroutine);
+   --  Append If_I32 / Unreachable / End_If so a true condition traps.
+
+   function Make_Arena_Module (Name : String) return Modules.Module;
+   --  Empty module used by arena tests.
+
+   function Make_Arena_Run return Subroutines.Subroutine;
+   --  Unit entrypoint used by arena runtime fixtures.
+
    function Make_Unit_Subroutine
      (Name : String; Flags : Subroutines.Subroutine_Flags; Noop_Count : Natural := 0) return Subroutines.Subroutine;
    --  Build a Unit/no-params subroutine with optional noop instructions.
@@ -58,6 +71,12 @@ package body Lovelace.Compiler.Tests.Backend is
    function Must_Emit_Wat
      (The_Module : Modules.Module; Message : String) return Lovelace.Compiler.Backend.Wat_Emit_Result;
    --  Require Emit_Wat success.
+
+   procedure Require_Wasmtime_Run (The_Module : Modules.Module; File_Stem : String; Message : String);
+   --  Emit The_Module and run it with wasmtime when wasmtime is on PATH.
+
+   procedure Store_Wasm_File (Bytes : Lovelace.Compiler.Backend.Byte_Sequence; Path : String);
+   --  Write Wasm_Bytes to Path.
 
    procedure Assert_Bytes_Contain (Bytes : Lovelace.Compiler.Backend.Byte_Sequence; Fragment : String; Message : String)
    is
@@ -119,6 +138,23 @@ package body Lovelace.Compiler.Tests.Backend is
         (Ada.Strings.Fixed.Index (Text, Fragment) = 0, Message & ": unexpected `" & Fragment & "`");
    end Assert_Not_Contains;
 
+   procedure Assert_Trap_If_I32 (The_Sub : in out Subroutines.Subroutine) is
+   begin
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.If_I32));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Unreachable));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.End_If));
+   end Assert_Trap_If_I32;
+
+   function Make_Arena_Module (Name : String) return Modules.Module is
+   begin
+      return Modules.Create (Name);
+   end Make_Arena_Module;
+
+   function Make_Arena_Run return Subroutines.Subroutine is
+   begin
+      return Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+   end Make_Arena_Run;
+
    function Make_Unit_Subroutine
      (Name : String; Flags : Subroutines.Subroutine_Flags; Noop_Count : Natural := 0) return Subroutines.Subroutine
    is
@@ -179,6 +215,286 @@ package body Lovelace.Compiler.Tests.Backend is
             return Emitted;
       end case;
    end Must_Emit_Wat;
+
+   procedure Require_Wasmtime_Run (The_Module : Modules.Module; File_Stem : String; Message : String) is
+      Wasm_Emitted : constant Lovelace.Compiler.Backend.Wasm_Emit_Result := Must_Emit_Wasm (The_Module, Message);
+      Wasmtime     : GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Locate_Exec_On_Path ("wasmtime");
+      Path         : constant String := "obj/" & File_Stem & ".wasm";
+      Status       : Integer;
+   begin
+      if Wasmtime = null then
+         return;
+      end if;
+
+      Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, Path);
+      declare
+         Args : constant GNAT.OS_Lib.Argument_List := [new String'("run"), new String'(Path)];
+      begin
+         Status := GNAT.OS_Lib.Spawn (Wasmtime.all, Args);
+      end;
+
+      if Status /= 0 then
+         declare
+            Args : constant GNAT.OS_Lib.Argument_List :=
+              [new String'("run"), new String'("-W"), new String'("threads=y"), new String'(Path)];
+         begin
+            Status := GNAT.OS_Lib.Spawn (Wasmtime.all, Args);
+         end;
+      end if;
+
+      GNAT.OS_Lib.Free (Wasmtime);
+      AUnit.Assertions.Assert (Status = 0, Message & ": wasmtime run failed");
+   end Require_Wasmtime_Run;
+
+   procedure Store_Wasm_File (Bytes : Lovelace.Compiler.Backend.Byte_Sequence; Path : String) is
+      package Backend renames Lovelace.Compiler.Backend;
+      File : Ada.Streams.Stream_IO.File_Type;
+   begin
+      if not Ada.Directories.Exists ("obj") then
+         Ada.Directories.Create_Path ("obj");
+      end if;
+
+      Ada.Streams.Stream_IO.Create (File, Ada.Streams.Stream_IO.Out_File, Path);
+      for Index in 1 .. Backend.Length (Bytes) loop
+         Character'Write (Ada.Streams.Stream_IO.Stream (File), Character'Val (Backend.Element (Bytes, Index)));
+      end loop;
+      Ada.Streams.Stream_IO.Close (File);
+   end Store_Wasm_File;
+
+   procedure Test_Arena_Allocate_Runtime (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+
+      procedure Run_Case (The_Sub : Subroutines.Subroutine; Stem : String; Message : String);
+      --  Emit a Run entrypoint and require wasmtime success.
+
+      procedure Run_Case (The_Sub : Subroutines.Subroutine; Stem : String; Message : String) is
+         The_Module : Modules.Module := Make_Arena_Module ("Arena_" & Stem);
+      begin
+         Modules.Append_Subroutine (The_Module, The_Sub);
+         Require_Wasmtime_Run (The_Module, Stem, Message);
+      end Run_Case;
+
+      Below_Heap   : Subroutines.Subroutine := Make_Arena_Run;
+      Overlap      : Subroutines.Subroutine := Make_Arena_Run;
+      Zero_Size    : Subroutines.Subroutine := Make_Arena_Run;
+      Zero_Fill    : Subroutines.Subroutine := Make_Arena_Run;
+      Save_Restore : Subroutines.Subroutine := Make_Arena_Run;
+      Grow         : Subroutines.Subroutine := Make_Arena_Run;
+   begin
+      --  allocate 16,8 >= 17408
+      Subroutines.Append_Instruction
+        (Below_Heap, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction (Below_Heap, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Below_Heap, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction
+        (Below_Heap, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 17408));
+      Subroutines.Append_Instruction (Below_Heap, (Operation => Lovelace.Lir.Opcodes.Lt_U_I64));
+      Assert_Trap_If_I32 (Below_Heap);
+      Run_Case (Below_Heap, "arena-heap-base", "allocate heap base");
+
+      --  second alloc does not overlap the first 16-byte block
+      Subroutines.Append_Local (Overlap, "First", Types.I64);
+      Subroutines.Append_Local (Overlap, "Second", Types.I64);
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 2));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 2));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 1));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Add_I64));
+      Subroutines.Append_Instruction (Overlap, (Operation => Lovelace.Lir.Opcodes.Lt_U_I64));
+      Assert_Trap_If_I32 (Overlap);
+      Run_Case (Overlap, "arena-overlap", "allocate overlap");
+
+      --  size = 0 still returns unique pointers >= 17408
+      Subroutines.Append_Local (Zero_Size, "First", Types.I64);
+      Subroutines.Append_Local (Zero_Size, "Second", Types.I64);
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 2));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 1));
+      Subroutines.Append_Instruction
+        (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 17408));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Lt_U_I64));
+      Assert_Trap_If_I32 (Zero_Size);
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 1));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 2));
+      Subroutines.Append_Instruction (Zero_Size, (Operation => Lovelace.Lir.Opcodes.Eq_I64));
+      Assert_Trap_If_I32 (Zero_Size);
+      Run_Case (Zero_Size, "arena-zero-size", "allocate zero size");
+
+      --  zero-fill is observable
+      Subroutines.Append_Local (Zero_Fill, "Pointer", Types.I64);
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 4));
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 4));
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 1));
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.I32_Load8_U));
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 0));
+      Subroutines.Append_Instruction (Zero_Fill, (Operation => Lovelace.Lir.Opcodes.Ne_I32));
+      Assert_Trap_If_I32 (Zero_Fill);
+      Run_Case (Zero_Fill, "arena-zero-fill", "allocate zero fill");
+
+      --  save / restore reuses the next address
+      Subroutines.Append_Local (Save_Restore, "Mark", Types.I64);
+      Subroutines.Append_Local (Save_Restore, "Second", Types.I64);
+      Subroutines.Append_Local (Save_Restore, "Third", Types.I64);
+      Subroutines.Append_Instruction
+        (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction
+        (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Drop));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Memory_Save));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 1));
+      Subroutines.Append_Instruction
+        (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction
+        (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 2));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 1));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Memory_Restore));
+      Subroutines.Append_Instruction
+        (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction
+        (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Local_Set, Local_Index => 3));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 2));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Local_Get, Local_Index => 3));
+      Subroutines.Append_Instruction (Save_Restore, (Operation => Lovelace.Lir.Opcodes.Ne_I64));
+      Assert_Trap_If_I32 (Save_Restore);
+      Run_Case (Save_Restore, "arena-save-restore", "save restore");
+
+      --  70000-byte alloc grows memory
+      Subroutines.Append_Instruction (Grow, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 70000));
+      Subroutines.Append_Instruction (Grow, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Grow, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Grow, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 17408));
+      Subroutines.Append_Instruction (Grow, (Operation => Lovelace.Lir.Opcodes.Lt_U_I64));
+      Assert_Trap_If_I32 (Grow);
+      Run_Case (Grow, "arena-grow", "allocate grow");
+   end Test_Arena_Allocate_Runtime;
+
+   procedure Test_Arena_Call_Preserved (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module : Modules.Module := Make_Arena_Module ("Arena_Calls");
+      Params     : Types.Parameter_Sequence := Types.Empty_Sequence;
+      Sink       : Subroutines.Subroutine;
+      Caller     : Subroutines.Subroutine := Make_Unit_Subroutine ("Run", 0);
+      Emitted    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+   begin
+      Types.Append (Params, "Value", Types.I32);
+      Sink := Make_Unit_Subroutine_With_Parameters ("Sink", 0, Params);
+      Subroutines.Append_Instruction (Sink, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 8));
+      Subroutines.Append_Instruction (Sink, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (Sink, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (Sink, (Operation => Lovelace.Lir.Opcodes.Drop));
+      Subroutines.Append_Instruction
+        (Caller, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => Interfaces.Integer_32'(42)));
+      Subroutines.Append_Instruction (Caller, (Operation => Lovelace.Lir.Opcodes.Call, Target_Index => 1));
+      Modules.Append_Subroutine (The_Module, Sink);
+      Modules.Append_Subroutine (The_Module, Caller);
+      Emitted := Must_Emit_Wat (The_Module, "arena call preserved");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Emitted.Wat_Text), "call $Sink", "call Sink");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Emitted.Wat_Text),
+         "call $std_2ememory_2enative_2e$allocate",
+         "allocate helper call");
+   end Test_Arena_Call_Preserved;
+
+   procedure Test_Arena_Helpers_Emit (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module   : Modules.Module := Make_Arena_Module ("Arena_Helpers");
+      The_Sub      : Subroutines.Subroutine := Make_Unit_Subroutine ("Probe", 0);
+      Wat_Emitted  : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      Wasm_Emitted : Lovelace.Compiler.Backend.Wasm_Emit_Result;
+      Wat_Text     : Ada.Strings.Unbounded.Unbounded_String;
+      Wasm_Tools   : GNAT.OS_Lib.String_Access;
+   begin
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 16));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Memory_Allocate));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Drop));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 17408));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 0));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 4));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Memory_Fill));
+      Modules.Append_Subroutine (The_Module, The_Sub);
+
+      Wat_Emitted := Must_Emit_Wat (The_Module, "arena helpers wat");
+      Wasm_Emitted := Must_Emit_Wasm (The_Module, "arena helpers wasm");
+      Wat_Text := Wat_Emitted.Wat_Text;
+
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "(memory (export ""memory"") i64 1)", "guest wasm64 memory");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$allocate", "allocate helper");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$deallocate", "deallocate helper");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$save", "save helper");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$restore", "restore helper");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$reset", "reset helper");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "$std_2ememory_2enative_2e$fill", "fill helper");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "(global $tid (mut i32) (i32.const 0))", "tid");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "(global $heap_base i64 (i64.const 17408))", "heap base");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text),
+         "(global $heap_offset (mut i64) (i64.const 17408))",
+         "heap offset");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "(global $end_pages (mut i64) (i64.const 1))", "end pages");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "(global $live_bytes (mut i64) (i64.const 0))", "live bytes");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i64.div_u", "page div_u");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i64.rem_u", "page rem_u");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "memory.size", "refresh memory.size");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i32.atomic.rmw.cmpxchg", "grow lock");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i64.const 1024", "thread-arena table");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "global.set", "live_bytes update");
+      Assert_Not_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "65535", "no 65535-page cap");
+      Assert_Not_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "(memory (export ""memory"") 1)", "not wasm32");
+
+      Wasm_Tools := GNAT.OS_Lib.Locate_Exec_On_Path ("wasm-tools");
+      if Wasm_Tools /= null then
+         declare
+            Path   : constant String := "obj/arena-helpers.wasm";
+            Status : Integer;
+            Args   : constant GNAT.OS_Lib.Argument_List := [new String'("validate"), new String'(Path)];
+         begin
+            Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, Path);
+            Status := GNAT.OS_Lib.Spawn (Wasm_Tools.all, Args);
+            GNAT.OS_Lib.Free (Wasm_Tools);
+            AUnit.Assertions.Assert (Status = 0, "arena helpers wasm-tools validate");
+         end;
+      end if;
+   end Test_Arena_Helpers_Emit;
+
+   procedure Test_Arena_Unused_Emit (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module : constant Modules.Module := Make_Arena_Module ("Arena_Unused");
+      Emitted    : Lovelace.Compiler.Backend.Wat_Emit_Result;
+   begin
+      Emitted := Must_Emit_Wat (The_Module, "arena unused");
+      Assert_Not_Contains (Ada.Strings.Unbounded.To_String (Emitted.Wat_Text), "(memory", "unused emit has no memory");
+      Assert_Not_Contains
+        (Ada.Strings.Unbounded.To_String (Emitted.Wat_Text), "std_2ememory_2enative", "unused emit has no helpers");
+   end Test_Arena_Unused_Emit;
 
    procedure Test_Arithmetic_Body (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
