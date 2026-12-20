@@ -7,7 +7,7 @@ Ordered planning docs. Filenames use `{series}.{nnn}-roadmap-….md`.
 | Id | Doc | Summary |
 | --- | --- | --- |
 | 1.001 | [print integer (WASI)](1.001-roadmap-print-integer-wasi.md) | Flavor `#if`, export, multi-unit, synthesized WASI print, HelloPrint E2E (historical `import` keyword → `using` in 1.002) |
-| 1.002 | [replace synthesized print](1.002-roadmap-replace-synthesized-print.md) | Comments through `PrintString`, functions/blocks, wasm64 arena memory, arrays with bound checks, non-assignable parameters, string-literal actuals, WASI I/O/random, program params/return, `std.datetime`, assert/`$` macros, samples + guess game |
+| 1.002 | [replace synthesized print](1.002-roadmap-replace-synthesized-print.md) | Comments through Lovelace `Print(TString)`, functions/blocks, wasm64 arena memory, arrays, non-assignable parameters + ABI, unsized `allocate`, basic records, `std.strings.TString`, string literals as `TString`, `IntegerToString` / `StringToInteger`, WASI I/O/random, program params/return, `std.datetime`, assert/`$` macros, samples + guess game |
 | 1.003 | [web print integer](1.003-roadmap-print-integer-web.md) | `--flavor web` console integer print; flavor-keyed `@intrinsic` table |
 | 1.004 | [native print + libaugusta](1.004-roadmap-print-integer-native.md) | wasmtime embed, freestanding `libaugusta` on Linux/Windows/macOS |
 | 1.005 | [IDE plugins build/run](1.005-roadmap-ide-plugins-build-run.md) | IntelliJ / VS Code: configure executable + libraries; build; run default via `lovelace` (optional wasmtime for wasi; web needs browser + wasm-tools); `.lir` dump CLI + binary viewer (blocks ↔ textual form); optional WIT/WAT viewers |
@@ -19,10 +19,10 @@ Ordered planning docs. Filenames use `{series}.{nnn}-roadmap-….md`.
 | Id | Doc | Summary |
 | --- | --- | --- |
 | 2.001 | [more language features](2.001-roadmap-more-language-features.md) | More loops, switch/case, richer blocks beyond 1.002 step 18, `using … as …` / unqualified use (block `using` already in 1.002), remaining `integer<N>`/`float<N>`, cast matrix, … |
-| 2.002 | [type records & array productization](2.002-roadmap-arrays-type-records.md) | Type records; returning arrays; heap `allocate[N]` arrays; remaining array productization (basic arrays / `PrintString` in 1.002) |
-| 2.003 | [allocation, pointers, modes](2.003-roadmap-allocation-pointers.md) | User `allocate()` / `allocate[N]`, legal `allocate<…>`, pointer auto-pointee operations, `reference`, `gcallocate` / `gcpointer` / `gcarray` on a separate GC memory, `in`/`out`/`inout` (LIR memory infra in 1.002) |
+| 2.002 | [returning arrays & remaining productization](2.002-roadmap-arrays-type-records.md) | Returning arrays; remaining array / record polish (basic arrays, unsized `allocate`, records, `TString`, Lovelace `Print` in 1.002) |
+| 2.003 | [allocation, pointers, modes](2.003-roadmap-allocation-pointers.md) | Pointer `allocate()` / `allocate(X)`, legal pointer `allocate<…>`, pointer auto-pointee operations, `reference`, `gcallocate` / `gcpointer` / `gcarray` on a separate GC memory, `in`/`out`/`inout` (array `allocate[N]` and LIR memory infra in 1.002) |
 | 2.004 | [residual numerics](2.004-roadmap-floats-integer-types.md) | Soft-float / decimal / leftover numeric polish (types+casts → 2.001) |
-| 2.005 | [strings](2.005-roadmap-strings.md) | Strings as `array<unsigned integer<8>>`; literal init; library; number/boolean ↔ string; program string-array params; datetime→string + locale |
+| 2.005 | [strings](2.005-roadmap-strings.md) | Remaining `TString` library; remaining number/boolean ↔ string; program `TString`-array params; datetime→string + locale (`TString`, literals, `IntegerToString` / `StringToInteger` in 1.002) |
 | 2.006 | [async / await / stream](2.006-roadmap-async-await-stream.md) | WASI-aligned async language features |
 | 2.007 | [templates / generics](2.007-roadmap-templates-generics.md) | Generics (module and/or type record/subroutine — TBC); `optional<TYPE>` and allocate type constructors |
 | 2.008 | [inheritance / traits / interfaces](2.008-roadmap-inheritance-traits-interfaces.md) | Shared behavior model (details TBC) |
@@ -31,8 +31,8 @@ Ordered planning docs. Filenames use `{series}.{nnn}-roadmap-….md`.
 | 2.011 | [functional features](2.011-roadmap-functional-features.md) | Functional-language features (set TBC) |
 | 2.012 | [advanced syntax](2.012-roadmap-advanced-syntax-attributes.md) | Comprehensions, array/dict init sugar (attributes → 2.016) |
 | 2.013 | [generic specializations](2.013-roadmap-generic-specializations.md) | Per-`T` specialized generic implementations |
-| 2.014 | [const & immutable](2.014-roadmap-const-immutable.md) | Const bindings vs immutable contents (C++/Rust mix) |
-| 2.015 | [program params & return](2.015-roadmap-program-parameters-return.md) | **Absorbed** into 1.002 step 28 (kept as link stub) |
+| 2.014 | [const & immutable](2.014-roadmap-const-immutable.md) | Remaining const bindings vs immutable contents (method `immutable` / immutable params in 1.002) |
+| 2.015 | [program params & return](2.015-roadmap-program-parameters-return.md) | **Absorbed** into 1.002 step 32 (kept as link stub) |
 | 2.016 | [attributes](2.016-roadmap-attributes.md) | Define system + user attributes (`@intrinsic`, `@native`, `@test`, …) |
 
 ## Series 3 — linking & libraries
