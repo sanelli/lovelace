@@ -98,6 +98,9 @@ package body Lovelace.Compiler.Backend.Memory is
    procedure Append_Arena_Record (The_Model : in out Model.Component_Model);
    --  Address of arena[$tid].
 
+   procedure Append_Cabi_Realloc (The_Model : in out Model.Component_Model);
+   --  Canonical ABI realloc: allocate new_size, copy min bytes, return the heap pointer.
+
    procedure Append_Claim_Pages (The_Model : in out Model.Component_Model);
    --  Grow under the lock and raise arena[0].region_limit.
 
@@ -662,6 +665,56 @@ package body Lovelace.Compiler.Backend.Memory is
          Result_Types,
          Body_Out);
    end Append_Arena_Record;
+
+   procedure Append_Cabi_Realloc (The_Model : in out Model.Component_Model) is
+      Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Result_Types    : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
+      Local_Types     : Model.Core_Local_Sequence := Model.Empty_Locals;
+      Body_Out        : Model.Instruction_Sequence := Model.Empty_Instructions;
+   begin
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Parameter_Types, Model.I64);
+      Append_Parameter (Result_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+      Append_Local (Local_Types, Model.I64);
+
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Local_Get (Body_Out, 2);
+      Emit_Kind (Body_Out, Model.I32_Wrap_I64);
+      Emit_Call (Body_Out, Allocate_Helper_Offset);
+      Emit_Local_Set (Body_Out, 4);
+
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Kind (Body_Out, Model.I64_Eqz);
+      Emit_Kind (Body_Out, Model.If_Empty);
+      Emit_Kind (Body_Out, Model.Else_Op);
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.I64_Lt_U);
+      Emit (Body_Out, (Kind => Model.If_I64));
+      Emit_Local_Get (Body_Out, 1);
+      Emit_Kind (Body_Out, Model.Else_Op);
+      Emit_Local_Get (Body_Out, 3);
+      Emit_Kind (Body_Out, Model.End_Op);
+      Emit_Local_Set (Body_Out, 5);
+      Emit_Local_Get (Body_Out, 4);
+      Emit_Local_Get (Body_Out, 0);
+      Emit_Local_Get (Body_Out, 5);
+      Emit_Kind (Body_Out, Model.Memory_Copy);
+      Emit_Kind (Body_Out, Model.End_Op);
+
+      Emit_Local_Get (Body_Out, 4);
+      Append_Function
+        (The_Model,
+         (Name            => Ada.Strings.Unbounded.To_Unbounded_String ("cabi_realloc"),
+          Parameter_Types => Parameter_Types,
+          Local_Types     => Local_Types,
+          Result_Types    => Result_Types,
+          Instructions    => Body_Out,
+          Core_Exported   => True));
+   end Append_Cabi_Realloc;
 
    procedure Append_Claim_Pages (The_Model : in out Model.Component_Model) is
       Parameter_Types : Model.Core_Parameter_Sequence := Model.Empty_Parameters;
@@ -1448,6 +1501,7 @@ package body Lovelace.Compiler.Backend.Memory is
       end if;
       Append_Fill (The_Model);
       Append_Align_Down (The_Model);
+      Append_Cabi_Realloc (The_Model);
    end Append_Runtime;
 
    procedure Append_Save (The_Model : in out Model.Component_Model) is
@@ -1570,6 +1624,9 @@ package body Lovelace.Compiler.Backend.Memory is
          when Model.I32_Sub                =>
             Emit (Body_Out, (Kind => Model.I32_Sub));
 
+         when Model.I32_Wrap_I64           =>
+            Emit (Body_Out, (Kind => Model.I32_Wrap_I64));
+
          when Model.I64_Add                =>
             Emit (Body_Out, (Kind => Model.I64_Add));
 
@@ -1632,6 +1689,9 @@ package body Lovelace.Compiler.Backend.Memory is
 
          when Model.Loop_Empty             =>
             Emit (Body_Out, (Kind => Model.Loop_Empty));
+
+         when Model.Memory_Copy            =>
+            Emit (Body_Out, (Kind => Model.Memory_Copy));
 
          when Model.Memory_Fill            =>
             Emit (Body_Out, (Kind => Model.Memory_Fill));

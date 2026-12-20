@@ -305,6 +305,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       The_Model       : in out Model.Component_Model;
       The_Subroutine  : Subroutines.Subroutine;
       Parameter_Types : Model.Core_Parameter_Sequence;
+      Helper_Base     : Natural;
       Local_Types     : out Model.Core_Local_Sequence;
       Body_Out        : out Model.Instruction_Sequence) return Lower_Result;
    --  Synthesize the body of a matched intrinsic.
@@ -384,6 +385,9 @@ package body Lovelace.Compiler.Backend.Lowering is
       Mapped  : in out Model.Core_Parameter_Sequence;
       Detail  : in out Ada.Strings.Unbounded.Unbounded_String) return Boolean;
    --  Map LIR return types to core result types. False when a result type is unsupported.
+
+   function Module_Has_Stdout (The_Module : Modules.Module) return Boolean;
+   --  True when any subroutine is the stdout print intrinsic.
 
    function Record_Entrypoint
      (The_Flags : Subroutines.Subroutine_Flags; Subroutine_Index : Positive; Entrypoint_Index : in out Natural)
@@ -764,7 +768,7 @@ package body Lovelace.Compiler.Backend.Lowering is
          The_Model        : Model.Component_Model :=
            Model.Create (Modules.Name (The_Module), Modules.Module_Version (The_Module));
          Entrypoint_Index : Natural := 0;
-         Needs_Memory     : constant Boolean := Module_Needs_Memory (The_Module);
+         Needs_Memory     : constant Boolean := Module_Needs_Memory (The_Module) or else Module_Has_Stdout (The_Module);
          Helper_Base      : constant Natural := (if Needs_Memory then Modules.Subroutine_Count (The_Module) + 1 else 0);
       begin
          for Dependency_Index in 1 .. Modules.Dependency_Count (The_Module) loop
@@ -910,6 +914,7 @@ package body Lovelace.Compiler.Backend.Lowering is
       The_Model       : in out Model.Component_Model;
       The_Subroutine  : Subroutines.Subroutine;
       Parameter_Types : Model.Core_Parameter_Sequence;
+      Helper_Base     : Natural;
       Local_Types     : out Model.Core_Local_Sequence;
       Body_Out        : out Model.Instruction_Sequence) return Lower_Result
    is
@@ -936,10 +941,14 @@ package body Lovelace.Compiler.Backend.Lowering is
          return Failure (Internal_Error, "backend intrinsic table miss for subroutine " & Source_Name);
       end if;
 
+      if Helper_Base = 0 then
+         return Failure (Internal_Error, "stdout print requires the arena helper base");
+      end if;
+
       case Matched.Kind is
          when Intrinsics.Print_Integer_Stdout =>
             --  Match_Intrinsic already requires a single I32 parameter.
-            Native_Print.Synthesize (Local_Types, Body_Out);
+            Native_Print.Synthesize (Positive (Helper_Base), Local_Types, Body_Out);
             Model.Enable_Wasi_Stdout (The_Model);
       end case;
 
@@ -1290,6 +1299,7 @@ package body Lovelace.Compiler.Backend.Lowering is
               The_Model       => The_Model,
               The_Subroutine  => The_Subroutine,
               Parameter_Types => Parameter_Types,
+              Helper_Base     => Helper_Base,
               Local_Types     => Local_Types,
               Body_Out        => Body_Out);
       end if;
@@ -1440,6 +1450,43 @@ package body Lovelace.Compiler.Backend.Lowering is
 
       return True;
    end Map_Results;
+
+   function Module_Has_Stdout (The_Module : Modules.Module) return Boolean is
+   begin
+      for Subroutine_Index in 1 .. Modules.Subroutine_Count (The_Module) loop
+         declare
+            The_Subroutine : constant Subroutines.Subroutine := Modules.Get_Subroutine (The_Module, Subroutine_Index);
+            The_Flags      : constant Subroutines.Subroutine_Flags := Subroutines.Get_Flags (The_Subroutine);
+         begin
+            if Subroutines.Has_Intrinsic (The_Flags) then
+               declare
+                  The_Signature : constant Subroutines.Signature := Subroutines.Get_Signature (The_Subroutine);
+                  Source_Name   : constant String := Ada.Strings.Unbounded.To_String (The_Signature.Name);
+                  Owner_Module  : Ada.Strings.Unbounded.Unbounded_String;
+                  Proc_Name     : Ada.Strings.Unbounded.Unbounded_String;
+                  Matched       : Intrinsics.Intrinsic_Kind_Option;
+               begin
+                  Intrinsics.Split_Lir_Subroutine_Name
+                    (Root_Module_Name => Modules.Name (The_Module),
+                     Lir_Name         => Source_Name,
+                     Module_Name      => Owner_Module,
+                     Subroutine_Name  => Proc_Name);
+                  Matched :=
+                    Intrinsics.Match_Intrinsic
+                      (Module_Name     => Ada.Strings.Unbounded.To_String (Owner_Module),
+                       Subroutine_Name => Ada.Strings.Unbounded.To_String (Proc_Name),
+                       Return_Types    => The_Signature.Return_Types,
+                       Parameters      => The_Signature.Parameters);
+                  if Matched.Present then
+                     return True;
+                  end if;
+               end;
+            end if;
+         end;
+      end loop;
+
+      return False;
+   end Module_Has_Stdout;
 
    function Record_Entrypoint
      (The_Flags : Subroutines.Subroutine_Flags; Subroutine_Index : Positive; Entrypoint_Index : in out Natural)

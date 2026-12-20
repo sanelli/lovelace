@@ -285,7 +285,7 @@ package body Lovelace.Compiler.Backend.Wat is
    --  Instance bundles ("run") for exports that return a result.
 
    procedure Append_Stdout_Guest_Instances (Buffer : in out Ada.Strings.Unbounded.Unbounded_String);
-   --  Stdout guest core instance with the import bundle.
+   --  Stdout guest core instance with the trampoline import bundle.
 
    procedure Append_Stdout_Guest_Module_Header (Buffer : in out Ada.Strings.Unbounded.Unbounded_String);
    --  Opening of the stdout guest core module with its imports.
@@ -294,10 +294,19 @@ package body Lovelace.Compiler.Backend.Wat is
    --  Stdout prelude: wasi:cli/types and wasi:cli/stdout types and imports.
 
    procedure Append_Stdout_Libc (Buffer : in out Ada.Strings.Unbounded.Unbounded_String);
-   --  Stdout prelude: libc core module, its instance and the memory alias.
+   --  Stdout libc: import guest memory and cabi_realloc, re-export both.
+
+   procedure Append_Stdout_Linker (Buffer : in out Ada.Strings.Unbounded.Unbounded_String);
+   --  Fill the stream trampoline table with the canon builtins.
 
    procedure Append_Stdout_Streams (Buffer : in out Ada.Strings.Unbounded.Unbounded_String);
    --  Stdout prelude: stream/future types and canon builtins.
+
+   procedure Append_Stdout_Tables (Buffer : in out Ada.Strings.Unbounded.Unbounded_String);
+   --  Empty funcref table shared by the trampoline and linker modules.
+
+   procedure Append_Stdout_Trampoline (Buffer : in out Ada.Strings.Unbounded.Unbounded_String);
+   --  Guest-facing stream imports that call_indirect through the shared table.
 
    procedure Append_Type_Section
      (Buffer : in out Ada.Strings.Unbounded.Unbounded_String; Layout : Export_Type_Layout; Type_Base : Natural);
@@ -358,8 +367,9 @@ package body Lovelace.Compiler.Backend.Wat is
    begin
       if Stdout then
          Append_Stdout_Imports (Buffer);
-         Append_Stdout_Libc (Buffer);
-         Append_Stdout_Streams (Buffer);
+         Append_Line (Buffer, "  (alias export $stdout ""write-via-stream"" (func $write-via-stream))");
+         Append_Stdout_Tables (Buffer);
+         Append_Stdout_Trampoline (Buffer);
          Append_Stdout_Guest_Module_Header (Buffer);
       else
          Append_Line (Buffer, "  (core module");
@@ -369,6 +379,11 @@ package body Lovelace.Compiler.Backend.Wat is
 
       if Stdout then
          Append_Stdout_Guest_Instances (Buffer);
+         Append_Line (Buffer, "  (alias core export $guest ""memory"" (core memory $mem))");
+         Append_Stdout_Streams (Buffer);
+         Append_Line (Buffer, "  (alias core export $guest ""cabi_realloc"" (core func $realloc))");
+         Append_Stdout_Linker (Buffer);
+         Append_Stdout_Libc (Buffer);
       else
          Append_Line (Buffer, "  (core instance (instantiate 0))");
       end if;
@@ -512,25 +527,29 @@ package body Lovelace.Compiler.Backend.Wat is
 
    procedure Append_Stdout_Guest_Instances (Buffer : in out Ada.Strings.Unbounded.Unbounded_String) is
    begin
+      Append_Line (Buffer, "  (alias core export $tramp ""stream-new"" (core func $t-stream-new))");
+      Append_Line (Buffer, "  (alias core export $tramp ""stream-write"" (core func $t-stream-write))");
+      Append_Line (Buffer, "  (alias core export $tramp ""stream-drop-writable"" (core func $t-stream-drop-writable))");
+      Append_Line (Buffer, "  (alias core export $tramp ""future-read"" (core func $t-future-read))");
+      Append_Line (Buffer, "  (alias core export $tramp ""future-drop-readable"" (core func $t-future-drop-readable))");
+      Append_Line (Buffer, "  (alias core export $tramp ""write-via-stream"" (core func $t-write-via-stream))");
       Append_Line (Buffer, "  (core instance $guest (instantiate $guest (with """" (instance");
-      Append_Line (Buffer, "    (export ""memory"" (memory $mem))");
-      Append_Line (Buffer, "    (export ""stream-new"" (func $stream-new))");
-      Append_Line (Buffer, "    (export ""stream-write"" (func $stream-write))");
-      Append_Line (Buffer, "    (export ""stream-drop-writable"" (func $stream-drop-writable))");
-      Append_Line (Buffer, "    (export ""future-read"" (func $future-read))");
-      Append_Line (Buffer, "    (export ""future-drop-readable"" (func $future-drop-readable))");
-      Append_Line (Buffer, "    (export ""write-via-stream"" (func $write-lower))");
+      Append_Line (Buffer, "    (export ""stream-new"" (func $t-stream-new))");
+      Append_Line (Buffer, "    (export ""stream-write"" (func $t-stream-write))");
+      Append_Line (Buffer, "    (export ""stream-drop-writable"" (func $t-stream-drop-writable))");
+      Append_Line (Buffer, "    (export ""future-read"" (func $t-future-read))");
+      Append_Line (Buffer, "    (export ""future-drop-readable"" (func $t-future-drop-readable))");
+      Append_Line (Buffer, "    (export ""write-via-stream"" (func $t-write-via-stream))");
       Append_Line (Buffer, "  ))))");
    end Append_Stdout_Guest_Instances;
 
    procedure Append_Stdout_Guest_Module_Header (Buffer : in out Ada.Strings.Unbounded.Unbounded_String) is
    begin
       Append_Line (Buffer, "  (core module $guest");
-      Append_Line (Buffer, "    (import """" ""memory"" (memory 1))");
       Append_Line (Buffer, "    (import """" ""stream-new"" (func $stream-new (result i64)))");
-      Append_Line (Buffer, "    (import """" ""stream-write"" (func $stream-write (param i32 i32 i32) (result i32)))");
+      Append_Line (Buffer, "    (import """" ""stream-write"" (func $stream-write (param i32 i64 i64) (result i64)))");
       Append_Line (Buffer, "    (import """" ""stream-drop-writable"" (func $stream-drop-writable (param i32)))");
-      Append_Line (Buffer, "    (import """" ""future-read"" (func $future-read (param i32 i32) (result i32)))");
+      Append_Line (Buffer, "    (import """" ""future-read"" (func $future-read (param i32 i64) (result i32)))");
       Append_Line (Buffer, "    (import """" ""future-drop-readable"" (func $future-drop-readable (param i32)))");
       Append_Line (Buffer, "    (import """" ""write-via-stream"" (func $write-via-stream (param i32) (result i32)))");
    end Append_Stdout_Guest_Module_Header;
@@ -564,14 +583,48 @@ package body Lovelace.Compiler.Backend.Wat is
    procedure Append_Stdout_Libc (Buffer : in out Ada.Strings.Unbounded.Unbounded_String) is
    begin
       Append_Line (Buffer, "  (core module $libc");
-      Append_Line (Buffer, "    (memory (export ""memory"") 1)");
-      Append_Line (Buffer, "    (func (export ""cabi_realloc"") (param i32 i32 i32 i32) (result i32)");
-      Append_Line (Buffer, "      local.get 3)");
+      Append_Line (Buffer, "    (import """" ""memory"" (memory i64 1))");
+      Append_Line
+        (Buffer, "    (import """" ""cabi_realloc"" (func $guest-realloc (param i64 i64 i64 i64) (result i64)))");
+      Append_Line (Buffer, "    (export ""memory"" (memory 0))");
+      Append_Line (Buffer, "    (func (export ""cabi_realloc"") (param i64 i64 i64 i64) (result i64)");
+      Append_Line (Buffer, "      local.get 0");
+      Append_Line (Buffer, "      local.get 1");
+      Append_Line (Buffer, "      local.get 2");
+      Append_Line (Buffer, "      local.get 3");
+      Append_Line (Buffer, "      call $guest-realloc)");
       Append_Line (Buffer, "  )");
-      Append_Line (Buffer, "  (core instance $libc (instantiate $libc))");
-      Append_Line (Buffer, "  (alias core export $libc ""memory"" (core memory $mem))");
-      Append_Line (Buffer, "  (alias export $stdout ""write-via-stream"" (func $write-via-stream))");
+      Append_Line (Buffer, "  (core instance $libc (instantiate $libc (with """" (instance");
+      Append_Line (Buffer, "    (export ""memory"" (memory $mem))");
+      Append_Line (Buffer, "    (export ""cabi_realloc"" (func $realloc))");
+      Append_Line (Buffer, "  ))))");
    end Append_Stdout_Libc;
+
+   procedure Append_Stdout_Linker (Buffer : in out Ada.Strings.Unbounded.Unbounded_String) is
+   begin
+      Append_Line (Buffer, "  (core module $linker");
+      Append_Line (Buffer, "    (import """" ""table"" (table 6 funcref))");
+      Append_Line (Buffer, "    (import """" ""stream-new"" (func $stream-new (result i64)))");
+      Append_Line (Buffer, "    (import """" ""stream-write"" (func $stream-write (param i32 i64 i64) (result i64)))");
+      Append_Line (Buffer, "    (import """" ""stream-drop-writable"" (func $stream-drop-writable (param i32)))");
+      Append_Line (Buffer, "    (import """" ""future-read"" (func $future-read (param i32 i64) (result i32)))");
+      Append_Line (Buffer, "    (import """" ""future-drop-readable"" (func $future-drop-readable (param i32)))");
+      Append_Line (Buffer, "    (import """" ""write-via-stream"" (func $write-via-stream (param i32) (result i32)))");
+      Append_Line
+        (Buffer,
+         "    (elem (table 0) (i32.const 0) func $stream-new $stream-write $stream-drop-writable"
+         & " $future-read $future-drop-readable $write-via-stream)");
+      Append_Line (Buffer, "  )");
+      Append_Line (Buffer, "  (core instance $linker (instantiate $linker (with """" (instance");
+      Append_Line (Buffer, "    (export ""table"" (table $stream-table))");
+      Append_Line (Buffer, "    (export ""stream-new"" (func $stream-new))");
+      Append_Line (Buffer, "    (export ""stream-write"" (func $stream-write))");
+      Append_Line (Buffer, "    (export ""stream-drop-writable"" (func $stream-drop-writable))");
+      Append_Line (Buffer, "    (export ""future-read"" (func $future-read))");
+      Append_Line (Buffer, "    (export ""future-drop-readable"" (func $future-drop-readable))");
+      Append_Line (Buffer, "    (export ""write-via-stream"" (func $write-lower))");
+      Append_Line (Buffer, "  ))))");
+   end Append_Stdout_Linker;
 
    procedure Append_Stdout_Streams (Buffer : in out Ada.Strings.Unbounded.Unbounded_String) is
    begin
@@ -585,6 +638,56 @@ package body Lovelace.Compiler.Backend.Wat is
       Append_Line (Buffer, "  (core func $future-drop-readable (canon future.drop-readable $future-result))");
       Append_Line (Buffer, "  (core func $write-lower (canon lower (func $write-via-stream)))");
    end Append_Stdout_Streams;
+
+   procedure Append_Stdout_Tables (Buffer : in out Ada.Strings.Unbounded.Unbounded_String) is
+   begin
+      Append_Line (Buffer, "  (core module $tables");
+      Append_Line (Buffer, "    (table (export ""table"") 6 funcref)");
+      Append_Line (Buffer, "  )");
+      Append_Line (Buffer, "  (core instance $tables (instantiate $tables))");
+      Append_Line (Buffer, "  (alias core export $tables ""table"" (core table $stream-table))");
+   end Append_Stdout_Tables;
+
+   procedure Append_Stdout_Trampoline (Buffer : in out Ada.Strings.Unbounded.Unbounded_String) is
+   begin
+      Append_Line (Buffer, "  (core module $tramp");
+      Append_Line (Buffer, "    (import """" ""table"" (table 6 funcref))");
+      Append_Line (Buffer, "    (type $t0 (func (result i64)))");
+      Append_Line (Buffer, "    (type $t1 (func (param i32 i64 i64) (result i64)))");
+      Append_Line (Buffer, "    (type $t2 (func (param i32)))");
+      Append_Line (Buffer, "    (type $t3 (func (param i32 i64) (result i32)))");
+      Append_Line (Buffer, "    (type $t4 (func (param i32) (result i32)))");
+      Append_Line (Buffer, "    (func (export ""stream-new"") (result i64)");
+      Append_Line (Buffer, "      i32.const 0");
+      Append_Line (Buffer, "      call_indirect (type $t0))");
+      Append_Line (Buffer, "    (func (export ""stream-write"") (param i32 i64 i64) (result i64)");
+      Append_Line (Buffer, "      local.get 0");
+      Append_Line (Buffer, "      local.get 1");
+      Append_Line (Buffer, "      local.get 2");
+      Append_Line (Buffer, "      i32.const 1");
+      Append_Line (Buffer, "      call_indirect (type $t1))");
+      Append_Line (Buffer, "    (func (export ""stream-drop-writable"") (param i32)");
+      Append_Line (Buffer, "      local.get 0");
+      Append_Line (Buffer, "      i32.const 2");
+      Append_Line (Buffer, "      call_indirect (type $t2))");
+      Append_Line (Buffer, "    (func (export ""future-read"") (param i32 i64) (result i32)");
+      Append_Line (Buffer, "      local.get 0");
+      Append_Line (Buffer, "      local.get 1");
+      Append_Line (Buffer, "      i32.const 3");
+      Append_Line (Buffer, "      call_indirect (type $t3))");
+      Append_Line (Buffer, "    (func (export ""future-drop-readable"") (param i32)");
+      Append_Line (Buffer, "      local.get 0");
+      Append_Line (Buffer, "      i32.const 4");
+      Append_Line (Buffer, "      call_indirect (type $t2))");
+      Append_Line (Buffer, "    (func (export ""write-via-stream"") (param i32) (result i32)");
+      Append_Line (Buffer, "      local.get 0");
+      Append_Line (Buffer, "      i32.const 5");
+      Append_Line (Buffer, "      call_indirect (type $t4))");
+      Append_Line (Buffer, "  )");
+      Append_Line (Buffer, "  (core instance $tramp (instantiate $tramp (with """" (instance");
+      Append_Line (Buffer, "    (export ""table"" (table $stream-table))");
+      Append_Line (Buffer, "  ))))");
+   end Append_Stdout_Trampoline;
 
    procedure Append_Type_Section
      (Buffer : in out Ada.Strings.Unbounded.Unbounded_String; Layout : Export_Type_Layout; Type_Base : Natural) is
@@ -633,8 +736,8 @@ package body Lovelace.Compiler.Backend.Wat is
       if Stdout then
          --  Component type indices 0 .. 5 are the stdout prelude (types, error-code,
          --  stdout instance type, stream-u8, result-error, future-result).
-         --  Core funcs defined before guest exports: 5 stream/future builtins + lowered write-via-stream.
-         return (Type_Base => 6, Core_Func_Base => 6, Lifted_Func_Base => 1, Instance_Base => 2);
+         --  Core funcs before guest exports: 6 trampoline aliases, 6 canon builtins, cabi_realloc alias.
+         return (Type_Base => 6, Core_Func_Base => 13, Lifted_Func_Base => 1, Instance_Base => 2);
       end if;
 
       return (others => 0);

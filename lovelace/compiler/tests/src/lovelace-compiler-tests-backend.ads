@@ -139,7 +139,7 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Native_Empty_Body (The_Test : in out Fixture);
 
-   --  native-print-integer synthesizes stdout import + stream builtins in WAT/WIT.
+   --  native-print-integer uses wasm64 arena scratch, i64 Canonical ABI pointers, and still prints.
    --  @param The_Test Unused fixture.
    procedure Test_Native_Print_Integer (The_Test : in out Fixture);
 

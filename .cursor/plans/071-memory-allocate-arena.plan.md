@@ -46,7 +46,7 @@ todos:
     status: completed
   - id: "15"
     content: "15. Unify stdout memory as wasm64; Print_Integer_Stdout allocate/deallocate scratch; cabi_realloc and Canonical ABI ptr/len use i64; AUnit."
-    status: pending
+    status: completed
   - id: "16"
     content: "16. Docs (codegen, cli, lir*, wasmtime flags) + TLIR TextMate fixtures. No new sample folder."
     status: pending

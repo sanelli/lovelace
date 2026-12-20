@@ -52,6 +52,9 @@ package Lovelace.Compiler.Backend.Memory is
    --  @return 1-based core function index.
    function Helper_Index (Helper_Base : Positive; Offset : Natural) return Positive;
 
+   --  Offset of cabi_realloc after the reserved helper block (0-based from Helper_Base).
+   Cabi_Realloc_Offset : constant Natural := 15;
+
    --  True when The_Module contains any memory allocate / load / store opcode.
    --  @param The_Module LIR module to scan.
    --  @return True iff guest wasm64 memory and the arena runtime are required.

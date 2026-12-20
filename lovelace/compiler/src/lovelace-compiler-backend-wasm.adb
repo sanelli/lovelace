@@ -191,6 +191,9 @@ package body Lovelace.Compiler.Backend.Wasm is
    function Core_Memory_Contents (The_Model : Model.Component_Model) return Byte_Sequence;
    --  Memory section contents for guest wasm64 memory.
 
+   function Core_Name_Contents (The_Model : Model.Component_Model; Function_Base : Natural) return Byte_Sequence;
+   --  Custom core name section storing canonical UTF-8 function names.
+
    procedure Append_Instruction
      (Sequence : in out Byte_Sequence; The_Model : Model.Component_Model; Item : Model.Core_Instruction);
    --  Encode one core instruction.
@@ -199,7 +202,16 @@ package body Lovelace.Compiler.Backend.Wasm is
    --  Local declarations vector (grouped by consecutive equal type).
 
    function Encode_Libc_Module return Byte_Sequence;
-   --  Core module exporting memory and cabi_realloc.
+   --  Core module importing guest memory and cabi_realloc.
+
+   function Encode_Linker_Module return Byte_Sequence;
+   --  Core module that fills the stream trampoline table.
+
+   function Encode_Tables_Module return Byte_Sequence;
+   --  Core module exporting a 6-slot funcref table.
+
+   function Encode_Trampoline_Module return Byte_Sequence;
+   --  Core module whose exports call_indirect through the shared table.
 
    function Encode_Component (The_Model : Model.Component_Model) return Byte_Sequence;
    --  Full component binary for The_Model.
@@ -279,10 +291,19 @@ package body Lovelace.Compiler.Backend.Wasm is
    --  Stdout prelude: wasi:cli/types and wasi:cli/stdout types and imports.
 
    procedure Append_Stdout_Libc (Component_Bytes : in out Byte_Sequence);
-   --  Stdout prelude: libc core module, its instance and the memory alias.
+   --  Stdout libc: import guest memory and cabi_realloc, re-export both.
+
+   procedure Append_Stdout_Linker (Component_Bytes : in out Byte_Sequence);
+   --  Fill the stream trampoline table with the canon builtins.
 
    procedure Append_Stdout_Streams (Component_Bytes : in out Byte_Sequence);
    --  Stdout prelude: stream/future types and canon builtins.
+
+   procedure Append_Stdout_Tables (Component_Bytes : in out Byte_Sequence);
+   --  Empty funcref table shared by the trampoline and linker modules.
+
+   procedure Append_Stdout_Trampoline (Component_Bytes : in out Byte_Sequence);
+   --  Guest-facing stream imports that call_indirect through the shared table.
 
    procedure Append_Type_Section
      (Component_Bytes : in out Byte_Sequence; Layout : Export_Type_Layout; Type_Base : Natural);
@@ -425,9 +446,12 @@ package body Lovelace.Compiler.Backend.Wasm is
    begin
       if Stdout then
          Append_Stdout_Imports (Component_Bytes);
-         Append_Stdout_Libc (Component_Bytes);
-         Append_Stdout_Streams (Component_Bytes);
+         Append_Stdout_Tables (Component_Bytes);
+         Append_Stdout_Trampoline (Component_Bytes);
          Append_Stdout_Guest_Instances (Component_Bytes, Core_Module);
+         Append_Stdout_Streams (Component_Bytes);
+         Append_Stdout_Linker (Component_Bytes);
+         Append_Stdout_Libc (Component_Bytes);
       else
          Append_Section (Component_Bytes, 1, Core_Module);
 
@@ -767,9 +791,9 @@ package body Lovelace.Compiler.Backend.Wasm is
    procedure Append_Stdout_Functypes (Type_Contents : in out Byte_Sequence) is
    begin
       Append_Raw (Type_Contents, [16#60#, 0, 1, 16#7E#]); -- stream-new: () -> i64
-      Append_Raw (Type_Contents, [16#60#, 3, 16#7F#, 16#7F#, 16#7F#, 1, 16#7F#]); -- stream-write
+      Append_Raw (Type_Contents, [16#60#, 3, 16#7F#, 16#7E#, 16#7E#, 1, 16#7E#]); -- stream-write
       Append_Raw (Type_Contents, [16#60#, 1, 16#7F#, 0]); -- stream-drop-writable
-      Append_Raw (Type_Contents, [16#60#, 2, 16#7F#, 16#7F#, 1, 16#7F#]); -- future-read
+      Append_Raw (Type_Contents, [16#60#, 2, 16#7F#, 16#7E#, 1, 16#7F#]); -- future-read
       Append_Raw (Type_Contents, [16#60#, 1, 16#7F#, 0]); -- future-drop-readable
       Append_Raw (Type_Contents, [16#60#, 1, 16#7F#, 1, 16#7F#]); -- write-via-stream
    end Append_Stdout_Functypes;
@@ -777,13 +801,38 @@ package body Lovelace.Compiler.Backend.Wasm is
    procedure Append_Stdout_Guest_Instances (Component_Bytes : in out Byte_Sequence; Core_Module : Byte_Sequence) is
       Contents : Byte_Sequence := Empty_Bytes;
    begin
-      --  core module 1 (guest).
+      --  core module 2 (guest).
       Append_Section (Component_Bytes, 1, Core_Module);
 
-      --  core instance 1: bundle of core exports; core instance 2: guest.
-      Append_Raw (Contents, [2, 16#01#, 7]);
-      Append_Name (Contents, "memory");
-      Append_Raw (Contents, [16#02#, 0]);
+      --  trampoline func aliases 0 .. 5, bundle instance 3, guest instance 4.
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [6]);
+      for Func_Index in 0 .. 5 loop
+         Append_Raw (Contents, [16#00#, 16#00#, 16#01#, 2]);
+         case Func_Index is
+            when 0      =>
+               Append_Name (Contents, "stream-new");
+
+            when 1      =>
+               Append_Name (Contents, "stream-write");
+
+            when 2      =>
+               Append_Name (Contents, "stream-drop-writable");
+
+            when 3      =>
+               Append_Name (Contents, "future-read");
+
+            when 4      =>
+               Append_Name (Contents, "future-drop-readable");
+
+            when others =>
+               Append_Name (Contents, "write-via-stream");
+         end case;
+      end loop;
+      Append_Section (Component_Bytes, 6, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [2, 16#01#, 6]);
       Append_Name (Contents, "stream-new");
       Append_Raw (Contents, [16#00#, 0]);
       Append_Name (Contents, "stream-write");
@@ -796,10 +845,16 @@ package body Lovelace.Compiler.Backend.Wasm is
       Append_Raw (Contents, [16#00#, 4]);
       Append_Name (Contents, "write-via-stream");
       Append_Raw (Contents, [16#00#, 5]);
-      Append_Raw (Contents, [16#00#, 1, 1]); -- instantiate module 1 with one arg
+      Append_Raw (Contents, [16#00#, 2, 1]); -- instantiate module 2 with one arg
       Append_Name (Contents, "");
-      Append_Raw (Contents, [16#12#, 1]);
+      Append_Raw (Contents, [16#12#, 3]);
       Append_Section (Component_Bytes, 2, Contents);
+
+      --  core memory 0 from guest instance 4.
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1, 16#00#, 16#02#, 16#01#, 4]);
+      Append_Name (Contents, "memory");
+      Append_Section (Component_Bytes, 6, Contents);
    end Append_Stdout_Guest_Instances;
 
    procedure Append_Stdout_Imports (Component_Bytes : in out Byte_Sequence) is
@@ -854,25 +909,58 @@ package body Lovelace.Compiler.Backend.Wasm is
       Append_Name (Contents, Model.Wasi_Cli_Stdout_Import_Name);
       Append_Raw (Contents, [16#05#, 2]);
       Append_Section (Component_Bytes, 10, Contents);
+
+      --  component func 0 = stdout write-via-stream.
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1, 16#01#, 16#00#, 1]);
+      Append_Name (Contents, "write-via-stream");
+      Append_Section (Component_Bytes, 6, Contents);
    end Append_Stdout_Imports;
 
    procedure Append_Stdout_Libc (Component_Bytes : in out Byte_Sequence) is
       Contents : Byte_Sequence := Empty_Bytes;
    begin
-      --  core module 0 (libc) and its instance (core instance 0).
+      --  core module 4 (libc).
       Append_Section (Component_Bytes, 1, Encode_Libc_Module);
 
-      Append_Raw (Contents, [1, 16#00#, 0, 0]);
-      Append_Section (Component_Bytes, 2, Contents);
-
-      --  core memory 0 from libc; component func 0 = stdout write-via-stream.
-      Contents := Empty_Bytes;
-      Append_Raw (Contents, [2, 16#00#, 16#02#, 16#01#, 0]);
+      --  bundle guest memory + cabi_realloc, then instantiate libc.
+      Append_Raw (Contents, [2, 16#01#, 2]);
       Append_Name (Contents, "memory");
-      Append_Raw (Contents, [16#01#, 16#00#, 1]);
-      Append_Name (Contents, "write-via-stream");
-      Append_Section (Component_Bytes, 6, Contents);
+      Append_Raw (Contents, [16#02#, 0]);
+      Append_Name (Contents, "cabi_realloc");
+      Append_Raw (Contents, [16#00#, 12]);
+      Append_Raw (Contents, [16#00#, 4, 1]);
+      Append_Name (Contents, "");
+      Append_Raw (Contents, [16#12#, 7]);
+      Append_Section (Component_Bytes, 2, Contents);
    end Append_Stdout_Libc;
+
+   procedure Append_Stdout_Linker (Component_Bytes : in out Byte_Sequence) is
+      Contents : Byte_Sequence := Empty_Bytes;
+   begin
+      Append_Section (Component_Bytes, 1, Encode_Linker_Module);
+
+      --  bundle table + canon funcs 6 .. 11; linker instance 6.
+      Append_Raw (Contents, [2, 16#01#, 7]);
+      Append_Name (Contents, "table");
+      Append_Raw (Contents, [16#01#, 0]);
+      Append_Name (Contents, "stream-new");
+      Append_Raw (Contents, [16#00#, 6]);
+      Append_Name (Contents, "stream-write");
+      Append_Raw (Contents, [16#00#, 7]);
+      Append_Name (Contents, "stream-drop-writable");
+      Append_Raw (Contents, [16#00#, 8]);
+      Append_Name (Contents, "future-read");
+      Append_Raw (Contents, [16#00#, 9]);
+      Append_Name (Contents, "future-drop-readable");
+      Append_Raw (Contents, [16#00#, 10]);
+      Append_Name (Contents, "write-via-stream");
+      Append_Raw (Contents, [16#00#, 11]);
+      Append_Raw (Contents, [16#00#, 3, 1]);
+      Append_Name (Contents, "");
+      Append_Raw (Contents, [16#12#, 5]);
+      Append_Section (Component_Bytes, 2, Contents);
+   end Append_Stdout_Linker;
 
    procedure Append_Stdout_Streams (Component_Bytes : in out Byte_Sequence) is
       Contents : Byte_Sequence := Empty_Bytes;
@@ -892,7 +980,40 @@ package body Lovelace.Compiler.Backend.Wasm is
       Append_Raw (Contents, [16#1A#, 5]); -- future.drop-readable
       Append_Raw (Contents, [16#01#, 16#00#, 0, 0]); -- lower component func 0
       Append_Section (Component_Bytes, 8, Contents);
+
+      --  core func 12 = guest cabi_realloc
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1, 16#00#, 16#00#, 16#01#, 4]);
+      Append_Name (Contents, "cabi_realloc");
+      Append_Section (Component_Bytes, 6, Contents);
    end Append_Stdout_Streams;
+
+   procedure Append_Stdout_Tables (Component_Bytes : in out Byte_Sequence) is
+      Contents : Byte_Sequence := Empty_Bytes;
+   begin
+      Append_Section (Component_Bytes, 1, Encode_Tables_Module);
+      Append_Raw (Contents, [1, 16#00#, 0, 0]);
+      Append_Section (Component_Bytes, 2, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1, 16#00#, 16#01#, 16#01#, 0]);
+      Append_Name (Contents, "table");
+      Append_Section (Component_Bytes, 6, Contents);
+   end Append_Stdout_Tables;
+
+   procedure Append_Stdout_Trampoline (Component_Bytes : in out Byte_Sequence) is
+      Contents : Byte_Sequence := Empty_Bytes;
+   begin
+      Append_Section (Component_Bytes, 1, Encode_Trampoline_Module);
+
+      Append_Raw (Contents, [2, 16#01#, 1]);
+      Append_Name (Contents, "table");
+      Append_Raw (Contents, [16#01#, 0]);
+      Append_Raw (Contents, [16#00#, 1, 1]);
+      Append_Name (Contents, "");
+      Append_Raw (Contents, [16#12#, 1]);
+      Append_Section (Component_Bytes, 2, Contents);
+   end Append_Stdout_Trampoline;
 
    procedure Append_Type_Section
      (Component_Bytes : in out Byte_Sequence; Layout : Export_Type_Layout; Type_Base : Natural)
@@ -961,7 +1082,7 @@ package body Lovelace.Compiler.Backend.Wasm is
          --  Core funcs before guest exports: stream.new/write/drop-writable,
          --  future.read/drop-readable, and the lowered write-via-stream.
          return
-           (Type_Base => 6, Core_Func_Base => 6, Lifted_Func_Base => 1, Instance_Base => 2, Guest_Core_Instance => 2);
+           (Type_Base => 6, Core_Func_Base => 13, Lifted_Func_Base => 1, Instance_Base => 2, Guest_Core_Instance => 4);
       end if;
 
       return (others => 0);
@@ -1105,10 +1226,7 @@ package body Lovelace.Compiler.Backend.Wasm is
    function Core_Import_Contents (Function_Base : Natural) return Byte_Sequence is
       Contents : Byte_Sequence := Empty_Bytes;
    begin
-      Leb128.Append_Unsigned (Contents, Interfaces.Unsigned_32 (Function_Base + 1));
-      Append_Name (Contents, "");
-      Append_Name (Contents, "memory");
-      Append_Raw (Contents, [16#02#, 16#00#, 1]); -- memory, min 1
+      Leb128.Append_Unsigned (Contents, Interfaces.Unsigned_32 (Function_Base));
       Append_Import_Func (Contents, "stream-new", Model.Stream_New_Import_Index);
       Append_Import_Func (Contents, "stream-write", Model.Stream_Write_Import_Index);
       Append_Import_Func (Contents, "stream-drop-writable", Model.Stream_Drop_Writable_Import_Index);
@@ -1143,6 +1261,61 @@ package body Lovelace.Compiler.Backend.Wasm is
 
       return Contents;
    end Core_Memory_Contents;
+
+   function Core_Name_Contents (The_Model : Model.Component_Model; Function_Base : Natural) return Byte_Sequence is
+      Function_Total : constant Natural := Function_Base + Function_Count (The_Model);
+      Names          : Byte_Sequence := Empty_Bytes;
+      Contents       : Byte_Sequence := Empty_Bytes;
+
+      function Stdout_Import_Name (Import_Index : Natural) return String;
+      --  Canonical name of stdout import Import_Index.
+
+      function Stdout_Import_Name (Import_Index : Natural) return String is
+      begin
+         case Import_Index is
+            when 0      =>
+               return "stream-new";
+
+            when 1      =>
+               return "stream-write";
+
+            when 2      =>
+               return "stream-drop-writable";
+
+            when 3      =>
+               return "future-read";
+
+            when 4      =>
+               return "future-drop-readable";
+
+            when others =>
+               return "write-via-stream";
+         end case;
+      end Stdout_Import_Name;
+   begin
+      Leb128.Append_Unsigned (Names, Interfaces.Unsigned_32 (Function_Total));
+
+      for Import_Index in 0 .. Function_Base - 1 loop
+         Leb128.Append_Unsigned (Names, Interfaces.Unsigned_32 (Import_Index));
+         Append_Name (Names, Stdout_Import_Name (Import_Index));
+      end loop;
+
+      for Func_Index in 1 .. Function_Count (The_Model) loop
+         declare
+            The_Function : constant Model.Core_Function := Get_Function (The_Model, Func_Index);
+            Func_Name    : constant String := Ada.Strings.Unbounded.To_String (The_Function.Name);
+         begin
+            Leb128.Append_Unsigned (Names, Interfaces.Unsigned_32 (Function_Base + Func_Index - 1));
+            Append_Name (Names, Func_Name);
+         end;
+      end loop;
+
+      Append_Name (Contents, "name");
+      Append (Contents, 1); -- function names subsection
+      Leb128.Append_Unsigned (Contents, Interfaces.Unsigned_32 (Length (Names)));
+      Append_Bytes (Contents, Names);
+      return Contents;
+   end Core_Name_Contents;
 
    function Core_Type_Contents
      (The_Model : Model.Component_Model; Stdout : Boolean; Function_Base : Natural) return Byte_Sequence
@@ -1253,6 +1426,7 @@ package body Lovelace.Compiler.Backend.Wasm is
 
       if Function_Count > 0 then
          Append_Section (Module_Bytes, 10, Core_Code_Contents (The_Model));
+         Append_Section (Module_Bytes, 0, Core_Name_Contents (The_Model, Function_Base));
       end if;
 
       return Module_Bytes;
@@ -1264,37 +1438,148 @@ package body Lovelace.Compiler.Backend.Wasm is
    begin
       Append_Raw (Module_Bytes, [16#00#, 16#61#, 16#73#, 16#6D#, 16#01#, 16#00#, 16#00#, 16#00#]);
 
-      --  type 0: (i32 i32 i32 i32) -> i32
       Contents := Empty_Bytes;
-      Append_Raw (Contents, [1, 16#60#, 4, 16#7F#, 16#7F#, 16#7F#, 16#7F#, 1, 16#7F#]);
+      Append_Raw (Contents, [1, 16#60#, 4, 16#7E#, 16#7E#, 16#7E#, 16#7E#, 1, 16#7E#]);
       Append_Section (Module_Bytes, 1, Contents);
 
-      --  function 0 : type 0
+      --  import memory i64 min 1; import cabi_realloc
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [2]);
+      Append_Name (Contents, "");
+      Append_Name (Contents, "memory");
+      Append_Raw (Contents, [16#02#, 16#04#, 1]);
+      Append_Import_Func (Contents, "cabi_realloc", 0);
+      Append_Section (Module_Bytes, 2, Contents);
+
       Contents := Empty_Bytes;
       Append_Raw (Contents, [1, 0]);
       Append_Section (Module_Bytes, 3, Contents);
 
-      --  memory 0 : min 1 page
-      Contents := Empty_Bytes;
-      Append_Raw (Contents, [1, 0, 1]);
-      Append_Section (Module_Bytes, 5, Contents);
-
-      --  exports: memory, cabi_realloc
       Contents := Empty_Bytes;
       Leb128.Append_Unsigned (Contents, 2);
       Append_Name (Contents, "memory");
       Append_Raw (Contents, [16#02#, 0]);
       Append_Name (Contents, "cabi_realloc");
-      Append_Raw (Contents, [16#00#, 0]);
+      Append_Raw (Contents, [16#00#, 1]);
       Append_Section (Module_Bytes, 7, Contents);
 
-      --  code: no locals, local.get 3, end
+      --  wrapper: local.get 0..3, call imported realloc
       Contents := Empty_Bytes;
-      Append_Raw (Contents, [1, 4, 0, 16#20#, 3, 16#0B#]);
+      Append_Raw (Contents, [1, 12, 0, 16#20#, 0, 16#20#, 1, 16#20#, 2, 16#20#, 3, 16#10#, 0, 16#0B#]);
       Append_Section (Module_Bytes, 10, Contents);
 
       return Module_Bytes;
    end Encode_Libc_Module;
+
+   function Encode_Linker_Module return Byte_Sequence is
+      Module_Bytes : Byte_Sequence := Empty_Bytes;
+      Contents     : Byte_Sequence;
+   begin
+      Append_Raw (Module_Bytes, [16#00#, 16#61#, 16#73#, 16#6D#, 16#01#, 16#00#, 16#00#, 16#00#]);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [5]);
+      Append_Raw (Contents, [16#60#, 0, 1, 16#7E#]);
+      Append_Raw (Contents, [16#60#, 3, 16#7F#, 16#7E#, 16#7E#, 1, 16#7E#]);
+      Append_Raw (Contents, [16#60#, 1, 16#7F#, 0]);
+      Append_Raw (Contents, [16#60#, 2, 16#7F#, 16#7E#, 1, 16#7F#]);
+      Append_Raw (Contents, [16#60#, 1, 16#7F#, 1, 16#7F#]);
+      Append_Section (Module_Bytes, 1, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [7]);
+      Append_Name (Contents, "");
+      Append_Name (Contents, "table");
+      Append_Raw (Contents, [16#01#, 16#70#, 16#00#, 6]);
+      Append_Import_Func (Contents, "stream-new", 0);
+      Append_Import_Func (Contents, "stream-write", 1);
+      Append_Import_Func (Contents, "stream-drop-writable", 2);
+      Append_Import_Func (Contents, "future-read", 3);
+      Append_Import_Func (Contents, "future-drop-readable", 2);
+      Append_Import_Func (Contents, "write-via-stream", 4);
+      Append_Section (Module_Bytes, 2, Contents);
+
+      --  elem table 0 offset 0: funcs 0 .. 5
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1, 0, 16#41#, 0, 16#0B#, 6, 0, 1, 2, 3, 4, 5]);
+      Append_Section (Module_Bytes, 9, Contents);
+
+      return Module_Bytes;
+   end Encode_Linker_Module;
+
+   function Encode_Tables_Module return Byte_Sequence is
+      Module_Bytes : Byte_Sequence := Empty_Bytes;
+      Contents     : Byte_Sequence;
+   begin
+      Append_Raw (Module_Bytes, [16#00#, 16#61#, 16#73#, 16#6D#, 16#01#, 16#00#, 16#00#, 16#00#]);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1, 16#70#, 16#00#, 6]);
+      Append_Section (Module_Bytes, 4, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1]);
+      Append_Name (Contents, "table");
+      Append_Raw (Contents, [16#01#, 0]);
+      Append_Section (Module_Bytes, 7, Contents);
+
+      return Module_Bytes;
+   end Encode_Tables_Module;
+
+   function Encode_Trampoline_Module return Byte_Sequence is
+      Module_Bytes : Byte_Sequence := Empty_Bytes;
+      Contents     : Byte_Sequence;
+   begin
+      Append_Raw (Module_Bytes, [16#00#, 16#61#, 16#73#, 16#6D#, 16#01#, 16#00#, 16#00#, 16#00#]);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [5]);
+      Append_Raw (Contents, [16#60#, 0, 1, 16#7E#]);
+      Append_Raw (Contents, [16#60#, 3, 16#7F#, 16#7E#, 16#7E#, 1, 16#7E#]);
+      Append_Raw (Contents, [16#60#, 1, 16#7F#, 0]);
+      Append_Raw (Contents, [16#60#, 2, 16#7F#, 16#7E#, 1, 16#7F#]);
+      Append_Raw (Contents, [16#60#, 1, 16#7F#, 1, 16#7F#]);
+      Append_Section (Module_Bytes, 1, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [1]);
+      Append_Name (Contents, "");
+      Append_Name (Contents, "table");
+      Append_Raw (Contents, [16#01#, 16#70#, 16#00#, 6]);
+      Append_Section (Module_Bytes, 2, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [6, 0, 1, 2, 3, 2, 4]);
+      Append_Section (Module_Bytes, 3, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [6]);
+      Append_Name (Contents, "stream-new");
+      Append_Raw (Contents, [16#00#, 0]);
+      Append_Name (Contents, "stream-write");
+      Append_Raw (Contents, [16#00#, 1]);
+      Append_Name (Contents, "stream-drop-writable");
+      Append_Raw (Contents, [16#00#, 2]);
+      Append_Name (Contents, "future-read");
+      Append_Raw (Contents, [16#00#, 3]);
+      Append_Name (Contents, "future-drop-readable");
+      Append_Raw (Contents, [16#00#, 4]);
+      Append_Name (Contents, "write-via-stream");
+      Append_Raw (Contents, [16#00#, 5]);
+      Append_Section (Module_Bytes, 7, Contents);
+
+      Contents := Empty_Bytes;
+      Append_Raw (Contents, [6]);
+      Append_Raw (Contents, [7, 0, 16#41#, 0, 16#11#, 0, 0, 16#0B#]);
+      Append_Raw (Contents, [13, 0, 16#20#, 0, 16#20#, 1, 16#20#, 2, 16#41#, 1, 16#11#, 1, 0, 16#0B#]);
+      Append_Raw (Contents, [9, 0, 16#20#, 0, 16#41#, 2, 16#11#, 2, 0, 16#0B#]);
+      Append_Raw (Contents, [11, 0, 16#20#, 0, 16#20#, 1, 16#41#, 3, 16#11#, 3, 0, 16#0B#]);
+      Append_Raw (Contents, [9, 0, 16#20#, 0, 16#41#, 4, 16#11#, 2, 0, 16#0B#]);
+      Append_Raw (Contents, [9, 0, 16#20#, 0, 16#41#, 5, 16#11#, 4, 0, 16#0B#]);
+      Append_Section (Module_Bytes, 10, Contents);
+
+      return Module_Bytes;
+   end Encode_Trampoline_Module;
 
    function Result_Export_Count (The_Model : Model.Component_Model) return Natural is
       Total : Natural := 0;

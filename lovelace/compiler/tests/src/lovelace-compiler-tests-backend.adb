@@ -1,7 +1,9 @@
 with Ada.Directories;
 with Ada.Streams.Stream_IO;
+with Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
+with Ada.Text_IO;
 with AUnit.Assertions;
 with GNAT.OS_Lib;
 with Interfaces;
@@ -50,6 +52,9 @@ package body Lovelace.Compiler.Tests.Backend is
    procedure Assert_Trap_If_I32 (The_Sub : in out Subroutines.Subroutine);
    --  Append If_I32 / Unreachable / End_If so a true condition traps.
 
+   function File_Contains (Path : String; Fragment : String) return Boolean;
+   --  True when Path bytes contain Fragment.
+
    function Make_Arena_Module (Name : String) return Modules.Module;
    --  Empty module used by arena tests.
 
@@ -78,6 +83,19 @@ package body Lovelace.Compiler.Tests.Backend is
       Strategy   : Lovelace.Compiler.Backend.Memory.Memory_Strategy := Lovelace.Compiler.Backend.Memory.Arena)
       return Lovelace.Compiler.Backend.Wat_Emit_Result;
    --  Require Emit_Wat success.
+
+   function Read_File_Text (Path : String) return String;
+   --  Read Path as a UTF-8 byte string.
+
+   procedure Require_Cabi_Realloc_Heap (Wasm_Path : String; Message : String);
+   --  Unbundle Wasm_Path and require guest cabi_realloc to return a heap pointer.
+
+   procedure Require_Print_Output
+     (The_Module : Modules.Module; File_Stem : String; Expected : String; Message : String);
+   --  Run a stdout entrypoint and require Expected wasmtime output.
+
+   procedure Require_Wasm_Tools_Cm64 (Path : String; Message : String);
+   --  Validate Path with wasm-tools --features cm64 when wasm-tools is on PATH.
 
    procedure Require_Wasmtime_Run
      (The_Module : Modules.Module;
@@ -156,6 +174,24 @@ package body Lovelace.Compiler.Tests.Backend is
       Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.End_If));
    end Assert_Trap_If_I32;
 
+   function File_Contains (Path : String; Fragment : String) return Boolean is
+      File  : Ada.Streams.Stream_IO.File_Type;
+      Bytes : String (1 .. 8192);
+      Last  : Natural := 0;
+      Byte  : Character;
+   begin
+      Ada.Streams.Stream_IO.Open (File, Ada.Streams.Stream_IO.In_File, Path);
+      while not Ada.Streams.Stream_IO.End_Of_File (File) loop
+         Character'Read (Ada.Streams.Stream_IO.Stream (File), Byte);
+         if Last < Bytes'Last then
+            Last := Last + 1;
+            Bytes (Last) := Byte;
+         end if;
+      end loop;
+      Ada.Streams.Stream_IO.Close (File);
+      return Ada.Strings.Fixed.Index (Bytes (1 .. Last), Fragment) > 0;
+   end File_Contains;
+
    function Make_Arena_Module (Name : String) return Modules.Module is
    begin
       return Modules.Create (Name);
@@ -233,6 +269,194 @@ package body Lovelace.Compiler.Tests.Backend is
       end case;
    end Must_Emit_Wat;
 
+   function Read_File_Text (Path : String) return String is
+      File   : Ada.Text_IO.File_Type;
+      Line   : String (1 .. 4096);
+      Last   : Natural := 0;
+      Buffer : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      Ada.Text_IO.Open (File, Ada.Text_IO.In_File, Path);
+      while not Ada.Text_IO.End_Of_File (File) loop
+         Ada.Text_IO.Get_Line (File, Line, Last);
+         if Ada.Strings.Unbounded.Length (Buffer) > 0 then
+            Ada.Strings.Unbounded.Append (Buffer, ASCII.LF);
+         end if;
+         Ada.Strings.Unbounded.Append (Buffer, Line (1 .. Last));
+      end loop;
+      Ada.Text_IO.Close (File);
+      return Ada.Strings.Unbounded.To_String (Buffer);
+   end Read_File_Text;
+
+   procedure Require_Cabi_Realloc_Heap (Wasm_Path : String; Message : String) is
+      Wasm_Tools : GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Locate_Exec_On_Path ("wasm-tools");
+      Wasmtime   : GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Locate_Exec_On_Path ("wasmtime");
+      Directory  : constant String := "obj/print-cabi";
+      Found      : Boolean := False;
+   begin
+      if Wasm_Tools = null or else Wasmtime = null then
+         GNAT.OS_Lib.Free (Wasm_Tools);
+         GNAT.OS_Lib.Free (Wasmtime);
+         return;
+      end if;
+
+      if not Ada.Directories.Exists (Directory) then
+         Ada.Directories.Create_Path (Directory);
+      end if;
+
+      declare
+         Status : Integer;
+         Args   : constant GNAT.OS_Lib.Argument_List :=
+           [new String'("component"),
+            new String'("unbundle"),
+            new String'(Wasm_Path),
+            new String'("--module-dir"),
+            new String'(Directory),
+            new String'("--threshold"),
+            new String'("0"),
+            new String'("-o"),
+            new String'(Directory & "/component.wasm")];
+      begin
+         Status := GNAT.OS_Lib.Spawn (Wasm_Tools.all, Args);
+         AUnit.Assertions.Assert (Status = 0, Message & ": wasm-tools unbundle failed");
+      end;
+
+      for Index in 0 .. 8 loop
+         declare
+            Image : constant String := Ada.Strings.Fixed.Trim (Integer'Image (Index), Ada.Strings.Left);
+            Path  : constant String := Directory & "/unbundled-module" & Image & ".wasm";
+         begin
+            if Ada.Directories.Exists (Path) and then File_Contains (Path, "cabi_realloc") then
+               declare
+                  Output_Path : constant String := Directory & "/realloc-" & Image & ".txt";
+                  Success     : Boolean;
+                  Status      : Integer;
+                  Args        : constant GNAT.OS_Lib.Argument_List :=
+                    [new String'("run"),
+                     new String'("-W"),
+                     new String'("memory64=y"),
+                     new String'("-W"),
+                     new String'("unknown-imports-default=y"),
+                     new String'("--invoke"),
+                     new String'("cabi_realloc"),
+                     new String'(Path),
+                     new String'("0"),
+                     new String'("0"),
+                     new String'("8"),
+                     new String'("16")];
+               begin
+                  GNAT.OS_Lib.Spawn
+                    (Program_Name => Wasmtime.all,
+                     Args         => Args,
+                     Output_File  => Output_Path,
+                     Success      => Success,
+                     Return_Code  => Status,
+                     Err_To_Out   => True);
+                  if Success and then Status = 0 then
+                     declare
+                        Text  : constant String := Read_File_Text (Output_Path);
+                        Start : Natural := Text'First;
+                     begin
+                        while Start <= Text'Last loop
+                           declare
+                              Stop    : Natural := Start;
+                              Numeric : Boolean;
+                              Pointer : Integer := 0;
+                              Digit   : Natural;
+                           begin
+                              while Stop <= Text'Last and then Text (Stop) /= ASCII.LF loop
+                                 Stop := Stop + 1;
+                              end loop;
+
+                              if Stop > Start then
+                                 Numeric := True;
+                                 for Digit_Index in Start .. Stop - 1 loop
+                                    if Text (Digit_Index) not in '0' .. '9' then
+                                       Numeric := False;
+                                    end if;
+                                 end loop;
+
+                                 if Numeric then
+                                    for Digit_Index in Start .. Stop - 1 loop
+                                       Digit := Character'Pos (Text (Digit_Index)) - Character'Pos ('0');
+                                       Pointer := Pointer * 10 + Integer (Digit);
+                                    end loop;
+
+                                    if Pointer >= 17408 then
+                                       Found := True;
+                                    end if;
+                                 end if;
+                              end if;
+
+                              Start := Stop + 1;
+                           end;
+                        end loop;
+                     end;
+                  end if;
+               end;
+            end if;
+         end;
+      end loop;
+
+      GNAT.OS_Lib.Free (Wasm_Tools);
+      GNAT.OS_Lib.Free (Wasmtime);
+      AUnit.Assertions.Assert (Found, Message & ": cabi_realloc heap pointer");
+   end Require_Cabi_Realloc_Heap;
+
+   procedure Require_Print_Output (The_Module : Modules.Module; File_Stem : String; Expected : String; Message : String)
+   is
+      Wasm_Emitted : constant Lovelace.Compiler.Backend.Wasm_Emit_Result := Must_Emit_Wasm (The_Module, Message);
+      Wasmtime     : GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Locate_Exec_On_Path ("wasmtime");
+      Path         : constant String := "obj/" & File_Stem & ".wasm";
+      Output_Path  : constant String := "obj/" & File_Stem & ".out";
+   begin
+      if Wasmtime = null then
+         return;
+      end if;
+
+      Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, Path);
+      declare
+         Success : Boolean;
+         Status  : Integer;
+         Args    : constant GNAT.OS_Lib.Argument_List :=
+           [new String'("run"),
+            new String'("-W"),
+            new String'("memory64=y"),
+            new String'("-W"),
+            new String'("component-model-memory64=y"),
+            new String'(Path)];
+      begin
+         GNAT.OS_Lib.Spawn
+           (Program_Name => Wasmtime.all,
+            Args         => Args,
+            Output_File  => Output_Path,
+            Success      => Success,
+            Return_Code  => Status,
+            Err_To_Out   => False);
+         GNAT.OS_Lib.Free (Wasmtime);
+         AUnit.Assertions.Assert (Success and then Status = 0, Message & ": wasmtime print failed");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Fixed.Trim (Read_File_Text (Output_Path), Ada.Strings.Both) = Expected, Message & ": stdout");
+      end;
+   end Require_Print_Output;
+
+   procedure Require_Wasm_Tools_Cm64 (Path : String; Message : String) is
+      Wasm_Tools : GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Locate_Exec_On_Path ("wasm-tools");
+   begin
+      if Wasm_Tools = null then
+         return;
+      end if;
+
+      declare
+         Status : Integer;
+         Args   : constant GNAT.OS_Lib.Argument_List :=
+           [new String'("validate"), new String'("--features"), new String'("cm64"), new String'(Path)];
+      begin
+         Status := GNAT.OS_Lib.Spawn (Wasm_Tools.all, Args);
+         GNAT.OS_Lib.Free (Wasm_Tools);
+         AUnit.Assertions.Assert (Status = 0, Message);
+      end;
+   end Require_Wasm_Tools_Cm64;
+
    procedure Require_Wasmtime_Run
      (The_Module : Modules.Module;
       File_Stem  : String;
@@ -255,6 +479,20 @@ package body Lovelace.Compiler.Tests.Backend is
       begin
          Status := GNAT.OS_Lib.Spawn (Wasmtime.all, Args);
       end;
+
+      if Status /= 0 then
+         declare
+            Args : constant GNAT.OS_Lib.Argument_List :=
+              [new String'("run"),
+               new String'("-W"),
+               new String'("memory64=y"),
+               new String'("-W"),
+               new String'("component-model-memory64=y"),
+               new String'(Path)];
+         begin
+            Status := GNAT.OS_Lib.Spawn (Wasmtime.all, Args);
+         end;
+      end if;
 
       if Status /= 0 then
          declare
@@ -1878,9 +2116,77 @@ package body Lovelace.Compiler.Tests.Backend is
         (Ada.Strings.Unbounded.To_String (Wat_Text),
          "(alias core export $guest ""go"" (core func))",
          "wat guest alias for zero-param export");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "(memory (export ""memory"") i64 1)", "stdout wasm64 memory");
+      Assert_Not_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "(memory (export ""memory"") 1)", "stdout memory is not wasm32");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "call $std_2ememory_2enative_2e$save", "print save helper");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i64.const 16", "print digit allocate size");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i64.const 8", "print result allocate size");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text),
+         "call $std_2ememory_2enative_2e$allocate",
+         "print allocate helper");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text),
+         "call $std_2ememory_2enative_2e$deallocate",
+         "print deallocate helper");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "call $std_2ememory_2enative_2e$restore", "print restore helper");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text),
+         "(local i32 i32 i64 i64 i32 i32 i32 i32 i64 i64 i64 i64 i64 i64)",
+         "print i64 scratch locals");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text),
+         "(func $stream-write (param i32 i64 i64) (result i64)",
+         "stream.write i64 ptr/len");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text),
+         "(func $future-read (param i32 i64) (result i32)",
+         "future.read i64 pointer");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text),
+         "(func $cabi_realloc (param i64 i64 i64 i64) (result i64)",
+         "cabi_realloc i64 signature");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i32.wrap_i64", "cabi_realloc align wrap");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "memory.copy", "cabi_realloc copy");
       Assert_Bytes_Contain (Wasm_Emitted.Wasm_Bytes, "wasi:cli/stdout@0.3.0", "wasm stdout");
+      Assert_Bytes_Contain (Wasm_Emitted.Wasm_Bytes, "std.memory.native.$save", "wasm save name");
+      Assert_Bytes_Contain (Wasm_Emitted.Wasm_Bytes, "std.memory.native.$allocate", "wasm allocate name");
+      Assert_Bytes_Contain (Wasm_Emitted.Wasm_Bytes, "std.memory.native.$deallocate", "wasm deallocate name");
+      Assert_Bytes_Contain (Wasm_Emitted.Wasm_Bytes, "std.memory.native.$restore", "wasm restore name");
       AUnit.Assertions.Assert
         (Ada.Strings.Unbounded."=" (Wat_Emitted.Wit_Text, Wasm_Emitted.Wit_Text), "native print wit equality");
+
+      Store_Wasm_File (Wasm_Emitted.Wasm_Bytes, "obj/native-print.wasm");
+      Require_Wasm_Tools_Cm64 ("obj/native-print.wasm", "native print wasm-tools validate");
+      Require_Cabi_Realloc_Heap ("obj/native-print.wasm", "native print cabi_realloc");
+
+      declare
+         Runtime_Module : Modules.Module := Modules.Create ("std.io");
+         Runtime_Params : Types.Parameter_Sequence := Types.Empty_Sequence;
+         Runtime_Print  : Subroutines.Subroutine;
+         Runtime_Run    : Subroutines.Subroutine := Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      begin
+         Types.Append (Runtime_Params, "value", Types.I32);
+         Runtime_Print := Make_Unit_Subroutine_With_Parameters ("print", 0, Runtime_Params);
+         Subroutines.Set_Intrinsic (Runtime_Print);
+         Modules.Append_Subroutine (Runtime_Module, Runtime_Print);
+         Subroutines.Append_Instruction
+           (Runtime_Run, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 42));
+         Subroutines.Append_Instruction (Runtime_Run, (Operation => Lovelace.Lir.Opcodes.Call, Target_Index => 1));
+         Subroutines.Append_Instruction
+           (Runtime_Run, (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 0));
+         Subroutines.Append_Instruction (Runtime_Run, (Operation => Lovelace.Lir.Opcodes.Call, Target_Index => 1));
+         Subroutines.Append_Instruction
+           (Runtime_Run,
+            (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => Interfaces.Integer_32'First));
+         Subroutines.Append_Instruction (Runtime_Run, (Operation => Lovelace.Lir.Opcodes.Call, Target_Index => 1));
+         Modules.Append_Subroutine (Runtime_Module, Runtime_Run);
+         Require_Print_Output (Runtime_Module, "native-print-run", "420-2147483648", "print 42 / zero / int-min");
+      end;
    end Test_Native_Print_Integer;
 
    procedure Test_Native_Print_Signature_Mismatch (The_Test : in out Fixture) is
