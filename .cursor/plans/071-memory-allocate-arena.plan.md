@@ -49,10 +49,10 @@ todos:
     status: completed
   - id: "16"
     content: "16. Docs (codegen, cli, lir*, wasmtime flags) + TLIR TextMate fixtures. No new sample folder."
-    status: pending
+    status: completed
   - id: "17"
     content: "17. Envelope: mark roadmap 1.002 step 22 Done."
-    status: pending
+    status: completed
   - id: "18"
     content: "18. Quality gates: run-tests; coverage; metrics; crap; check-encoding last."
     status: pending

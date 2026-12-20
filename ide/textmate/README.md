@@ -51,7 +51,7 @@ Smoke snippets (highlighting only; not a compiler test suite):
 | [`fixtures/love/surface.love`](fixtures/love/surface.love) | Comments, directives, `@version` / `@intrinsic` / `@native`, literals, `declare` / `:=` / multi-assign / `using`, boolean, statement + expression `if` / `elsif` / `else`, multi-return `function` / call expression |
 | [`fixtures/love/emoji.love`](fixtures/love/emoji.love) | Emoji / Unicode identifiers |
 | [`fixtures/tlir/empty.tlir`](fixtures/tlir/empty.tlir) | Empty-module writer golden |
-| [`fixtures/tlir/surface.tlir`](fixtures/tlir/surface.tlir) | `index`, flags, locals, stack ops including void and valued `if`, multi-result `(result …)`, `(drop)` |
+| [`fixtures/tlir/surface.tlir`](fixtures/tlir/surface.tlir) | `index`, flags, locals, stack ops including void and valued `if`, multi-result `(result …)`, `(drop)`, memory allocate / load / store |
 | [`fixtures/tlir/escapes.tlir`](fixtures/tlir/escapes.tlir) | Writer string escapes |
 
 ## Smoke-test in VS Code

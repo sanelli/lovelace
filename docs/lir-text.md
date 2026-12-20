@@ -198,6 +198,8 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(i32.load)` | `I32_Load` (`ptr:i64` → `value:i32`) |
 | `(i32.store)` | `I32_Store` (`ptr:i64`, `value:i32`) |
 
+Memory addresses and sizes are `i64`. Align stays `i32`. Load/store values stay `i32`. The synthesized runtime helpers are named `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill`. Those names appear in LIR subroutine records and in the Wasm name section; they are not TLIR instruction heads.
+
 ## Quoted strings
 
 Names use double quotes. Escapes:

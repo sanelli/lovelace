@@ -59,5 +59,5 @@ Build with Augusta visible, then run:
 
 ```text
 AUGUSTA_HOME=./augusta/lovelace lovelace compile samples/io/Io.love --force
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wasm
+wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y .output/bin/Io.wasm
 ```

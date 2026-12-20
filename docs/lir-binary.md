@@ -255,6 +255,8 @@ Then follow exactly `subroutine_count` subroutine records in preamble order (no 
 
 Unknown opcode word → `Unknown_Opcode` (length is a closed table; the decoder cannot skip).
 
+Memory opcodes `Memory_Allocate` through `I32_Store` have no immediates. Addresses, sizes, and returned pointers are `i64` stack values; `Memory_Allocate` takes `align` as `i32`. Load/store values stay `i32`. The synthesized runtime helper names `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill` are ordinary UTF-8 subroutine names in the binary image.
+
 ### End of file
 
 The last instruction of the last subroutine must consume the last byte. Extra bytes → `Trailing_Bytes`. Short read → `Truncated`.

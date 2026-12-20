@@ -60,6 +60,7 @@ A `.love` path is **required** for now. Future builds may accept `.pjlove` / `.s
 | `--output-folder <path>` | Output root (default `.output` in the current working directory) |
 | `--flavor <name>` | Active compile-time flavor for `#if` selection: `wasi` (default), `native`, or `web`. See [directives.md](directives.md). |
 | `--include-path <dir>` / `-I <dir>` | Extra module search root (repeatable; `-Idir` glued form also accepted). See module search below. |
+| `--memory-strategy <name>` | Allocator synthesized when the module needs memory: `arena` (default) or `arena-large`. Unknown name or missing value → CLI `[err]` (no `LV` code), same class as a bad `--flavor`. See [codegen.md](codegen.md). |
 | `--module-version <ver>` | Fallback module version for every loaded unit when no `@version` attribute and no library `.loveversion` applies (see [Module versions](#module-versions)). Must match `MAJOR.MINOR.BUILD[-preview-name[.preview-number]]`; otherwise a CLI `[err]` block. |
 | `--warning-as-errors` | Promote every warning to an error (fail the build) |
 | `--no-warnings <ids>` | Suppress warning codes (comma-separated `LV` ids, one argv value). Invalid / non-warning ids → [`LV00030`](diagnostics.md) |
@@ -136,18 +137,25 @@ lovelace --no-logo compile samples/io/Io.love -I augusta/lovelace --force
 lovelace compile samples/module/ExportDemo.love --generate-tlir
 lovelace compile samples/overload/OverloadCaller.love --output-format wasm,wat --output-folder /tmp/out
 lovelace compile samples/module/ModuleDemo.love -I augusta/lovelace --no-wit --output-format wat
+lovelace compile samples/io/Io.love -I augusta/lovelace --memory-strategy arena-large
 ```
+
+Roadmap step **23** will add `--no-array-bound-checks`. That flag is not implemented yet.
 
 Samples: the four sets under [`samples/`](../samples/) (`io/`, `module/`, `overload/`, `flavor/`). Policy: [samples.md](samples.md).
 
 #### Running the artifact
 
-With an entrypoint, plain Wasmtime finds `wasi:cli/run@0.3.0`:
+With an entrypoint, Wasmtime finds `wasi:cli/run@0.3.0`. Stdout programs emit wasm64 memory, so wasmtime 51.0.2 needs component-model memory64, and `wasm-tools` 1.264.0 needs `--features cm64`:
 
 ```text
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wasm
-wasmtime run -Sp3 -W component-model-async=y .output/bin/Io.wat
+wasm-tools validate --features cm64 .output/bin/Io.wasm
+wasm-tools validate --features cm64 .output/bin/Io.wat
+wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y .output/bin/Io.wasm
+wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y .output/bin/Io.wat
 ```
+
+Programs that emit no memory still run with `-Sp3 -W component-model-async=y`. If a wasmtime build disables the threads proposal, also pass `-W threads=y`. Later [3.004](roadmap/3.004-roadmap-native-libraries.md) shared memory needs `-W shared-memory=y`; experimental `wasi-threads` is `-S threads=y`.
 
 Modules without an entrypoint are compile-only (do not expect `wasmtime run` to succeed).
 

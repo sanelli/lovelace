@@ -22,78 +22,50 @@ package body Lovelace.Main.Integration_Tests.Support is
    --  Read entire UTF-8 text file (Get_Line; appends LF per line).
 
    function Spawn_Capturing_Stdout
-     (Program_Name : String;
-      Args         : GNAT.OS_Lib.Argument_List;
-      Output_Path  : String) return Integer;
+     (Program_Name : String; Args : GNAT.OS_Lib.Argument_List; Output_Path : String) return Integer;
    --  Spawn with stdout written to Output_Path; stderr kept separate
    --  (so Expected_Stdout capture is not mixed with diagnostics).
 
-   function Spawn_Discarding_Stdio
-     (Program_Name : String; Args : GNAT.OS_Lib.Argument_List) return Integer;
+   function Spawn_Discarding_Stdio (Program_Name : String; Args : GNAT.OS_Lib.Argument_List) return Integer;
    --  Spawn with stdout and stderr discarded (quiet compile/validate/run).
 
-   procedure Assert_Build_Artifacts
-     (Output_Root : String; Unit_Name : String; Message : String)
-   is
+   procedure Assert_Build_Artifacts (Output_Root : String; Unit_Name : String; Message : String) is
       Obj_Dir : constant String := Compose_Under (Output_Root, "obj");
       Bin_Dir : constant String := Compose_Under (Output_Root, "bin");
    begin
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Compose_Under (Obj_Dir, Unit_Name & ".lir")),
-         Message & ": " & Unit_Name & ".lir");
+        (Ada.Directories.Exists (Compose_Under (Obj_Dir, Unit_Name & ".lir")), Message & ": " & Unit_Name & ".lir");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Compose_Under (Bin_Dir, Unit_Name & ".wasm")),
-         Message & ": " & Unit_Name & ".wasm");
+        (Ada.Directories.Exists (Compose_Under (Bin_Dir, Unit_Name & ".wasm")), Message & ": " & Unit_Name & ".wasm");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Compose_Under (Bin_Dir, Unit_Name & ".wat")),
-         Message & ": " & Unit_Name & ".wat");
+        (Ada.Directories.Exists (Compose_Under (Bin_Dir, Unit_Name & ".wat")), Message & ": " & Unit_Name & ".wat");
       AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Compose_Under (Bin_Dir, Unit_Name & ".wit")),
-         Message & ": " & Unit_Name & ".wit");
+        (Ada.Directories.Exists (Compose_Under (Bin_Dir, Unit_Name & ".wit")), Message & ": " & Unit_Name & ".wit");
    end Assert_Build_Artifacts;
 
-   procedure Assert_Lir_Contains
-     (Output_Root : String;
-      Unit_Name   : String;
-      Fragment    : String;
-      Message     : String)
-   is
-      Lir_Path : constant String :=
-        Compose_Under (Compose_Under (Output_Root, "obj"), Unit_Name & ".lir");
+   procedure Assert_Lir_Contains (Output_Root : String; Unit_Name : String; Fragment : String; Message : String) is
+      Lir_Path : constant String := Compose_Under (Compose_Under (Output_Root, "obj"), Unit_Name & ".lir");
       Contents : constant String := Read_Exact_File (Lir_Path);
    begin
       AUnit.Assertions.Assert
-        (Ada.Strings.Fixed.Index (Contents, Fragment) > 0,
-         Message & ": missing `" & Fragment & "` in .lir");
+        (Ada.Strings.Fixed.Index (Contents, Fragment) > 0, Message & ": missing `" & Fragment & "` in .lir");
    end Assert_Lir_Contains;
 
-   procedure Assert_Wat_Contains
-     (Output_Root : String;
-      Unit_Name   : String;
-      Fragment    : String;
-      Message     : String)
-   is
-      Wat_Path : constant String :=
-        Compose_Under (Compose_Under (Output_Root, "bin"), Unit_Name & ".wat");
+   procedure Assert_Wat_Contains (Output_Root : String; Unit_Name : String; Fragment : String; Message : String) is
+      Wat_Path : constant String := Compose_Under (Compose_Under (Output_Root, "bin"), Unit_Name & ".wat");
       Contents : constant String := Read_Text_File (Wat_Path);
    begin
       AUnit.Assertions.Assert
-        (Ada.Strings.Fixed.Index (Contents, Fragment) > 0,
-         Message & ": missing `" & Fragment & "`");
+        (Ada.Strings.Fixed.Index (Contents, Fragment) > 0, Message & ": missing `" & Fragment & "`");
    end Assert_Wat_Contains;
 
    procedure Compile_Sample
-     (Lovelace_Path : String;
-      Sample_Path   : String;
-      Output_Root   : String;
-      Message       : String;
-      Include_Path  : String := "")
+     (Lovelace_Path : String; Sample_Path : String; Output_Root : String; Message : String; Include_Path : String := "")
    is
       Build_Args  : GNAT.OS_Lib.Argument_List_Access;
       Return_Code : Integer;
    begin
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Sample_Path), Message & ": sample present");
+      AUnit.Assertions.Assert (Ada.Directories.Exists (Sample_Path), Message & ": sample present");
 
       if Include_Path'Length = 0 then
          Build_Args :=
@@ -141,9 +113,7 @@ package body Lovelace.Main.Integration_Tests.Support is
    end Discard_Stdio_Path;
 
    function Locate_Lovelace return String is
-      Relative : constant String :=
-        Ada.Directories.Compose
-          (Ada.Directories.Compose ("..", "bin"), "lovelace");
+      Relative : constant String := Ada.Directories.Compose (Ada.Directories.Compose ("..", "bin"), "lovelace");
    begin
       if Ada.Directories.Exists (Relative) then
          return Relative;
@@ -155,9 +125,7 @@ package body Lovelace.Main.Integration_Tests.Support is
    function Locate_Output_Root (Subfolder : String := "") return String is
       Repository_Root : constant String := Locate_Repository_Root;
       Base            : constant String :=
-        Ada.Directories.Compose
-          (Ada.Directories.Compose (Repository_Root, ".tests"),
-           "integration-tests");
+        Ada.Directories.Compose (Ada.Directories.Compose (Repository_Root, ".tests"), "integration-tests");
    begin
       if Subfolder'Length = 0 then
          return Base;
@@ -168,15 +136,11 @@ package body Lovelace.Main.Integration_Tests.Support is
 
    function Locate_Repository_Root return String is
    begin
-      --  Crate cwd is lovelace/lovelace/integration_tests → repo root is ../../..
+      --  Crate cwd is lovelace/lovelace/integration_tests -> repo root is ../../..
       return
         Ada.Directories.Full_Name
           (Ada.Directories.Compose
-             (Ada.Directories.Compose
-                (Ada.Directories.Compose
-                   (Ada.Directories.Current_Directory, ".."),
-                 ".."),
-              ".."));
+             (Ada.Directories.Compose (Ada.Directories.Compose (Ada.Directories.Current_Directory, ".."), ".."), ".."));
    end Locate_Repository_Root;
 
    function Locate_Sample (Feature_Folder, File_Name : String) return String is
@@ -184,17 +148,13 @@ package body Lovelace.Main.Integration_Tests.Support is
       return
         Ada.Directories.Compose
           (Ada.Directories.Compose
-             (Ada.Directories.Compose
-                (Ada.Directories.Compose
-                   (Ada.Directories.Compose ("..", ".."), ".."),
-                 "samples"),
+             (Ada.Directories.Compose (Ada.Directories.Compose (Ada.Directories.Compose ("..", ".."), ".."), "samples"),
               Feature_Folder),
            File_Name);
    end Locate_Sample;
 
    function Locate_Tool (Name : String) return String is
-      On_Path : GNAT.OS_Lib.String_Access :=
-        GNAT.OS_Lib.Locate_Exec_On_Path (Name);
+      On_Path : GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Locate_Exec_On_Path (Name);
    begin
       if On_Path = null then
          return "";
@@ -220,8 +180,7 @@ package body Lovelace.Main.Integration_Tests.Support is
          Stream : Ada.Streams.Stream_IO.Stream_Access;
          Buffer : String (1 .. Size);
       begin
-         Ada.Streams.Stream_IO.Open
-           (File, Ada.Streams.Stream_IO.In_File, Path);
+         Ada.Streams.Stream_IO.Open (File, Ada.Streams.Stream_IO.In_File, Path);
          Stream := Ada.Streams.Stream_IO.Stream (File);
          String'Read (Stream, Buffer);
          Ada.Streams.Stream_IO.Close (File);
@@ -258,12 +217,8 @@ package body Lovelace.Main.Integration_Tests.Support is
          Report_Test_Result ("tools: wasmtime available", Ok);
       end if;
 
-      AUnit.Assertions.Assert
-        (Wasm_Tools_Path'Length > 0,
-         "wasm-tools must be on PATH for integration tests");
-      AUnit.Assertions.Assert
-        (Wasmtime_Path'Length > 0,
-         "wasmtime must be on PATH for integration tests");
+      AUnit.Assertions.Assert (Wasm_Tools_Path'Length > 0, "wasm-tools must be on PATH for integration tests");
+      AUnit.Assertions.Assert (Wasmtime_Path'Length > 0, "wasmtime must be on PATH for integration tests");
    end Report_And_Require_Tools;
 
    procedure Report_Test_Result (Name : String; Outcome : Test_Outcome) is
@@ -292,10 +247,7 @@ package body Lovelace.Main.Integration_Tests.Support is
    end Reset_Output_Root;
 
    procedure Run_Entrypoint_Artifact
-     (Path            : String;
-      Message         : String;
-      Status          : out Tool_Status;
-      Expected_Stdout : String := "")
+     (Path : String; Message : String; Status : out Tool_Status; Expected_Stdout : String := "")
    is
       Wasmtime_Path : constant String := Locate_Tool ("wasmtime");
       Run_Args      : GNAT.OS_Lib.Argument_List_Access;
@@ -318,23 +270,23 @@ package body Lovelace.Main.Integration_Tests.Support is
            2 => new String'("-Sp3"),
            3 => new String'("-W"),
            4 => new String'("component-model-async=y"),
-           5 => new String'(Path));
+           5 => new String'("-W"),
+           6 => new String'("memory64=y"),
+           7 => new String'("-W"),
+           8 => new String'("component-model-memory64=y"),
+           9 => new String'(Path));
 
       if Expected_Stdout'Length = 0 then
          Return_Code := Spawn_Discarding_Stdio (Wasmtime_Path, Run_Args.all);
       else
-         Return_Code :=
-           Spawn_Capturing_Stdout
-             (Wasmtime_Path, Run_Args.all, Capture_Path);
+         Return_Code := Spawn_Capturing_Stdout (Wasmtime_Path, Run_Args.all, Capture_Path);
       end if;
 
       GNAT.OS_Lib.Free (Run_Args);
 
       if Return_Code /= 0 then
          Status := Failed;
-         AUnit.Assertions.Assert
-           (False,
-            Message & ": wasmtime run exit" & Integer'Image (Return_Code));
+         AUnit.Assertions.Assert (False, Message & ": wasmtime run exit" & Integer'Image (Return_Code));
          return;
       end if;
 
@@ -343,13 +295,7 @@ package body Lovelace.Main.Integration_Tests.Support is
             Actual : constant String := Read_Exact_File (Capture_Path);
          begin
             AUnit.Assertions.Assert
-              (Actual = Expected_Stdout,
-               Message
-               & ": stdout expected `"
-               & Expected_Stdout
-               & "` got `"
-               & Actual
-               & "`");
+              (Actual = Expected_Stdout, Message & ": stdout expected `" & Expected_Stdout & "` got `" & Actual & "`");
          end;
       end if;
 
@@ -364,10 +310,8 @@ package body Lovelace.Main.Integration_Tests.Support is
       Expected_Stdout : String := "")
    is
       Bin_Dir     : constant String := Compose_Under (Output_Root, "bin");
-      Wasm_Path   : constant String :=
-        Compose_Under (Bin_Dir, Unit_Name & ".wasm");
-      Wat_Path    : constant String :=
-        Compose_Under (Bin_Dir, Unit_Name & ".wat");
+      Wasm_Path   : constant String := Compose_Under (Bin_Dir, Unit_Name & ".wasm");
+      Wat_Path    : constant String := Compose_Under (Bin_Dir, Unit_Name & ".wat");
       Wasm_Status : Tool_Status;
       Wat_Status  : Tool_Status;
    begin
@@ -377,15 +321,9 @@ package body Lovelace.Main.Integration_Tests.Support is
       end if;
 
       Run_Entrypoint_Artifact
-        (Path            => Wasm_Path,
-         Message         => Message & " wasm",
-         Status          => Wasm_Status,
-         Expected_Stdout => Expected_Stdout);
+        (Path => Wasm_Path, Message => Message & " wasm", Status => Wasm_Status, Expected_Stdout => Expected_Stdout);
       Run_Entrypoint_Artifact
-        (Path            => Wat_Path,
-         Message         => Message & " wat",
-         Status          => Wat_Status,
-         Expected_Stdout => Expected_Stdout);
+        (Path => Wat_Path, Message => Message & " wat", Status => Wat_Status, Expected_Stdout => Expected_Stdout);
 
       if Wasm_Status = Succeeded and then Wat_Status = Succeeded then
          Status := Succeeded;
@@ -395,9 +333,7 @@ package body Lovelace.Main.Integration_Tests.Support is
    end Run_Unit_Entrypoint;
 
    function Spawn_Capturing_Stdout
-     (Program_Name : String;
-      Args         : GNAT.OS_Lib.Argument_List;
-      Output_Path  : String) return Integer
+     (Program_Name : String; Args : GNAT.OS_Lib.Argument_List; Output_Path : String) return Integer
    is
       Success     : Boolean;
       Return_Code : Integer;
@@ -417,9 +353,7 @@ package body Lovelace.Main.Integration_Tests.Support is
       return Return_Code;
    end Spawn_Capturing_Stdout;
 
-   function Spawn_Discarding_Stdio
-     (Program_Name : String; Args : GNAT.OS_Lib.Argument_List) return Integer
-   is
+   function Spawn_Discarding_Stdio (Program_Name : String; Args : GNAT.OS_Lib.Argument_List) return Integer is
       Success     : Boolean;
       Return_Code : Integer;
    begin
@@ -439,9 +373,7 @@ package body Lovelace.Main.Integration_Tests.Support is
       return Return_Code;
    end Spawn_Discarding_Stdio;
 
-   procedure Validate_Artifact
-     (Path : String; Message : String; Status : out Tool_Status)
-   is
+   procedure Validate_Artifact (Path : String; Message : String; Status : out Tool_Status) is
       Wasm_Tools_Path : constant String := Locate_Tool ("wasm-tools");
       Validate_Args   : GNAT.OS_Lib.Argument_List_Access;
       Return_Code     : Integer;
@@ -451,39 +383,31 @@ package body Lovelace.Main.Integration_Tests.Support is
          return;
       end if;
 
-      AUnit.Assertions.Assert
-        (Ada.Directories.Exists (Path), Message & ": artifact present");
+      AUnit.Assertions.Assert (Ada.Directories.Exists (Path), Message & ": artifact present");
 
       Validate_Args :=
         new GNAT.OS_Lib.Argument_List'
-          (1 => new String'("validate"), 2 => new String'(Path));
-      Return_Code :=
-        Spawn_Discarding_Stdio (Wasm_Tools_Path, Validate_Args.all);
+          (1 => new String'("validate"),
+           2 => new String'("--features"),
+           3 => new String'("cm64"),
+           4 => new String'(Path));
+      Return_Code := Spawn_Discarding_Stdio (Wasm_Tools_Path, Validate_Args.all);
       GNAT.OS_Lib.Free (Validate_Args);
 
       if Return_Code = 0 then
          Status := Succeeded;
       else
          Status := Failed;
-         AUnit.Assertions.Assert
-           (False,
-            Message
-            & ": wasm-tools validate exit"
-            & Integer'Image (Return_Code));
+         AUnit.Assertions.Assert (False, Message & ": wasm-tools validate exit" & Integer'Image (Return_Code));
       end if;
    end Validate_Artifact;
 
    procedure Validate_Unit_Artifacts
-     (Output_Root : String;
-      Unit_Name   : String;
-      Message     : String;
-      Status      : out Tool_Status)
+     (Output_Root : String; Unit_Name : String; Message : String; Status : out Tool_Status)
    is
       Bin_Dir     : constant String := Compose_Under (Output_Root, "bin");
-      Wasm_Path   : constant String :=
-        Compose_Under (Bin_Dir, Unit_Name & ".wasm");
-      Wat_Path    : constant String :=
-        Compose_Under (Bin_Dir, Unit_Name & ".wat");
+      Wasm_Path   : constant String := Compose_Under (Bin_Dir, Unit_Name & ".wasm");
+      Wat_Path    : constant String := Compose_Under (Bin_Dir, Unit_Name & ".wat");
       Wasm_Status : Tool_Status;
       Wat_Status  : Tool_Status;
    begin

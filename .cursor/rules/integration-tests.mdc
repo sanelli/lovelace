@@ -34,8 +34,8 @@ Discard child **stdout** when spawning `lovelace` / `wasm-tools` / `wasmtime` so
 ## Validate (every generated `.wasm` / `.wat`)
 
 ```text
-wasm-tools validate <file.wasm>
-wasm-tools validate <file.wat>
+wasm-tools validate --features cm64 <file.wasm>
+wasm-tools validate --features cm64 <file.wat>
 ```
 
 Run validation on **every** generated component artifact (programs and modules).
@@ -54,7 +54,7 @@ Modules with no entrypoint are **never** run.
 | **native** | `lovelace` CLI (host embedder / JIT) |
 | **web** | headless Chrome or Node with the JS glue libraries |
 
-**For the time being**, invoke `wasmtime run -Sp3 -W component-model-async=y` on both `.wasm` and `.wat` for program samples.
+**For the time being**, invoke `wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y` on both `.wasm` and `.wat` for program samples.
 
 ## Per-test reporting
 
