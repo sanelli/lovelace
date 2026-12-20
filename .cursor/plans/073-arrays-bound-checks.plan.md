@@ -22,7 +22,7 @@ todos:
     status: completed
   - id: "7"
     content: "7. Parser: array types, VARIABLE[INDEX], indexed assignment look-ahead; AUnit; grammar docs."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Diagnostics LV00042-LV00044, temporary LV90001, + reporting / --no-warnings; AUnit."
     status: pending
@@ -251,7 +251,7 @@ Update in the same work: grammar, parser, tokenizer, semantics, diagnostics, IR,
 4. Envelope: lock step 23 TBC items (`std.arrays.length`, no empty-`[]` sugar, scalar elements only, `SIZE` / index / DA / layout / diagnostics, temporary `LV90001` for unsized locals); forward-note on 2.002 that unsized locals retire `LV90001`; mark step 23 **In progress**. **Done.**
 5. Tokenizer: keyword `array` and punctuation `[` `]`; AUnit; token docs. **Done.**
 6. Types + AST: `Array_Kind` / `Array_Class`, sized locals, index expressions, indexed assignment targets; AUnit; gnatformat. **Done.**
-7. Parser: array types, `VARIABLE[INDEX]`, indexed assignment look-ahead; AUnit; grammar docs.
+7. Parser: array types, `VARIABLE[INDEX]`, indexed assignment look-ahead; AUnit; grammar docs. **Done.**
 8. Diagnostics `LV00042`–`LV00044` and temporary `LV90001` + reporting / `--no-warnings`; AUnit.
 9. Semantics: array typecheck, DA, assignability, indexing, whole-array ban, `length` call; AUnit; [docs/semantics.md](../../docs/semantics.md).
 10. LIR opcodes 125–130 (`i64` / `f32` / `f64` load/store); binary/text codecs; validate; AUnit; lir docs.

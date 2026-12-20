@@ -260,6 +260,165 @@ package body Lovelace.Compiler.Tests.Parser is
          "unclosed paren code");
    end Test_Arithmetic_Expressions;
 
+   procedure Test_Array_Syntax (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Local_Source   : constant String :=
+        "program P is declare A, B : array<integer>[4]; U : array<boolean>;"
+        & " begin A[0] := 1; B[1] := A[0]; end.";
+      Param_Source   : constant String :=
+        "module M is procedure Take(V : array<unsigned integer<8>>) is begin"
+        & " end; end.";
+      Nested_Source  : constant String :=
+        "program P is begin declare Inner : array<float<32>>[2]; begin"
+        & " Inner[0] := 1; end; end.";
+      Multi_Source   : constant String :=
+        "program P is declare A : array<integer>[2]; X : integer; begin"
+        & " A[0], X := 1, 2; end.";
+      Local_Mod      : constant Ast.Module :=
+        Support.Must_Parse (Local_Source, "array locals");
+      Param_Mod      : constant Ast.Module :=
+        Support.Must_Parse (Param_Source, "array param");
+      Nested_Mod     : constant Ast.Module :=
+        Support.Must_Parse (Nested_Source, "nested array local");
+      Multi_Mod      : constant Ast.Module :=
+        Support.Must_Parse (Multi_Source, "indexed multi-assign");
+      Sized_Param    :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("module M is procedure Bad(V : array<integer>[4]) is begin"
+             & " end; end.",
+             "sized array param");
+      Empty_Brackets :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<integer>[]; begin end.",
+             "empty array brackets");
+      Missing_Close  :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<integer>[4; begin end.",
+             "missing array size bracket");
+      Missing_Index  :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<integer>[2]; begin A[0 := 1;"
+             & " end.",
+             "missing index bracket");
+      Nested_Index   :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<integer>[2]; begin A[0][1] :="
+             & " 1; end.",
+             "nested index");
+      Nested_Type    :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<array<integer>>[2]; begin end.",
+             "nested array type");
+   begin
+      declare
+         Locals : constant Ast.Local_Sequence :=
+           Ast.Locals (Ast.Get_Body (Ast.Get_Subroutine (Local_Mod, 1)));
+         Stmts  : constant Ast.Statement_Sequence :=
+           Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Local_Mod, 1)));
+         First  : constant Ast.Local_Variable := Ast.Element (Locals, 1);
+         Second : constant Ast.Local_Variable := Ast.Element (Locals, 2);
+         Third  : constant Ast.Local_Variable := Ast.Element (Locals, 3);
+         Store  : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of (Ast.Element (Stmts, 1));
+         Load   : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of (Ast.Element (Stmts, 2));
+         Lhs    : constant Ast.Assignment_Target := Ast.Element (Store.Targets, 1);
+      begin
+         AUnit.Assertions.Assert (Ast.Length (Locals) = 3, "array local count");
+         AUnit.Assertions.Assert
+           (First.Parameter_Type.Kind = Types.Array_Kind, "A array kind");
+         AUnit.Assertions.Assert
+           (Types.Array_Element (First.Parameter_Type).Kind
+            = Types.Integer_Kind,
+            "A element integer");
+         AUnit.Assertions.Assert (First.Size.Present, "A sized");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String (First.Size.Value.Lexeme) = "4",
+            "A size 4");
+         AUnit.Assertions.Assert (Second.Size.Present, "B shares size");
+         AUnit.Assertions.Assert
+           (Third.Parameter_Type.Kind = Types.Array_Kind, "U unsized array");
+         AUnit.Assertions.Assert
+           (not Third.Size.Present, "U has no size");
+         AUnit.Assertions.Assert (Lhs.Index.Present, "indexed lhs");
+         AUnit.Assertions.Assert
+           (Ast.Element (Store.Values, 1).Kind = Ast.Integer_Literal,
+            "store rhs literal");
+         AUnit.Assertions.Assert
+           (Ast.Element (Load.Values, 1).Kind = Ast.Index_Expression,
+            "load rhs index");
+         AUnit.Assertions.Assert
+           (Ada.Strings.Unbounded.To_String
+              (Ast.Element (Load.Values, 1).Lexeme)
+            = "A",
+            "load rhs name");
+      end;
+
+      declare
+         Formals : constant Ast.Parameter_Sequence :=
+           Ast.Parameters (Ast.Get_Subroutine (Param_Mod, 1));
+         Formal  : constant Ast.Parameter := Ast.Element (Formals, 1);
+      begin
+         AUnit.Assertions.Assert
+           (Formal.Parameter_Type.Kind = Types.Array_Kind, "param array");
+         AUnit.Assertions.Assert
+           (Types.Array_Element (Formal.Parameter_Type).Kind
+            = Types.Integer_Kind,
+            "param element integer");
+         AUnit.Assertions.Assert
+           (Types.Array_Element (Formal.Parameter_Type).The_Signedness
+            = Types.Unsigned,
+            "param unsigned element");
+      end;
+
+      declare
+         Outer : constant Ast.Statement_Sequence :=
+           Ast.Statements (Ast.Get_Body (Ast.Get_Subroutine (Nested_Mod, 1)));
+         Inner : constant Ast.Local_Sequence :=
+           Ast.Locals (Ast.Block_Of (Ast.Element (Outer, 1)));
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Length (Inner) = 1, "nested array local");
+         AUnit.Assertions.Assert
+           (Ast.Element (Inner, 1).Size.Present, "nested sized");
+      end;
+
+      declare
+         Assign : constant Ast.Assignment_Statement :=
+           Ast.Assignment_Of
+             (Ast.Element
+                (Ast.Statements
+                   (Ast.Get_Body (Ast.Get_Subroutine (Multi_Mod, 1))),
+                 1));
+      begin
+         AUnit.Assertions.Assert
+           (Ast.Length (Assign.Targets) = 2, "multi lhs count");
+         AUnit.Assertions.Assert
+           (Ast.Element (Assign.Targets, 1).Index.Present, "multi indexed lhs");
+         AUnit.Assertions.Assert
+           (not Ast.Element (Assign.Targets, 2).Index.Present,
+            "multi scalar lhs");
+      end;
+
+      Support.Assert_Parser_Error_Count (Sized_Param, 1, "sized param");
+      Support.Assert_Parser_Error_Code
+        (Sized_Param,
+         1,
+         Lovelace.Compiler.Parser.Unexpected_Token,
+         "sized param code");
+      Support.Assert_Parser_Error_Count (Empty_Brackets, 1, "empty brackets");
+      Support.Assert_Parser_Error_Count (Missing_Close, 1, "missing size ]");
+      Support.Assert_Parser_Error_Count (Missing_Index, 1, "missing index ]");
+      Support.Assert_Parser_Error_Count (Nested_Index, 1, "nested index");
+      Support.Assert_Parser_Error_Count (Nested_Type, 1, "nested array type");
+   end Test_Array_Syntax;
+
    procedure Test_Assignment_Statements (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Source_Text  : constant String :=

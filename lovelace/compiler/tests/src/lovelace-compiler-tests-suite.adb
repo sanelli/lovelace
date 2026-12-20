@@ -237,6 +237,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("parser: arithmetic expressions", Lovelace.Compiler.Tests.Parser.Test_Arithmetic_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create
+           ("parser: array syntax", Lovelace.Compiler.Tests.Parser.Test_Array_Syntax'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
            ("parser: boolean expressions", Lovelace.Compiler.Tests.Parser.Test_Boolean_Expressions'Access));
       Result.Add_Test
         (Parser_Caller.Create

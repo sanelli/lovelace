@@ -115,6 +115,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Expressions (The_Test : in out Fixture);
 
+   --  Array types, sized locals, unsized params, VARIABLE[INDEX], indexed assignment.
+   --  @param The_Test Unused fixture.
+   procedure Test_Array_Syntax (The_Test : in out Fixture);
+
    --  Relational / spaceship / between expression trees, precedence, and non-associativity.
    --  @param The_Test Unused fixture.
    procedure Test_Comparison_Expressions (The_Test : in out Fixture);
