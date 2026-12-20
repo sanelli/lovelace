@@ -24,6 +24,7 @@ package body Lovelace.Main.Help is
       Put_Line (File, "  --flavor <name>          wasi (default), native, or web");
       Put_Line (File, "  --generate-tlir          Also write obj/<Unit>.tlir (textual LIR)");
       Put_Line (File, "  -I/--include-path <dir>  Extra module search root (repeatable)");
+      Put_Line (File, "  --memory-strategy <name> arena (default) or arena-large");
       Put_Line (File, "  --module-version <ver>   Fallback module version (@version and .loveversion win)");
       Put_Line (File, "  --no-warnings <ids>      Suppress warning codes (comma-separated LV ids)");
       Put_Line (File, "  --no-wit                 Do not write a companion .wit file");
@@ -49,6 +50,7 @@ package body Lovelace.Main.Help is
       Put_Line (File, "  lovelace compile foo.love --force");
       Put_Line (File, "  lovelace compile foo.love --generate-tlir");
       Put_Line (File, "  lovelace compile foo.love -I libs --include-path more");
+      Put_Line (File, "  lovelace compile foo.love --memory-strategy arena-large");
       Put_Line (File, "  lovelace compile foo.love --module-version 1.2.3");
       Put_Line (File, "  lovelace compile foo.love --no-wit");
       Put_Line (File, "  lovelace compile foo.love --no-warnings LV00028,LV00029");

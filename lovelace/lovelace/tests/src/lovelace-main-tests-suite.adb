@@ -119,6 +119,10 @@ package body Lovelace.Main.Tests.Suite is
            ("compile in-process: parse error", Lovelace.Main.Tests.Compile_Run.Test_Parse_Error'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create
+           ("compile in-process: reserved memory native",
+            Lovelace.Main.Tests.Compile_Run.Test_Reserved_Memory_Native'Access));
+      Result.Add_Test
+        (Compile_Run_Caller.Create
            ("compile in-process: unit name mismatch", Lovelace.Main.Tests.Compile_Run.Test_Unit_Name_Mismatch'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create
@@ -153,6 +157,9 @@ package body Lovelace.Main.Tests.Suite is
            ("compile in-process: loaded dependency", Lovelace.Main.Tests.Compile_Run.Test_Loaded_Dependency'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create
+           ("compile in-process: memory strategy", Lovelace.Main.Tests.Compile_Run.Test_Memory_Strategy'Access));
+      Result.Add_Test
+        (Compile_Run_Caller.Create
            ("compile in-process: semantic error", Lovelace.Main.Tests.Compile_Run.Test_Semantic_Error'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create
@@ -160,8 +167,7 @@ package body Lovelace.Main.Tests.Suite is
             Lovelace.Main.Tests.Compile_Run.Test_Backend_Emit_Failure'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create
-           ("compile in-process: wat emit failure",
-            Lovelace.Main.Tests.Compile_Run.Test_Wat_Emit_Failure'Access));
+           ("compile in-process: wat emit failure", Lovelace.Main.Tests.Compile_Run.Test_Wat_Emit_Failure'Access));
       Result.Add_Test
         (Compile_Run_Caller.Create
            ("compile in-process: corrupt lir", Lovelace.Main.Tests.Compile_Run.Test_Corrupt_Lir'Access));

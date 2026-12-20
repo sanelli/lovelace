@@ -71,6 +71,10 @@ package Lovelace.Main.Tests.Compile_Run is
    --  @param The_Test Unused fixture.
    procedure Test_Loaded_Dependency (The_Test : in out Fixture);
 
+   --  --memory-strategy arena (default) and arena-large succeed; unknown name fails.
+   --  @param The_Test Unused fixture.
+   procedure Test_Memory_Strategy (The_Test : in out Fixture);
+
    --  --output-folder without a value fails.
    --  @param The_Test Unused fixture.
    procedure Test_Missing_Output_Folder_Value (The_Test : in out Fixture);
@@ -110,6 +114,10 @@ package Lovelace.Main.Tests.Compile_Run is
    --  A source with a syntax error fails.
    --  @param The_Test Unused fixture.
    procedure Test_Parse_Error (The_Test : in out Fixture);
+
+   --  Compiling a unit named std.memory.native fails.
+   --  @param The_Test Unused fixture.
+   procedure Test_Reserved_Memory_Native (The_Test : in out Fixture);
 
    --  Type mismatch fails at semantics.
    --  @param The_Test Unused fixture.

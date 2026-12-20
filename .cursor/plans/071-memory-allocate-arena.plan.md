@@ -43,7 +43,7 @@ todos:
     status: completed
   - id: "14"
     content: "14. CLI --memory-strategy arena|arena-large (default arena) through compile/Lower/Emit; help + tests."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Unify stdout memory as wasm64; Print_Integer_Stdout allocate/deallocate scratch; cabi_realloc and Canonical ABI ptr/len use i64; AUnit."
     status: pending

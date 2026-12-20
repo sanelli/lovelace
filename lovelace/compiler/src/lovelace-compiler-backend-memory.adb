@@ -1489,6 +1489,11 @@ package body Lovelace.Compiler.Backend.Memory is
       Append_Helper (The_Model, "std.memory.native.$save", Model.Empty_Parameters, Local_Types, Result_Types, Body_Out);
    end Append_Save_Large;
 
+   function Default return Memory_Strategy is
+   begin
+      return Arena;
+   end Default;
+
    procedure Emit (Body_Out : in out Model.Instruction_Sequence; Item : Model.Core_Instruction) is
    begin
       Append_Instruction (Body_Out, Item);
@@ -1754,5 +1759,30 @@ package body Lovelace.Compiler.Backend.Memory is
 
       return False;
    end Module_Needs_Memory;
+
+   function Name (Strategy : Memory_Strategy) return String is
+   begin
+      case Strategy is
+         when Arena       =>
+            return "arena";
+
+         when Arena_Large =>
+            return "arena-large";
+      end case;
+   end Name;
+
+   function Try_Parse_Name (Text : String; Strategy : out Memory_Strategy) return Boolean is
+   begin
+      if Text = "arena" then
+         Strategy := Arena;
+         return True;
+      elsif Text = "arena-large" then
+         Strategy := Arena_Large;
+         return True;
+      else
+         Strategy := Arena;
+         return False;
+      end if;
+   end Try_Parse_Name;
 
 end Lovelace.Compiler.Backend.Memory;

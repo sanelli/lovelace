@@ -10,6 +10,21 @@ package Lovelace.Compiler.Backend.Memory is
    --  @enum Arena_Large Small bump for occupied span <= 65536; larger spans use the downward tail.
    type Memory_Strategy is (Arena, Arena_Large);
 
+   --  Default allocator when the CLI omits `--memory-strategy`.
+   --  @return Arena.
+   function Default return Memory_Strategy;
+
+   --  Canonical CLI name for Strategy.
+   --  @param Strategy Allocator strategy.
+   --  @return "arena" or "arena-large".
+   function Name (Strategy : Memory_Strategy) return String;
+
+   --  Parse Text as a memory-strategy name (case-sensitive exact match).
+   --  @param Text Candidate UTF-8 name.
+   --  @param Strategy Set when the function returns True.
+   --  @return True when Text is arena or arena-large.
+   function Try_Parse_Name (Text : String; Strategy : out Memory_Strategy) return Boolean;
+
    --  Number of synthesized core functions appended when a module needs memory.
    Helper_Function_Count : constant Natural := 15;
 
