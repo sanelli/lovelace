@@ -11,8 +11,9 @@ package body Lovelace.Main is
    end Report_Error;
 
    procedure Run is
+      Parsed : constant Arguments.Parsed_Arguments := Arguments.Parse;
    begin
-      Dispatch.Run (Arguments.Parse);
+      Dispatch.Run (Parsed);
    end Run;
 
 end Lovelace.Main;

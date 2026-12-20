@@ -41,9 +41,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
    end Restore_Env;
 
    function Temp_Dir (Leaf : String) return String is
-      Base : constant String :=
-        Ada.Directories.Compose
-          (Ada.Directories.Compose (".tests", "module_path"), Leaf);
+      Base : constant String := Ada.Directories.Compose (Ada.Directories.Compose (".tests", "module_path"), Leaf);
    begin
       if Ada.Directories.Exists (Base) then
          Ada.Directories.Delete_Tree (Base);
@@ -60,75 +58,55 @@ package body Lovelace.Compiler.Tests.Module_Path is
       Clear_Augusta_Env;
       Env.Set ("AUGUSTA_HOME", Augusta);
       Env.Set ("LOVELACE_HOME", Lovelace_Home);
-      AUnit.Assertions.Assert
-        (Paths.Augusta_Root = Augusta, "AUGUSTA_HOME wins");
+      AUnit.Assertions.Assert (Paths.Augusta_Root = Augusta, "AUGUSTA_HOME wins");
 
       Env.Clear ("AUGUSTA_HOME");
+      AUnit.Assertions.Assert (Paths.Install_Root = Lovelace_Home, "LOVELACE_HOME install root");
       AUnit.Assertions.Assert
         (Paths.Augusta_Root
          = Paths.Join_Root
-             (Paths.Join_Root
-                (Paths.Join_Root (Lovelace_Home, "lib"), "augusta"),
-              Lovelace.Common.Release.Version),
+             (Paths.Join_Root (Paths.Join_Root (Lovelace_Home, Lovelace.Common.Release.Version), "lib"), "augusta"),
          "LOVELACE_HOME fallback");
 
       Env.Clear ("LOVELACE_HOME");
       declare
-         Home : constant String :=
-           (if Env.Exists ("HOME") then Env.Value ("HOME") else "");
+         Home : constant String := (if Env.Exists ("HOME") then Env.Value ("HOME") else "");
       begin
          if Home'Length > 0 then
+            AUnit.Assertions.Assert (Paths.Install_Root = Paths.Join_Root (Home, ".lovelace"), "default install root");
             AUnit.Assertions.Assert
               (Paths.Augusta_Root
                = Paths.Join_Root
                    (Paths.Join_Root
-                      (Paths.Join_Root
-                         (Paths.Join_Root (Home, ".lovelace"), "lib"),
-                       "augusta"),
-                    Lovelace.Common.Release.Version),
-               "default ~/.lovelace/lib/augusta/<version>");
+                      (Paths.Join_Root (Paths.Join_Root (Home, ".lovelace"), Lovelace.Common.Release.Version), "lib"),
+                    "augusta"),
+               "default ~/.lovelace/<version>/lib/augusta");
          end if;
       end;
    end Test_Augusta_Root_Slot;
 
    procedure Test_Candidates_Empty_Segments (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Empty    : constant Paths.Path_Sequence :=
-        Paths.Module_To_Relative_Candidates ("");
-      Trailing : constant Paths.Path_Sequence :=
-        Paths.Module_To_Relative_Candidates ("a.");
-      Double   : constant Paths.Path_Sequence :=
-        Paths.Module_To_Relative_Candidates ("a..b");
-      Lone_Dot : constant Paths.Path_Sequence :=
-        Paths.Module_To_Relative_Candidates (".");
-      Leading  : constant Paths.Path_Sequence :=
-        Paths.Module_To_Relative_Candidates (".a");
+      Empty    : constant Paths.Path_Sequence := Paths.Module_To_Relative_Candidates ("");
+      Trailing : constant Paths.Path_Sequence := Paths.Module_To_Relative_Candidates ("a.");
+      Double   : constant Paths.Path_Sequence := Paths.Module_To_Relative_Candidates ("a..b");
+      Lone_Dot : constant Paths.Path_Sequence := Paths.Module_To_Relative_Candidates (".");
+      Leading  : constant Paths.Path_Sequence := Paths.Module_To_Relative_Candidates (".a");
    begin
-      AUnit.Assertions.Assert
-        (Natural (Empty.Length) = 0, "empty name has no candidates");
+      AUnit.Assertions.Assert (Natural (Empty.Length) = 0, "empty name has no candidates");
 
-      AUnit.Assertions.Assert
-        (Natural (Trailing.Length) = 2, "trailing dot count");
-      AUnit.Assertions.Assert
-        (Trailing.Element (1) = "a/.love", "trailing dot slash form");
-      AUnit.Assertions.Assert
-        (Trailing.Element (2) = "a..love", "trailing dot dot form");
+      AUnit.Assertions.Assert (Natural (Trailing.Length) = 2, "trailing dot count");
+      AUnit.Assertions.Assert (Trailing.Element (1) = "a/.love", "trailing dot slash form");
+      AUnit.Assertions.Assert (Trailing.Element (2) = "a..love", "trailing dot dot form");
 
-      AUnit.Assertions.Assert
-        (Natural (Double.Length) = 4, "double dot count");
-      AUnit.Assertions.Assert
-        (Double.Element (1) = "a//b.love", "double dot slash slash");
-      AUnit.Assertions.Assert
-        (Double.Element (4) = "a..b.love", "double dot dot dot");
+      AUnit.Assertions.Assert (Natural (Double.Length) = 4, "double dot count");
+      AUnit.Assertions.Assert (Double.Element (1) = "a//b.love", "double dot slash slash");
+      AUnit.Assertions.Assert (Double.Element (4) = "a..b.love", "double dot dot dot");
 
-      AUnit.Assertions.Assert
-        (Natural (Lone_Dot.Length) = 2, "lone dot count");
-      AUnit.Assertions.Assert
-        (Lone_Dot.Element (1) = "/.love", "lone dot slash form");
-      AUnit.Assertions.Assert
-        (Natural (Leading.Length) = 2, "leading dot count");
-      AUnit.Assertions.Assert
-        (Leading.Element (1) = "/a.love", "leading dot slash form");
+      AUnit.Assertions.Assert (Natural (Lone_Dot.Length) = 2, "lone dot count");
+      AUnit.Assertions.Assert (Lone_Dot.Element (1) = "/.love", "lone dot slash form");
+      AUnit.Assertions.Assert (Natural (Leading.Length) = 2, "leading dot count");
+      AUnit.Assertions.Assert (Leading.Element (1) = "/a.love", "leading dot slash form");
    end Test_Candidates_Empty_Segments;
 
    procedure Test_Default_Search_Roots (The_Test : in out Fixture) is
@@ -137,8 +115,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
       Source_Dir : constant String := Paths.Join_Root (Work, "src");
       Include    : constant String := Paths.Join_Root (Work, "include");
       Augusta    : constant String := Temp_Dir ("defaults_augusta");
-      Source     : constant String :=
-        Paths.Join_Root (Source_Dir, "Caller.love");
+      Source     : constant String := Paths.Join_Root (Source_Dir, "Caller.love");
       Includes   : Paths.Path_Sequence;
       Roots      : Paths.Path_Sequence;
       Found_Src  : Boolean := False;
@@ -177,15 +154,12 @@ package body Lovelace.Compiler.Tests.Module_Path is
    procedure Test_Home_Fallbacks (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Saved_Home_Set    : constant Boolean := Env.Exists ("HOME");
-      Saved_Home        : constant String :=
-        (if Saved_Home_Set then Env.Value ("HOME") else "");
+      Saved_Home        : constant String := (if Saved_Home_Set then Env.Value ("HOME") else "");
       Saved_Profile_Set : constant Boolean := Env.Exists ("USERPROFILE");
-      Saved_Profile     : constant String :=
-        (if Saved_Profile_Set then Env.Value ("USERPROFILE") else "");
+      Saved_Profile     : constant String := (if Saved_Profile_Set then Env.Value ("USERPROFILE") else "");
       Profile_Dir       : constant String := Temp_Dir ("userprofile");
       Work              : constant String := Temp_Dir ("no_home");
-      Source            : constant String :=
-        Paths.Join_Root (Work, "Caller.love");
+      Source            : constant String := Paths.Join_Root (Work, "Caller.love");
       Includes          : Paths.Path_Sequence;
       Roots             : Paths.Path_Sequence;
       Version           : constant String := Lovelace.Common.Release.Version;
@@ -200,11 +174,8 @@ package body Lovelace.Compiler.Tests.Module_Path is
          AUnit.Assertions.Assert
            (Paths.Augusta_Root
             = Paths.Join_Root
-                (Paths.Join_Root
-                   (Paths.Join_Root
-                      (Paths.Join_Root (Profile_Dir, ".lovelace"), "lib"),
-                    "augusta"),
-                 Version),
+                (Paths.Join_Root (Paths.Join_Root (Paths.Join_Root (Profile_Dir, ".lovelace"), Version), "lib"),
+                 "augusta"),
             "USERPROFILE fallback");
 
          --  Unset HOME is ignored the same way.
@@ -212,31 +183,24 @@ package body Lovelace.Compiler.Tests.Module_Path is
          AUnit.Assertions.Assert
            (Paths.Augusta_Root
             = Paths.Join_Root
-                (Paths.Join_Root
-                   (Paths.Join_Root
-                      (Paths.Join_Root (Profile_Dir, ".lovelace"), "lib"),
-                    "augusta"),
-                 Version),
+                (Paths.Join_Root (Paths.Join_Root (Paths.Join_Root (Profile_Dir, ".lovelace"), Version), "lib"),
+                 "augusta"),
             "USERPROFILE fallback without HOME");
 
          --  Neither variable usable: no Augusta slot at all.
          Env.Set ("USERPROFILE", "");
-         AUnit.Assertions.Assert
-           (Paths.Augusta_Root = "", "no home gives empty Augusta root");
+         AUnit.Assertions.Assert (Paths.Install_Root = "", "no home gives empty install root");
+         AUnit.Assertions.Assert (Paths.Augusta_Root = "", "no home gives empty Augusta root");
          Env.Clear ("USERPROFILE");
-         AUnit.Assertions.Assert
-           (Paths.Augusta_Root = "", "unset home gives empty Augusta root");
+         AUnit.Assertions.Assert (Paths.Augusta_Root = "", "unset home gives empty Augusta root");
 
          Roots := Paths.Default_Search_Roots (Source, Includes);
          AUnit.Assertions.Assert
-           (Natural (Roots.Length) >= 1
-            and then Roots.Element (1) = Ada.Directories.Full_Name (Work),
+           (Natural (Roots.Length) >= 1 and then Roots.Element (1) = Ada.Directories.Full_Name (Work),
             "source dir root without Augusta slot");
          for Index in 1 .. Natural (Roots.Length) loop
             AUnit.Assertions.Assert
-              (Roots.Element (Index)
-               /= Ada.Directories.Full_Name (Profile_Dir),
-               "no Augusta root added");
+              (Roots.Element (Index) /= Ada.Directories.Full_Name (Profile_Dir), "no Augusta root added");
          end loop;
       exception
          when others =>
@@ -254,50 +218,33 @@ package body Lovelace.Compiler.Tests.Module_Path is
       pragma Unreferenced (The_Test);
    begin
       AUnit.Assertions.Assert (Paths.Join_Root ("", "x") = "x", "empty root");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r", "") = "r", "empty relative");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r", "x") = "r/x", "plain join");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r/", "x") = "r/x", "root slash");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r\", "x") = "r\x", "root backslash");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r/", "/x") = "r/x", "root slash, relative slash");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r/", "\x") = "r/x",
-         "root slash, relative backslash");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r\", "/x") = "r\x",
-         "root backslash, relative slash");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r", "/x") = "r/x", "relative slash");
-      AUnit.Assertions.Assert
-        (Paths.Join_Root ("r", "\x") = "r\x", "relative backslash");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r", "") = "r", "empty relative");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r", "x") = "r/x", "plain join");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r/", "x") = "r/x", "root slash");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r\", "x") = "r\x", "root backslash");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r/", "/x") = "r/x", "root slash, relative slash");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r/", "\x") = "r/x", "root slash, relative backslash");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r\", "/x") = "r\x", "root backslash, relative slash");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r", "/x") = "r/x", "relative slash");
+      AUnit.Assertions.Assert (Paths.Join_Root ("r", "\x") = "r\x", "relative backslash");
    end Test_Join_Root;
 
    procedure Test_Relative_Candidates (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Single : constant Paths.Path_Sequence :=
-        Paths.Module_To_Relative_Candidates ("Lib");
-      Triple : constant Paths.Path_Sequence :=
-        Paths.Module_To_Relative_Candidates ("a.b.c");
+      Single : constant Paths.Path_Sequence := Paths.Module_To_Relative_Candidates ("Lib");
+      Triple : constant Paths.Path_Sequence := Paths.Module_To_Relative_Candidates ("a.b.c");
    begin
       AUnit.Assertions.Assert (Natural (Single.Length) = 1, "single count");
       AUnit.Assertions.Assert (Single.Element (1) = "Lib.love", "single form");
 
       AUnit.Assertions.Assert (Natural (Triple.Length) = 4, "triple count");
       AUnit.Assertions.Assert (Triple.Element (1) = "a/b/c.love", "all slash");
-      AUnit.Assertions.Assert
-        (Triple.Element (2) = "a/b.c.love", "slash then dot");
-      AUnit.Assertions.Assert
-        (Triple.Element (3) = "a.b/c.love", "dot then slash");
+      AUnit.Assertions.Assert (Triple.Element (2) = "a/b.c.love", "slash then dot");
+      AUnit.Assertions.Assert (Triple.Element (3) = "a.b/c.love", "dot then slash");
       AUnit.Assertions.Assert (Triple.Element (4) = "a.b.c.love", "all dot");
    end Test_Relative_Candidates;
 
-   procedure Test_Resolve_Duplicate_And_Invalid_Roots
-     (The_Test : in out Fixture)
-   is
+   procedure Test_Resolve_Duplicate_And_Invalid_Roots (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Root     : constant String := Temp_Dir ("resolve_dup");
       Roots    : Paths.Path_Sequence;
@@ -314,23 +261,17 @@ package body Lovelace.Compiler.Tests.Module_Path is
       Result := Paths.Resolve_Module_File ("Solo", Roots);
       AUnit.Assertions.Assert
         (Result.Status = Paths.Unique,
-         "same file through several roots is unique, got "
-         & Paths.Resolve_Status'Image (Result.Status));
+         "same file through several roots is unique, got " & Paths.Resolve_Status'Image (Result.Status));
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Result.Path)
-         = Ada.Directories.Full_Name (Mod_Path),
-         "deduplicated path");
+        (Ada.Strings.Unbounded.To_String (Result.Path) = Ada.Directories.Full_Name (Mod_Path), "deduplicated path");
 
       --  A directory with the candidate name is not a module file.
       Ada.Directories.Create_Path (Paths.Join_Root (Root, "DirOnly.love"));
       Result := Paths.Resolve_Module_File ("DirOnly", Roots);
-      AUnit.Assertions.Assert
-        (Result.Status = Paths.Not_Found,
-         "directory named like a module is not found");
+      AUnit.Assertions.Assert (Result.Status = Paths.Not_Found, "directory named like a module is not found");
    end Test_Resolve_Duplicate_And_Invalid_Roots;
 
-   procedure Test_Resolve_Unique_Missing_Ambiguous (The_Test : in out Fixture)
-   is
+   procedure Test_Resolve_Unique_Missing_Ambiguous (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Root       : constant String := Temp_Dir ("resolve");
       Roots      : Paths.Path_Sequence;
@@ -348,18 +289,13 @@ package body Lovelace.Compiler.Tests.Module_Path is
       Write_Text_File (Slash_Path, "module a.b.c is end.");
       Unique := Paths.Resolve_Module_File ("a.b.c", Roots);
       AUnit.Assertions.Assert
-        (Unique.Status = Paths.Unique,
-         "unique status got " & Paths.Resolve_Status'Image (Unique.Status));
-      AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Unique.Path) = Slash_Path,
-         "unique path");
+        (Unique.Status = Paths.Unique, "unique status got " & Paths.Resolve_Status'Image (Unique.Status));
+      AUnit.Assertions.Assert (Ada.Strings.Unbounded.To_String (Unique.Path) = Slash_Path, "unique path");
 
       Write_Text_File (Dot_Path, "module a.b.c is end.");
       Ambiguous := Paths.Resolve_Module_File ("a.b.c", Roots);
-      AUnit.Assertions.Assert
-        (Ambiguous.Status = Paths.Ambiguous, "ambiguous status");
-      AUnit.Assertions.Assert
-        (Natural (Ambiguous.Matches.Length) = 2, "ambiguous count");
+      AUnit.Assertions.Assert (Ambiguous.Status = Paths.Ambiguous, "ambiguous status");
+      AUnit.Assertions.Assert (Natural (Ambiguous.Matches.Length) = 2, "ambiguous count");
    end Test_Resolve_Unique_Missing_Ambiguous;
 
    procedure Test_Search_Roots_Edge_Cases (The_Test : in out Fixture) is
@@ -393,27 +329,21 @@ package body Lovelace.Compiler.Tests.Module_Path is
             Count := Count + 1;
          end if;
          AUnit.Assertions.Assert
-           (Roots.Element (Index) /= Ada.Directories.Full_Name (Plain_File),
-            "file is not a root");
+           (Roots.Element (Index) /= Ada.Directories.Full_Name (Plain_File), "file is not a root");
          AUnit.Assertions.Assert
-           (Roots.Element (Index)
-            /= Ada.Directories.Full_Name
-                 (Paths.Join_Root (Work, "missing_include")),
+           (Roots.Element (Index) /= Ada.Directories.Full_Name (Paths.Join_Root (Work, "missing_include")),
             "missing directory is not a root");
-         AUnit.Assertions.Assert
-           (Roots.Element (Index)'Length > 0, "empty path is not a root");
+         AUnit.Assertions.Assert (Roots.Element (Index)'Length > 0, "empty path is not a root");
       end loop;
       AUnit.Assertions.Assert (Count = 1, "duplicate include appears once");
       AUnit.Assertions.Assert
-        (Roots.Element (1) = Ada.Directories.Full_Name (Work),
-         "source dir first and deduplicated");
+        (Roots.Element (1) = Ada.Directories.Full_Name (Work), "source dir first and deduplicated");
 
       --  A path with no containing directory falls back to the current directory.
       Includes.Clear;
       Roots := Paths.Default_Search_Roots ("/", Includes);
       AUnit.Assertions.Assert
-        (Natural (Roots.Length) >= 1
-         and then Roots.Element (1) = Ada.Directories.Current_Directory,
+        (Natural (Roots.Length) >= 1 and then Roots.Element (1) = Ada.Directories.Current_Directory,
          "root path falls back to current directory");
       Clear_Augusta_Env;
    end Test_Search_Roots_Edge_Cases;
@@ -421,8 +351,7 @@ package body Lovelace.Compiler.Tests.Module_Path is
    procedure Write_Text_File (Path : String; Contents : String) is
       File : Ada.Text_IO.File_Type;
    begin
-      Ada.Directories.Create_Path
-        (Ada.Directories.Containing_Directory (Path));
+      Ada.Directories.Create_Path (Ada.Directories.Containing_Directory (Path));
       Ada.Text_IO.Create (File, Ada.Text_IO.Out_File, Path);
       Ada.Text_IO.Put (File, Contents);
       Ada.Text_IO.Close (File);

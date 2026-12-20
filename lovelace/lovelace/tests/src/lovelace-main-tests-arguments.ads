@@ -39,4 +39,8 @@ package Lovelace.Main.Tests.Arguments is
    --  @param The_Test Unused fixture.
    procedure Test_Unknown_Option_As_Command (The_Test : in out Fixture);
 
+   --  --use-version is accepted before the command and requires a value.
+   --  @param The_Test Unused fixture.
+   procedure Test_Use_Version_Global (The_Test : in out Fixture);
+
 end Lovelace.Main.Tests.Arguments;

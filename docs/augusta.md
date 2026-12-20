@@ -18,15 +18,15 @@ Search roots treat the module name as a relative path under each root (mixed sla
 `lovelace compile` appends exactly one Augusta slot after the root-file directory, cwd, and each `-I` path (see [cli.md](cli.md)):
 
 1. `AUGUSTA_HOME` if set
-2. else `LOVELACE_HOME/lib/augusta/<product-version>` if `LOVELACE_HOME` is set
-3. else `~/.lovelace/lib/augusta/<product-version>`
+2. else `LOVELACE_HOME/<product-version>/lib/augusta` if `LOVELACE_HOME` is set
+3. else `~/.lovelace/<product-version>/lib/augusta`
 
 `<product-version>` is the Lovelace product version **without** the git hash (e.g. `0.0.1-alpha.1` from `Lovelace.Common.Release.Version`).
 
 For **in-tree** development and CI, set `AUGUSTA_HOME` to `{repo}/augusta/lovelace` (or pass `-I {repo}/augusta/lovelace`). Installed layout under the default slot:
 
 ```text
-~/.lovelace/lib/augusta/0.0.1-alpha.1/std.io.love
+~/.lovelace/0.0.1-alpha.1/lib/augusta/std.io.love
 ```
 
 ## `std.io`

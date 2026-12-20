@@ -8,6 +8,7 @@ with Lovelace.Main.Tests.Reporting;
 with Lovelace.Main.Tests.Run;
 with Lovelace.Main.Tests.Terminal;
 with Lovelace.Main.Tests.Version;
+with Lovelace.Main.Tests.Versions;
 
 package body Lovelace.Main.Tests.Suite is
 
@@ -19,6 +20,7 @@ package body Lovelace.Main.Tests.Suite is
    package Run_Caller is new AUnit.Test_Caller (Lovelace.Main.Tests.Run.Fixture);
    package Terminal_Caller is new AUnit.Test_Caller (Lovelace.Main.Tests.Terminal.Fixture);
    package Version_Caller is new AUnit.Test_Caller (Lovelace.Main.Tests.Version.Fixture);
+   package Versions_Caller is new AUnit.Test_Caller (Lovelace.Main.Tests.Versions.Fixture);
 
    function Suite return AUnit.Test_Suites.Access_Test_Suite is
       Result : constant AUnit.Test_Suites.Access_Test_Suite := new AUnit.Test_Suites.Test_Suite;
@@ -47,6 +49,9 @@ package body Lovelace.Main.Tests.Suite is
       Result.Add_Test
         (Arguments_Caller.Create
            ("arguments: process command line", Lovelace.Main.Tests.Arguments.Test_Process_Command_Line'Access));
+      Result.Add_Test
+        (Arguments_Caller.Create
+           ("arguments: use-version global", Lovelace.Main.Tests.Arguments.Test_Use_Version_Global'Access));
 
       Result.Add_Test
         (Build_Caller.Create ("compile: no-warnings list", Lovelace.Main.Tests.Compile.Test_No_Warnings_List'Access));
@@ -229,6 +234,13 @@ package body Lovelace.Main.Tests.Suite is
       Result.Add_Test
         (Version_Caller.Create
            ("version: product version prefix", Lovelace.Main.Tests.Version.Test_Version_Prefix'Access));
+
+      Result.Add_Test
+        (Versions_Caller.Create ("versions: list-versions", Lovelace.Main.Tests.Versions.Test_List_Versions'Access));
+      Result.Add_Test
+        (Versions_Caller.Create ("versions: switch-version", Lovelace.Main.Tests.Versions.Test_Switch_Version'Access));
+      Result.Add_Test
+        (Versions_Caller.Create ("versions: use-version", Lovelace.Main.Tests.Versions.Test_Use_Version'Access));
 
       Result.Add_Test
         (Reporting_Caller.Create ("reporting: love basename", Lovelace.Main.Tests.Reporting.Test_Love_Basename'Access));

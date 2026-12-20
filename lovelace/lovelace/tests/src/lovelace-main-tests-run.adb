@@ -70,6 +70,7 @@ package body Lovelace.Main.Tests.Run is
         (Ok                => True,
          Show_Logo         => False,
          Colour_Enabled    => False,
+         Use_Version       => Ada.Strings.Unbounded.Null_Unbounded_String,
          Command           => Cli_Arguments.Compile,
          Command_Arguments => Cli_Arguments.String_Vectors.Empty_Vector);
       Captured := Capture_Run (Parsed);
@@ -87,6 +88,7 @@ package body Lovelace.Main.Tests.Run is
         (Ok                => True,
          Show_Logo         => False,
          Colour_Enabled    => False,
+         Use_Version       => Ada.Strings.Unbounded.Null_Unbounded_String,
          Command           => Cli_Arguments.Help,
          Command_Arguments => Cli_Arguments.String_Vectors.Empty_Vector);
       Captured := Capture_Run (Parsed);
@@ -141,6 +143,7 @@ package body Lovelace.Main.Tests.Run is
         (Ok                => True,
          Show_Logo         => True,
          Colour_Enabled    => False,
+         Use_Version       => Ada.Strings.Unbounded.Null_Unbounded_String,
          Command           => Cli_Arguments.None,
          Command_Arguments => Cli_Arguments.String_Vectors.Empty_Vector);
       Captured := Capture_Run (Parsed);
@@ -171,6 +174,7 @@ package body Lovelace.Main.Tests.Run is
         (Ok                => True,
          Show_Logo         => False,
          Colour_Enabled    => False,
+         Use_Version       => Ada.Strings.Unbounded.Null_Unbounded_String,
          Command           => Cli_Arguments.Version,
          Command_Arguments => Cli_Arguments.String_Vectors.Empty_Vector);
       Captured := Capture_Run (Parsed);

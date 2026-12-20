@@ -18,6 +18,7 @@ With **no command**, the CLI prints the same text as `lovelace help` on **stderr
 | --- | --- |
 | `--no-logo` | Do not print the startup banner |
 | `--no-colour` | Disable ANSI colours (`[info]` green, `[err]` / `[LVxxxxx]` red) |
+| `--use-version <ver>` | Re-invoke the installed `lovelace` for `<ver>` with the remaining arguments. The version must exist under the install root; otherwise the CLI prints `[err]` and exits non-zero. |
 
 British spelling: the flag is `--no-colour`, not `--no-color`.
 
@@ -27,6 +28,8 @@ British spelling: the flag is `--no-colour`, not `--no-color`.
 | --- | --- |
 | `compile` | Compile a `.love` file through tokenize → parse → semantics → LIR → WASM/WAT/WIT |
 | `help` | General help, or `lovelace help <command>` |
+| `list-versions` | List installed versions under `LOVELACE_HOME`, or `~/.lovelace` when `LOVELACE_HOME` is unset |
+| `switch-version` | Point `LOVELACE_HOME/latest` or `~/.lovelace/latest` at an installed version |
 | `version` | Print `0.0.1-alpha.1 @ <short-git-hash>` (`nogit` if unavailable at build time) |
 
 Other commands (`run`, `doc`, `format`, project/solution) are not implemented yet.
@@ -41,6 +44,8 @@ Prints one line to stdout. The short git hash is generated at `alr build` by [`s
 | --- | --- |
 | `lovelace help` | General usage (stdout) |
 | `lovelace help compile` | Compile usage and options |
+| `lovelace help list-versions` | List-versions usage |
+| `lovelace help switch-version` | Switch-version usage |
 | `lovelace help version` | Version usage |
 
 ### `lovelace compile`
@@ -78,10 +83,12 @@ Module names from `using` declarations are resolved under an ordered list of sea
 3. Each `--include-path` / `-I` directory (CLI order)
 4. Augusta stdlib root — **exactly one** slot:
    - `AUGUSTA_HOME` if set
-   - else `LOVELACE_HOME/lib/augusta/<product-version>` if `LOVELACE_HOME` is set
-   - else `~/.lovelace/lib/augusta/<product-version>`
+   - else `LOVELACE_HOME/<product-version>/lib/augusta` if `LOVELACE_HOME` is set
+   - else `~/.lovelace/<product-version>/lib/augusta`
 
 `<product-version>` is the Lovelace product version without the git hash (e.g. `0.0.1-alpha.1`). That slot is a normal search root: `using std.io;` looks for `std.io.love` / `std/io.love` (and the other mixed forms) **under** the slot. For the in-tree sources, set `AUGUSTA_HOME` to [`augusta/lovelace/`](../augusta/lovelace/) (or pass `-I augusta/lovelace`). Details: [augusta.md](augusta.md).
+
+Installed versions live under `LOVELACE_HOME/<version>/` (default `LOVELACE_HOME` is `~/.lovelace`). The installer also maintains `latest` and puts `LOVELACE_HOME/latest` or `~/.lovelace/latest` on `$PATH`. See [roadmap 1.006](roadmap/1.006-roadmap-installer.md).
 
 For module `a.b.c`, every mixed slash/dot relative form is a candidate (`a/b/c.love`, `a/b.c.love`, `a.b/c.love`, `a.b.c.love`). Exactly one existing file must match; zero → [`LV00016`](diagnostics.md); two or more → [`LV00020`](diagnostics.md). See [ir-generator.md](ir-generator.md).
 
@@ -138,6 +145,9 @@ lovelace compile samples/module/ExportDemo.love --generate-tlir
 lovelace compile samples/overload/OverloadCaller.love --output-format wasm,wat --output-folder /tmp/out
 lovelace compile samples/module/ModuleDemo.love -I augusta/lovelace --no-wit --output-format wat
 lovelace compile samples/io/Io.love -I augusta/lovelace --memory-strategy arena-large
+lovelace list-versions
+lovelace switch-version 0.0.1-alpha.1
+lovelace --use-version 0.0.1-alpha.1 compile samples/io/Io.love --force
 ```
 
 Roadmap step **23** will add `--no-array-bound-checks`. That flag is not implemented yet.

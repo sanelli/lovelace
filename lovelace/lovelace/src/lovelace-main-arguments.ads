@@ -10,13 +10,16 @@ package Lovelace.Main.Arguments is
    --  Recognized top-level commands.
    --  @enum Compile Compile a .love file.
    --  @enum Help Show help text.
+   --  @enum List_Versions List installed Lovelace versions.
+   --  @enum Switch_Version Point the latest install link at a version.
    --  @enum Version Print the product version string.
    --  @enum None No command was present on the command line.
-   type Command_Kind is (Compile, Help, Version, None);
+   type Command_Kind is (Compile, Help, List_Versions, Switch_Version, Version, None);
 
    --  Parsed command line.
    --  @field Show_Logo True unless --no-logo was given before the command.
    --  @field Colour_Enabled True unless --no-colour was given before the command.
+   --  @field Use_Version Installed version requested by --use-version, or empty.
    --  @field Command Selected command, or None.
    --  @field Command_Arguments Remaining tokens after the command name.
    --  @field Ok True when parsing succeeded.
@@ -26,6 +29,7 @@ package Lovelace.Main.Arguments is
          when True =>
             Show_Logo         : Boolean := True;
             Colour_Enabled    : Boolean := True;
+            Use_Version       : Ada.Strings.Unbounded.Unbounded_String := Ada.Strings.Unbounded.Null_Unbounded_String;
             Command           : Command_Kind := None;
             Command_Arguments : String_Vectors.Vector;
 

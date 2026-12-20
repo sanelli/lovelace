@@ -13,6 +13,7 @@ package body Lovelace.Main.Arguments is
       Index          : in out Positive;
       Show_Logo      : in out Boolean;
       Colour_Enabled : in out Boolean;
+      Use_Version    : out Ada.Strings.Unbounded.Unbounded_String;
       Error          : out Ada.Strings.Unbounded.Unbounded_String);
 
    --  Map a command token to its kind; None when unrecognised.
@@ -22,6 +23,10 @@ package body Lovelace.Main.Arguments is
          return Compile;
       elsif Token = "help" then
          return Help;
+      elsif Token = "list-versions" then
+         return List_Versions;
+      elsif Token = "switch-version" then
+         return Switch_Version;
       elsif Token = "version" then
          return Version;
       else
@@ -44,11 +49,13 @@ package body Lovelace.Main.Arguments is
       Index          : in out Positive;
       Show_Logo      : in out Boolean;
       Colour_Enabled : in out Boolean;
+      Use_Version    : out Ada.Strings.Unbounded.Unbounded_String;
       Error          : out Ada.Strings.Unbounded.Unbounded_String)
    is
       Argument_Count : constant Natural := Natural (Tokens.Length);
    begin
       Error := Ada.Strings.Unbounded.Null_Unbounded_String;
+      Use_Version := Ada.Strings.Unbounded.Null_Unbounded_String;
 
       while Index <= Argument_Count loop
          declare
@@ -58,6 +65,21 @@ package body Lovelace.Main.Arguments is
                Show_Logo := False;
             elsif Token = "--no-colour" then
                Colour_Enabled := False;
+            elsif Token = "--use-version" then
+               if Index = Argument_Count then
+                  Error := Ada.Strings.Unbounded.To_Unbounded_String ("--use-version requires a version");
+                  return;
+               end if;
+               Index := Index + 1;
+               declare
+                  Version_Token : constant String := Tokens.Element (Index);
+               begin
+                  if Version_Token'Length = 0 or else Is_Long_Option (Version_Token) then
+                     Error := Ada.Strings.Unbounded.To_Unbounded_String ("--use-version requires a version");
+                     return;
+                  end if;
+                  Use_Version := Ada.Strings.Unbounded.To_Unbounded_String (Version_Token);
+               end;
             elsif Is_Long_Option (Token) then
                Error :=
                  Ada.Strings.Unbounded.To_Unbounded_String
@@ -74,11 +96,12 @@ package body Lovelace.Main.Arguments is
    function Parse (Tokens : String_Vectors.Vector) return Parsed_Arguments is
       Show_Logo      : Boolean := True;
       Colour_Enabled : Boolean := True;
+      Use_Version    : Ada.Strings.Unbounded.Unbounded_String;
       Index          : Positive := 1;
       Argument_Count : constant Natural := Natural (Tokens.Length);
       Error          : Ada.Strings.Unbounded.Unbounded_String;
    begin
-      Leading_Globals (Tokens, Index, Show_Logo, Colour_Enabled, Error);
+      Leading_Globals (Tokens, Index, Show_Logo, Colour_Enabled, Use_Version, Error);
       if Ada.Strings.Unbounded.Length (Error) > 0 then
          return (Ok => False, Error_Message => Error);
       end if;
@@ -88,6 +111,7 @@ package body Lovelace.Main.Arguments is
            (Ok                => True,
             Show_Logo         => Show_Logo,
             Colour_Enabled    => Colour_Enabled,
+            Use_Version       => Use_Version,
             Command           => None,
             Command_Arguments => String_Vectors.Empty_Vector);
       end if;
@@ -98,7 +122,7 @@ package body Lovelace.Main.Arguments is
          Rest          : String_Vectors.Vector;
       begin
          if Command = None then
-            --  Leading `--…` tokens are rejected in Leading_Globals, so any
+            --  Leading `--â¦` tokens are rejected in Leading_Globals, so any
             --  remaining unrecognized token is an unknown command name.
             return Failure ("unknown command '" & Command_Token & "'; try 'lovelace help'");
          end if;
@@ -111,6 +135,7 @@ package body Lovelace.Main.Arguments is
            (Ok                => True,
             Show_Logo         => Show_Logo,
             Colour_Enabled    => Colour_Enabled,
+            Use_Version       => Use_Version,
             Command           => Command,
             Command_Arguments => Rest);
       end;

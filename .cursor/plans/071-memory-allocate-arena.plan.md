@@ -58,7 +58,7 @@ todos:
     status: completed
   - id: "19"
     content: "19. Push and open PR closing #<n> only if gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 
@@ -820,4 +820,4 @@ flowchart TD
 16. Docs (codegen, cli, lir*, wasmtime flags) + TLIR TextMate fixtures. No new sample folder.
 17. Envelope: mark roadmap 1.002 step 22 **Done**.
 18. Quality gates: `run-tests`; `coverage` (stmt/decision/fun_call ≥ 95%, uncovered calls ≤ 75, no gnatcov dotted-name warnings); `metrics` (CC/essential ≤ 10, nesting ≤ 4); `crap` (≤ 30, average ≤ 4); `check-encoding` last.
-19. Push and open PR closing `#<n>` only if gates passed.
+19. Push and open PR closing `#71` only if gates passed. **Done.**
