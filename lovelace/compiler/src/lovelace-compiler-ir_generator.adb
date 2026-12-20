@@ -29,7 +29,6 @@ package body Lovelace.Compiler.Ir_Generator is
    use type Lovelace.Compiler.Types.Type_Kind;
    use type Lovelace.Lir.Subroutines.Subroutine_Flags;
    use type Lovelace.Lir.Types.Value_Type;
-   use type Source.Source_Span;
    use type Ast.Expression_Access;
 
    --  One flattened subroutine slot in the combined LIR module.
@@ -290,6 +289,13 @@ package body Lovelace.Compiler.Ir_Generator is
       return Generate_Result;
    --  Call_Expression as a valued call (results left on the stack).
 
+   function Lower_Call_Or_Index_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Lower a valued call or VARIABLE[INDEX].
+
    function Yielding_Expression_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)
       return Lovelace_Types.Lovelace_Type;
@@ -307,6 +313,11 @@ package body Lovelace.Compiler.Ir_Generator is
      (The_Expression : Ast.Expression; Locals : Local_Map)
       return Lovelace_Types.Lovelace_Type;
    --  Declared return type of a Call_Expression (Unknown when unresolved).
+
+   function Call_Or_Index_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type;
+   --  Result type of a valued call or VARIABLE[INDEX].
 
    function Name_Reference_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)
@@ -559,12 +570,19 @@ package body Lovelace.Compiler.Ir_Generator is
 
    function Same_Size_Group
      (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean;
-   --  Consecutive sized arrays that share one SIZE expression span.
+   --  Consecutive sized arrays that share one declaration-group SIZE id.
 
    function Slot_Size_Of
      (Element : Lovelace.Compiler.Types.Type_Expression)
       return Interfaces.Integer_64;
    --  Payload slot size: 4 for 32-bit-or-narrow / f32, 8 for i64 / u64 / f64.
+
+   type Element_Layout is (Narrow, Wide_Integer, Single_Float, Wide_Float);
+   --  Storage class for an array element: 32-bit slot, i64/u64, f32, or f64.
+
+   function Layout_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression) return Element_Layout;
+   --  Map Element onto its payload layout.
 
    function Load_Opcode_Of
      (Element : Lovelace.Compiler.Types.Type_Expression)
@@ -994,11 +1012,8 @@ package body Lovelace.Compiler.Ir_Generator is
          when Ast.Block_Expression | Ast.Loop_Expression =>
             return Yielding_Expression_Type (The_Expression, Locals);
 
-         when Ast.Call_Expression                        =>
-            return Call_Expression_Type (The_Expression, Locals);
-
-         when Ast.Index_Expression                       =>
-            return Index_Expression_Type (The_Expression, Locals);
+         when Ast.Call_Expression | Ast.Index_Expression =>
+            return Call_Or_Index_Expression_Type (The_Expression, Locals);
       end case;
    end Expression_Type;
 
@@ -1032,6 +1047,16 @@ package body Lovelace.Compiler.Ir_Generator is
 
       return Lovelace_Types.Unknown_Type;
    end Call_Expression_Type;
+
+   function Call_Or_Index_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type is
+   begin
+      if The_Expression.Kind = Ast.Call_Expression then
+         return Call_Expression_Type (The_Expression, Locals);
+      end if;
+      return Index_Expression_Type (The_Expression, Locals);
+   end Call_Or_Index_Expression_Type;
 
    function Failure
      (Code   : Ir_Generator_Error_Code;
@@ -1279,6 +1304,9 @@ package body Lovelace.Compiler.Ir_Generator is
       function Store_Target (Index : Positive) return Generate_Result;
       --  Store the value currently on the stack into Targets(Index).
 
+      function Lower_Paired_Assignment return Generate_Result;
+      --  Lower each Targets(i) := Values(i) pair when the counts match.
+
       function Store_Target (Index : Positive) return Generate_Result is
          The_Target  : constant Ast.Assignment_Target :=
            Ast.Element (The_Assignment.Targets, Index);
@@ -1314,8 +1342,10 @@ package body Lovelace.Compiler.Ir_Generator is
                return Success;
          end case;
       end Store_Target;
-   begin
-      if Target_Count = Value_Count then
+
+      function Lower_Paired_Assignment return Generate_Result is
+         Pair_Result : Generate_Result;
+      begin
          for Index in 1 .. Target_Count loop
             declare
                The_Target  : constant Ast.Assignment_Target :=
@@ -1360,15 +1390,15 @@ package body Lovelace.Compiler.Ir_Generator is
                      null;
                end case;
 
-               Rhs_Result :=
+               Pair_Result :=
                  Lower_Expression
                    (Ast.Element (The_Assignment.Values, Index),
                     Locals,
                     Lir_Subroutine,
                     Rhs_Context);
-               case Rhs_Result.Ok is
+               case Pair_Result.Ok is
                   when False =>
-                     return Rhs_Result;
+                     return Pair_Result;
 
                   when True  =>
                      null;
@@ -1390,6 +1420,10 @@ package body Lovelace.Compiler.Ir_Generator is
             end;
          end loop;
          return Success;
+      end Lower_Paired_Assignment;
+   begin
+      if Target_Count = Value_Count then
+         return Lower_Paired_Assignment;
       end if;
 
       case Value_Count is
@@ -1850,13 +1884,10 @@ package body Lovelace.Compiler.Ir_Generator is
               Lower_Yielding_Expression
                 (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.Call_Expression                        =>
+         when Ast.Call_Expression | Ast.Index_Expression =>
             return
-              Lower_Call_Expression (The_Expression, Locals, Lir_Subroutine);
-
-         when Ast.Index_Expression                       =>
-            return
-              Lower_Index_Expression (The_Expression, Locals, Lir_Subroutine);
+              Lower_Call_Or_Index_Expression
+                (The_Expression, Locals, Lir_Subroutine);
       end case;
    end Lower_Expression;
 
@@ -1891,6 +1922,18 @@ package body Lovelace.Compiler.Ir_Generator is
            Lir_Subroutine  => Lir_Subroutine,
            Discard_Results => False);
    end Lower_Call_Expression;
+
+   function Lower_Call_Or_Index_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result is
+   begin
+      if The_Expression.Kind = Ast.Call_Expression then
+         return Lower_Call_Expression (The_Expression, Locals, Lir_Subroutine);
+      end if;
+      return Lower_Index_Expression (The_Expression, Locals, Lir_Subroutine);
+   end Lower_Call_Or_Index_Expression;
 
    function Lower_If_Expression
      (The_Expression : Ast.Expression;
@@ -3934,78 +3977,65 @@ package body Lovelace.Compiler.Ir_Generator is
    function Same_Size_Group
      (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean is
    begin
-      return
-        Left.Parameter_Type.Kind = Lovelace.Compiler.Types.Array_Kind
-        and then Right.Parameter_Type.Kind = Lovelace.Compiler.Types.Array_Kind
-        and then Left.Size.Present
-        and then Right.Size.Present
-        and then Left.Size.Value.Span = Right.Size.Value.Span;
+      return Left.Size_Group > 0 and then Left.Size_Group = Right.Size_Group;
    end Same_Size_Group;
+
+   function Layout_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression) return Element_Layout
+   is
+   begin
+      if Element.Kind = Lovelace.Compiler.Types.Float_Kind then
+         if Element.Float_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
+            return Wide_Float;
+         end if;
+         return Single_Float;
+      end if;
+
+      if Element.Kind = Lovelace.Compiler.Types.Integer_Kind
+        and then Element.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_64
+      then
+         return Wide_Integer;
+      end if;
+
+      return Narrow;
+   end Layout_Of;
 
    function Slot_Size_Of
      (Element : Lovelace.Compiler.Types.Type_Expression)
-      return Interfaces.Integer_64 is
+      return Interfaces.Integer_64
+   is
+      Slot_Sizes : constant array (Element_Layout) of Interfaces.Integer_64 :=
+        [Narrow => 4, Wide_Integer => 8, Single_Float => 4, Wide_Float => 8];
    begin
-      case Element.Kind is
-         when Lovelace.Compiler.Types.Integer_Kind =>
-            if Element.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
-               return 8;
-            end if;
-            return 4;
-
-         when Lovelace.Compiler.Types.Float_Kind   =>
-            if Element.Float_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
-               return 8;
-            end if;
-            return 4;
-
-         when others                               =>
-            return 4;
-      end case;
+      return Slot_Sizes (Layout_Of (Element));
    end Slot_Size_Of;
 
    function Load_Opcode_Of
      (Element : Lovelace.Compiler.Types.Type_Expression)
-      return Lovelace.Lir.Opcodes.Opcode is
+      return Lovelace.Lir.Opcodes.Opcode
+   is
+      Load_Ops :
+        constant array (Element_Layout) of Lovelace.Lir.Opcodes.Opcode :=
+          [Narrow       => Lovelace.Lir.Opcodes.I32_Load,
+           Wide_Integer => Lovelace.Lir.Opcodes.I64_Load,
+           Single_Float => Lovelace.Lir.Opcodes.F32_Load,
+           Wide_Float   => Lovelace.Lir.Opcodes.F64_Load];
    begin
-      case Element.Kind is
-         when Lovelace.Compiler.Types.Integer_Kind =>
-            if Element.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
-               return Lovelace.Lir.Opcodes.I64_Load;
-            end if;
-            return Lovelace.Lir.Opcodes.I32_Load;
-
-         when Lovelace.Compiler.Types.Float_Kind   =>
-            if Element.Float_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
-               return Lovelace.Lir.Opcodes.F64_Load;
-            end if;
-            return Lovelace.Lir.Opcodes.F32_Load;
-
-         when others                               =>
-            return Lovelace.Lir.Opcodes.I32_Load;
-      end case;
+      return Load_Ops (Layout_Of (Element));
    end Load_Opcode_Of;
 
    function Store_Opcode_Of
      (Element : Lovelace.Compiler.Types.Type_Expression)
-      return Lovelace.Lir.Opcodes.Opcode is
+      return Lovelace.Lir.Opcodes.Opcode
+   is
+      Store_Ops :
+        constant array (Element_Layout) of Lovelace.Lir.Opcodes.Opcode :=
+          [Narrow       => Lovelace.Lir.Opcodes.I32_Store,
+           Wide_Integer => Lovelace.Lir.Opcodes.I64_Store,
+           Single_Float => Lovelace.Lir.Opcodes.F32_Store,
+           Wide_Float   => Lovelace.Lir.Opcodes.F64_Store];
    begin
-      case Element.Kind is
-         when Lovelace.Compiler.Types.Integer_Kind =>
-            if Element.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
-               return Lovelace.Lir.Opcodes.I64_Store;
-            end if;
-            return Lovelace.Lir.Opcodes.I32_Store;
-
-         when Lovelace.Compiler.Types.Float_Kind   =>
-            if Element.Float_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
-               return Lovelace.Lir.Opcodes.F64_Store;
-            end if;
-            return Lovelace.Lir.Opcodes.F32_Store;
-
-         when others                               =>
-            return Lovelace.Lir.Opcodes.I32_Store;
-      end case;
+      return Store_Ops (Layout_Of (Element));
    end Store_Opcode_Of;
 
    procedure Append_Element_Narrow

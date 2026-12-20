@@ -187,14 +187,16 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
    end Image;
 
    function Integer_Class_Image (The_Type : Lovelace_Type) return String is
-      Sign : constant String :=
+      Sign     : constant String :=
         (if The_Type.Expression.The_Signedness = Types.Unsigned
          then "unsigned "
          else "");
-      Size : constant String :=
+      Bit_Text : constant String :=
+        Bits_Image (The_Type.Expression.Integer_Bit_Size);
+      Size     : constant String :=
         (if The_Type.Expression.Integer_Bit_Size = Types.Bits_32
          then ""
-         else "<" & Bits_Image (The_Type.Expression.Integer_Bit_Size) & ">");
+         else "<" & Bit_Text & ">");
    begin
       return Sign & "integer" & Size;
    end Integer_Class_Image;

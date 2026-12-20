@@ -3,6 +3,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with AUnit.Assertions;
+with GNAT.OS_Lib;
 
 with Lovelace.Lir.Binary;
 with Lovelace.Lir.Modules;
@@ -227,6 +228,50 @@ package body Lovelace.Main.Tests.Compile_Run is
       AUnit.Assertions.Assert
         (not Contains (Ada.Strings.Unbounded.To_String (Restored.Stdout), "LIR up to date, skipping frontend"),
          "returning to default regenerates LIR");
+
+      Write_Source (Stamp, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" & ASCII.LF);
+      declare
+         Long_Stamp : constant Run_Result :=
+           Run_Compile
+             (Work, Make_Args (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+      begin
+         AUnit.Assertions.Assert
+           (Long_Stamp.Ok,
+            "overlong stamp rebuilds: " & Ada.Strings.Unbounded.To_String (Long_Stamp.Stderr));
+         AUnit.Assertions.Assert (Contains (Support.Read_File (Stamp), "on"), "overlong stamp rewritten");
+      end;
+
+      Ada.Directories.Delete_File (Stamp);
+      Write_Source (Stamp, "on" & ASCII.LF);
+      GNAT.OS_Lib.Set_Non_Readable (Stamp);
+      if not GNAT.OS_Lib.Is_Readable_File (Stamp) then
+         declare
+            Unreadable : constant Run_Result :=
+              Run_Compile
+                (Work,
+                 Make_Args
+                   (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+         begin
+            AUnit.Assertions.Assert
+              (not Contains
+                 (Ada.Strings.Unbounded.To_String (Unreadable.Stdout),
+                  "up to date, skipping backend"),
+               "unreadable stamp does not skip backend");
+         end;
+      end if;
+      GNAT.OS_Lib.Set_Readable (Stamp);
+      Ada.Directories.Delete_File (Stamp);
+      Ada.Directories.Create_Directory (Stamp);
+      declare
+         Dir_Stamp : constant Run_Result :=
+           Run_Compile
+             (Work, Make_Args (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+      begin
+         AUnit.Assertions.Assert (not Dir_Stamp.Ok, "stamp directory fails write");
+         AUnit.Assertions.Assert
+           (Contains (Ada.Strings.Unbounded.To_String (Dir_Stamp.Stderr), "failed to write"),
+            "reports stamp write failure");
+      end;
       Remove (Work);
    end Test_Array_Bound_Checks;
 

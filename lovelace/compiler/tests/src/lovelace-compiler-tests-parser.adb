@@ -262,59 +262,101 @@ package body Lovelace.Compiler.Tests.Parser is
 
    procedure Test_Array_Syntax (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Local_Source   : constant String :=
+      Local_Source      : constant String :=
         "program P is declare A, B : array<integer>[4]; U : array<boolean>;"
         & " begin A[0] := 1; B[1] := A[0]; end.";
-      Param_Source   : constant String :=
+      Param_Source      : constant String :=
         "module M is procedure Take(V : array<unsigned integer<8>>) is begin"
         & " end; end.";
-      Nested_Source  : constant String :=
+      Nested_Source     : constant String :=
         "program P is begin declare Inner : array<float<32>>[2]; begin"
         & " Inner[0] := 1; end; end.";
-      Multi_Source   : constant String :=
+      Multi_Source      : constant String :=
         "program P is declare A : array<integer>[2]; X : integer; begin"
         & " A[0], X := 1, 2; end.";
-      Local_Mod      : constant Ast.Module :=
+      Local_Mod         : constant Ast.Module :=
         Support.Must_Parse (Local_Source, "array locals");
-      Param_Mod      : constant Ast.Module :=
+      Param_Mod         : constant Ast.Module :=
         Support.Must_Parse (Param_Source, "array param");
-      Nested_Mod     : constant Ast.Module :=
+      Nested_Mod        : constant Ast.Module :=
         Support.Must_Parse (Nested_Source, "nested array local");
-      Multi_Mod      : constant Ast.Module :=
+      Multi_Mod         : constant Ast.Module :=
         Support.Must_Parse (Multi_Source, "indexed multi-assign");
-      Sized_Param    :
+      Sized_Param       :
         constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
           Support.Must_Fail_Parse
             ("module M is procedure Bad(V : array<integer>[4]) is begin"
              & " end; end.",
              "sized array param");
-      Empty_Brackets :
+      Empty_Brackets    :
         constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
           Support.Must_Fail_Parse
             ("program P is declare A : array<integer>[]; begin end.",
              "empty array brackets");
-      Missing_Close  :
+      Missing_Close     :
         constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
           Support.Must_Fail_Parse
             ("program P is declare A : array<integer>[4; begin end.",
              "missing array size bracket");
-      Missing_Index  :
+      Missing_Index     :
         constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
           Support.Must_Fail_Parse
             ("program P is declare A : array<integer>[2]; begin A[0 := 1;"
              & " end.",
              "missing index bracket");
-      Nested_Index   :
+      Nested_Index      :
         constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
           Support.Must_Fail_Parse
             ("program P is declare A : array<integer>[2]; begin A[0][1] :="
              & " 1; end.",
              "nested index");
-      Nested_Type    :
+      Nested_Type       :
         constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
           Support.Must_Fail_Parse
             ("program P is declare A : array<array<integer>>[2]; begin end.",
              "nested array type");
+      Nested_Expr       :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<integer>[2]; X : integer; begin"
+             & " X := A[0][1]; end.",
+             "nested index expression");
+      Sized_Scalar      :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : integer[2]; begin end.",
+             "sized scalar local");
+      Cast_Array_Size   :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare X : integer; begin"
+             & " X := cast<array<integer>[2]>(1); end.",
+             "cast array size suffix");
+      Return_Array_Size :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("module M is function F() returns array<integer>[2] is 1; end.",
+             "return array size suffix");
+      Returns_Eof       :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("module M is function F(X : integer) returns integer",
+             "returns at end of input");
+      Missing_Less      :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array integer>[2]; begin end.",
+             "array type missing <");
+      Missing_Greater   :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<integer[2]; begin end.",
+             "array type missing >");
+      Bad_Element       :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A : array<+]>[2]; begin end.",
+             "array type bad element");
    begin
       declare
          Locals : constant Ast.Local_Sequence :=
@@ -434,6 +476,18 @@ package body Lovelace.Compiler.Tests.Parser is
          1,
          Lovelace.Compiler.Parser.Illegal_Array_Declaration,
          "nested array type code");
+      Support.Assert_Parser_Error_Count
+        (Nested_Expr, 1, "nested index expression");
+      Support.Assert_Parser_Error_Count (Sized_Scalar, 1, "sized scalar");
+      Support.Assert_Parser_Error_Count
+        (Cast_Array_Size, 1, "cast array size");
+      Support.Assert_Parser_Error_Count
+        (Return_Array_Size, 1, "return array size");
+      Support.Assert_Parser_Error_Count (Returns_Eof, 1, "returns eof");
+      Support.Assert_Parser_Error_Count (Missing_Less, 1, "array missing <");
+      Support.Assert_Parser_Error_Count
+        (Missing_Greater, 1, "array missing >");
+      Support.Assert_Parser_Error_Count (Bad_Element, 1, "array bad element");
    end Test_Array_Syntax;
 
    procedure Test_Assignment_Statements (The_Test : in out Fixture) is
@@ -1196,6 +1250,10 @@ package body Lovelace.Compiler.Tests.Parser is
         ("program P is declare X : integer; begin X := cast<integer>(1; end.",
          Compiler_Parser.Unexpected_Token,
          "cast missing )");
+      Assert_Parse_Error
+        ("program P is declare X : integer; begin X := cast<(1); end.",
+         Compiler_Parser.Unexpected_Token,
+         "cast missing type");
    end Test_Cast_Expressions;
 
    procedure Test_Comments (The_Test : in out Fixture) is
@@ -2340,6 +2398,21 @@ package body Lovelace.Compiler.Tests.Parser is
           Support.Must_Fail_Parse
             ("program P is declare A, X : boolean; begin if A then X := true elsif A then X := false; end.",
              "if missing semi before elsif");
+      Elsif_No_Cond :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A, X : boolean; begin if A then X := true; elsif then X := false; end.",
+             "if missing elsif condition");
+      Elsif_No_Then :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A, B, X : boolean; begin if A then X := true; elsif B X := false; end.",
+             "if missing elsif then");
+      Elsif_No_Body :
+        constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+          Support.Must_Fail_Parse
+            ("program P is declare A, B, X : boolean; begin if A then X := true; elsif B then end.",
+             "if missing elsif body");
       Full_Module   : constant Ast.Module :=
         Support.Must_Parse (Full_Source, "if full");
       Nested_Module : constant Ast.Module :=
@@ -2427,6 +2500,12 @@ package body Lovelace.Compiler.Tests.Parser is
          1,
          Lovelace.Compiler.Parser.Unexpected_Token,
          "if missing semi before elsif code");
+      Support.Assert_Parser_Error_Count
+        (Elsif_No_Cond, 1, "if missing elsif condition");
+      Support.Assert_Parser_Error_Count
+        (Elsif_No_Then, 1, "if missing elsif then");
+      Support.Assert_Parser_Error_Count
+        (Elsif_No_Body, 1, "if missing elsif body");
    end Test_If_Statements;
 
    procedure Test_Incomplete_Input (The_Test : in out Fixture) is
@@ -2907,6 +2986,18 @@ package body Lovelace.Compiler.Tests.Parser is
         Support.Must_Fail_Parse
           ("module M is function F() returns integer is X",
            "eof after name primary (Starts_Call look-ahead)");
+      Trunc_Dot  : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is function F() returns integer is Foo.",
+           "truncated dotted callee after '.'");
+      Dot_Not_Id : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is function F() returns integer is Foo.1()",
+           "dotted callee after '.' is not an identifier");
+      Cmp_Eof    : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
+        Support.Must_Fail_Parse
+          ("module M is function F() returns boolean is 1 < 2",
+           "comparison look-ahead at EOF");
       Eof_Assign : constant Lovelace.Compiler.Parser.Parser_Error_Sequence :=
         Support.Must_Fail_Parse
           ("module M is procedure Run() is declare X, Y : integer; begin X, Y",
@@ -2931,6 +3022,12 @@ package body Lovelace.Compiler.Tests.Parser is
       Assign     : Ast.Statement;
    begin
       Support.Assert_Parser_Error_Count (Eof_Name, 1, "eof name primary");
+      Support.Assert_Parser_Error_Count
+        (Trunc_Dot, 1, "truncated dotted callee");
+      Support.Assert_Parser_Error_Count
+        (Dot_Not_Id, 1, "dotted callee not identifier");
+      Support.Assert_Parser_Error_Count
+        (Cmp_Eof, 1, "comparison look-ahead eof");
       Support.Assert_Parser_Error_Count (Eof_Assign, 1, "eof assign targets");
       Support.Assert_Parser_Error_Count (Eof_Comma, 1, "eof assign comma");
       Support.Assert_Parser_Error_Count (Bad_Assign, 1, "assign then end");
@@ -2998,6 +3095,10 @@ package body Lovelace.Compiler.Tests.Parser is
         ("module M is procedure M() is begin end; end.",
          Compiler_Parser.Name_Clash,
          "procedure named like module");
+      Assert_Parse_Error
+        ("module M is function M(X : integer) returns integer is X; end.",
+         Compiler_Parser.Name_Clash,
+         "function named like module");
       Assert_Parse_Error
         ("module M is procedure A() is begin end; procedure B() is declare A : integer; begin end; end.",
          Compiler_Parser.Name_Clash,

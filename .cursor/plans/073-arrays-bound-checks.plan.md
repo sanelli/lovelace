@@ -52,10 +52,10 @@ todos:
     status: completed
   - id: "17"
     content: "17. Quality gates: run-tests; coverage (statement >= 97%, decision >= 95%, fun_call >= 97%, uncovered calls <= 55, no gnatcov dotted-name warnings); metrics (CC/essential <= 10, nesting <= 4); crap (<= 15, average <= 3); check-encoding last."
-    status: pending
+    status: completed
   - id: "18"
     content: "18. Push and open PR closing #<n> only if gates passed."
-    status: pending
+    status: completed
 isProject: false
 ---
 
@@ -261,5 +261,5 @@ Update in the same work: grammar, parser, tokenizer, semantics, diagnostics, IR,
 14. Augusta `std.arrays` + closed intrinsic table; light IO sample growth. **Done.**
 15. Docs (grammar, parser, semantics, diagnostics including temporary `LV90001`, IR, LIR, codegen, CLI, augusta, samples) + TextMate `.love` / `.tlir` fixtures. **Done.**
 16. Envelope: mark roadmap 1.002 step 23 **Done**. **Done.**
-17. Quality gates: `run-tests`; `coverage` (statement ≥ 97%, decision ≥ 95%, fun_call ≥ 97%, uncovered calls ≤ 55, no gnatcov dotted-name warnings); `metrics` (CC/essential ≤ 10, nesting ≤ 4); `crap` (≤ 15, average ≤ 3); `check-encoding` last.
-18. Push and open PR closing `#73` only if gates passed.
+17. Quality gates: `run-tests`; `coverage` (statement ≥ 97%, decision ≥ 95%, fun_call ≥ 97%, uncovered calls ≤ 55, no gnatcov dotted-name warnings); `metrics` (CC/essential ≤ 10, nesting ≤ 4); `crap` (≤ 15, average ≤ 3); `check-encoding` last. **Done.**
+18. Push and open PR closing `#73` only if gates passed. **Done.**

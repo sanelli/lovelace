@@ -2346,6 +2346,42 @@ package body Lovelace.Compiler.Tests.Backend is
                "intrinsic table miss",
                "print empty mismatch: detail");
       end case;
+
+      declare
+         Length_Params : Types.Parameter_Sequence := Types.Empty_Sequence;
+         Length_Rets   : Types.Value_Type_Sequence := Types.Empty_Sequence;
+         Length_Module : Modules.Module := Modules.Create ("std.arrays");
+         Length_Sub    : Subroutines.Subroutine;
+      begin
+         Types.Append (Length_Params, "values", Types.I64);
+         Types.Append (Length_Rets, Types.U32);
+         Length_Sub :=
+           Subroutines.Create
+             (The_Signature =>
+                (Name         =>
+                   Ada.Strings.Unbounded.To_Unbounded_String ("length"),
+                 Return_Types => Length_Rets,
+                 Parameters   => Length_Params),
+              Flags        => 0);
+         Subroutines.Set_Intrinsic (Length_Sub);
+         Modules.Append_Subroutine (Length_Module, Length_Sub);
+         Wat_Out := Wat_Backend.Emit_Wat (Length_Module);
+         case Wat_Out.Ok is
+            when True  =>
+               AUnit.Assertions.Assert
+                 (False, "length intrinsic: expected failure");
+
+            when False =>
+               AUnit.Assertions.Assert
+                 (Wat_Out.Error.Code
+                  = Lovelace.Compiler.Backend.Internal_Error,
+                  "length intrinsic: code");
+               Assert_Contains
+                 (Ada.Strings.Unbounded.To_String (Wat_Out.Error.Detail),
+                  "length intrinsic is lowered in IR",
+                  "length intrinsic: detail");
+         end case;
+      end;
    end Test_Native_Print_Signature_Mismatch;
 
    procedure Test_Noop_Body (The_Test : in out Fixture) is

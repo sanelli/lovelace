@@ -74,7 +74,7 @@ package Lovelace.Compiler.Ast is
    --  @enum Cast_Expression `cast<TYPE>(Operand)`.
    --  @enum Block_Expression Value-yielding `using`/`declare`/`begin`/`end` block.
    --  @enum Loop_Expression Value-yielding while/for/do-while/repeat/forever.
-   --  @enum Call_Expression Qualified `MODULE.SUBROUTINE(Ã¢ÂÂ¦)` as a value.
+   --  @enum Call_Expression Qualified `MODULE.SUBROUTINE(...)` as a value.
    --  @enum Index_Expression `VARIABLE[INDEX]`.
    type Expression_Kind is
      (Integer_Literal,
@@ -436,12 +436,14 @@ package Lovelace.Compiler.Ast is
    --  @field Filename Optional shared filename from the name token.
    --  @field Parameter_Type Frontend type expression.
    --  @field Size Optional SIZE expression for `array<T>[SIZE]` (absent otherwise).
+   --  @field Size_Group Shared declaration-group id for `A, B : array<T>[SIZE]`; 0 when ungrouped.
    type Local_Variable is record
       Parameter_Name : Ada.Strings.Unbounded.Unbounded_String;
       Name_Span      : Source.Source_Span;
       Filename       : Source.Filename_Option;
       Parameter_Type : Types.Type_Expression;
       Size           : Expression_Option := (Present => False);
+      Size_Group     : Natural := 0;
    end record;
 
    --  Ordered list of locals on a block.

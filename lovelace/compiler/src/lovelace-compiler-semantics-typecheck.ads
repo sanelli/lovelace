@@ -131,7 +131,7 @@ package Lovelace.Compiler.Semantics.Typecheck is
 
    --  Legality of `cast<Target>(Source)` per the explicit cast matrix.
    --  Same-concrete casts are legal (callers emit Redundant_Cast). Foldable integer-literal
-   --  out-of-range into an integer target fails; boolean/unit â numeric fails.
+   --  out-of-range into an integer target fails; boolean/unit <-> numeric fails.
    --  @param Source Type of the cast operand.
    --  @param Target Syntactic cast target type.
    --  @return Target type (or Unknown cascade), or failure.

@@ -502,6 +502,12 @@ package body Lovelace.Compiler.Parser is
      (The_Cursor  : in out Cursor;
       Source_Text : String;
       Names       : in out Pending_Name_Vectors.Vector) return Step_Result;
+   function Parse_Optional_Index
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Current        : Tokens.Token;
+      The_Expression : in out Ast.Expression) return Step_Result;
+   --  If Peek is `[`, parse VARIABLE[INDEX] and reject a second `[`.
    function Parse_Optional_Version
      (The_Cursor  : in out Cursor;
       Source_Text : String;
@@ -1353,11 +1359,9 @@ package body Lovelace.Compiler.Parser is
 
    function Last_Consumed_Is_Semicolon (The_Cursor : Cursor) return Boolean is
    begin
-      pragma Annotate (Xcov, Exempt_On, "Next_Index <= 1 before any Consume");
       if The_Cursor.Next_Index <= 1 then
          return False;
       end if;
-      pragma Annotate (Xcov, Exempt_Off);
       declare
          Last : constant Tokens.Token :=
            Tokens.Element (The_Cursor.Token_List, The_Cursor.Next_Index - 1);
@@ -1387,11 +1391,9 @@ package body Lovelace.Compiler.Parser is
    is
       Unused_Op : Ast.Binary_Operator;
    begin
-      pragma Annotate (Xcov, Exempt_On, "comparison look-ahead at EOF");
       if At_End (The_Cursor) then
          return (Ok => True);
       end if;
-      pragma Annotate (Xcov, Exempt_Off);
 
       declare
          Next : constant Tokens.Token := Peek (The_Cursor);
@@ -1590,9 +1592,6 @@ package body Lovelace.Compiler.Parser is
          begin
             if Is_Punctuation (Current, Tokens.Full_Stop) then
                Offset := Offset + 1;
-               pragma
-                 Annotate
-                   (Xcov, Exempt_On, "truncated dotted callee after '.'");
                if not Has_Token_At (The_Cursor, Offset) then
                   return False;
                end if;
@@ -1605,7 +1604,6 @@ package body Lovelace.Compiler.Parser is
                      return False;
                   end if;
                end;
-               pragma Annotate (Xcov, Exempt_Off);
                Saw_Dot := True;
                Offset := Offset + 1;
             elsif Is_Punctuation (Current, Tokens.Left_Parenthesis) then
@@ -1615,12 +1613,7 @@ package body Lovelace.Compiler.Parser is
             end if;
          end;
       end loop;
-      pragma Annotate (Xcov, Exempt_On, "EOF during call look-ahead");
-      if True then
-         return False;
-      end if;
-      pragma Annotate (Xcov, Exempt_Off);
-      raise Program_Error;
+      return False;
    end Starts_Call_Expression;
 
    function Starts_Loop_Lead_In (The_Cursor : Cursor) return Boolean is
@@ -2259,53 +2252,9 @@ package body Lovelace.Compiler.Parser is
            Current.Span,
            Current.Filename);
 
-      if At_End (The_Cursor)
-        or else not Is_Punctuation (Peek (The_Cursor), Tokens.Left_Bracket)
-      then
-         return (Ok => True);
-      end if;
-
-      declare
-         Index_Expr : Ast.Expression;
-         Step       : Step_Result;
-      begin
-         Step :=
-           Parse_Bracketed_Expression (The_Cursor, Source_Text, Index_Expr);
-         case Step.Ok is
-            when False =>
-               return Step;
-
-            when True  =>
-               null;
-         end case;
-
-         if not At_End (The_Cursor)
-           and then Is_Punctuation (Peek (The_Cursor), Tokens.Left_Bracket)
-         then
-            declare
-               Nested : constant Tokens.Token := Peek (The_Cursor);
-            begin
-               return
-                 Make_Failure
-                   (Code     => Unexpected_Token,
-                    Span     => Nested.Span,
-                    Filename => Nested.Filename,
-                    Detail   =>
-                      "nested array indexing is not supported, found "
-                      & Describe_Token (Source_Text, Nested));
-            end;
-         end if;
-
-         The_Expression :=
-           Ast.Make_Index_Expression
-             (Name     => Tokens.Lexeme (Source_Text, Current),
-              Index    => Index_Expr,
-              Span     =>
-                (First => Current.Span.First,
-                 Last  => The_Cursor.Last_Consumed_Span.Last),
-              Filename => Current.Filename);
-         return (Ok => True);
-      end;
+      return
+        Parse_Optional_Index
+          (The_Cursor, Source_Text, Current, The_Expression);
    end Parse_Identifier_Or_Call_Primary;
 
    function Parse_Group_Primary
@@ -2892,14 +2841,15 @@ package body Lovelace.Compiler.Parser is
       Source_Text : String;
       The_Body    : out Ast.Block) return Step_Result
    is
-      Unit_Name      : constant String :=
+      Unit_Name       : constant String :=
         Unbounded_Text (The_Cursor.Unit_Name);
-      Procedure_Name : constant String :=
+      Procedure_Name  : constant String :=
         Unbounded_Text (The_Cursor.Procedure_Name);
-      Locals         : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
-      Usings         : Ast.Using_Sequence := Ast.Empty_Using_Sequence;
-      Statements     : Ast.Statement_Sequence := Ast.Empty_Body;
-      Step           : Step_Result;
+      Locals          : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
+      Usings          : Ast.Using_Sequence := Ast.Empty_Using_Sequence;
+      Statements      : Ast.Statement_Sequence := Ast.Empty_Body;
+      Next_Size_Group : Natural := 0;
+      Step            : Step_Result;
 
       function Bind_Local_Name
         (Name      : String;
@@ -2945,12 +2895,90 @@ package body Lovelace.Compiler.Parser is
          return (Ok => True);
       end Bind_Local_Name;
 
-      function Parse_Variable_Declaration return Step_Result is
-         Names     : Pending_Name_Vectors.Vector;
-         The_Type  : Types.Type_Expression;
-         Size_Opt  : Ast.Expression_Option := (Present => False);
+      function Parse_Optional_Array_Size
+        (The_Type : Types.Type_Expression;
+         Size_Opt : out Ast.Expression_Option) return Step_Result;
+      --  Optional `[SIZE]` after `array<T>`; reject brackets on a scalar type.
+
+      function Parse_Optional_Array_Size
+        (The_Type : Types.Type_Expression;
+         Size_Opt : out Ast.Expression_Option) return Step_Result
+      is
          Size_Expr : Ast.Expression;
-         Name_Tok  : Tokens.Token := Dummy_Identifier;
+      begin
+         Size_Opt := (Present => False);
+         if At_End (The_Cursor)
+           or else not Is_Punctuation (Peek (The_Cursor), Tokens.Left_Bracket)
+         then
+            return (Ok => True);
+         end if;
+
+         if The_Type.Kind /= Types.Array_Kind then
+            declare
+               Found : constant Tokens.Token := Peek (The_Cursor);
+            begin
+               return
+                 Make_Failure
+                   (Code     => Unexpected_Token,
+                    Span     => Found.Span,
+                    Filename => Found.Filename,
+                    Detail   =>
+                      "expected "";"", found "
+                      & Describe_Token (Source_Text, Found));
+            end;
+         end if;
+
+         if Has_Token_At (The_Cursor, 1)
+           and then Is_Punctuation
+                      (Peek_At (The_Cursor, 1), Tokens.Right_Bracket)
+         then
+            declare
+               Open_Bracket : constant Tokens.Token := Peek (The_Cursor);
+            begin
+               Advance (The_Cursor);
+               declare
+                  Close_Bracket : constant Tokens.Token := Peek (The_Cursor);
+               begin
+                  Advance (The_Cursor);
+                  return
+                    Make_Failure
+                      (Code     => Illegal_Array_Declaration,
+                       Span     =>
+                         (First => Open_Bracket.Span.First,
+                          Last  => Close_Bracket.Span.Last),
+                       Filename => Open_Bracket.Filename,
+                       Detail   =>
+                         "empty array size brackets are not supported");
+               end;
+            end;
+         end if;
+
+         Step :=
+           Parse_Bracketed_Expression (The_Cursor, Source_Text, Size_Expr);
+         case Step.Ok is
+            when False =>
+               return Step;
+
+            when True  =>
+               Size_Opt := (Present => True, Value => Size_Expr);
+               return (Ok => True);
+         end case;
+      end Parse_Optional_Array_Size;
+
+      function Parse_Local_Name_List
+        (Names : out Pending_Name_Vectors.Vector) return Step_Result;
+      --  Parse `NAME { "," NAME }` before the `:` of a local declaration.
+
+      function Bind_Declared_Locals
+        (Names    : Pending_Name_Vectors.Vector;
+         The_Type : Types.Type_Expression;
+         Size_Opt : Ast.Expression_Option) return Step_Result;
+      --  Bind each parsed local and append it to the block local sequence.
+
+      function Parse_Local_Name_List
+        (Names : out Pending_Name_Vectors.Vector) return Step_Result
+      is
+         Name_Tok : Tokens.Token := Dummy_Identifier;
       begin
          loop
             Step :=
@@ -2986,6 +3014,66 @@ package body Lovelace.Compiler.Parser is
                exit;
             end if;
          end loop;
+         return (Ok => True);
+      end Parse_Local_Name_List;
+
+      function Bind_Declared_Locals
+        (Names    : Pending_Name_Vectors.Vector;
+         The_Type : Types.Type_Expression;
+         Size_Opt : Ast.Expression_Option) return Step_Result
+      is
+         Size_Group : Natural := 0;
+      begin
+         case Size_Opt.Present is
+            when True  =>
+               Next_Size_Group := Next_Size_Group + 1;
+               Size_Group := Next_Size_Group;
+
+            when False =>
+               null;
+         end case;
+
+         for Index in Names.First_Index .. Names.Last_Index loop
+            declare
+               Pending : constant Pending_Name := Names.Element (Index);
+               Name    : constant String :=
+                 Ada.Strings.Unbounded.To_String (Pending.Name);
+            begin
+               Step :=
+                 Bind_Local_Name (Name, Pending.Name_Span, Pending.Filename);
+               case Step.Ok is
+                  when False =>
+                     return Step;
+
+                  when True  =>
+                     Ast.Append
+                       (Sequence  => Locals,
+                        The_Local =>
+                          (Parameter_Name => Pending.Name,
+                           Name_Span      => Pending.Name_Span,
+                           Filename       => Pending.Filename,
+                           Parameter_Type => The_Type,
+                           Size           => Size_Opt,
+                           Size_Group     => Size_Group));
+               end case;
+            end;
+         end loop;
+         return (Ok => True);
+      end Bind_Declared_Locals;
+
+      function Parse_Variable_Declaration return Step_Result is
+         Names    : Pending_Name_Vectors.Vector;
+         The_Type : Types.Type_Expression;
+         Size_Opt : Ast.Expression_Option := (Present => False);
+      begin
+         Step := Parse_Local_Name_List (Names);
+         case Step.Ok is
+            when False =>
+               return Step;
+
+            when True  =>
+               null;
+         end case;
 
          Step :=
            Expect_Punctuation
@@ -3014,60 +3102,14 @@ package body Lovelace.Compiler.Parser is
                Size_Opt := (Present => False);
          end case;
 
-         if not At_End (The_Cursor)
-           and then Is_Punctuation (Peek (The_Cursor), Tokens.Left_Bracket)
-         then
-            if The_Type.Kind /= Types.Array_Kind then
-               declare
-                  Found : constant Tokens.Token := Peek (The_Cursor);
-               begin
-                  return
-                    Make_Failure
-                      (Code     => Unexpected_Token,
-                       Span     => Found.Span,
-                       Filename => Found.Filename,
-                       Detail   =>
-                         "expected "";"", found "
-                         & Describe_Token (Source_Text, Found));
-               end;
-            end if;
+         Step := Parse_Optional_Array_Size (The_Type, Size_Opt);
+         case Step.Ok is
+            when False =>
+               return Step;
 
-            if Has_Token_At (The_Cursor, 1)
-              and then Is_Punctuation
-                         (Peek_At (The_Cursor, 1), Tokens.Right_Bracket)
-            then
-               declare
-                  Open_Bracket : constant Tokens.Token := Peek (The_Cursor);
-               begin
-                  Advance (The_Cursor);
-                  declare
-                     Close_Bracket : constant Tokens.Token :=
-                       Peek (The_Cursor);
-                  begin
-                     Advance (The_Cursor);
-                     return
-                       Make_Failure
-                         (Code     => Illegal_Array_Declaration,
-                          Span     =>
-                            (First => Open_Bracket.Span.First,
-                             Last  => Close_Bracket.Span.Last),
-                          Filename => Open_Bracket.Filename,
-                          Detail   =>
-                            "empty array size brackets are not supported");
-                  end;
-               end;
-            end if;
-
-            Step :=
-              Parse_Bracketed_Expression (The_Cursor, Source_Text, Size_Expr);
-            case Step.Ok is
-               when False =>
-                  return Step;
-
-               when True  =>
-                  Size_Opt := (Present => True, Value => Size_Expr);
-            end case;
-         end if;
+            when True  =>
+               null;
+         end case;
 
          Step :=
            Expect_Punctuation
@@ -3083,31 +3125,7 @@ package body Lovelace.Compiler.Parser is
                null;
          end case;
 
-         for Index in Names.First_Index .. Names.Last_Index loop
-            declare
-               Pending : constant Pending_Name := Names.Element (Index);
-               Name    : constant String :=
-                 Ada.Strings.Unbounded.To_String (Pending.Name);
-            begin
-               Step :=
-                 Bind_Local_Name (Name, Pending.Name_Span, Pending.Filename);
-               case Step.Ok is
-                  when False =>
-                     return Step;
-
-                  when True  =>
-                     Ast.Append
-                       (Sequence  => Locals,
-                        The_Local =>
-                          (Parameter_Name => Pending.Name,
-                           Name_Span      => Pending.Name_Span,
-                           Filename       => Pending.Filename,
-                           Parameter_Type => The_Type,
-                           Size           => Size_Opt));
-               end case;
-            end;
-         end loop;
-         return (Ok => True);
+         return Bind_Declared_Locals (Names, The_Type, Size_Opt);
       end Parse_Variable_Declaration;
 
       function Parse_Block_Using return Step_Result is
@@ -5063,6 +5081,58 @@ package body Lovelace.Compiler.Parser is
    end Parse_Native_Binding;
 
    --  Optional "@version" attribute; Version stays empty when absent.
+   function Parse_Optional_Index
+     (The_Cursor     : in out Cursor;
+      Source_Text    : String;
+      Current        : Tokens.Token;
+      The_Expression : in out Ast.Expression) return Step_Result
+   is
+      Index_Expr : Ast.Expression;
+      Step       : Step_Result;
+   begin
+      if At_End (The_Cursor)
+        or else not Is_Punctuation (Peek (The_Cursor), Tokens.Left_Bracket)
+      then
+         return (Ok => True);
+      end if;
+
+      Step := Parse_Bracketed_Expression (The_Cursor, Source_Text, Index_Expr);
+      case Step.Ok is
+         when False =>
+            return Step;
+
+         when True  =>
+            null;
+      end case;
+
+      if not At_End (The_Cursor)
+        and then Is_Punctuation (Peek (The_Cursor), Tokens.Left_Bracket)
+      then
+         declare
+            Nested : constant Tokens.Token := Peek (The_Cursor);
+         begin
+            return
+              Make_Failure
+                (Code     => Unexpected_Token,
+                 Span     => Nested.Span,
+                 Filename => Nested.Filename,
+                 Detail   =>
+                   "nested array indexing is not supported, found "
+                   & Describe_Token (Source_Text, Nested));
+         end;
+      end if;
+
+      The_Expression :=
+        Ast.Make_Index_Expression
+          (Name     => Tokens.Lexeme (Source_Text, Current),
+           Index    => Index_Expr,
+           Span     =>
+             (First => Current.Span.First,
+              Last  => The_Cursor.Last_Consumed_Span.Last),
+           Filename => Current.Filename);
+      return (Ok => True);
+   end Parse_Optional_Index;
+
    function Parse_Optional_Version
      (The_Cursor  : in out Cursor;
       Source_Text : String;

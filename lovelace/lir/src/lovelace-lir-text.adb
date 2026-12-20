@@ -18,6 +18,7 @@ package body Lovelace.Lir.Text is
    use type GNAT.OS_Lib.File_Descriptor;
    use type Interfaces.Unsigned_64;
    use type Modules.Module_Flags;
+   use type Opcodes.Opcode;
    use type Subroutines.Subroutine_Flags;
 
    package Source renames Lovelace.Common.Source;
@@ -76,8 +77,6 @@ package body Lovelace.Lir.Text is
    function Stack_Arithmetic_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String;
    function Stack_Compare_Token (Operation : Opcodes.Opcode) return String;
-   --  Text token for void / valued structured-if opcodes.
-   function Stack_Structured_If_Token (Operation : Opcodes.Opcode) return String;
    function Structure_Control_Token (Item : Instructions.Instruction) return String;
    --  Text form for Block / Begin_Loop / End_* / Br / Br_If / Drop.
    --  Text form for Add/Sub/Mul/Div_S/Rem_S/Mod nullary opcodes.
@@ -435,7 +434,6 @@ package body Lovelace.Lir.Text is
    end Constant_Token;
 
    function Derived_Token (Operation : Opcodes.Opcode) return String is
-      use type Opcodes.Opcode;
       Image : constant String := Ada.Characters.Handling.To_Lower (Opcodes.Opcode'Image (Operation));
    begin
       if Operation = Opcodes.Unreachable then
@@ -582,67 +580,41 @@ package body Lovelace.Lir.Text is
    end Instruction_Token;
 
    function Memory_Access_Token (Operation : Opcodes.Opcode) return String is
+      Tokens : constant array
+        (Opcodes.I32_Load8_U .. Opcodes.F64_Store) of String (1 .. 13) :=
+        [Opcodes.I32_Load8_U => "(i32.load8_u)",
+         Opcodes.I32_Store8  => "(i32.store8) ",
+         Opcodes.I32_Load    => "(i32.load)   ",
+         Opcodes.I32_Store   => "(i32.store)  ",
+         Opcodes.I64_Load    => "(i64.load)   ",
+         Opcodes.I64_Store   => "(i64.store)  ",
+         Opcodes.F32_Load    => "(f32.load)   ",
+         Opcodes.F32_Store   => "(f32.store)  ",
+         Opcodes.F64_Load    => "(f64.load)   ",
+         Opcodes.F64_Store   => "(f64.store)  "];
    begin
-      case Operation is
-         when Opcodes.I32_Load8_U =>
-            return "(i32.load8_u)";
-
-         when Opcodes.I32_Store8  =>
-            return "(i32.store8)";
-
-         when Opcodes.I32_Load    =>
-            return "(i32.load)";
-
-         when Opcodes.I32_Store   =>
-            return "(i32.store)";
-
-         when Opcodes.I64_Load    =>
-            return "(i64.load)";
-
-         when Opcodes.I64_Store   =>
-            return "(i64.store)";
-
-         when Opcodes.F32_Load    =>
-            return "(f32.load)";
-
-         when Opcodes.F32_Store   =>
-            return "(f32.store)";
-
-         when Opcodes.F64_Load    =>
-            return "(f64.load)";
-
-         when Opcodes.F64_Store   =>
-            return "(f64.store)";
-
-         when others              =>
-            return "(noop)";
-      end case;
+      if Operation in Opcodes.I32_Load8_U .. Opcodes.F64_Store then
+         return
+           Ada.Strings.Fixed.Trim (Tokens (Operation), Ada.Strings.Right);
+      end if;
+      return "(noop)";
    end Memory_Access_Token;
 
    function Memory_Helper_Token (Operation : Opcodes.Opcode) return String is
+      Tokens : constant array
+        (Opcodes.Memory_Allocate .. Opcodes.Memory_Fill) of String (1 .. 19) :=
+        [Opcodes.Memory_Allocate   => "(memory.allocate)  ",
+         Opcodes.Memory_Deallocate => "(memory.deallocate)",
+         Opcodes.Memory_Save       => "(memory.save)      ",
+         Opcodes.Memory_Restore    => "(memory.restore)   ",
+         Opcodes.Memory_Reset      => "(memory.reset)     ",
+         Opcodes.Memory_Fill       => "(memory.fill)      "];
    begin
-      case Operation is
-         when Opcodes.Memory_Allocate   =>
-            return "(memory.allocate)";
-
-         when Opcodes.Memory_Deallocate =>
-            return "(memory.deallocate)";
-
-         when Opcodes.Memory_Save       =>
-            return "(memory.save)";
-
-         when Opcodes.Memory_Restore    =>
-            return "(memory.restore)";
-
-         when Opcodes.Memory_Reset      =>
-            return "(memory.reset)";
-
-         when Opcodes.Memory_Fill       =>
-            return "(memory.fill)";
-
-         when others                    =>
-            return "(noop)";
-      end case;
+      if Operation in Opcodes.Memory_Allocate .. Opcodes.Memory_Fill then
+         return
+           Ada.Strings.Fixed.Trim (Tokens (Operation), Ada.Strings.Right);
+      end if;
+      return "(noop)";
    end Memory_Helper_Token;
 
    function Memory_Token (Operation : Opcodes.Opcode) return String is
@@ -702,127 +674,64 @@ package body Lovelace.Lir.Text is
    end Result_Clause;
 
    function Stack_Arithmetic_Token (Operation : Opcodes.Opcode) return String is
+      Tokens : constant array
+        (Opcodes.Add_I32 .. Opcodes.Mod_I32) of String (1 .. 11) :=
+        [Opcodes.Add_I32   => "(i32.add)  ",
+         Opcodes.Sub_I32   => "(i32.sub)  ",
+         Opcodes.Mul_I32   => "(i32.mul)  ",
+         Opcodes.Div_S_I32 => "(i32.div_s)",
+         Opcodes.Rem_S_I32 => "(i32.rem_s)",
+         Opcodes.Mod_I32   => "(i32.mod)  "];
    begin
-      case Operation is
-         when Opcodes.Add_I32   =>
-            return "(i32.add)";
-
-         when Opcodes.Sub_I32   =>
-            return "(i32.sub)";
-
-         when Opcodes.Mul_I32   =>
-            return "(i32.mul)";
-
-         when Opcodes.Div_S_I32 =>
-            return "(i32.div_s)";
-
-         when Opcodes.Rem_S_I32 =>
-            return "(i32.rem_s)";
-
-         when Opcodes.Mod_I32   =>
-            return "(i32.mod)";
-
-         when others            =>
-            return "(noop)";
-      end case;
+      if Operation in Opcodes.Add_I32 .. Opcodes.Mod_I32 then
+         return
+           Ada.Strings.Fixed.Trim (Tokens (Operation), Ada.Strings.Right);
+      end if;
+      return "(noop)";
    end Stack_Arithmetic_Token;
 
    function Stack_Boolean_Token (Operation : Opcodes.Opcode) return String is
+      Tokens : constant array
+        (Opcodes.Or_I32 .. Opcodes.End_If_Result) of String (1 .. 19) :=
+        [Opcodes.Or_I32            => "(i32.or)           ",
+         Opcodes.Eqz_I32           => "(i32.eqz)          ",
+         Opcodes.And_Then_I32      => "(i32.and_then)     ",
+         Opcodes.Or_Else_I32       => "(i32.or_else)      ",
+         Opcodes.End_Short_Circuit => "(end_short_circuit)",
+         Opcodes.If_I32            => "(i32.if)           ",
+         Opcodes.Else_Branch       => "(else)             ",
+         Opcodes.End_If            => "(end_if)           ",
+         Opcodes.If_Result_I32     => "(i32.if_result)    ",
+         Opcodes.If_Result_F32     => "(f32.if_result)    ",
+         Opcodes.If_Result_F64     => "(f64.if_result)    ",
+         Opcodes.Else_Result       => "(else_result)      ",
+         Opcodes.End_If_Result     => "(end_if_result)    "];
    begin
-      case Operation is
-         when Opcodes.Or_I32            =>
-            return "(i32.or)";
-
-         when Opcodes.Eqz_I32           =>
-            return "(i32.eqz)";
-
-         when Opcodes.And_Then_I32      =>
-            return "(i32.and_then)";
-
-         when Opcodes.Or_Else_I32       =>
-            return "(i32.or_else)";
-
-         when Opcodes.End_Short_Circuit =>
-            return "(end_short_circuit)";
-
-         when Opcodes.If_I32
-            | Opcodes.Else_Branch
-            | Opcodes.End_If
-            | Opcodes.If_Result_I32
-            | Opcodes.If_Result_F32
-            | Opcodes.If_Result_F64
-            | Opcodes.Else_Result
-            | Opcodes.End_If_Result     =>
-            return Stack_Structured_If_Token (Operation);
-
-         when others                    =>
-            return "(noop)";
-      end case;
+      if Operation in Opcodes.Or_I32 .. Opcodes.End_If_Result then
+         return
+           Ada.Strings.Fixed.Trim (Tokens (Operation), Ada.Strings.Right);
+      end if;
+      return "(noop)";
    end Stack_Boolean_Token;
 
    function Stack_Compare_Token (Operation : Opcodes.Opcode) return String is
+      Tokens : constant array
+        (Opcodes.Eq_I32 .. Opcodes.And_I32) of String (1 .. 15) :=
+        [Opcodes.Eq_I32        => "(i32.eq)       ",
+         Opcodes.Ne_I32        => "(i32.ne)       ",
+         Opcodes.Lt_S_I32      => "(i32.lt_s)     ",
+         Opcodes.Gt_S_I32      => "(i32.gt_s)     ",
+         Opcodes.Le_S_I32      => "(i32.le_s)     ",
+         Opcodes.Ge_S_I32      => "(i32.ge_s)     ",
+         Opcodes.Spaceship_I32 => "(i32.spaceship)",
+         Opcodes.And_I32       => "(i32.and)      "];
    begin
-      case Operation is
-         when Opcodes.Eq_I32        =>
-            return "(i32.eq)";
-
-         when Opcodes.Ne_I32        =>
-            return "(i32.ne)";
-
-         when Opcodes.Lt_S_I32      =>
-            return "(i32.lt_s)";
-
-         when Opcodes.Gt_S_I32      =>
-            return "(i32.gt_s)";
-
-         when Opcodes.Le_S_I32      =>
-            return "(i32.le_s)";
-
-         when Opcodes.Ge_S_I32      =>
-            return "(i32.ge_s)";
-
-         when Opcodes.Spaceship_I32 =>
-            return "(i32.spaceship)";
-
-         when Opcodes.And_I32       =>
-            return "(i32.and)";
-
-         when others                =>
-            return "(noop)";
-      end case;
+      if Operation in Opcodes.Eq_I32 .. Opcodes.And_I32 then
+         return
+           Ada.Strings.Fixed.Trim (Tokens (Operation), Ada.Strings.Right);
+      end if;
+      return "(noop)";
    end Stack_Compare_Token;
-
-   function Stack_Structured_If_Token (Operation : Opcodes.Opcode) return String is
-   begin
-      case Operation is
-         when Opcodes.If_I32        =>
-            return "(i32.if)";
-
-         when Opcodes.Else_Branch   =>
-            return "(else)";
-
-         when Opcodes.End_If        =>
-            return "(end_if)";
-
-         when Opcodes.If_Result_I32 =>
-            return "(i32.if_result)";
-
-         when Opcodes.If_Result_F32 =>
-            return "(f32.if_result)";
-
-         when Opcodes.If_Result_F64 =>
-            return "(f64.if_result)";
-
-         when Opcodes.Else_Result   =>
-            return "(else_result)";
-
-         when Opcodes.End_If_Result =>
-            return "(end_if_result)";
-
-         when others                =>
-            return "(noop)";
-      end case;
-   end Stack_Structured_If_Token;
 
    function Structure_Control_Token (Item : Instructions.Instruction) return String is
    begin

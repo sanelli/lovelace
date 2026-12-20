@@ -110,6 +110,12 @@ package body Lovelace.Compiler.Semantics is
       The_Type       : out Lovelace_Types.Lovelace_Type);
    --  Resolve a call expression and publish its declared return type.
 
+   procedure Analyze_Call_Or_Index_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type);
+   --  Dispatch a valued call or VARIABLE[INDEX] expression.
+
    procedure Analyze_Cast_Expression
      (The_Context    : in out Context;
       The_Expression : Ast.Expression;
@@ -250,11 +256,23 @@ package body Lovelace.Compiler.Semantics is
 
    function Same_Size_Group
      (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean;
-   --  True when two locals share one declaration-group SIZE expression.
+   --  True when two locals share one declaration-group SIZE id.
+
+   function Try_Fold_Binary
+     (The_Expression : Ast.Expression) return Fold_Result;
+   --  Fold `+` `-` `*` `/` when both operands fold and the divisor is non-zero.
 
    function Try_Fold_Integer
      (The_Expression : Ast.Expression) return Fold_Result;
    --  Fold a compile-time integer expression when every leaf is a literal.
+
+   function Try_Fold_Literal
+     (The_Expression : Ast.Expression) return Fold_Result;
+   --  Fold an integer literal lexeme; fail when the lexeme is not Integer_32.
+
+   function Try_Fold_Unary
+     (The_Expression : Ast.Expression) return Fold_Result;
+   --  Fold unary `+` / `-` over a foldable operand.
 
    procedure Add_Error
      (The_Context : in out Context;
@@ -306,6 +324,7 @@ package body Lovelace.Compiler.Semantics is
       Maximum   : constant Interfaces.Integer_64 := 4_294_967_295;
    begin
       Analyze_Expression (The_Context, Size, Size_Type);
+      Folded := Try_Fold_Integer (Size);
       case Lovelace_Types.Is_Integral (Size_Type)
         or else Size_Type.Class = Lovelace_Types.Unknown_Class
       is
@@ -322,7 +341,6 @@ package body Lovelace.Compiler.Semantics is
             return;
       end case;
 
-      Folded := Try_Fold_Integer (Size);
       case Folded.Ok is
          when False =>
             null;
@@ -805,6 +823,18 @@ package body Lovelace.Compiler.Semantics is
       end case;
    end Analyze_Call_Expression;
 
+   procedure Analyze_Call_Or_Index_Expression
+     (The_Context    : in out Context;
+      The_Expression : Ast.Expression;
+      The_Type       : out Lovelace_Types.Lovelace_Type) is
+   begin
+      if The_Expression.Kind = Ast.Call_Expression then
+         Analyze_Call_Expression (The_Context, The_Expression, The_Type);
+      else
+         Analyze_Index_Expression (The_Context, The_Expression, The_Type);
+      end if;
+   end Analyze_Call_Or_Index_Expression;
+
    procedure Analyze_Cast_Expression
      (The_Context    : in out Context;
       The_Expression : Ast.Expression;
@@ -875,11 +905,9 @@ package body Lovelace.Compiler.Semantics is
             Analyze_Yielding_Expression
               (The_Context, The_Expression, The_Type);
 
-         when Ast.Call_Expression                        =>
-            Analyze_Call_Expression (The_Context, The_Expression, The_Type);
-
-         when Ast.Index_Expression                       =>
-            Analyze_Index_Expression (The_Context, The_Expression, The_Type);
+         when Ast.Call_Expression | Ast.Index_Expression =>
+            Analyze_Call_Or_Index_Expression
+              (The_Context, The_Expression, The_Type);
       end case;
    end Analyze_Expression;
 
@@ -904,15 +932,14 @@ package body Lovelace.Compiler.Semantics is
       First_Body := Ast.Element (Bodies, 1);
       First_Span := First_Body.Span;
 
-      if Expected.Class = Lovelace_Types.Array_Class then
-         Add_Error
-           (The_Context,
-            Type_Mismatch,
-            First_Span,
-            "function '"
-            & Ast.Name (The_Subroutine)
-            & "' cannot return an array");
-      elsif Expected.Class = Lovelace_Types.Tuple_Class then
+      Reject_Array_Value
+        (The_Context,
+         Expected,
+         First_Span,
+         "function '"
+         & Ast.Name (The_Subroutine)
+         & "' cannot return an array");
+      if Expected.Class = Lovelace_Types.Tuple_Class then
          for Component_Index in 1 .. Lovelace_Types.Component_Count (Expected)
          loop
             Reject_Array_Value
@@ -1114,15 +1141,13 @@ package body Lovelace.Compiler.Semantics is
 
       Analyze_Expression (The_Context, The_Expression.Operand.all, Index_Type);
       Check := Typecheck.Check_Index (Index_Type);
-      case Check.Ok is
-         when True  =>
-            declare
-               Index_Node : constant Ast.Expression :=
-                 The_Expression.Operand.all;
-               Folded     : constant Fold_Result :=
-                 Try_Fold_Integer (Index_Node);
-               Maximum    : constant Interfaces.Integer_64 := 4_294_967_295;
-            begin
+      declare
+         Index_Node : constant Ast.Expression := The_Expression.Operand.all;
+         Folded     : constant Fold_Result := Try_Fold_Integer (Index_Node);
+         Maximum    : constant Interfaces.Integer_64 := 4_294_967_295;
+      begin
+         case Check.Ok is
+            when True  =>
                case Folded.Ok is
                   when False =>
                      null;
@@ -1136,20 +1161,15 @@ package body Lovelace.Compiler.Semantics is
                            "array index must be in 0 .. 2^32-1");
                      end if;
                end case;
-            end;
 
-         when False =>
-            declare
-               Index_Node : constant Ast.Expression :=
-                 The_Expression.Operand.all;
-            begin
+            when False =>
                Add_Error
                  (The_Context,
                   Type_Mismatch,
                   Index_Node.Span,
                   Ada.Strings.Unbounded.To_String (Check.Detail));
-            end;
-      end case;
+         end case;
+      end;
 
       if Entity.Value.Value_Type.Class = Lovelace_Types.Array_Class then
          The_Type := Lovelace_Types.Array_Element (Entity.Value.Value_Type);
@@ -1395,14 +1415,17 @@ package body Lovelace.Compiler.Semantics is
       Joined      : Typecheck.Type_Result;
    begin
       for Index in 1 .. Count loop
-         Analyze_Expression
-           (The_Context, Ast.Element (Values, Index), Value_Type);
-         Reject_Array_Value
-           (The_Context,
-            Value_Type,
-            Ast.Element (Values, Index).Span,
-            "bare ':=' cannot yield an array");
-         Lovelace_Types.Append (Components, Value_Type);
+         declare
+            The_Value : constant Ast.Expression := Ast.Element (Values, Index);
+         begin
+            Analyze_Expression (The_Context, The_Value, Value_Type);
+            Reject_Array_Value
+              (The_Context,
+               Value_Type,
+               The_Value.Span,
+               "bare ':=' cannot yield an array");
+            Lovelace_Types.Append (Components, Value_Type);
+         end;
       end loop;
       Site_Type :=
         (if Count = 1
@@ -1774,16 +1797,9 @@ package body Lovelace.Compiler.Semantics is
    end Reject_Array_Value;
 
    function Same_Size_Group
-     (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean
-   is
-      use type Source.Source_Span;
+     (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean is
    begin
-      return
-        Left.Parameter_Type.Kind = Types.Array_Kind
-        and then Right.Parameter_Type.Kind = Types.Array_Kind
-        and then Left.Size.Present
-        and then Right.Size.Present
-        and then Left.Size.Value.Span = Right.Size.Value.Span;
+      return Left.Size_Group > 0 and then Left.Size_Group = Right.Size_Group;
    end Same_Size_Group;
 
    function Succeeded (Result : Analysis_Result) return Boolean is
@@ -1791,60 +1807,19 @@ package body Lovelace.Compiler.Semantics is
       return Result.Errors.Is_Empty;
    end Succeeded;
 
-   function Try_Fold_Integer
+   function Try_Fold_Binary
      (The_Expression : Ast.Expression) return Fold_Result
    is
-      Left_Fold  : Fold_Result;
-      Right_Fold : Fold_Result;
-      Operand    : Fold_Result;
+      Left_Fold  : constant Fold_Result :=
+        Try_Fold_Integer (The_Expression.Left.all);
+      Right_Fold : constant Fold_Result :=
+        Try_Fold_Integer (The_Expression.Right.all);
    begin
-      case The_Expression.Kind is
-         when Ast.Integer_Literal   =>
-            declare
-               Evaluated : constant Literals.Integer_32_Results.Result :=
-                 Literals.To_Integer_32
-                   (Ada.Strings.Unbounded.To_String (The_Expression.Lexeme));
-            begin
-               case Evaluated.Ok is
-                  when False =>
-                     return (Ok => False, Value => 0);
+      case Left_Fold.Ok and then Right_Fold.Ok is
+         when False =>
+            return (Ok => False, Value => 0);
 
-                  when True  =>
-                     return
-                       (Ok    => True,
-                        Value => Interfaces.Integer_64 (Evaluated.Value));
-               end case;
-            end;
-
-         when Ast.Group_Expression  =>
-            return Try_Fold_Integer (The_Expression.Operand.all);
-
-         when Ast.Unary_Expression  =>
-            Operand := Try_Fold_Integer (The_Expression.Operand.all);
-            case Operand.Ok is
-               when False =>
-                  return Operand;
-
-               when True  =>
-                  case The_Expression.Unary_Op is
-                     when Ast.Unary_Plus  =>
-                        return Operand;
-
-                     when Ast.Unary_Minus =>
-                        return (Ok => True, Value => -Operand.Value);
-
-                     when Ast.Unary_Not   =>
-                        return (Ok => False, Value => 0);
-                  end case;
-            end case;
-
-         when Ast.Binary_Expression =>
-            Left_Fold := Try_Fold_Integer (The_Expression.Left.all);
-            Right_Fold := Try_Fold_Integer (The_Expression.Right.all);
-            if not Left_Fold.Ok or else not Right_Fold.Ok then
-               return (Ok => False, Value => 0);
-            end if;
-
+         when True  =>
             case The_Expression.Binary_Op is
                when Ast.Add      =>
                   return
@@ -1868,11 +1843,69 @@ package body Lovelace.Compiler.Semantics is
                when others       =>
                   return (Ok => False, Value => 0);
             end case;
+      end case;
+   end Try_Fold_Binary;
+
+   function Try_Fold_Integer
+     (The_Expression : Ast.Expression) return Fold_Result is
+   begin
+      case The_Expression.Kind is
+         when Ast.Integer_Literal   =>
+            return Try_Fold_Literal (The_Expression);
+
+         when Ast.Group_Expression  =>
+            return Try_Fold_Integer (The_Expression.Operand.all);
+
+         when Ast.Unary_Expression  =>
+            return Try_Fold_Unary (The_Expression);
+
+         when Ast.Binary_Expression =>
+            return Try_Fold_Binary (The_Expression);
 
          when others                =>
             return (Ok => False, Value => 0);
       end case;
    end Try_Fold_Integer;
+
+   function Try_Fold_Literal
+     (The_Expression : Ast.Expression) return Fold_Result
+   is
+      Evaluated : constant Literals.Integer_32_Results.Result :=
+        Literals.To_Integer_32
+          (Ada.Strings.Unbounded.To_String (The_Expression.Lexeme));
+   begin
+      case Evaluated.Ok is
+         when False =>
+            return (Ok => False, Value => 0);
+
+         when True  =>
+            return
+              (Ok => True, Value => Interfaces.Integer_64 (Evaluated.Value));
+      end case;
+   end Try_Fold_Literal;
+
+   function Try_Fold_Unary (The_Expression : Ast.Expression) return Fold_Result
+   is
+      Operand : constant Fold_Result :=
+        Try_Fold_Integer (The_Expression.Operand.all);
+   begin
+      case Operand.Ok is
+         when False =>
+            return Operand;
+
+         when True  =>
+            case The_Expression.Unary_Op is
+               when Ast.Unary_Plus  =>
+                  return Operand;
+
+               when Ast.Unary_Minus =>
+                  return (Ok => True, Value => -Operand.Value);
+
+               when Ast.Unary_Not   =>
+                  return (Ok => False, Value => 0);
+            end case;
+      end case;
+   end Try_Fold_Unary;
 
    function Type_From_Return_Types
      (Return_Types : Ast.Type_Expression_Sequence)

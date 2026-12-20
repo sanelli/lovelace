@@ -57,6 +57,12 @@ package body Lovelace.Compiler.Tests.Ast is
         Types.Array_Type (Integer_Type);
       Array_Copy   : constant Types.Type_Expression :=
         Types.Array_Type (Integer_Type);
+      Array_Bare   : constant Types.Type_Expression :=
+        (Kind             => Types.Array_Kind,
+         The_Signedness   => Types.Signed,
+         Integer_Bit_Size => Types.Bits_32,
+         Float_Bit_Size   => Types.Bits_32,
+         Element          => null);
       Locals       : Ast.Local_Sequence := Ast.Empty_Local_Sequence;
       Targets      : Ast.Assignment_Target_Sequence :=
         Ast.Empty_Assignment_Target_Sequence;
@@ -69,7 +75,8 @@ package body Lovelace.Compiler.Tests.Ast is
          Name_Span      => Dummy_Span,
          Filename       => Source.Absent_Filename,
          Parameter_Type => Array_Int,
-         Size           => (Present => True, Value => Size_Expr));
+         Size           => (Present => True, Value => Size_Expr),
+         Size_Group     => 1);
       Indexed_Lhs  : constant Ast.Assignment_Target :=
         (Name      => Ada.Strings.Unbounded.To_Unbounded_String ("A"),
          Name_Span => Dummy_Span,
@@ -84,6 +91,11 @@ package body Lovelace.Compiler.Tests.Ast is
          "array element kind");
       AUnit.Assertions.Assert (Array_Int = Array_Copy, "array deep equality");
       AUnit.Assertions.Assert
+        (Array_Bare = Array_Bare, "array without element equals itself");
+      AUnit.Assertions.Assert
+        (not (Array_Bare = Array_Int),
+         "bare array differs from complete array");
+      AUnit.Assertions.Assert
         (not (Array_Int = Integer_Type), "array differs from scalar");
       AUnit.Assertions.Assert
         (Types.Array_Element (Integer_Type).Kind = Types.Unit,
@@ -95,14 +107,12 @@ package body Lovelace.Compiler.Tests.Ast is
         (Ada.Strings.Unbounded.To_String (Index_Expr.Lexeme) = "A",
          "index name");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Index_Expr.Operand.all.Lexeme)
-         = "0",
+        (Ada.Strings.Unbounded.To_String (Index_Expr.Operand.all.Lexeme) = "0",
          "index operand");
 
       AUnit.Assertions.Assert (Sized_Local.Size.Present, "sized local");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String (Sized_Local.Size.Value.Lexeme)
-         = "4",
+        (Ada.Strings.Unbounded.To_String (Sized_Local.Size.Value.Lexeme) = "4",
          "sized local size");
       Ast.Append (Locals, Sized_Local);
       AUnit.Assertions.Assert
@@ -115,8 +125,7 @@ package body Lovelace.Compiler.Tests.Ast is
         (Ast.Element (Targets, 1).Index.Present, "target sequence index");
 
       Block :=
-        Ast.Create_Block
-          (Ast.Empty_Using_Sequence, Locals, Ast.Empty_Body);
+        Ast.Create_Block (Ast.Empty_Using_Sequence, Locals, Ast.Empty_Body);
       AUnit.Assertions.Assert
         (Ast.Length (Ast.Locals (Block)) = 1, "block sized local");
    end Test_Array_Accessors;
@@ -388,16 +397,16 @@ package body Lovelace.Compiler.Tests.Ast is
 
       Proc :=
         Ast.Create_Subroutine
-          (Name             => "P",
-           Module_Name      => "M",
-           Name_Span        => Dummy_Span,
-           Filename         => Source.Absent_Filename,
-           Span             => Dummy_Span,
-           Flags            => 0,
-           Return_Types     => Returns_Empty,
-           Parameters       => Ast.Empty_Parameter_Sequence,
-           The_Body         => Ast.Empty_Body_Statement,
-           Native           => (Present => False));
+          (Name         => "P",
+           Module_Name  => "M",
+           Name_Span    => Dummy_Span,
+           Filename     => Source.Absent_Filename,
+           Span         => Dummy_Span,
+           Flags        => 0,
+           Return_Types => Returns_Empty,
+           Parameters   => Ast.Empty_Parameter_Sequence,
+           The_Body     => Ast.Empty_Body_Statement,
+           Native       => (Present => False));
       AUnit.Assertions.Assert (Ast.Return_Arity (Proc) = 0, "proc arity");
       AUnit.Assertions.Assert
         (Ast.Return_Type (Proc).Kind = Types.Unit, "proc unit compat");
@@ -428,8 +437,7 @@ package body Lovelace.Compiler.Tests.Ast is
       AUnit.Assertions.Assert
         (Ast.Body_Arity (Fun_One) = 1, "fun-one body arity");
       AUnit.Assertions.Assert
-        (Ada.Strings.Unbounded.To_String
-           (Ast.Expression_Body (Fun_One).Lexeme)
+        (Ada.Strings.Unbounded.To_String (Ast.Expression_Body (Fun_One).Lexeme)
          = "7",
          "fun-one body compat");
 

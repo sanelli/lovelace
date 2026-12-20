@@ -1,5 +1,9 @@
 package body Lovelace.Compiler.Types is
 
+   function Same_Array_Element
+     (Left : Type_Expression; Right : Type_Expression) return Boolean;
+   --  True when two array expressions have equal element types.
+
    overriding
    function "="
      (Left : Type_Expression; Right : Type_Expression) return Boolean is
@@ -9,25 +13,19 @@ package body Lovelace.Compiler.Types is
       end if;
 
       case Left.Kind is
-         when Unit         =>
+         when Unit | Boolean_Kind =>
             return True;
 
-         when Boolean_Kind =>
-            return True;
-
-         when Integer_Kind =>
+         when Integer_Kind        =>
             return
               Left.The_Signedness = Right.The_Signedness
               and then Left.Integer_Bit_Size = Right.Integer_Bit_Size;
 
-         when Float_Kind   =>
+         when Float_Kind          =>
             return Left.Float_Bit_Size = Right.Float_Bit_Size;
 
-         when Array_Kind   =>
-            if Left.Element = null or else Right.Element = null then
-               return Left.Element = Right.Element;
-            end if;
-            return Left.Element.all = Right.Element.all;
+         when Array_Kind          =>
+            return Same_Array_Element (Left, Right);
       end case;
    end "=";
 
@@ -82,6 +80,15 @@ package body Lovelace.Compiler.Types is
          Float_Bit_Size   => Bits_32,
          Element          => null);
    end Integer_Type;
+
+   function Same_Array_Element
+     (Left : Type_Expression; Right : Type_Expression) return Boolean is
+   begin
+      if Left.Element = null or else Right.Element = null then
+         return Left.Element = Right.Element;
+      end if;
+      return Left.Element.all = Right.Element.all;
+   end Same_Array_Element;
 
    function Unit_Type return Type_Expression is
    begin
