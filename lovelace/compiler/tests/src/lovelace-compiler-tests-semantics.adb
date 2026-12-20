@@ -210,6 +210,85 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Only_Error (Unary_Bool, Compiler_Semantics.Type_Mismatch, "unary boolean operand");
    end Test_Arithmetic_Typing;
 
+   procedure Test_Array_Types (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Int_32     : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Flag       : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Boolean_Type;
+      Array_Int  : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32)));
+      Array_Int2 : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32)));
+      Array_Flag : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Array_Type (Types.Boolean_Type));
+      Missing    : constant Types.Type_Expression :=
+        (Kind             => Types.Array_Kind,
+         The_Signedness   => Types.Signed,
+         Integer_Bit_Size => Types.Bits_32,
+         Float_Bit_Size   => Types.Bits_32,
+         Element          => null);
+      Join_Same  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Join (Array_Int, Array_Int2);
+      Join_Diff  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Join (Array_Int, Array_Flag);
+   begin
+      AUnit.Assertions.Assert
+        (Array_Int.Class = Lovelace_Types.Array_Class, "from array expression");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Array_Element (Array_Int).Class
+         = Lovelace_Types.Integer_Class,
+         "array element integer");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image (Array_Int) = "array<integer>",
+         "image array<integer>");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image (Array_Flag) = "array<boolean>",
+         "image array<boolean>");
+      AUnit.Assertions.Assert
+        (not Lovelace_Types.Is_Integral (Array_Int), "array not integral");
+      AUnit.Assertions.Assert
+        (not Lovelace_Types.Is_Numeric (Array_Int), "array not numeric");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.From_Expression (Missing).Class
+         = Lovelace_Types.Unknown_Class,
+         "array without element is unknown");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Array_Element (Int_32).Class
+         = Lovelace_Types.Unknown_Class,
+         "scalar array element is unknown");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Array_Int, Array_Int2),
+         "same array assignable");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Array_Int, Array_Flag),
+         "distinct array element not assignable");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Array_Int, Int_32),
+         "scalar not assignable to array");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_32, Array_Int),
+         "array not assignable to scalar");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Same_Concrete_Type (Array_Int, Array_Int2),
+         "same array concrete");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Same_Concrete_Type (Array_Int, Array_Flag),
+         "array element types differ");
+      AUnit.Assertions.Assert
+        (Join_Same.Ok
+         and then Join_Same.The_Type.Class = Lovelace_Types.Array_Class,
+         "join same arrays");
+      AUnit.Assertions.Assert (not Join_Diff.Ok, "join distinct arrays");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Flag, Array_Int),
+         "array not assignable to boolean");
+   end Test_Array_Types;
+
    procedure Test_Boolean_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Flag    : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;

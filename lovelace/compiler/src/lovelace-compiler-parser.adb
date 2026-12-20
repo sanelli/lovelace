@@ -2247,7 +2247,8 @@ package body Lovelace.Compiler.Parser is
                   Ada.Strings.Unbounded.To_Unbounded_String
                     (Tokens.Lexeme (Source_Text, Name_Token)),
                 Name_Span => Name_Token.Span,
-                Filename  => Name_Token.Filename));
+                Filename  => Name_Token.Filename,
+                Index     => (Present => False)));
 
             if At_End (The_Cursor) then
                return
@@ -2815,12 +2816,13 @@ package body Lovelace.Compiler.Parser is
 
                   when True  =>
                      Ast.Append
-                       (Sequence      => Locals,
-                        The_Parameter =>
+                       (Sequence  => Locals,
+                        The_Local =>
                           (Parameter_Name => Pending.Name,
                            Name_Span      => Pending.Name_Span,
                            Filename       => Pending.Filename,
-                           Parameter_Type => The_Type));
+                           Parameter_Type => The_Type,
+                           Size           => (Present => False)));
                end case;
             end;
          end loop;
@@ -3644,7 +3646,8 @@ package body Lovelace.Compiler.Parser is
                  Ada.Strings.Unbounded.To_Unbounded_String
                    (Tokens.Lexeme (Source_Text, Index_Token)),
                Name_Span => Index_Token.Span,
-               Filename  => Index_Token.Filename);
+               Filename  => Index_Token.Filename,
+               Index     => (Present => False));
             return (Ok => True);
          end Parse_For_Index;
 

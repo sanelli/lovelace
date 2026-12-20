@@ -1201,7 +1201,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
             (Parameter_Name => U.To_Unbounded_String (Name),
              Name_Span      => Origin,
              Filename       => Source.Absent_Filename,
-             Parameter_Type => Typ));
+             Parameter_Type => Typ,
+             Size           => (Present => False)));
       end Append_Local;
 
       function Assign_If
@@ -1215,7 +1216,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
            (Targets,
             (Name      => U.To_Unbounded_String (Target),
              Name_Span => Origin,
-             Filename  => Source.Absent_Filename));
+             Filename  => Source.Absent_Filename,
+             Index     => (Present => False)));
          Ast.Append (Values, Value);
          return
            Ast.Make_Assignment_Statement
@@ -2249,7 +2251,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Name_Span      => Origin,
              Filename       => Source.Absent_Filename,
              Parameter_Type =>
-               Types.Integer_Type (Types.Signed, Types.Bits_32)));
+               Types.Integer_Type (Types.Signed, Types.Bits_32),
+             Size           => (Present => False)));
          declare
             Missing_Targets : Ast.Assignment_Target_Sequence :=
               Ast.Empty_Assignment_Target_Sequence;
@@ -2260,7 +2263,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
               (Missing_Targets,
                (Name      => U.To_Unbounded_String ("Missing"),
                 Name_Span => Origin,
-                Filename  => Source.Absent_Filename));
+                Filename  => Source.Absent_Filename,
+                Index     => (Present => False)));
             Ast.Append
               (Missing_Values,
                (Kind     => Ast.Integer_Literal,
@@ -2486,24 +2490,28 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Name_Span      => Origin,
              Filename       => Source.Absent_Filename,
              Parameter_Type =>
-               Types.Integer_Type (Types.Signed, Types.Bits_32)));
+               Types.Integer_Type (Types.Signed, Types.Bits_32),
+             Size           => (Present => False)));
          Ast.Append
            (Locals,
             (Parameter_Name => U.To_Unbounded_String ("B"),
              Name_Span      => Origin,
              Filename       => Source.Absent_Filename,
              Parameter_Type =>
-               Types.Integer_Type (Types.Signed, Types.Bits_32)));
+               Types.Integer_Type (Types.Signed, Types.Bits_32),
+             Size           => (Present => False)));
          Ast.Append
            (Targets,
             (Name      => U.To_Unbounded_String ("A"),
              Name_Span => Origin,
-             Filename  => Source.Absent_Filename));
+             Filename  => Source.Absent_Filename,
+             Index     => (Present => False)));
          Ast.Append
            (Targets,
             (Name      => U.To_Unbounded_String ("B"),
              Name_Span => Origin,
-             Filename  => Source.Absent_Filename));
+             Filename  => Source.Absent_Filename,
+             Index     => (Present => False)));
          Ast.Append
            (Values,
             (Kind     => Ast.Integer_Literal,
@@ -2574,7 +2582,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                  (Assign_Targets,
                   (Name      => U.To_Unbounded_String (Target),
                    Name_Span => Origin,
-                   Filename  => Source.Absent_Filename));
+                   Filename  => Source.Absent_Filename,
+                   Index     => (Present => False)));
                Ast.Append (Assign_Values, Value);
                return
                  Ast.Make_Assignment_Statement
@@ -2592,7 +2601,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                    Name_Span      => Origin,
                    Filename       => Source.Absent_Filename,
                    Parameter_Type =>
-                     Types.Integer_Type (Types.Signed, Types.Bits_32)));
+                     Types.Integer_Type (Types.Signed, Types.Bits_32),
+                   Size           => (Present => False)));
                Ast.Append (Assign_Stmts, Assign_To ("X", Value));
                Assign_Block :=
                  Ast.Create_Block
@@ -3060,7 +3070,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
               (Targets,
                (Name      => U.To_Unbounded_String (Target),
                 Name_Span => Origin,
-                Filename  => Source.Absent_Filename));
+                Filename  => Source.Absent_Filename,
+                Index     => (Present => False)));
             Ast.Append (Values, Value);
             return
               Ast.Make_Assignment_Statement
@@ -3080,7 +3091,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                 Name_Span      => Origin,
                 Filename       => Source.Absent_Filename,
                 Parameter_Type =>
-                  Types.Integer_Type (Types.Signed, Types.Bits_32)));
+                  Types.Integer_Type (Types.Signed, Types.Bits_32),
+                Size           => (Present => False)));
             Ast.Append (Stmts, The_Statement);
             Block :=
               Ast.Create_Block
@@ -3135,7 +3147,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
            (Ast.Make_For_Statement
               ((Name      => U.To_Unbounded_String ("Missing"),
                 Name_Span => Origin,
-                Filename  => Source.Absent_Filename),
+                Filename  => Source.Absent_Filename,
+                Index     => (Present => False)),
                Lit ("1"),
                Lit ("2"),
                (Present => False),
@@ -3156,13 +3169,15 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
                (Parameter_Name => U.To_Unbounded_String ("B"),
                 Name_Span      => Origin,
                 Filename       => Source.Absent_Filename,
-                Parameter_Type => Types.Boolean_Type));
+                Parameter_Type => Types.Boolean_Type,
+                Size           => (Present => False)));
             Ast.Append
               (Stmts,
                Ast.Make_For_Statement
                  ((Name      => U.To_Unbounded_String ("B"),
                    Name_Span => Origin,
-                   Filename  => Source.Absent_Filename),
+                   Filename  => Source.Absent_Filename,
+                   Index     => (Present => False)),
                   Lit ("0"),
                   Lit ("0"),
                   (Present => False),

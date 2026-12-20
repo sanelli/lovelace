@@ -869,6 +869,9 @@ package body Lovelace.Compiler.Ir_Generator is
 
          when Ast.Call_Expression                        =>
             return Call_Expression_Type (The_Expression, Locals);
+
+         when Ast.Index_Expression                       =>
+            return Lovelace_Types.Unknown_Type;
       end case;
    end Expression_Type;
 
@@ -1677,6 +1680,13 @@ package body Lovelace.Compiler.Ir_Generator is
          when Ast.Call_Expression                        =>
             return
               Lower_Call_Expression (The_Expression, Locals, Lir_Subroutine);
+
+         when Ast.Index_Expression                       =>
+            return
+              Failure
+                (Internal_Error,
+                 The_Expression.Span,
+                 "index expression lowering is not implemented");
       end case;
    end Lower_Expression;
 
@@ -2967,6 +2977,9 @@ package body Lovelace.Compiler.Ir_Generator is
 
          when Lovelace.Compiler.Types.Float_Kind   =>
             return Float_Map (The_Type.Float_Bit_Size);
+
+         when Lovelace.Compiler.Types.Array_Kind   =>
+            return Lovelace.Lir.Types.I64;
       end case;
    end Map_Value_Type;
 

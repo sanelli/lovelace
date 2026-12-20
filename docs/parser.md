@@ -30,7 +30,7 @@ Callers tokenize first. `Parse` does not call `Tokenize`. Callers that need LIR 
 | Package | Role |
 | --- | --- |
 | `Lovelace.Compiler.Flavor` | `Wasi` / `Native` / `Web`, `Default`, `Name`, `Try_Parse_Name` |
-| `Lovelace.Compiler.Types` | Frontend `Type_Expression` (`Unit`, `Boolean`, `Integer`, `Float`) |
+| `Lovelace.Compiler.Types` | Frontend `Type_Expression` (`Unit`, `Boolean`, `Integer`, `Float`, `Array`) |
 | `Lovelace.Compiler.Ast` | Module, `Unit_Kind`, usings, subroutine, parameters, `Full_Name`, flags, blocks / expressions |
 | `Lovelace.Compiler.Parser` | `Parse`, `Parse_Result`, `Parser_Error` |
 | `Lovelace.Compiler.Semantics` | Environment, DA, typecheck, call resolve, unused warnings (before IR); see [semantics.md](semantics.md) |

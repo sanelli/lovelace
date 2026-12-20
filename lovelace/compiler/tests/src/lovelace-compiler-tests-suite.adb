@@ -680,6 +680,9 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: array types", Lovelace.Compiler.Tests.Semantics.Test_Array_Types'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: arithmetic typing", Lovelace.Compiler.Tests.Semantics.Test_Arithmetic_Typing'Access));
       Result.Add_Test
         (Semantics_Caller.Create
@@ -757,6 +760,8 @@ package body Lovelace.Compiler.Tests.Suite is
            ("semantics: resolve bad callee names",
             Lovelace.Compiler.Tests.Semantics.Test_Resolve_Bad_Callee_Names'Access));
 
+      Result.Add_Test
+        (Ast_Caller.Create ("ast: array accessors", Lovelace.Compiler.Tests.Ast.Test_Array_Accessors'Access));
       Result.Add_Test
         (Ast_Caller.Create ("ast: null block accessors", Lovelace.Compiler.Tests.Ast.Test_Null_Block_Accessors'Access));
       Result.Add_Test

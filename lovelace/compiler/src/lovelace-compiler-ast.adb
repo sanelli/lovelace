@@ -16,6 +16,12 @@ package body Lovelace.Compiler.Ast is
    end Append;
 
    procedure Append
+     (Sequence : in out Local_Sequence; The_Local : Local_Variable) is
+   begin
+      Sequence.Items.Append (The_Local);
+   end Append;
+
+   procedure Append
      (Sequence : in out Expression_Sequence; The_Expression : Expression) is
    begin
       Sequence.Items.Append (The_Expression);
@@ -185,6 +191,12 @@ package body Lovelace.Compiler.Ast is
    end Element;
 
    function Element
+     (Sequence : Local_Sequence; Index : Positive) return Local_Variable is
+   begin
+      return Sequence.Items.Element (Index);
+   end Element;
+
+   function Element
      (Sequence : Expression_Sequence; Index : Positive) return Expression is
    begin
       return Sequence.Items.Element (Index);
@@ -307,7 +319,7 @@ package body Lovelace.Compiler.Ast is
 
    function Empty_Local_Sequence return Local_Sequence is
    begin
-      return Empty_Parameter_Sequence;
+      return (Items => Local_Vectors.Empty_Vector);
    end Empty_Local_Sequence;
 
    function Empty_Parameter_Sequence return Parameter_Sequence is
@@ -374,7 +386,8 @@ package body Lovelace.Compiler.Ast is
       case The_Type.Kind is
          when Types.Unit =>
             null;
-         when others =>
+
+         when others     =>
             Append (Result, The_Type);
       end case;
       return Result;
@@ -465,6 +478,11 @@ package body Lovelace.Compiler.Ast is
    end Kind;
 
    function Length (Sequence : Parameter_Sequence) return Natural is
+   begin
+      return Natural (Sequence.Items.Length);
+   end Length;
+
+   function Length (Sequence : Local_Sequence) return Natural is
    begin
       return Natural (Sequence.Items.Length);
    end Length;
@@ -596,7 +614,8 @@ package body Lovelace.Compiler.Ast is
    end Make_Boolean_Literal;
 
    function Make_Call_Expression
-     (The_Call : Call_Statement; Span : Source.Source_Span) return Expression is
+     (The_Call : Call_Statement; Span : Source.Source_Span) return Expression
+   is
    begin
       return
         (Kind     => Call_Expression,
@@ -736,6 +755,21 @@ package body Lovelace.Compiler.Ast is
               The_Elsifs    => Elsifs,
               The_Else_Body => new Statement_Node'(Else_Body.Data.all)));
    end Make_If_Statement;
+
+   function Make_Index_Expression
+     (Name     : String;
+      Index    : Expression;
+      Span     : Source.Source_Span;
+      Filename : Source.Filename_Option) return Expression is
+   begin
+      return
+        (Kind     => Index_Expression,
+         Lexeme   => Ada.Strings.Unbounded.To_Unbounded_String (Name),
+         Operand  => new Expression'(Index),
+         Span     => Span,
+         Filename => Filename,
+         others   => <>);
+   end Make_Index_Expression;
 
    function Make_Integer_Literal
      (Lexeme   : String;

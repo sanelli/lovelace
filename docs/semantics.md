@@ -176,7 +176,7 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 
 ## Types (`Lovelace_Type`)
 
-Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with classes: `Unknown`, `Unit`, `Boolean`, `Integer` (signedness + width), `Float` (width), `Integer_Literal` (value known), `Tuple_Class` (ordered **n ≥ 2** components — value-yielding multi-`:=` sites and tuple unpack targets).
+Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with classes: `Unknown`, `Unit`, `Boolean`, `Integer` (signedness + width), `Float` (width), `Integer_Literal` (value known), `Tuple_Class` (ordered **n ≥ 2** components — value-yielding multi-`:=` sites and tuple unpack targets), `Array_Class` (`array<T>` of one element type).
 
 `Unknown` is used after earlier errors and is assignable both ways to limit cascades.
 

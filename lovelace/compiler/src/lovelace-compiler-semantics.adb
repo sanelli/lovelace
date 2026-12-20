@@ -653,6 +653,9 @@ package body Lovelace.Compiler.Semantics is
 
          when Ast.Call_Expression                        =>
             Analyze_Call_Expression (The_Context, The_Expression, The_Type);
+
+         when Ast.Index_Expression                       =>
+            The_Type := Lovelace_Types.Unknown_Type;
       end case;
    end Analyze_Expression;
 

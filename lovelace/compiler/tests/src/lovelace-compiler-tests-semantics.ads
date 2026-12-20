@@ -7,6 +7,10 @@ package Lovelace.Compiler.Tests.Semantics is
    --  Fixture for semantics matrix tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  Array_Class From_Expression / Image / assignability / join / same-concrete.
+   --  @param The_Test Unused fixture.
+   procedure Test_Array_Types (The_Test : in out Fixture);
+
    --  Integer arithmetic typing: well-typed ops, DA reads in operands, Type_Mismatch on bad operands.
    --  @param The_Test Unused fixture.
    procedure Test_Arithmetic_Typing (The_Test : in out Fixture);

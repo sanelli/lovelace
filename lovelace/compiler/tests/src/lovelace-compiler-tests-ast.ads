@@ -7,6 +7,10 @@ package Lovelace.Compiler.Tests.Ast is
    --  Fixture for AST accessor edge cases.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  Array type, sized local, index expression, and indexed assignment target.
+   --  @param The_Test Unused fixture.
+   procedure Test_Array_Accessors (The_Test : in out Fixture);
+
    --  Make_Call_Expression stores callee name, span, and argument sequence.
    --  @param The_Test Unused fixture.
    procedure Test_Call_Expression_Accessors (The_Test : in out Fixture);
