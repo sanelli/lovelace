@@ -42,7 +42,11 @@ package body Lovelace.Compiler.Error_Codes is
       Illegal_Result_Assignment      => "LV00038",
       Result_Arity_Mismatch          => "LV00039",
       Unused_Result                  => "LV00040",
-      Forever_With_Result            => "LV00041"];
+      Forever_With_Result            => "LV00041",
+      Illegal_Array_Declaration      => "LV00042",
+      Whole_Array_Assignment         => "LV00043",
+      Invalid_Array_Length           => "LV00044",
+      Unsized_Array_Local            => "LV90001"];
 
    function Default_Severity (Code : Error_Code) return Severity is
    begin

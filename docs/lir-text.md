@@ -197,8 +197,14 @@ Instruction forms (lowercase; one parenthesized instruction per line in the cano
 | `(i32.store8)` | `I32_Store8` (`ptr:i64`, `value:i32`) |
 | `(i32.load)` | `I32_Load` (`ptr:i64` → `value:i32`) |
 | `(i32.store)` | `I32_Store` (`ptr:i64`, `value:i32`) |
+| `(i64.load)` | `I64_Load` (`ptr:i64` → `value:i64`) |
+| `(i64.store)` | `I64_Store` (`ptr:i64`, `value:i64`) |
+| `(f32.load)` | `F32_Load` (`ptr:i64` → `value:f32`) |
+| `(f32.store)` | `F32_Store` (`ptr:i64`, `value:f32`) |
+| `(f64.load)` | `F64_Load` (`ptr:i64` → `value:f64`) |
+| `(f64.store)` | `F64_Store` (`ptr:i64`, `value:f64`) |
 
-Memory addresses and sizes are `i64`. Align stays `i32`. Load/store values stay `i32`. The synthesized runtime helpers are named `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill`. Those names appear in LIR subroutine records and in the Wasm name section; they are not TLIR instruction heads.
+Memory addresses and sizes are `i64`. Align stays `i32`. `i32` load/store values stay `i32`; `i64` / `f32` / `f64` load/store use that value type. The synthesized runtime helpers are named `std.memory.native.$allocate` / `$deallocate` / `$save` / `$restore` / `$reset` / `$fill`. Those names appear in LIR subroutine records and in the Wasm name section; they are not TLIR instruction heads.
 
 ## Quoted strings
 

@@ -17,6 +17,7 @@ package Lovelace.Compiler.Semantics.Lovelace_Types is
    --  @enum Float_Class Floating-point with a bit size.
    --  @enum Integer_Literal_Class An integer literal with a known value.
    --  @enum Tuple_Class Ordered product of n >= 2 component Lovelace_Types.
+   --  @enum Array_Class Array of one element type (`array<T>`).
    type Type_Class is
      (Unknown_Class,
       Unit_Class,
@@ -24,7 +25,8 @@ package Lovelace.Compiler.Semantics.Lovelace_Types is
       Integer_Class,
       Float_Class,
       Integer_Literal_Class,
-      Tuple_Class);
+      Tuple_Class,
+      Array_Class);
 
    --  Linked list of tuple components (mutually recursive with Lovelace_Type).
    type Component_Node;
@@ -32,7 +34,7 @@ package Lovelace.Compiler.Semantics.Lovelace_Types is
 
    --  One semantic type.
    --  @field Class Which class of type this is.
-   --  @field Expression Concrete shape for Unit/Boolean/Integer/Float classes.
+   --  @field Expression Concrete shape for Unit/Boolean/Integer/Float/Array classes.
    --  @field Literal_Value Value when Class is Integer_Literal_Class.
    --  @field Components Head of component list when Class is Tuple_Class (null otherwise).
    type Lovelace_Type is record
@@ -88,6 +90,11 @@ package Lovelace.Compiler.Semantics.Lovelace_Types is
    --  @return Component type (Unknown_Type if not a tuple / out of range).
    function Component
      (The_Type : Lovelace_Type; Index : Positive) return Lovelace_Type;
+
+   --  Element type when The_Type is Array_Class.
+   --  @param The_Type Array type.
+   --  @return Element Lovelace_Type (Unknown_Type if not an array).
+   function Array_Element (The_Type : Lovelace_Type) return Lovelace_Type;
 
    --  The unknown (error) type.
    --  @return Type with Class Unknown_Class.

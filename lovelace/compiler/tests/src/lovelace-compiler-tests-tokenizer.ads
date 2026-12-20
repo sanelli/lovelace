@@ -43,6 +43,10 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_Assign_Punctuation (The_Test : in out Fixture);
 
+   --  Keyword `array` and punctuation `[` `]`; case and longer identifiers stay identifiers.
+   --  @param The_Test Unused fixture.
+   procedure Test_Array_Keyword (The_Test : in out Fixture);
+
    --  Comparison punct `<=>` `<=` `<>` `>=` and keywords `and` / `between`.
    --  @param The_Test Unused fixture.
    procedure Test_Comparison_Punctuation (The_Test : in out Fixture);

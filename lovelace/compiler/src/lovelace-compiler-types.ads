@@ -11,7 +11,9 @@ package Lovelace.Compiler.Types is
    --  @enum Boolean_Kind Boolean type (LIR i32: 0 = false, nonzero = true).
    --  @enum Integer_Kind Signed or unsigned integral type with a bit size.
    --  @enum Float_Kind Floating-point type with a bit size.
-   type Type_Kind is (Unit, Boolean_Kind, Integer_Kind, Float_Kind);
+   --  @enum Array_Kind Array of one element type (`array<T>`).
+   type Type_Kind is
+     (Unit, Boolean_Kind, Integer_Kind, Float_Kind, Array_Kind);
 
    --  Signedness of an Integer type expression.
    --  @enum Signed Two's-complement signed integer.
@@ -31,16 +33,43 @@ package Lovelace.Compiler.Types is
    type Float_Size is (Bits_32, Bits_64);
 
    --  One frontend type expression. Fields for other kinds are unused.
+   type Type_Expression;
+
+   --  Heap copy of an array element type.
+   type Type_Expression_Access is access Type_Expression;
+
+   --  One frontend type expression. Fields for other kinds are unused.
    --  @field Kind Selects the type form.
    --  @field The_Signedness Signedness when Kind is Integer.
    --  @field Integer_Bit_Size Width when Kind is Integer.
    --  @field Float_Bit_Size Width when Kind is Float.
+   --  @field Element Heap element type when Kind is Array_Kind (null otherwise).
    type Type_Expression is record
       Kind             : Type_Kind := Unit;
       The_Signedness   : Signedness := Signed;
       Integer_Bit_Size : Integer_Size := Bits_32;
       Float_Bit_Size   : Float_Size := Bits_32;
+      Element          : Type_Expression_Access := null;
    end record;
+
+   --  Deep equality of two frontend type expressions (arrays compare elements).
+   --  @param Left First type expression.
+   --  @param Right Second type expression.
+   --  @return True iff both sides name the same type.
+   overriding
+   function "="
+     (Left : Type_Expression; Right : Type_Expression) return Boolean;
+
+   --  Element type of an array expression.
+   --  @param The_Type Frontend type expression.
+   --  @return Element type when Kind is Array_Kind and Element is present;
+   --  otherwise Unit_Type.
+   function Array_Element (The_Type : Type_Expression) return Type_Expression;
+
+   --  Array type with Element_Type as `T` in `array<T>`.
+   --  @param Element_Type Element type expression (copied onto the heap).
+   --  @return Type_Expression with Kind Array_Kind.
+   function Array_Type (Element_Type : Type_Expression) return Type_Expression;
 
    --  The boolean type expression.
    --  @return Type_Expression with Kind Boolean_Kind.

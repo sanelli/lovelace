@@ -134,6 +134,12 @@ package body Lovelace.Compiler.Backend.Lowering is
       Opcodes.I32_Store8        => D (Model.I32_Store8),
       Opcodes.I32_Load          => D (Model.I32_Load),
       Opcodes.I32_Store         => D (Model.I32_Store),
+      Opcodes.I64_Load          => D (Model.I64_Load),
+      Opcodes.I64_Store         => D (Model.I64_Store),
+      Opcodes.F32_Load          => D (Model.F32_Load),
+      Opcodes.F32_Store         => D (Model.F32_Store),
+      Opcodes.F64_Load          => D (Model.F64_Load),
+      Opcodes.F64_Store         => D (Model.F64_Store),
       others                    => (others => <>)];
 
    --  0-based index of the first scratch local per core type (valid only when allocated).
@@ -945,12 +951,15 @@ package body Lovelace.Compiler.Backend.Lowering is
          return Failure (Internal_Error, "backend intrinsic table miss for subroutine " & Source_Name);
       end if;
 
-      if Helper_Base = 0 then
-         return Failure (Internal_Error, "stdout print requires the arena helper base");
-      end if;
-
       case Matched.Kind is
+         when Intrinsics.Arrays_Length        =>
+            return Failure (Internal_Error, "length intrinsic is lowered in IR");
+
          when Intrinsics.Print_Integer_Stdout =>
+            if Helper_Base = 0 then
+               return Failure (Internal_Error, "stdout print requires the arena helper base");
+            end if;
+
             --  Match_Intrinsic already requires a single I32 parameter.
             Native_Print.Synthesize (Positive (Helper_Base), Local_Types, Body_Out);
             Model.Enable_Wasi_Stdout (The_Model);
@@ -1499,7 +1508,13 @@ package body Lovelace.Compiler.Backend.Lowering is
                        Return_Types    => The_Signature.Return_Types,
                        Parameters      => The_Signature.Parameters);
                   if Matched.Present then
-                     return True;
+                     case Matched.Kind is
+                        when Intrinsics.Print_Integer_Stdout =>
+                           return True;
+
+                        when Intrinsics.Arrays_Length        =>
+                           null;
+                     end case;
                   end if;
                end;
             end if;

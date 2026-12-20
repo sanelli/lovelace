@@ -57,14 +57,15 @@ package Lovelace.Compiler.Tokens is
    --  @enum Is_Keyword is (unit / ordinary subroutine introducer)
    --  @enum Function_Keyword function
    --  @enum Returns_Keyword returns (function return type clause)
-   --  @enum While_Keyword while (`while` â¦ `do`, and second word of `do`/`while`)
-   --  @enum For_Keyword for (`for INDEX between â¦`)
-   --  @enum Do_Keyword do (`while` â¦ `do`, and `do`/`while`)
+   --  @enum While_Keyword while (`while` ... `do`, and second word of `do`/`while`)
+   --  @enum For_Keyword for (`for INDEX between ...`)
+   --  @enum Do_Keyword do (`while` ... `do`, and `do`/`while`)
    --  @enum Repeat_Keyword repeat (`repeat`/`until`)
    --  @enum Until_Keyword until (`repeat`/`until`)
    --  @enum Forever_Keyword forever
    --  @enum With_Keyword with (`with step` on `for`)
    --  @enum Step_Keyword step (`with step` on `for`)
+   --  @enum Array_Keyword array (`array<T>` / `array<T>[SIZE]`)
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -103,7 +104,8 @@ package Lovelace.Compiler.Tokens is
       Until_Keyword,
       Forever_Keyword,
       With_Keyword,
-      Step_Keyword);
+      Step_Keyword,
+      Array_Keyword);
 
    --  Which punctuation token was matched.
    --  @enum Semicolon ;
@@ -124,6 +126,8 @@ package Lovelace.Compiler.Tokens is
    --  @enum Minus -
    --  @enum Star *
    --  @enum Slash /
+   --  @enum Left_Bracket [
+   --  @enum Right_Bracket ]
    type Punctuation_Subtype is
      (Semicolon,
       Full_Stop,
@@ -142,7 +146,9 @@ package Lovelace.Compiler.Tokens is
       Plus,
       Minus,
       Star,
-      Slash);
+      Slash,
+      Left_Bracket,
+      Right_Bracket);
 
    --  Which directive token was matched.
    --  @enum If_Directive #if

@@ -1,5 +1,6 @@
-{ IO showcase: @version, emoji, := / multi-assign, value-yielding block, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else + loops, mixed widths, float arith, cast<>, function call expression, Augusta print. }
+{ IO showcase: @version, emoji, := / multi-assign, value-yielding block, arithmetic, comparisons, boolean ops, digit separators, bases, nested declare, if/elsif/else + loops, mixed widths, float arith, cast<>, function call expression, Augusta print, array buffer, std.arrays.length. }
 using std.io;
+using std.arrays;
 @version("1.0.0")
 program Io is
 function Id(X : integer) returns integer is X;
@@ -13,7 +14,9 @@ declare
    Scale : float;
    Flag : boolean;
    I : integer;
+   Buf : array<integer>[2];
 begin
+   Buf[0] := 7;
    🚀 := 0x2A;
    Value := 1_000 + 🚀 rem 0b1010;
    Value := Io.Id(Value);
@@ -34,6 +37,8 @@ begin
    Value := if Flag then Value elsif Value < 0 then 0 else 0;
    Value := if Flag then (if Value > 1_000 then Value else 0) else 0;
    Value := Value + cast<integer>(Digit) + cast<integer>(Narrow) + cast<integer>(Scale);
+   Value := Value + Buf[0] - 7;
+   Value := Value + cast<integer>(std.arrays.length(Buf)) - 2;
    Value := begin := Value; end;
    I := 0;
    while I < 0 do
@@ -51,4 +56,5 @@ begin
       end;
    else
       std.io.print(0);
+   std.io.print(Buf[0]);
 end.

@@ -12,6 +12,11 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    use type Ast.Binary_Operator;
    use type Interfaces.Integer_32;
 
+   function Check_Array_Target
+     (Target : Lovelace_Types.Lovelace_Type;
+      Source : Lovelace_Types.Lovelace_Type) return Assign_Result;
+   --  Assignability when Target is an array type.
+
    function Check_Boolean_Target
      (Target : Lovelace_Types.Lovelace_Type;
       Source : Lovelace_Types.Lovelace_Type) return Assign_Result;
@@ -91,6 +96,23 @@ package body Lovelace.Compiler.Semantics.Typecheck is
    function Type_Of_Integer_Literal (Lexeme : String) return Type_Result;
    --  Typecheck an integer literal lexeme (bare or sized/signedness-suffixed).
 
+   function Check_Array_Target
+     (Target : Lovelace_Types.Lovelace_Type;
+      Source : Lovelace_Types.Lovelace_Type) return Assign_Result
+   is
+      Target_Element : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Array_Element (Target);
+      Source_Element : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Array_Element (Source);
+   begin
+      if Source.Class = Lovelace_Types.Array_Class
+        and then Is_Same_Concrete_Type (Target_Element, Source_Element)
+      then
+         return (Ok => True);
+      end if;
+      return Mismatch (Target, Source);
+   end Check_Array_Target;
+
    function Check_Assignable
      (Target : Lovelace_Types.Lovelace_Type;
       Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
@@ -118,6 +140,9 @@ package body Lovelace.Compiler.Semantics.Typecheck is
 
          when Lovelace_Types.Tuple_Class           =>
             return Check_Tuple_Target (Target, Source);
+
+         when Lovelace_Types.Array_Class           =>
+            return Check_Array_Target (Target, Source);
       end case;
    end Check_Assignable;
 
@@ -323,6 +348,42 @@ package body Lovelace.Compiler.Semantics.Typecheck is
       return Mismatch (Target, Source);
    end Check_Float_Target;
 
+   function Check_Index
+     (Index : Lovelace_Types.Lovelace_Type) return Assign_Result is
+   begin
+      case Index.Class is
+         when Lovelace_Types.Unknown_Class         =>
+            return (Ok => True);
+
+         when Lovelace_Types.Integer_Literal_Class =>
+            case Index.Literal_Value < 0 is
+               when True  =>
+                  return
+                    Failure ("array index literal must be in 0 .. 2^32-1");
+
+               when False =>
+                  return (Ok => True);
+            end case;
+
+         when Lovelace_Types.Integer_Class         =>
+            if Index.Expression.The_Signedness = Types.Unsigned
+              and then Index.Expression.Integer_Bit_Size /= Types.Bits_64
+            then
+               return (Ok => True);
+            end if;
+
+         when others                               =>
+            null;
+      end case;
+
+      return
+        Failure
+          ("array index must be unsigned integer<8>, unsigned integer<16>,"
+           & " unsigned integer<32>, or an integer literal in 0 .. 2^32-1,"
+           & " found "
+           & Lovelace_Types.Image (Index));
+   end Check_Index;
+
    function Check_Integer_Target
      (Target : Lovelace_Types.Lovelace_Type;
       Source : Lovelace_Types.Lovelace_Type) return Assign_Result is
@@ -451,8 +512,10 @@ package body Lovelace.Compiler.Semantics.Typecheck is
      (Target : Lovelace_Types.Lovelace_Type;
       Source : Lovelace_Types.Lovelace_Type) return Assign_Result
    is
-      Target_Count : constant Natural := Lovelace_Types.Component_Count (Target);
-      Source_Count : constant Natural := Lovelace_Types.Component_Count (Source);
+      Target_Count : constant Natural :=
+        Lovelace_Types.Component_Count (Target);
+      Source_Count : constant Natural :=
+        Lovelace_Types.Component_Count (Source);
       Component_Ok : Assign_Result;
    begin
       if Source.Class /= Lovelace_Types.Tuple_Class
@@ -635,6 +698,12 @@ package body Lovelace.Compiler.Semantics.Typecheck is
                end loop;
                return True;
             end;
+
+         when Lovelace_Types.Array_Class           =>
+            return
+              Is_Same_Concrete_Type
+                (Lovelace_Types.Array_Element (Left),
+                 Lovelace_Types.Array_Element (Right));
       end case;
    end Is_Same_Concrete_Type;
 
@@ -672,7 +741,8 @@ package body Lovelace.Compiler.Semantics.Typecheck is
      (Expression : Types.Type_Expression; Value : Interfaces.Integer_32)
       return Assign_Result
    is
-      Bits : constant Natural := Integer_Bit_Count (Expression.Integer_Bit_Size);
+      Bits : constant Natural :=
+        Integer_Bit_Count (Expression.Integer_Bit_Size);
       Low  : Long_Long_Integer;
       High : Long_Long_Integer;
       Wide : constant Long_Long_Integer := Long_Long_Integer (Value);
@@ -874,10 +944,10 @@ package body Lovelace.Compiler.Semantics.Typecheck is
         Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
    begin
       case The_Expression.Kind is
-         when Ast.Boolean_Literal =>
+         when Ast.Boolean_Literal  =>
             return (Ok => True, The_Type => Lovelace_Types.Boolean_Type);
 
-         when Ast.Integer_Literal =>
+         when Ast.Integer_Literal  =>
             return Type_Of_Integer_Literal (Lexeme);
 
          when Ast.Name_Reference
@@ -889,7 +959,8 @@ package body Lovelace.Compiler.Semantics.Typecheck is
             | Ast.Cast_Expression
             | Ast.Block_Expression
             | Ast.Loop_Expression
-            | Ast.Call_Expression =>
+            | Ast.Call_Expression
+            | Ast.Index_Expression =>
             return
               (Ok     => False,
                Detail =>

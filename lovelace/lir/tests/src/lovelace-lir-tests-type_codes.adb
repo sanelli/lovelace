@@ -125,7 +125,13 @@ package body Lovelace.Lir.Tests.Type_Codes is
       AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.I32_Store8) = 122, "I32_Store8 word");
       AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.I32_Load) = 123, "I32_Load word");
       AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.I32_Store) = 124, "I32_Store word");
-      AUnit.Assertions.Assert (not Opcodes.From_Word (125).Present, "word past the set");
+      AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.I64_Load) = 125, "I64_Load word");
+      AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.I64_Store) = 126, "I64_Store word");
+      AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.F32_Load) = 127, "F32_Load word");
+      AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.F32_Store) = 128, "F32_Store word");
+      AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.F64_Load) = 129, "F64_Load word");
+      AUnit.Assertions.Assert (Opcodes.To_Word (Opcodes.F64_Store) = 130, "F64_Store word");
+      AUnit.Assertions.Assert (not Opcodes.From_Word (131).Present, "word past the set");
       AUnit.Assertions.Assert (Opcodes.Immediate_Length (Opcodes.Constant_I64) = 8, "i64 immediate");
       AUnit.Assertions.Assert (Opcodes.Encoded_Length (Opcodes.Constant_I64) = 10, "i64 encoded");
       AUnit.Assertions.Assert (Opcodes.Immediate_Length (Opcodes.Constant_F32) = 4, "f32 immediate");
@@ -133,7 +139,7 @@ package body Lovelace.Lir.Tests.Type_Codes is
       AUnit.Assertions.Assert (Opcodes.Immediate_Length (Opcodes.Br) = 4, "Br immediate");
       AUnit.Assertions.Assert (Opcodes.Immediate_Length (Opcodes.Br_If) = 4, "Br_If immediate");
       AUnit.Assertions.Assert (Opcodes.Immediate_Length (Opcodes.Drop) = 0, "Drop immediate");
-      for Operation in Opcodes.Memory_Allocate .. Opcodes.I32_Store loop
+      for Operation in Opcodes.Memory_Allocate .. Opcodes.F64_Store loop
          AUnit.Assertions.Assert
            (Opcodes.Immediate_Length (Operation) = 0, "memory immediate " & Opcodes.Opcode'Image (Operation));
       end loop;

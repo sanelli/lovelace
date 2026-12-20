@@ -123,6 +123,8 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.F32_Gt                 => 16#5E#,
       Model.F32_Le                 => 16#5F#,
       Model.F32_Ge                 => 16#60#,
+      Model.F32_Load               => 16#2A#,
+      Model.F32_Store              => 16#38#,
       Model.F64_Add                => 16#A0#,
       Model.F64_Sub                => 16#A1#,
       Model.F64_Mul                => 16#A2#,
@@ -133,6 +135,8 @@ package body Lovelace.Compiler.Backend.Wasm is
       Model.F64_Gt                 => 16#64#,
       Model.F64_Le                 => 16#65#,
       Model.F64_Ge                 => 16#66#,
+      Model.F64_Load               => 16#2B#,
+      Model.F64_Store              => 16#39#,
       Model.F32_Convert_I32_S      => 16#B2#,
       Model.F32_Convert_I32_U      => 16#B3#,
       Model.F32_Convert_I64_S      => 16#B4#,
@@ -643,7 +647,16 @@ package body Lovelace.Compiler.Backend.Wasm is
          =>
             Append_Operand (Sequence, The_Model, Item);
 
-         when Model.I32_Store8 | Model.I32_Load8_U | Model.I32_Load | Model.I32_Store | Model.I64_Load | Model.I64_Store
+         when Model.I32_Store8
+            | Model.I32_Load8_U
+            | Model.I32_Load
+            | Model.I32_Store
+            | Model.I64_Load
+            | Model.I64_Store
+            | Model.F32_Load
+            | Model.F32_Store
+            | Model.F64_Load
+            | Model.F64_Store
          =>
             Append_Load_Store_Instruction (Sequence, The_Model, Item.Kind);
 
@@ -710,13 +723,13 @@ package body Lovelace.Compiler.Backend.Wasm is
          when Model.I32_Store8 | Model.I32_Load8_U =>
             Append_Memory_Argument (Sequence, The_Model, Alignment => 0);
 
-         when Model.I32_Load | Model.I32_Store     =>
+         when Model.I32_Load | Model.I32_Store | Model.F32_Load | Model.F32_Store =>
             Append_Memory_Argument (Sequence, The_Model, Alignment => 2);
 
-         when Model.I64_Load | Model.I64_Store     =>
+         when Model.I64_Load | Model.I64_Store | Model.F64_Load | Model.F64_Store =>
             Append_Memory_Argument (Sequence, The_Model, Alignment => 3);
 
-         when others                               =>
+         when others                                                              =>
             null;
       end case;
    end Append_Load_Store_Instruction;

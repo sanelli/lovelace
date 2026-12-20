@@ -26,6 +26,7 @@ package body Lovelace.Main.Help is
       Put_Line (File, "  -I/--include-path <dir>  Extra module search root (repeatable)");
       Put_Line (File, "  --memory-strategy <name> arena (default) or arena-large");
       Put_Line (File, "  --module-version <ver>   Fallback module version (@version and .loveversion win)");
+      Put_Line (File, "  --no-array-bound-checks  Omit INDEX >= length traps on array access");
       Put_Line (File, "  --no-warnings <ids>      Suppress warning codes (comma-separated LV ids)");
       Put_Line (File, "  --no-wit                 Do not write a companion .wit file");
       Put_Line (File, "  --output-format <fmt>    wasm (default), wat, wasm,wat, or wat,wasm");
@@ -52,6 +53,7 @@ package body Lovelace.Main.Help is
       Put_Line (File, "  lovelace compile foo.love -I libs --include-path more");
       Put_Line (File, "  lovelace compile foo.love --memory-strategy arena-large");
       Put_Line (File, "  lovelace compile foo.love --module-version 1.2.3");
+      Put_Line (File, "  lovelace compile foo.love --no-array-bound-checks");
       Put_Line (File, "  lovelace compile foo.love --no-wit");
       Put_Line (File, "  lovelace compile foo.love --no-warnings LV00028,LV00029");
       Put_Line (File, "  lovelace compile foo.love --warning-as-errors");

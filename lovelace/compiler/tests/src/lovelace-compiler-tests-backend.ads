@@ -187,6 +187,10 @@ package Lovelace.Compiler.Tests.Backend is
    --  @param The_Test Unused fixture.
    procedure Test_Wasm_Wit_Equality (The_Test : in out Fixture);
 
+   --  LIR I64 / F32 / F64 load/store lower to the matching Wasm ops and enable guest memory.
+   --  @param The_Test Unused fixture.
+   procedure Test_Wide_Load_Store_Body (The_Test : in out Fixture);
+
    --  Call with Target_Index 0 fails LIR Validate (Invalid_Module before lowering).
    --  @param The_Test Unused fixture.
    procedure Test_Zero_Call_Target (The_Test : in out Fixture);

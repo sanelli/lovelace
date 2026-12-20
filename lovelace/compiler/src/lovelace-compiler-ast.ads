@@ -74,7 +74,8 @@ package Lovelace.Compiler.Ast is
    --  @enum Cast_Expression `cast<TYPE>(Operand)`.
    --  @enum Block_Expression Value-yielding `using`/`declare`/`begin`/`end` block.
    --  @enum Loop_Expression Value-yielding while/for/do-while/repeat/forever.
-   --  @enum Call_Expression Qualified `MODULE.SUBROUTINE(â¦)` as a value.
+   --  @enum Call_Expression Qualified `MODULE.SUBROUTINE(...)` as a value.
+   --  @enum Index_Expression `VARIABLE[INDEX]`.
    type Expression_Kind is
      (Integer_Literal,
       Boolean_Literal,
@@ -87,7 +88,8 @@ package Lovelace.Compiler.Ast is
       Cast_Expression,
       Block_Expression,
       Loop_Expression,
-      Call_Expression);
+      Call_Expression,
+      Index_Expression);
 
    --  Unary operator for Unary_Expression nodes.
    --  @enum Unary_Plus `+`
@@ -159,7 +161,8 @@ package Lovelace.Compiler.Ast is
    --  @field Filename Optional shared filename from the token.
    --  @field Unary_Op Operator when Kind is Unary_Expression.
    --  @field Binary_Op Operator when Kind is Binary_Expression.
-   --  @field Operand Unary/Group child; Between Low; If_Expression then-arm; Cast_Expression operand.
+   --  @field Operand Unary/Group child; Between Low; If_Expression then-arm; Cast_Expression operand;
+   --  Index_Expression index.
    --  @field Left Binary left; Between subject; If_Expression condition.
    --  @field Right Binary right; Between High; If_Expression else-arm.
    --  @field Elsifs Elsif expression arms when Kind is If_Expression (empty otherwise).
@@ -201,6 +204,18 @@ package Lovelace.Compiler.Ast is
    --  @return Expression with Kind Boolean_Literal.
    function Make_Boolean_Literal
      (Lexeme   : String;
+      Span     : Source.Source_Span;
+      Filename : Source.Filename_Option) return Expression;
+
+   --  Build `VARIABLE[INDEX]` (heaps a copy of Index).
+   --  @param Name Array identifier spelling.
+   --  @param Index Index expression.
+   --  @param Span Span covering the name through `]`.
+   --  @param Filename Optional filename.
+   --  @return Expression with Kind Index_Expression.
+   function Make_Index_Expression
+     (Name     : String;
+      Index    : Expression;
       Span     : Source.Source_Span;
       Filename : Source.Filename_Option) return Expression;
 
@@ -396,10 +411,12 @@ package Lovelace.Compiler.Ast is
    --  @field Name UTF-8 LHS identifier.
    --  @field Name_Span Source span of the LHS name.
    --  @field Filename Optional shared filename from the name token.
+   --  @field Index Optional index expression when the target is `Name[Index]`.
    type Assignment_Target is record
       Name      : Ada.Strings.Unbounded.Unbounded_String;
       Name_Span : Source.Source_Span;
       Filename  : Source.Filename_Option;
+      Index     : Expression_Option := (Present => False);
    end record;
 
    --  Ordered LHS targets of an assignment (length >= 1 after a successful parse).
@@ -413,11 +430,24 @@ package Lovelace.Compiler.Ast is
       Values  : Expression_Sequence;
    end record;
 
-   --  One local variable declaration (same shape as a parameter: name + type).
-   subtype Local_Variable is Parameter;
+   --  One local variable declaration (name + type, optional array SIZE).
+   --  @field Parameter_Name UTF-8 local name.
+   --  @field Name_Span Source span of the local name.
+   --  @field Filename Optional shared filename from the name token.
+   --  @field Parameter_Type Frontend type expression.
+   --  @field Size Optional SIZE expression for `array<T>[SIZE]` (absent otherwise).
+   --  @field Size_Group Shared declaration-group id for `A, B : array<T>[SIZE]`; 0 when ungrouped.
+   type Local_Variable is record
+      Parameter_Name : Ada.Strings.Unbounded.Unbounded_String;
+      Name_Span      : Source.Source_Span;
+      Filename       : Source.Filename_Option;
+      Parameter_Type : Types.Type_Expression;
+      Size           : Expression_Option := (Present => False);
+      Size_Group     : Natural := 0;
+   end record;
 
    --  Ordered list of locals on a block.
-   subtype Local_Sequence is Parameter_Sequence;
+   type Local_Sequence is private;
 
    --  Statement kind in a block body.
    --  @enum Call Qualified call with optional expression arguments.
@@ -500,7 +530,7 @@ package Lovelace.Compiler.Ast is
    --  @return Sequence with no elements.
    function Empty_Parameter_Sequence return Parameter_Sequence;
 
-   --  Empty local sequence (alias of empty parameters).
+   --  Empty local sequence.
    --  @return Sequence with no elements.
    function Empty_Local_Sequence return Local_Sequence;
 
@@ -510,10 +540,21 @@ package Lovelace.Compiler.Ast is
    procedure Append
      (Sequence : in out Parameter_Sequence; The_Parameter : Parameter);
 
+   --  Append The_Local to the end of Sequence.
+   --  @param Sequence Sequence to extend.
+   --  @param The_Local Local to append.
+   procedure Append
+     (Sequence : in out Local_Sequence; The_Local : Local_Variable);
+
    --  Number of parameters in Sequence.
    --  @param Sequence Parameter list.
    --  @return Element count.
    function Length (Sequence : Parameter_Sequence) return Natural;
+
+   --  Number of locals in Sequence.
+   --  @param Sequence Local list.
+   --  @return Element count.
+   function Length (Sequence : Local_Sequence) return Natural;
 
    --  Parameter at Index (1 .. Length (Sequence)).
    --  @param Sequence Parameter list.
@@ -521,6 +562,13 @@ package Lovelace.Compiler.Ast is
    --  @return Parameter at Index.
    function Element
      (Sequence : Parameter_Sequence; Index : Positive) return Parameter;
+
+   --  Local at Index (1 .. Length (Sequence)).
+   --  @param Sequence Local list.
+   --  @param Index 1-based index.
+   --  @return Local at Index.
+   function Element
+     (Sequence : Local_Sequence; Index : Positive) return Local_Variable;
 
    --  Empty block (no locals, no statements).
    --  @return Block with empty locals and statements.
@@ -1098,7 +1146,7 @@ private
       Items : Parameter_Vectors.Vector;
    end record;
 
-   --  Predefined "=" for Types.Type_Expression lives in Lovelace.Compiler.Types.
+   --  "=" for Types.Type_Expression is defined in Lovelace.Compiler.Types.
    use type Types.Type_Expression;
 
    package Type_Expression_Vectors is new
@@ -1142,6 +1190,17 @@ private
 
    type Assignment_Target_Sequence is record
       Items : Assignment_Target_Vectors.Vector;
+   end record;
+
+   --  Local_Variable embeds Expression_Option / Expression, so complete this
+   --  after Elsif_Expression_Sequence and Expression.
+   package Local_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Local_Variable);
+
+   type Local_Sequence is record
+      Items : Local_Vectors.Vector;
    end record;
 
    type Block_Data;

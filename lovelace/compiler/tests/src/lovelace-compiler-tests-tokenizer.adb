@@ -101,6 +101,55 @@ package body Lovelace.Compiler.Tests.Tokenizer is
       Support.Assert_Identifier ("remx", Remx, 1, "remx", "remx identifier");
    end Test_Arithmetic_And_System_Variables;
 
+   procedure Test_Array_Keyword (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Phrase        : constant String := "array<integer>[10]";
+      Phrase_Tokens : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed (Phrase, "array phrase");
+      Index_Plus    : constant String := "A[0]+2";
+      Index_Tokens  : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed (Index_Plus, "index plus");
+      Array_Case    : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("Array", "Array ident");
+      Arrayx        : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("arrayx", "arrayx");
+      Arrays        : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("arrays", "arrays");
+   begin
+      Support.Assert_Token_Count (Phrase_Tokens, 7, "array phrase");
+      Support.Assert_Keyword
+        (Phrase, Phrase_Tokens, 1, Tokens.Array_Keyword, "array");
+      Support.Assert_Punctuation
+        (Phrase_Tokens, 2, Tokens.Less_Than, "array <");
+      Support.Assert_Keyword
+        (Phrase, Phrase_Tokens, 3, Tokens.Integer_Keyword, "array integer");
+      Support.Assert_Punctuation
+        (Phrase_Tokens, 4, Tokens.Greater_Than, "array >");
+      Support.Assert_Punctuation
+        (Phrase_Tokens, 5, Tokens.Left_Bracket, "array [");
+      Support.Assert_Integer_Literal
+        (Phrase, Phrase_Tokens, 6, "10", "array 10");
+      Support.Assert_Punctuation
+        (Phrase_Tokens, 7, Tokens.Right_Bracket, "array ]");
+      Support.Assert_Token_Count (Index_Tokens, 6, "index plus");
+      Support.Assert_Identifier (Index_Plus, Index_Tokens, 1, "A", "index A");
+      Support.Assert_Punctuation
+        (Index_Tokens, 2, Tokens.Left_Bracket, "index [");
+      Support.Assert_Integer_Literal
+        (Index_Plus, Index_Tokens, 3, "0", "index 0");
+      Support.Assert_Punctuation
+        (Index_Tokens, 4, Tokens.Right_Bracket, "index ]");
+      Support.Assert_Punctuation (Index_Tokens, 5, Tokens.Plus, "index +");
+      Support.Assert_Integer_Literal
+        (Index_Plus, Index_Tokens, 6, "2", "index 2");
+      Support.Assert_Identifier
+        ("Array", Array_Case, 1, "Array", "Array identifier");
+      Support.Assert_Identifier
+        ("arrayx", Arrayx, 1, "arrayx", "arrayx identifier");
+      Support.Assert_Identifier
+        ("arrays", Arrays, 1, "arrays", "arrays identifier");
+   end Test_Array_Keyword;
+
    procedure Test_Ascii_Identifiers (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Names      : constant String := "name foo_bar _x foo2";

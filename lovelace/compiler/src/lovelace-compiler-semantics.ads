@@ -32,6 +32,9 @@ package Lovelace.Compiler.Semantics is
    --  @enum Result_Arity_Mismatch Bare-`:=` arity clash, or multi-expr body vs returns (LV00039).
    --  @enum Unused_Result Warning: statement drops block/loop or valued-function results (LV00040).
    --  @enum Forever_With_Result Warning: `forever` contains bare `:=` (LV00041).
+   --  @enum Whole_Array_Assignment `ARRAY := EXPR` is not a valid assignment (LV00043).
+   --  @enum Invalid_Array_Length Foldable SIZE is negative or greater than 2^32-1 (LV00044).
+   --  @enum Unsized_Array_Local Temporary: local declare of unsized `array<T>` (LV90001).
    type Semantics_Error_Code is
      (Internal_Error,
       Unresolved_Call,
@@ -50,7 +53,10 @@ package Lovelace.Compiler.Semantics is
       Illegal_Result_Assignment,
       Result_Arity_Mismatch,
       Unused_Result,
-      Forever_With_Result);
+      Forever_With_Result,
+      Whole_Array_Assignment,
+      Invalid_Array_Length,
+      Unsized_Array_Local);
 
    --  True when Code is a warning code (explicit cases; not a contiguous subtype range).
    --  @param Code Semantic diagnostic kind.

@@ -58,7 +58,7 @@
         },
         {
           "name": "storage.type.lovelace",
-          "match": "\\b(?:integer|float|signed|unsigned|boolean)\\b"
+          "match": "\\b(?:integer|float|signed|unsigned|boolean|array)\\b"
         },
         {
           "name": "keyword.operator.word.lovelace",
@@ -123,6 +123,10 @@
         {
           "name": "punctuation.section.parens.lovelace",
           "match": "[()]"
+        },
+        {
+          "name": "punctuation.section.brackets.lovelace",
+          "match": "\\[|\\]"
         }
       ]
     },

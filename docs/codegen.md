@@ -113,6 +113,21 @@ WAT sanitizes `.` to `_2e` and keeps `$`. The helpers are core functions. They a
 
 `cabi_realloc` is `(param i64 i64 i64 i64) (result i64)`: `old_ptr`, `old_size`, `align`, `new_size`. It allocates `new_size` from the calling thread’s arena, copies `min(old_size, new_size)` bytes when `old_ptr` is nonzero, and returns the new pointer. Arena deallocate of the old block is optional because arena deallocate is a no-op unless that block is still the LIFO top.
 
+### Array layout and bound checks
+
+Compiler-managed arrays use the arena above. Guest layout of one array:
+
+```text
+ptr+0   u32 length
+ptr+4   4 bytes padding (payload 8-aligned)
+ptr+8   payload: length * slot_size
+slot_size = 4  for boolean, float<32>, and integer widths <= 32
+slot_size = 8  for integer<64>, unsigned integer<64>, float<64>
+allocate size = 8 + length * slot_size, align 8
+```
+
+IR emits Save / Allocate / Restore around blocks that declare arrays. Default codegen keeps the IR bound-check traps (`INDEX >= length`). `--no-array-bound-checks` is an IR choice (see [cli.md](cli.md)); the backend still emits whatever LIR it is given. `std.arrays.length` is ordinary LIR (`i32.load` of the length field), not a backend-synthesized intrinsic.
+
 After any call that can `memory.grow`, hosts must re-acquire typed-array views.
 
 Forward notes: later `optional` target allocate reports failure without a Lovelace address `0`. [3.004](roadmap/3.004-roadmap-native-libraries.md) may mark the same memory `shared`. Later GC uses a second wasm64 memory and `std.memory.native.$gcallocate` / `$gc…`.
@@ -195,7 +210,7 @@ In the component type section, bare `(result)` is a separate `defvaltype`; the `
 | `Br` / `Br_If` | Wasm `br` / `br_if` with relative label depth; depth past open Block/Begin_Loop stack → `Invalid_Module` |
 | `Drop` | Wasm `drop` (one value) |
 | `Memory_Allocate` / `Deallocate` / `Save` / `Restore` / `Reset` / `Fill` | `call` of the matching `std.memory.native.$…` helper |
-| `I32_Load8_U` / `I32_Store8` / `I32_Load` / `I32_Store` | Same-named Wasm load/store with an `i64` address |
+| `I32_Load8_U` / `I32_Store8` / `I32_Load` / `I32_Store` / `I64_Load` / `I64_Store` / `F32_Load` / `F32_Store` / `F64_Load` / `F64_Store` | Same-named Wasm load/store with an `i64` address |
 
 Scratch locals are appended after the LIR locals, once per core type that some expanded op in the body needs, and shared by every expansion of that type.
 

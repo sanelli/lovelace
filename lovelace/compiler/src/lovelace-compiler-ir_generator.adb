@@ -11,6 +11,7 @@ with Lovelace.Compiler.Semantics.Lovelace_Types;
 with Lovelace.Compiler.Semantics.Typecheck;
 with Lovelace.Compiler.Types;
 with Lovelace.Lir.Errors;
+with Lovelace.Lir.Instructions;
 with Lovelace.Lir.Opcodes;
 with Lovelace.Lir.Subroutines;
 with Lovelace.Lir.Types;
@@ -22,9 +23,13 @@ package body Lovelace.Compiler.Ir_Generator is
    use type Ast.Expression_Kind;
    use type Ast.Loop_Kind;
    use type Ast.Unary_Operator;
+   use type Lovelace.Compiler.Types.Float_Size;
+   use type Lovelace.Compiler.Types.Integer_Size;
+   use type Lovelace.Compiler.Types.Signedness;
    use type Lovelace.Compiler.Types.Type_Kind;
    use type Lovelace.Lir.Subroutines.Subroutine_Flags;
    use type Lovelace.Lir.Types.Value_Type;
+   use type Ast.Expression_Access;
 
    --  One flattened subroutine slot in the combined LIR module.
    type Flat_Symbol is record
@@ -46,6 +51,8 @@ package body Lovelace.Compiler.Ir_Generator is
    package Typecheck renames Lovelace.Compiler.Semantics.Typecheck;
 
    use type Lovelace_Types.Type_Class;
+   use type Numeric.Op_Class;
+   use type Intrinsics.Intrinsic_Kind;
 
    --  Simple-name renames so gnatcov can instrument call coverage (no dotted callees).
    function Ast_Element
@@ -62,6 +69,20 @@ package body Lovelace.Compiler.Ir_Generator is
      (Expression : Lovelace.Compiler.Types.Type_Expression)
       return Lovelace_Types.Lovelace_Type
    renames Lovelace_Types.From_Expression;
+   function Ast_Local_Element
+     (Sequence : Ast.Local_Sequence; Index : Positive)
+      return Ast.Local_Variable
+   renames Ast.Element;
+   function Ast_Local_Length (Sequence : Ast.Local_Sequence) return Natural
+   renames Ast.Length;
+   function Array_Element_Of
+     (The_Type : Lovelace_Types.Lovelace_Type)
+      return Lovelace_Types.Lovelace_Type
+   renames Lovelace_Types.Array_Element;
+   function Types_Array_Element
+     (The_Type : Lovelace.Compiler.Types.Type_Expression)
+      return Lovelace.Compiler.Types.Type_Expression
+   renames Lovelace.Compiler.Types.Array_Element;
 
    function Unit_At
      (Units : Unit_Graph.Compilation_Set; Index : Positive)
@@ -137,11 +158,13 @@ package body Lovelace.Compiler.Ir_Generator is
 
    --  Scoped name->slot map; params occupy 1 .. Param_Count, then flattened locals.
    --  Yielding frames and Symbols are threaded so block/loop expressions can lower.
+   --  Bound_Checks True emits INDEX >= length traps on array access.
    type Local_Map is record
-      Scopes    : Scope_Vectors.Vector;
-      Next_Slot : Positive := 1;
-      Yielding  : Yielding_Frame_Vectors.Vector;
-      Symbols   : Flat_Symbol_Vectors.Vector;
+      Scopes       : Scope_Vectors.Vector;
+      Next_Slot    : Positive := 1;
+      Yielding     : Yielding_Frame_Vectors.Vector;
+      Symbols      : Flat_Symbol_Vectors.Vector;
+      Bound_Checks : Boolean := True;
    end record;
 
    function Failure
@@ -266,6 +289,13 @@ package body Lovelace.Compiler.Ir_Generator is
       return Generate_Result;
    --  Call_Expression as a valued call (results left on the stack).
 
+   function Lower_Call_Or_Index_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Lower a valued call or VARIABLE[INDEX].
+
    function Yielding_Expression_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)
       return Lovelace_Types.Lovelace_Type;
@@ -283,6 +313,11 @@ package body Lovelace.Compiler.Ir_Generator is
      (The_Expression : Ast.Expression; Locals : Local_Map)
       return Lovelace_Types.Lovelace_Type;
    --  Declared return type of a Call_Expression (Unknown when unresolved).
+
+   function Call_Or_Index_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type;
+   --  Result type of a valued call or VARIABLE[INDEX].
 
    function Name_Reference_Type
      (The_Expression : Ast.Expression; Locals : Local_Map)
@@ -452,6 +487,7 @@ package body Lovelace.Compiler.Ir_Generator is
    function Lower_Source_Subroutine
      (Symbol         : Flat_Symbol;
       Symbols        : Flat_Symbol_Vectors.Vector;
+      Bound_Checks   : Boolean;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
 
@@ -486,14 +522,17 @@ package body Lovelace.Compiler.Ir_Generator is
    --  Left unless it is a bare literal, in which case its peer Right.
 
    function Lower_Symbol
-     (Units      : Unit_Graph.Compilation_Set;
-      Symbols    : Flat_Symbol_Vectors.Vector;
-      Symbol     : Flat_Symbol;
-      Lir_Module : in out Lovelace.Lir.Modules.Module) return Generate_Result;
+     (Units        : Unit_Graph.Compilation_Set;
+      Symbols      : Flat_Symbol_Vectors.Vector;
+      Symbol       : Flat_Symbol;
+      Bound_Checks : Boolean;
+      Lir_Module   : in out Lovelace.Lir.Modules.Module)
+      return Generate_Result;
 
    function Lower_Symbol_Flags
      (Symbol         : Flat_Symbol;
       Symbols        : Flat_Symbol_Vectors.Vector;
+      Bound_Checks   : Boolean;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result;
 
@@ -513,6 +552,112 @@ package body Lovelace.Compiler.Ir_Generator is
    function Map_Value_Type
      (The_Type : Lovelace.Compiler.Types.Type_Expression)
       return Lovelace.Lir.Types.Value_Type;
+
+   procedure Append_Op
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Operation      : Lovelace.Lir.Opcodes.Opcode);
+   --  Append one immediate-free instruction.
+
+   function Alloc_Hidden
+     (Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Prefix         : String;
+      The_Type       : Lovelace.Lir.Types.Value_Type) return Positive;
+   --  Append a synthetic local and keep Locals.Next_Slot in sync.
+
+   function Block_Has_Array (The_Body : Ast.Block) return Boolean;
+   --  True when The_Body declares at least one array local.
+
+   function Same_Size_Group
+     (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean;
+   --  Consecutive sized arrays that share one declaration-group SIZE id.
+
+   function Slot_Size_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression)
+      return Interfaces.Integer_64;
+   --  Payload slot size: 4 for 32-bit-or-narrow / f32, 8 for i64 / u64 / f64.
+
+   type Element_Layout is (Narrow, Wide_Integer, Single_Float, Wide_Float);
+   --  Storage class for an array element: 32-bit slot, i64/u64, f32, or f64.
+
+   function Layout_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression) return Element_Layout;
+   --  Map Element onto its payload layout.
+
+   function Load_Opcode_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression)
+      return Lovelace.Lir.Opcodes.Opcode;
+   --  Memory load opcode for Element.
+
+   function Store_Opcode_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression)
+      return Lovelace.Lir.Opcodes.Opcode;
+   --  Memory store opcode for Element.
+
+   procedure Append_Element_Narrow
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Element        : Lovelace_Types.Lovelace_Type);
+   --  Re-narrow i32-stored 8/16-bit values after I32_Load.
+
+   function Index_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type;
+   --  Element type of VARIABLE[INDEX].
+
+   function Prepare_Element_Address
+     (Array_Name     : String;
+      Index_Expr     : Ast.Expression;
+      Span           : Source.Source_Span;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Pointer, INDEX, optional bound check; leave payload address on the stack.
+
+   function Lower_Index_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Load VARIABLE[INDEX] onto the stack.
+
+   function Store_Indexed_Value
+     (The_Target     : Ast.Assignment_Target;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Store the value currently on the stack into The_Target's array element.
+
+   function Lower_Size_Value
+     (The_Size       : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Size_Slot      : Positive;
+      Length_Slot    : Positive) return Generate_Result;
+   --  Evaluate SIZE, trap out of 0 .. 2^32-1, store i64 size and i32 length.
+
+   function Allocate_One_Array
+     (The_Local      : Ast.Local_Variable;
+      Size_Slot      : Positive;
+      Length_Slot    : Positive;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Allocate one array from a prepared SIZE / length and store the length field.
+
+   function Allocate_Block_Arrays
+     (The_Body       : Ast.Block;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result;
+   --  Evaluate SIZE once per declaration group and allocate each array.
+
+   function Lir_Create_Flags
+     (Symbol : Flat_Symbol) return Lovelace.Lir.Subroutines.Subroutine_Flags;
+   --  Map AST flags; std.arrays.length keeps a body so Intrinsic_Flag is omitted.
+
+   function Size_Uses_Signed_Range
+     (The_Type : Lovelace_Types.Lovelace_Type) return Boolean;
+   --  True when SIZE may be negative (signed integers and integer literals).
 
    function Type_From_Return_Types
      (Return_Types : Ast.Type_Expression_Sequence)
@@ -867,8 +1012,8 @@ package body Lovelace.Compiler.Ir_Generator is
          when Ast.Block_Expression | Ast.Loop_Expression =>
             return Yielding_Expression_Type (The_Expression, Locals);
 
-         when Ast.Call_Expression                        =>
-            return Call_Expression_Type (The_Expression, Locals);
+         when Ast.Call_Expression | Ast.Index_Expression =>
+            return Call_Or_Index_Expression_Type (The_Expression, Locals);
       end case;
    end Expression_Type;
 
@@ -902,6 +1047,16 @@ package body Lovelace.Compiler.Ir_Generator is
 
       return Lovelace_Types.Unknown_Type;
    end Call_Expression_Type;
+
+   function Call_Or_Index_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type is
+   begin
+      if The_Expression.Kind = Ast.Call_Expression then
+         return Call_Expression_Type (The_Expression, Locals);
+      end if;
+      return Index_Expression_Type (The_Expression, Locals);
+   end Call_Or_Index_Expression_Type;
 
    function Failure
      (Code   : Ir_Generator_Error_Code;
@@ -1019,7 +1174,10 @@ package body Lovelace.Compiler.Ir_Generator is
       return True;
    end Formals_Match;
 
-   function Generate (The_Module : Ast.Module) return Generate_Result is
+   function Generate
+     (The_Module : Ast.Module; Bound_Checks : Boolean := True)
+      return Generate_Result
+   is
       Units : Unit_Graph.Compilation_Set;
    begin
       Units.Append
@@ -1032,11 +1190,12 @@ package body Lovelace.Compiler.Ir_Generator is
                 (if Ast.Has_Version_Attribute (The_Module)
                  then Ast.Version_Attribute (The_Module)
                  else Lovelace.Lir.Modules.Default_Module_Version)));
-      return Generate (Units);
+      return Generate (Units, Bound_Checks);
    end Generate;
 
    function Generate
-     (Units : Unit_Graph.Compilation_Set) return Generate_Result
+     (Units : Unit_Graph.Compilation_Set; Bound_Checks : Boolean := True)
+      return Generate_Result
    is
       Symbols    : Flat_Symbol_Vectors.Vector;
       Root_Unit  : Ast.Module;
@@ -1073,10 +1232,11 @@ package body Lovelace.Compiler.Ir_Generator is
          declare
             Symbol_Result : constant Generate_Result :=
               Lower_Symbol
-                (Units      => Units,
-                 Symbols    => Symbols,
-                 Symbol     => Symbols.Element (Symbol_Index),
-                 Lir_Module => Lir_Module);
+                (Units        => Units,
+                 Symbols      => Symbols,
+                 Symbol       => Symbols.Element (Symbol_Index),
+                 Bound_Checks => Bound_Checks,
+                 Lir_Module   => Lir_Module);
          begin
             if not Symbol_Result.Ok then
                return Symbol_Result;
@@ -1142,7 +1302,10 @@ package body Lovelace.Compiler.Ir_Generator is
       Rhs_Result   : Generate_Result;
 
       function Store_Target (Index : Positive) return Generate_Result;
-      --  Local_Set Targets(Index) from the value currently on the stack.
+      --  Store the value currently on the stack into Targets(Index).
+
+      function Lower_Paired_Assignment return Generate_Result;
+      --  Lower each Targets(i) := Values(i) pair when the counts match.
 
       function Store_Target (Index : Positive) return Generate_Result is
          The_Target  : constant Ast.Assignment_Target :=
@@ -1166,14 +1329,23 @@ package body Lovelace.Compiler.Ir_Generator is
                  & "' was not resolved by semantic analysis");
          end if;
          pragma Annotate (Xcov, Exempt_Off);
-         Lovelace.Lir.Subroutines.Append_Instruction
-           (Lir_Subroutine,
-            (Operation   => Lovelace.Lir.Opcodes.Local_Set,
-             Local_Index => Interfaces.Unsigned_32 (Slot)));
-         return Success;
+
+         case The_Target.Index.Present is
+            when True  =>
+               return Store_Indexed_Value (The_Target, Locals, Lir_Subroutine);
+
+            when False =>
+               Lovelace.Lir.Subroutines.Append_Instruction
+                 (Lir_Subroutine,
+                  (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+                   Local_Index => Interfaces.Unsigned_32 (Slot)));
+               return Success;
+         end case;
       end Store_Target;
-   begin
-      if Target_Count = Value_Count then
+
+      function Lower_Paired_Assignment return Generate_Result is
+         Pair_Result : Generate_Result;
+      begin
          for Index in 1 .. Target_Count loop
             declare
                The_Target  : constant Ast.Assignment_Target :=
@@ -1182,6 +1354,8 @@ package body Lovelace.Compiler.Ir_Generator is
                  Ada.Strings.Unbounded.To_String (The_Target.Name);
                Slot        : Positive;
                Target_Type : Lovelace_Types.Lovelace_Type;
+               Rhs_Context : Lovelace_Types.Lovelace_Type;
+               Addr_Result : Generate_Result;
             begin
                if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
                   return
@@ -1193,27 +1367,63 @@ package body Lovelace.Compiler.Ir_Generator is
                        & "' was not resolved by semantic analysis");
                end if;
 
-               Rhs_Result :=
+               Rhs_Context := Target_Type;
+               case The_Target.Index.Present is
+                  when True  =>
+                     Addr_Result :=
+                       Prepare_Element_Address
+                         (Target_Name,
+                          The_Target.Index.Value,
+                          The_Target.Name_Span,
+                          Locals,
+                          Lir_Subroutine);
+                     case Addr_Result.Ok is
+                        when False =>
+                           return Addr_Result;
+
+                        when True  =>
+                           null;
+                     end case;
+                     Rhs_Context := Array_Element_Of (Target_Type);
+
+                  when False =>
+                     null;
+               end case;
+
+               Pair_Result :=
                  Lower_Expression
                    (Ast.Element (The_Assignment.Values, Index),
                     Locals,
                     Lir_Subroutine,
-                    Target_Type);
-               case Rhs_Result.Ok is
+                    Rhs_Context);
+               case Pair_Result.Ok is
                   when False =>
-                     return Rhs_Result;
+                     return Pair_Result;
 
                   when True  =>
                      null;
                end case;
 
-               Lovelace.Lir.Subroutines.Append_Instruction
-                 (Lir_Subroutine,
-                  (Operation   => Lovelace.Lir.Opcodes.Local_Set,
-                   Local_Index => Interfaces.Unsigned_32 (Slot)));
+               case The_Target.Index.Present is
+                  when True  =>
+                     Append_Op
+                       (Lir_Subroutine,
+                        Store_Opcode_Of
+                          (Types_Array_Element (Target_Type.Expression)));
+
+                  when False =>
+                     Lovelace.Lir.Subroutines.Append_Instruction
+                       (Lir_Subroutine,
+                        (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+                         Local_Index => Interfaces.Unsigned_32 (Slot)));
+               end case;
             end;
          end loop;
          return Success;
+      end Lower_Paired_Assignment;
+   begin
+      if Target_Count = Value_Count then
+         return Lower_Paired_Assignment;
       end if;
 
       case Value_Count is
@@ -1674,9 +1884,10 @@ package body Lovelace.Compiler.Ir_Generator is
               Lower_Yielding_Expression
                 (The_Expression, Locals, Lir_Subroutine);
 
-         when Ast.Call_Expression                        =>
+         when Ast.Call_Expression | Ast.Index_Expression =>
             return
-              Lower_Call_Expression (The_Expression, Locals, Lir_Subroutine);
+              Lower_Call_Or_Index_Expression
+                (The_Expression, Locals, Lir_Subroutine);
       end case;
    end Lower_Expression;
 
@@ -1711,6 +1922,18 @@ package body Lovelace.Compiler.Ir_Generator is
            Lir_Subroutine  => Lir_Subroutine,
            Discard_Results => False);
    end Lower_Call_Expression;
+
+   function Lower_Call_Or_Index_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result is
+   begin
+      if The_Expression.Kind = Ast.Call_Expression then
+         return Lower_Call_Expression (The_Expression, Locals, Lir_Subroutine);
+      end if;
+      return Lower_Index_Expression (The_Expression, Locals, Lir_Subroutine);
+   end Lower_Call_Or_Index_Expression;
 
    function Lower_If_Expression
      (The_Expression : Ast.Expression;
@@ -1912,8 +2135,20 @@ package body Lovelace.Compiler.Ir_Generator is
               & "'");
       end if;
 
-      Lovelace.Lir.Subroutines.Set_Intrinsic (Lir_Subroutine);
-      return Success;
+      case Matched.Kind is
+         when Intrinsics.Print_Integer_Stdout =>
+            Lovelace.Lir.Subroutines.Set_Intrinsic (Lir_Subroutine);
+            return Success;
+
+         when Intrinsics.Arrays_Length        =>
+            --  Ordinary LIR body: load u32 length at pointer + 0.
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+                Local_Index => 1));
+            Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I32_Load);
+            return Success;
+      end case;
    end Lower_Intrinsic_Subroutine;
 
    function Lower_Literal_Expression
@@ -2475,6 +2710,7 @@ package body Lovelace.Compiler.Ir_Generator is
    function Lower_Source_Subroutine
      (Symbol         : Flat_Symbol;
       Symbols        : Flat_Symbol_Vectors.Vector;
+      Bound_Checks   : Boolean;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
@@ -2496,6 +2732,7 @@ package body Lovelace.Compiler.Ir_Generator is
       end if;
 
       Locals.Symbols := Symbols;
+      Locals.Bound_Checks := Bound_Checks;
       Push_Scope (Locals);
       for Param_Index in 1 .. Param_Count loop
          declare
@@ -2687,25 +2924,63 @@ package body Lovelace.Compiler.Ir_Generator is
          end;
       end loop;
 
-      for Index in 1 .. Ast.Length (Statements) loop
-         declare
-            Nested_Result : constant Generate_Result :=
-              Lower_Statement
-                (Ast.Element (Statements, Index),
-                 Symbols,
-                 Locals,
-                 Lir_Subroutine);
-         begin
-            case Nested_Result.Ok is
-               when False =>
-                  Pop_Scope (Locals);
-                  return Nested_Result;
+      declare
+         Has_Arrays : constant Boolean := Block_Has_Array (The_Body);
+         Mark_Slot  : Positive := 1;
+      begin
+         if Has_Arrays then
+            Mark_Slot :=
+              Alloc_Hidden
+                (Locals, Lir_Subroutine, "array.mark", Lovelace.Lir.Types.I64);
+            Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Memory_Save);
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+                Local_Index => Interfaces.Unsigned_32 (Mark_Slot)));
 
-               when True  =>
-                  null;
-            end case;
-         end;
-      end loop;
+            declare
+               Alloc_Result : constant Generate_Result :=
+                 Allocate_Block_Arrays (The_Body, Locals, Lir_Subroutine);
+            begin
+               case Alloc_Result.Ok is
+                  when False =>
+                     Pop_Scope (Locals);
+                     return Alloc_Result;
+
+                  when True  =>
+                     null;
+               end case;
+            end;
+         end if;
+
+         for Index in 1 .. Ast.Length (Statements) loop
+            declare
+               Nested_Result : constant Generate_Result :=
+                 Lower_Statement
+                   (Ast.Element (Statements, Index),
+                    Symbols,
+                    Locals,
+                    Lir_Subroutine);
+            begin
+               case Nested_Result.Ok is
+                  when False =>
+                     Pop_Scope (Locals);
+                     return Nested_Result;
+
+                  when True  =>
+                     null;
+               end case;
+            end;
+         end loop;
+
+         if Has_Arrays then
+            Lovelace.Lir.Subroutines.Append_Instruction
+              (Lir_Subroutine,
+               (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+                Local_Index => Interfaces.Unsigned_32 (Mark_Slot)));
+            Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Memory_Restore);
+         end if;
+      end;
 
       Pop_Scope (Locals);
       return
@@ -2715,10 +2990,11 @@ package body Lovelace.Compiler.Ir_Generator is
    end Lower_Statement_Body;
 
    function Lower_Symbol
-     (Units      : Unit_Graph.Compilation_Set;
-      Symbols    : Flat_Symbol_Vectors.Vector;
-      Symbol     : Flat_Symbol;
-      Lir_Module : in out Lovelace.Lir.Modules.Module) return Generate_Result
+     (Units        : Unit_Graph.Compilation_Set;
+      Symbols      : Flat_Symbol_Vectors.Vector;
+      Symbol       : Flat_Symbol;
+      Bound_Checks : Boolean;
+      Lir_Module   : in out Lovelace.Lir.Modules.Module) return Generate_Result
    is
       The_Signature  : constant Lovelace.Lir.Subroutines.Signature :=
         (Name         => Symbol.Lir_Name,
@@ -2728,8 +3004,7 @@ package body Lovelace.Compiler.Ir_Generator is
            Map_Parameters (Ast.Parameters (Symbol.The_Subroutine)));
       Lir_Subroutine : Lovelace.Lir.Subroutines.Subroutine :=
         Lovelace.Lir.Subroutines.Create
-          (The_Signature => The_Signature,
-           Flags         => Map_Flags (Ast.Get_Flags (Symbol.The_Subroutine)));
+          (The_Signature => The_Signature, Flags => Lir_Create_Flags (Symbol));
       Body_Result    : Generate_Result;
    begin
       Lovelace.Lir.Subroutines.Set_Origin
@@ -2747,7 +3022,8 @@ package body Lovelace.Compiler.Ir_Generator is
             Ada.Strings.Unbounded.To_String (Symbol.Module_Name));
       end if;
 
-      Body_Result := Lower_Symbol_Flags (Symbol, Symbols, Lir_Subroutine);
+      Body_Result :=
+        Lower_Symbol_Flags (Symbol, Symbols, Bound_Checks, Lir_Subroutine);
       case Body_Result.Ok is
          when False =>
             return Body_Result;
@@ -2763,6 +3039,7 @@ package body Lovelace.Compiler.Ir_Generator is
    function Lower_Symbol_Flags
      (Symbol         : Flat_Symbol;
       Symbols        : Flat_Symbol_Vectors.Vector;
+      Bound_Checks   : Boolean;
       Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
       return Generate_Result
    is
@@ -2782,7 +3059,9 @@ package body Lovelace.Compiler.Ir_Generator is
       elsif Ast.Has_Native (Sub_Flags) then
          return Lower_Native_Subroutine (Symbol, Lir_Subroutine);
       else
-         return Lower_Source_Subroutine (Symbol, Symbols, Lir_Subroutine);
+         return
+           Lower_Source_Subroutine
+             (Symbol, Symbols, Bound_Checks, Lir_Subroutine);
       end if;
    end Lower_Symbol_Flags;
 
@@ -2967,6 +3246,9 @@ package body Lovelace.Compiler.Ir_Generator is
 
          when Lovelace.Compiler.Types.Float_Kind   =>
             return Float_Map (The_Type.Float_Bit_Size);
+
+         when Lovelace.Compiler.Types.Array_Kind   =>
+            return Lovelace.Lir.Types.I64;
       end case;
    end Map_Value_Type;
 
@@ -3647,5 +3929,671 @@ package body Lovelace.Compiler.Ir_Generator is
       end case;
       return Profile.Joined;
    end Yielding_Expression_Type;
+
+   procedure Append_Op
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Operation      : Lovelace.Lir.Opcodes.Opcode)
+   is
+      Item : Lovelace.Lir.Instructions.Instruction (Operation);
+   begin
+      Lovelace.Lir.Subroutines.Append_Instruction (Lir_Subroutine, Item);
+   end Append_Op;
+
+   function Alloc_Hidden
+     (Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Prefix         : String;
+      The_Type       : Lovelace.Lir.Types.Value_Type) return Positive
+   is
+      Slot       : constant Positive :=
+        Numeric.Next_Local_Slot (Lir_Subroutine);
+      Slot_Image : constant String :=
+        Ada.Strings.Fixed.Trim (Positive'Image (Slot), Ada.Strings.Left);
+   begin
+      Lovelace.Lir.Subroutines.Append_Local
+        (Lir_Subroutine, Prefix & "." & Slot_Image, The_Type);
+      Locals.Next_Slot := Slot + 1;
+      return Slot;
+   end Alloc_Hidden;
+
+   function Block_Has_Array (The_Body : Ast.Block) return Boolean is
+      Block_Locals : constant Ast.Local_Sequence := Ast.Locals (The_Body);
+   begin
+      for Local_Index in 1 .. Ast_Local_Length (Block_Locals) loop
+         declare
+            The_Local : constant Ast.Local_Variable :=
+              Ast_Local_Element (Block_Locals, Local_Index);
+         begin
+            if The_Local.Parameter_Type.Kind
+              = Lovelace.Compiler.Types.Array_Kind
+            then
+               return True;
+            end if;
+         end;
+      end loop;
+      return False;
+   end Block_Has_Array;
+
+   function Same_Size_Group
+     (Left : Ast.Local_Variable; Right : Ast.Local_Variable) return Boolean is
+   begin
+      return Left.Size_Group > 0 and then Left.Size_Group = Right.Size_Group;
+   end Same_Size_Group;
+
+   function Layout_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression) return Element_Layout
+   is
+   begin
+      if Element.Kind = Lovelace.Compiler.Types.Float_Kind then
+         if Element.Float_Bit_Size = Lovelace.Compiler.Types.Bits_64 then
+            return Wide_Float;
+         end if;
+         return Single_Float;
+      end if;
+
+      if Element.Kind = Lovelace.Compiler.Types.Integer_Kind
+        and then Element.Integer_Bit_Size = Lovelace.Compiler.Types.Bits_64
+      then
+         return Wide_Integer;
+      end if;
+
+      return Narrow;
+   end Layout_Of;
+
+   function Slot_Size_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression)
+      return Interfaces.Integer_64
+   is
+      Slot_Sizes : constant array (Element_Layout) of Interfaces.Integer_64 :=
+        [Narrow => 4, Wide_Integer => 8, Single_Float => 4, Wide_Float => 8];
+   begin
+      return Slot_Sizes (Layout_Of (Element));
+   end Slot_Size_Of;
+
+   function Load_Opcode_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression)
+      return Lovelace.Lir.Opcodes.Opcode
+   is
+      Load_Ops :
+        constant array (Element_Layout) of Lovelace.Lir.Opcodes.Opcode :=
+          [Narrow       => Lovelace.Lir.Opcodes.I32_Load,
+           Wide_Integer => Lovelace.Lir.Opcodes.I64_Load,
+           Single_Float => Lovelace.Lir.Opcodes.F32_Load,
+           Wide_Float   => Lovelace.Lir.Opcodes.F64_Load];
+   begin
+      return Load_Ops (Layout_Of (Element));
+   end Load_Opcode_Of;
+
+   function Store_Opcode_Of
+     (Element : Lovelace.Compiler.Types.Type_Expression)
+      return Lovelace.Lir.Opcodes.Opcode
+   is
+      Store_Ops :
+        constant array (Element_Layout) of Lovelace.Lir.Opcodes.Opcode :=
+          [Narrow       => Lovelace.Lir.Opcodes.I32_Store,
+           Wide_Integer => Lovelace.Lir.Opcodes.I64_Store,
+           Single_Float => Lovelace.Lir.Opcodes.F32_Store,
+           Wide_Float   => Lovelace.Lir.Opcodes.F64_Store];
+   begin
+      return Store_Ops (Layout_Of (Element));
+   end Store_Opcode_Of;
+
+   procedure Append_Element_Narrow
+     (Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Element        : Lovelace_Types.Lovelace_Type) is
+   begin
+      if Element.Class /= Lovelace_Types.Integer_Class then
+         return;
+      end if;
+
+      case Element.Expression.Integer_Bit_Size is
+         when Lovelace.Compiler.Types.Bits_8  =>
+            if Element.Expression.The_Signedness
+              = Lovelace.Compiler.Types.Signed
+            then
+               Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I32_Extend8_S);
+            else
+               Numeric.Append_Integer_Constant (Lir_Subroutine, Element, 255);
+               Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.And_I32);
+            end if;
+
+         when Lovelace.Compiler.Types.Bits_16 =>
+            if Element.Expression.The_Signedness
+              = Lovelace.Compiler.Types.Signed
+            then
+               Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I32_Extend16_S);
+            else
+               Numeric.Append_Integer_Constant
+                 (Lir_Subroutine, Element, 65_535);
+               Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.And_I32);
+            end if;
+
+         when others                          =>
+            null;
+      end case;
+   end Append_Element_Narrow;
+
+   function Index_Expression_Type
+     (The_Expression : Ast.Expression; Locals : Local_Map)
+      return Lovelace_Types.Lovelace_Type
+   is
+      Lexeme     : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+      Slot       : Positive;
+      Value_Type : Lovelace_Types.Lovelace_Type;
+   begin
+      if Find_Local (Locals, Lexeme, Slot, Value_Type)
+        and then Value_Type.Class = Lovelace_Types.Array_Class
+      then
+         return Array_Element_Of (Value_Type);
+      end if;
+      return Lovelace_Types.Unknown_Type;
+   end Index_Expression_Type;
+
+   function Size_Uses_Signed_Range
+     (The_Type : Lovelace_Types.Lovelace_Type) return Boolean is
+   begin
+      case The_Type.Class is
+         when Lovelace_Types.Integer_Literal_Class =>
+            return True;
+
+         when Lovelace_Types.Integer_Class         =>
+            return
+              The_Type.Expression.The_Signedness
+              = Lovelace.Compiler.Types.Signed;
+
+         when others                               =>
+            return True;
+      end case;
+   end Size_Uses_Signed_Range;
+
+   function Lir_Create_Flags
+     (Symbol : Flat_Symbol) return Lovelace.Lir.Subroutines.Subroutine_Flags
+   is
+      Flags   : Lovelace.Lir.Subroutines.Subroutine_Flags :=
+        Map_Flags (Ast.Get_Flags (Symbol.The_Subroutine));
+      Matched : Intrinsics.Intrinsic_Kind_Option;
+   begin
+      if Ast.Has_Intrinsic (Ast.Get_Flags (Symbol.The_Subroutine)) then
+         Matched :=
+           Intrinsics.Match_Intrinsic
+             (Ada.Strings.Unbounded.To_String (Symbol.Module_Name),
+              Symbol.The_Subroutine);
+         if Matched.Present then
+            case Matched.Kind is
+               when Intrinsics.Arrays_Length        =>
+                  Flags :=
+                    Flags and not Lovelace.Lir.Subroutines.Intrinsic_Flag;
+
+               when Intrinsics.Print_Integer_Stdout =>
+                  null;
+            end case;
+         end if;
+      end if;
+      return Flags;
+   end Lir_Create_Flags;
+
+   function Prepare_Element_Address
+     (Array_Name     : String;
+      Index_Expr     : Ast.Expression;
+      Span           : Source.Source_Span;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Slot         : Positive;
+      Array_Type   : Lovelace_Types.Lovelace_Type;
+      Ptr_Slot     : Positive;
+      Idx_Slot     : Positive;
+      Index_Type   : constant Lovelace_Types.Lovelace_Type :=
+        From_Expression
+          (Lovelace.Compiler.Types.Integer_Type
+             (Lovelace.Compiler.Types.Unsigned,
+              Lovelace.Compiler.Types.Bits_32));
+      Index_Result : Generate_Result;
+      Slot_Size    : Interfaces.Integer_64;
+   begin
+      if not Find_Local (Locals, Array_Name, Slot, Array_Type) then
+         return
+           Failure
+             (Internal_Error,
+              Span,
+              "array '"
+              & Array_Name
+              & "' was not resolved by semantic analysis");
+      end if;
+
+      if Array_Type.Class /= Lovelace_Types.Array_Class then
+         return
+           Failure (Internal_Error, Span, "indexed access requires an array");
+      end if;
+
+      Ptr_Slot :=
+        Alloc_Hidden
+          (Locals, Lir_Subroutine, "array.ptr", Lovelace.Lir.Types.I64);
+      Idx_Slot :=
+        Alloc_Hidden
+          (Locals, Lir_Subroutine, "array.idx", Lovelace.Lir.Types.I32);
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Slot)));
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+          Local_Index => Interfaces.Unsigned_32 (Ptr_Slot)));
+
+      Index_Result :=
+        Lower_Expression (Index_Expr, Locals, Lir_Subroutine, Index_Type);
+      case Index_Result.Ok is
+         when False =>
+            return Index_Result;
+
+         when True  =>
+            null;
+      end case;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+          Local_Index => Interfaces.Unsigned_32 (Idx_Slot)));
+
+      if Locals.Bound_Checks then
+         --  Trap when INDEX >= length (unsigned). Stack order is index, then length.
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+             Local_Index => Interfaces.Unsigned_32 (Idx_Slot)));
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+             Local_Index => Interfaces.Unsigned_32 (Ptr_Slot)));
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I32_Load);
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Ge_U_I32);
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.If_I32);
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Unreachable);
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.End_If);
+      end if;
+
+      Slot_Size := Slot_Size_Of (Types_Array_Element (Array_Type.Expression));
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Ptr_Slot)));
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 8));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Add_I64);
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Idx_Slot)));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I64_Extend_I32_U);
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation     => Lovelace.Lir.Opcodes.Constant_I64,
+          Immediate_I64 => Slot_Size));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Mul_I64);
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Add_I64);
+      return Success;
+   end Prepare_Element_Address;
+
+   function Lower_Index_Expression
+     (The_Expression : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Lexeme      : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Expression.Lexeme);
+      Slot        : Positive;
+      Array_Type  : Lovelace_Types.Lovelace_Type;
+      Addr_Result : Generate_Result;
+      Element     : Lovelace_Types.Lovelace_Type;
+   begin
+      if The_Expression.Operand = null then
+         return
+           Failure
+             (Internal_Error,
+              The_Expression.Span,
+              "index expression is missing INDEX");
+      end if;
+
+      if not Find_Local (Locals, Lexeme, Slot, Array_Type) then
+         return
+           Failure
+             (Internal_Error,
+              The_Expression.Span,
+              "array '" & Lexeme & "' was not resolved by semantic analysis");
+      end if;
+      pragma Unreferenced (Slot);
+
+      Addr_Result :=
+        Prepare_Element_Address
+          (Lexeme,
+           The_Expression.Operand.all,
+           The_Expression.Span,
+           Locals,
+           Lir_Subroutine);
+      case Addr_Result.Ok is
+         when False =>
+            return Addr_Result;
+
+         when True  =>
+            null;
+      end case;
+
+      Element := Array_Element_Of (Array_Type);
+      Append_Op
+        (Lir_Subroutine,
+         Load_Opcode_Of (Types_Array_Element (Array_Type.Expression)));
+      Append_Element_Narrow (Lir_Subroutine, Element);
+      return Success;
+   end Lower_Index_Expression;
+
+   function Store_Indexed_Value
+     (The_Target     : Ast.Assignment_Target;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Target_Name : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Target.Name);
+      Slot        : Positive;
+      Target_Type : Lovelace_Types.Lovelace_Type;
+      Value_Slot  : Positive;
+      Addr_Result : Generate_Result;
+      Storage     : Lovelace.Lir.Types.Value_Type;
+   begin
+      if not The_Target.Index.Present then
+         return
+           Failure
+             (Internal_Error,
+              The_Target.Name_Span,
+              "indexed store requires an INDEX");
+      end if;
+
+      if not Find_Local (Locals, Target_Name, Slot, Target_Type) then
+         return
+           Failure
+             (Internal_Error,
+              The_Target.Name_Span,
+              "assignment target '"
+              & Target_Name
+              & "' was not resolved by semantic analysis");
+      end if;
+      pragma Unreferenced (Slot);
+
+      Storage := Map_Value_Type (Types_Array_Element (Target_Type.Expression));
+      Value_Slot :=
+        Alloc_Hidden (Locals, Lir_Subroutine, "array.val", Storage);
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+          Local_Index => Interfaces.Unsigned_32 (Value_Slot)));
+
+      Addr_Result :=
+        Prepare_Element_Address
+          (Target_Name,
+           The_Target.Index.Value,
+           The_Target.Name_Span,
+           Locals,
+           Lir_Subroutine);
+      case Addr_Result.Ok is
+         when False =>
+            return Addr_Result;
+
+         when True  =>
+            null;
+      end case;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Value_Slot)));
+      Append_Op
+        (Lir_Subroutine,
+         Store_Opcode_Of (Types_Array_Element (Target_Type.Expression)));
+      return Success;
+   end Store_Indexed_Value;
+
+   function Lower_Size_Value
+     (The_Size       : Ast.Expression;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine;
+      Size_Slot      : Positive;
+      Length_Slot    : Positive) return Generate_Result
+   is
+      Size_Type   : constant Lovelace_Types.Lovelace_Type :=
+        Numeric.Resolve
+          (Expression_Type (The_Size, Locals), Lovelace_Types.Unknown_Type);
+      Size_Result : Generate_Result;
+      Wide        : Boolean;
+      Unsigned_64 : Boolean;
+   begin
+      Size_Result :=
+        Lower_Expression (The_Size, Locals, Lir_Subroutine, Size_Type);
+      case Size_Result.Ok is
+         when False =>
+            return Size_Result;
+
+         when True  =>
+            null;
+      end case;
+
+      Wide :=
+        Numeric.Class_Of (Size_Type)
+        in Numeric.Signed_64 | Numeric.Unsigned_64;
+      Unsigned_64 := Numeric.Class_Of (Size_Type) = Numeric.Unsigned_64;
+
+      if not Wide then
+         if Size_Uses_Signed_Range (Size_Type) then
+            Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I64_Extend_I32_S);
+         else
+            Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I64_Extend_I32_U);
+         end if;
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+          Local_Index => Interfaces.Unsigned_32 (Size_Slot)));
+
+      if Size_Uses_Signed_Range (Size_Type) then
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+             Local_Index => Interfaces.Unsigned_32 (Size_Slot)));
+         Lovelace.Lir.Subroutines.Append_Instruction
+           (Lir_Subroutine,
+            (Operation     => Lovelace.Lir.Opcodes.Constant_I64,
+             Immediate_I64 => 0));
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Lt_S_I64);
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.If_I32);
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Unreachable);
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.End_If);
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Size_Slot)));
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation     => Lovelace.Lir.Opcodes.Constant_I64,
+          Immediate_I64 => 16#FFFF_FFFF#));
+      if Unsigned_64 then
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Gt_U_I64);
+      else
+         Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Gt_S_I64);
+      end if;
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.If_I32);
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Unreachable);
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.End_If);
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Size_Slot)));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I32_Wrap_I64);
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+          Local_Index => Interfaces.Unsigned_32 (Length_Slot)));
+      return Success;
+   end Lower_Size_Value;
+
+   function Allocate_One_Array
+     (The_Local      : Ast.Local_Variable;
+      Size_Slot      : Positive;
+      Length_Slot    : Positive;
+      Locals         : Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Name      : constant String :=
+        Ada.Strings.Unbounded.To_String (The_Local.Parameter_Name);
+      Slot      : Positive;
+      Slot_Size : constant Interfaces.Integer_64 :=
+        Slot_Size_Of (Types_Array_Element (The_Local.Parameter_Type));
+   begin
+      if not Find_Local (Locals, Name, Slot) then
+         return
+           Failure
+             (Internal_Error,
+              The_Local.Name_Span,
+              "array local '"
+              & Name
+              & "' was not resolved by semantic analysis");
+      end if;
+
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Size_Slot)));
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation     => Lovelace.Lir.Opcodes.Constant_I64,
+          Immediate_I64 => Slot_Size));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Mul_I64);
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 8));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Add_I64);
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation => Lovelace.Lir.Opcodes.Constant_I32, Immediate_I32 => 8));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.Memory_Allocate);
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Set,
+          Local_Index => Interfaces.Unsigned_32 (Slot)));
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Slot)));
+      Lovelace.Lir.Subroutines.Append_Instruction
+        (Lir_Subroutine,
+         (Operation   => Lovelace.Lir.Opcodes.Local_Get,
+          Local_Index => Interfaces.Unsigned_32 (Length_Slot)));
+      Append_Op (Lir_Subroutine, Lovelace.Lir.Opcodes.I32_Store);
+      return Success;
+   end Allocate_One_Array;
+
+   function Allocate_Block_Arrays
+     (The_Body       : Ast.Block;
+      Locals         : in out Local_Map;
+      Lir_Subroutine : in out Lovelace.Lir.Subroutines.Subroutine)
+      return Generate_Result
+   is
+      Block_Locals : constant Ast.Local_Sequence := Ast.Locals (The_Body);
+      Local_Index  : Positive := 1;
+      Last_Index   : constant Natural := Ast_Local_Length (Block_Locals);
+   begin
+      while Local_Index <= Last_Index loop
+         declare
+            The_Local : constant Ast.Local_Variable :=
+              Ast_Local_Element (Block_Locals, Local_Index);
+         begin
+            if The_Local.Parameter_Type.Kind
+              = Lovelace.Compiler.Types.Array_Kind
+            then
+               if not The_Local.Size.Present then
+                  return
+                    Failure
+                      (Internal_Error,
+                       The_Local.Name_Span,
+                       "array local is missing SIZE");
+               end if;
+
+               declare
+                  Group_End    : Positive := Local_Index;
+                  Size_Slot    : constant Positive :=
+                    Alloc_Hidden
+                      (Locals,
+                       Lir_Subroutine,
+                       "array.size",
+                       Lovelace.Lir.Types.I64);
+                  Length_Slot  : constant Positive :=
+                    Alloc_Hidden
+                      (Locals,
+                       Lir_Subroutine,
+                       "array.len",
+                       Lovelace.Lir.Types.I32);
+                  Size_Result  : Generate_Result;
+                  Alloc_Result : Generate_Result;
+               begin
+                  while Group_End < Last_Index
+                    and then Same_Size_Group
+                               (The_Local,
+                                Ast_Local_Element
+                                  (Block_Locals, Group_End + 1))
+                  loop
+                     Group_End := Group_End + 1;
+                  end loop;
+
+                  Size_Result :=
+                    Lower_Size_Value
+                      (The_Local.Size.Value,
+                       Locals,
+                       Lir_Subroutine,
+                       Size_Slot,
+                       Length_Slot);
+                  case Size_Result.Ok is
+                     when False =>
+                        return Size_Result;
+
+                     when True  =>
+                        null;
+                  end case;
+
+                  for Group_Index in Local_Index .. Group_End loop
+                     Alloc_Result :=
+                       Allocate_One_Array
+                         (Ast_Local_Element (Block_Locals, Group_Index),
+                          Size_Slot,
+                          Length_Slot,
+                          Locals,
+                          Lir_Subroutine);
+                     case Alloc_Result.Ok is
+                        when False =>
+                           return Alloc_Result;
+
+                        when True  =>
+                           null;
+                     end case;
+                  end loop;
+
+                  Local_Index := Group_End + 1;
+               end;
+            else
+               Local_Index := Local_Index + 1;
+            end if;
+         end;
+      end loop;
+
+      return Success;
+   end Allocate_Block_Arrays;
 
 end Lovelace.Compiler.Ir_Generator;

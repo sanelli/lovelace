@@ -210,6 +210,393 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Only_Error (Unary_Bool, Compiler_Semantics.Type_Mismatch, "unary boolean operand");
    end Test_Arithmetic_Typing;
 
+   procedure Test_Array_Semantics (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Length_Lib     : constant String :=
+        "module std.arrays is export @intrinsic function length"
+        & "(values : array<integer>) returns unsigned integer<32>; end.";
+      Clean          : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; X : integer; I : unsigned integer<8>; begin "
+           & "I := 0; A[I] := 1; X := A[0]; A[1] := X; end.",
+           "well-typed array program");
+      Size_Zero      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[0]; begin A[0] := 1; end.", "SIZE 0 is legal");
+      Size_Param     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Run(N : integer) is declare A : array<integer>[N]; begin A[0] := 1; end; end.",
+           "SIZE from parameter");
+      Size_Group     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : array<integer>[3]; begin A[0] := 1; B[0] := A[0]; end.",
+           "declaration group shares SIZE");
+      Size_From_Len  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Pair
+          ("using std.arrays; program Caller is declare A : array<integer>[2]; "
+           & "B : array<integer>[std.arrays.length(A)]; begin B[0] := 1; end.",
+           Length_Lib,
+           "SIZE from earlier array length");
+      Unsized_Local  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A : array<integer>; begin end.", "unsized array local");
+      Size_Negative  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A : array<integer>[-1]; begin end.", "negative SIZE");
+      Size_Fold_Neg  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A : array<integer>[0 - 1]; begin end.", "foldable negative SIZE");
+      Size_Boolean   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A : array<integer>[true]; begin end.", "boolean SIZE");
+      Size_Unassigned : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare N : integer; A : array<integer>[N]; begin end.", "SIZE uses unassigned local");
+      Whole_Assign   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : array<integer>[2]; begin A := B; end.", "whole-array assignment");
+      Whole_Param    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(V : array<integer>) is begin V := V; end; end.",
+           "whole-array assignment of parameter");
+      Signed_Index   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; I : integer; begin I := 0; A[I] := 1; end.",
+           "signed integer index");
+      Wide_Index     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; I : unsigned integer<64>; begin I := 0; A[I] := 1; end.",
+           "unsigned integer<64> index");
+      Bool_Index     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; begin A[true] := 1; end.", "boolean index");
+      Neg_Index      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; begin A[-1] := 1; end.", "negative literal index");
+      Fold_Neg_Index : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; begin A[0 - 1] := 1; end.", "foldable negative index");
+      Scalar_Index   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin X := 1; X[0] := 1; end.", "index a scalar");
+      Elem_Mismatch  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; begin A[0] := true; end.", "indexed store type mismatch");
+      Return_Array   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function F(A : array<integer>) returns array<integer> is A; end.",
+           "function returns array");
+      Array_If       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[1]; F : boolean; begin F := A; end.",
+           "array in boolean context");
+      Array_Arith    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[1]; X : integer; begin X := A + 1; end.",
+           "array in arithmetic");
+      Array_Eq       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A, B : array<integer>[1]; F : boolean; begin F := A = B; end.",
+           "array equality");
+      Bare_Array     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[1]; begin begin := A; end; end.", "bare := yields array");
+      Pass_Array     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(V : array<integer>) is begin V[0] := 1; end; "
+           & "procedure Run() is declare A : array<integer>[2]; begin M.Sink(A); end; end.",
+           "sized local assignable to unsized formal");
+      Pass_Mismatch  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(V : array<boolean>) is begin end; "
+           & "procedure Run() is declare A : array<integer>[2]; begin M.Sink(A); end; end.",
+           "array actual element mismatch");
+      Length_Ok      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Pair
+          ("using std.arrays; program Caller is declare A : array<boolean>[3]; N : unsigned integer; begin "
+           & "N := std.arrays.length(A); N := N + 0; end.",
+           Length_Lib,
+           "length accepts any array element type");
+      Length_Scalar  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Pair
+          ("using std.arrays; program Caller is declare N : unsigned integer; begin "
+           & "N := std.arrays.length(1); end.",
+           Length_Lib,
+           "length rejects scalar actual");
+      Length_Assign  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Pair
+          ("using std.arrays; program Caller is declare A : array<integer>[1]; N : integer; begin "
+           & "N := std.arrays.length(A); end.",
+           Length_Lib,
+           "length result is unsigned integer<32>");
+      Unused_Array   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare A : array<integer>[1]; begin end.", "unused array local");
+      Used_By_Store  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[1]; begin A[0] := 1; end.", "indexed store uses array");
+      Missing_Index  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare X : integer; begin X := Missing[0]; end.",
+           "unresolved index name");
+      Unassigned_Idx : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; I : unsigned integer; X : integer; begin X := A[I]; end.",
+           "unassigned index local");
+      Fold_Fail_Idx  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; I : unsigned integer;"
+           & " X : integer; begin I := 0; X := A[I + 1]; end.",
+           "non-foldable index");
+      Group_Fold_Idx : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; I : unsigned integer;"
+           & " X : integer; begin I := 0; X := A[(I)]; end.",
+           "grouped non-foldable index");
+      Unary_Fold_Idx : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; I : unsigned integer;"
+           & " X : integer; begin I := 0; X := A[+I]; end.",
+           "unary non-foldable index");
+      Indexed_Unpack : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is function Pair(Dummy : integer) returns integer,"
+           & " integer is 1, 2; declare A : array<integer>[2]; X : integer;"
+           & " begin A[0], X := P.Pair(0); end.",
+           "indexed unpack assignment");
+      Empty_Fun      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function F() returns integer is true; end.",
+           "function body type mismatch");
+      Size_Add       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[1 + 1]; begin A[0] := 1; end.",
+           "foldable add SIZE");
+      Size_Mul       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2 * 2]; begin A[0] := 1; end.",
+           "foldable multiply SIZE");
+      Size_Div       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[8 / 2]; begin A[0] := 1; end.",
+           "foldable divide SIZE");
+      Size_Div_Zero  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[8 / 0]; begin A[0] := 1; end.",
+           "divide-by-zero SIZE is not folded");
+      Size_Mod       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[5 mod 2]; begin A[0] := 1; end.",
+           "modulo SIZE is not folded");
+      Size_Plus      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[+2]; begin A[0] := 1; end.",
+           "unary plus SIZE");
+      Size_Minus     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[-(1)]; begin A[0] := 1; end.",
+           "unary minus SIZE");
+      Size_Huge      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2147483648]; begin A[0] := 1; end.",
+           "SIZE literal outside Integer_32");
+      Size_Not       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[not 1]; begin end.",
+           "boolean-not SIZE");
+      Index_Plus     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; X : integer; begin"
+           & " X := A[+0]; end.",
+           "unary plus index");
+      Index_Add      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; X : integer; begin"
+           & " X := A[1 + 0]; end.",
+           "foldable add index");
+      Index_Not      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("program P is declare A : array<integer>[2]; X : integer; begin"
+           & " X := A[not 0]; end.",
+           "boolean-not index");
+      Index_Unsigned : constant Typecheck.Assign_Result :=
+        Typecheck.Check_Index
+          (Lovelace_Types.From_Expression (Types.Integer_Type (Types.Unsigned, Types.Bits_16)));
+      Index_Signed   : constant Typecheck.Assign_Result :=
+        Typecheck.Check_Index
+          (Lovelace_Types.From_Expression (Types.Integer_Type (Types.Signed, Types.Bits_32)));
+      Index_Lit      : constant Typecheck.Assign_Result :=
+        Typecheck.Check_Index (Lovelace_Types.Integer_Literal_Type (0));
+      Index_Neg_Lit  : constant Typecheck.Assign_Result :=
+        Typecheck.Check_Index (Lovelace_Types.Integer_Literal_Type (-1));
+   begin
+      Assert_Clean (Clean, "well-typed array program");
+      Assert_Clean (Size_Zero, "SIZE 0 is legal");
+      Assert_Clean (Size_Param, "SIZE from parameter");
+      Assert_Clean (Size_Group, "declaration group shares SIZE");
+      Assert_Clean (Size_From_Len, "SIZE from earlier array length");
+      Assert_Only_Error (Unsized_Local, Compiler_Semantics.Unsized_Array_Local, "unsized array local");
+      Assert_Only_Error (Size_Negative, Compiler_Semantics.Invalid_Array_Length, "negative SIZE");
+      Assert_Only_Error (Size_Fold_Neg, Compiler_Semantics.Invalid_Array_Length, "foldable negative SIZE");
+      Assert_Only_Error (Size_Boolean, Compiler_Semantics.Type_Mismatch, "boolean SIZE");
+      Assert_Only_Error (Size_Unassigned, Compiler_Semantics.Use_Before_Assignment, "SIZE uses unassigned local");
+      Assert_Only_Error (Whole_Assign, Compiler_Semantics.Whole_Array_Assignment, "whole-array assignment");
+      Assert_Only_Error (Whole_Param, Compiler_Semantics.Whole_Array_Assignment, "whole-array assignment of parameter");
+      Assert_Only_Error (Signed_Index, Compiler_Semantics.Type_Mismatch, "signed integer index");
+      Assert_Only_Error (Wide_Index, Compiler_Semantics.Type_Mismatch, "unsigned integer<64> index");
+      Assert_Only_Error (Bool_Index, Compiler_Semantics.Type_Mismatch, "boolean index");
+      Assert_Only_Error (Neg_Index, Compiler_Semantics.Type_Mismatch, "negative literal index");
+      Assert_Only_Error (Fold_Neg_Index, Compiler_Semantics.Type_Mismatch, "foldable negative index");
+      Assert_Only_Error (Scalar_Index, Compiler_Semantics.Type_Mismatch, "index a scalar");
+      Assert_Only_Error (Elem_Mismatch, Compiler_Semantics.Type_Mismatch, "indexed store type mismatch");
+      Assert_Only_Error (Return_Array, Compiler_Semantics.Type_Mismatch, "function returns array");
+      Assert_Only_Error (Array_If, Compiler_Semantics.Type_Mismatch, "array in boolean context");
+      Assert_Only_Error (Array_Arith, Compiler_Semantics.Type_Mismatch, "array in arithmetic");
+      Assert_Only_Error (Array_Eq, Compiler_Semantics.Type_Mismatch, "array equality");
+      Assert_Only_Error (Bare_Array, Compiler_Semantics.Type_Mismatch, "bare := yields array");
+      Assert_Clean (Pass_Array, "sized local assignable to unsized formal");
+      Assert_Only_Error (Pass_Mismatch, Compiler_Semantics.Unresolved_Call, "array actual element mismatch");
+      Assert_Clean (Length_Ok, "length accepts any array element type");
+      Assert_Only_Error (Length_Scalar, Compiler_Semantics.Unresolved_Call, "length rejects scalar actual");
+      Assert_Only_Error (Length_Assign, Compiler_Semantics.Type_Mismatch, "length result is unsigned integer<32>");
+      AUnit.Assertions.Assert (Compiler_Semantics.Succeeded (Unused_Array), "unused array: no errors");
+      AUnit.Assertions.Assert
+        (Count_Code (Unused_Array.Warnings, Compiler_Semantics.Unused_Variable) = 1, "unused array warning");
+      Assert_Clean (Used_By_Store, "indexed store uses array");
+      Assert_Only_Error
+        (Missing_Index, Compiler_Semantics.Unresolved_Name, "unresolved index name");
+      Assert_Only_Error
+        (Unassigned_Idx,
+         Compiler_Semantics.Use_Before_Assignment,
+         "unassigned index local");
+      Assert_Clean (Fold_Fail_Idx, "non-foldable index");
+      Assert_Clean (Group_Fold_Idx, "grouped non-foldable index");
+      Assert_Clean (Unary_Fold_Idx, "unary non-foldable index");
+      Assert_Clean (Indexed_Unpack, "indexed unpack assignment");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Succeeded (Empty_Fun),
+         "function body type mismatch rejected");
+      Assert_Clean (Size_Add, "foldable add SIZE");
+      Assert_Clean (Size_Mul, "foldable multiply SIZE");
+      Assert_Clean (Size_Div, "foldable divide SIZE");
+      Assert_Clean (Size_Div_Zero, "divide-by-zero SIZE is not folded");
+      Assert_Clean (Size_Mod, "modulo SIZE is not folded");
+      Assert_Clean (Size_Plus, "unary plus SIZE");
+      Assert_Only_Error
+        (Size_Minus, Compiler_Semantics.Invalid_Array_Length, "unary minus SIZE");
+      Assert_Only_Error
+        (Size_Huge, Compiler_Semantics.Type_Mismatch, "SIZE literal outside Integer_32");
+      Assert_Only_Error (Size_Not, Compiler_Semantics.Type_Mismatch, "boolean-not SIZE");
+      Assert_Clean (Index_Plus, "unary plus index");
+      Assert_Clean (Index_Add, "foldable add index");
+      Assert_Only_Error
+        (Index_Not, Compiler_Semantics.Type_Mismatch, "boolean-not index");
+      AUnit.Assertions.Assert (Index_Unsigned.Ok, "unsigned integer<16> index accepted");
+      AUnit.Assertions.Assert (not Index_Signed.Ok, "signed integer index rejected");
+      AUnit.Assertions.Assert (Index_Lit.Ok, "literal 0 index accepted");
+      AUnit.Assertions.Assert (not Index_Neg_Lit.Ok, "literal -1 index rejected");
+   end Test_Array_Semantics;
+
+   procedure Test_Array_Types (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      use type Types.Type_Expression;
+      Int_32     : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Integer_Type (Types.Signed, Types.Bits_32));
+      Flag       : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.Boolean_Type;
+      Array_Int  : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32)));
+      Array_Int2 : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32)));
+      Array_Flag : constant Lovelace_Types.Lovelace_Type :=
+        Lovelace_Types.From_Expression
+          (Types.Array_Type (Types.Boolean_Type));
+      Missing    : constant Types.Type_Expression :=
+        (Kind             => Types.Array_Kind,
+         The_Signedness   => Types.Signed,
+         Integer_Bit_Size => Types.Bits_32,
+         Float_Bit_Size   => Types.Bits_32,
+         Element          => null);
+      Join_Same  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Join (Array_Int, Array_Int2);
+      Join_Diff  : constant Typecheck.Type_Result :=
+        Typecheck.Check_Join (Array_Int, Array_Flag);
+   begin
+      AUnit.Assertions.Assert
+        (Array_Int.Class = Lovelace_Types.Array_Class, "from array expression");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Array_Element (Array_Int).Class
+         = Lovelace_Types.Integer_Class,
+         "array element integer");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image (Array_Int) = "array<integer>",
+         "image array<integer>");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image (Array_Flag) = "array<boolean>",
+         "image array<boolean>");
+      AUnit.Assertions.Assert
+        (not Lovelace_Types.Is_Integral (Array_Int), "array not integral");
+      AUnit.Assertions.Assert
+        (not Lovelace_Types.Is_Numeric (Array_Int), "array not numeric");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.From_Expression (Missing).Class
+         = Lovelace_Types.Unknown_Class,
+         "array without element is unknown");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Array_Element (Int_32).Class
+         = Lovelace_Types.Unknown_Class,
+         "scalar array element is unknown");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Assignable (Array_Int, Array_Int2),
+         "same array assignable");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Array_Int, Array_Flag),
+         "distinct array element not assignable");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Array_Int, Int_32),
+         "scalar not assignable to array");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Int_32, Array_Int),
+         "array not assignable to scalar");
+      AUnit.Assertions.Assert
+        (Typecheck.Is_Same_Concrete_Type (Array_Int, Array_Int2),
+         "same array concrete");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Same_Concrete_Type (Array_Int, Array_Flag),
+         "array element types differ");
+      AUnit.Assertions.Assert
+        (Join_Same.Ok
+         and then Join_Same.The_Type.Class = Lovelace_Types.Array_Class,
+         "join same arrays");
+      AUnit.Assertions.Assert (not Join_Diff.Ok, "join distinct arrays");
+      AUnit.Assertions.Assert
+        (not Typecheck.Is_Assignable (Flag, Array_Int),
+         "array not assignable to boolean");
+      AUnit.Assertions.Assert
+        (Types.Unit_Type = Types.Unit_Type, "unit types equal");
+      AUnit.Assertions.Assert
+        (Types.Boolean_Type = Types.Boolean_Type, "boolean types equal");
+      AUnit.Assertions.Assert
+        (Types.Float_Type (Types.Bits_32) = Types.Float_Type (Types.Bits_32),
+         "float types equal");
+      AUnit.Assertions.Assert
+        (Types.Float_Type (Types.Bits_32) /= Types.Float_Type (Types.Bits_64),
+         "float sizes differ");
+      AUnit.Assertions.Assert
+        (Types.Integer_Type (Types.Signed, Types.Bits_32)
+         /= Types.Integer_Type (Types.Unsigned, Types.Bits_32),
+         "integer signedness differs");
+      AUnit.Assertions.Assert
+        (Types.Unit_Type /= Types.Boolean_Type, "unit differs from boolean");
+      AUnit.Assertions.Assert (Missing = Missing, "null array elements equal");
+      AUnit.Assertions.Assert
+        (Missing
+         /= Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32)),
+         "null array element differs from integer array");
+      AUnit.Assertions.Assert
+        (Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32))
+         = Types.Array_Type (Types.Integer_Type (Types.Signed, Types.Bits_32)),
+         "integer arrays equal");
+   end Test_Array_Types;
+
    procedure Test_Boolean_Typing (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Flag    : constant Lovelace_Types.Lovelace_Type := Lovelace_Types.Boolean_Type;
@@ -969,6 +1356,15 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert
         (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Forever_With_Result)) = "LV00041", "LV00041");
       AUnit.Assertions.Assert
+        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Whole_Array_Assignment)) = "LV00043",
+         "LV00043");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Invalid_Array_Length)) = "LV00044",
+         "LV00044");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Unsized_Array_Local)) = "LV90001",
+         "LV90001");
+      AUnit.Assertions.Assert
         (Reporting.To_Error_Code (Compiler_Semantics.Internal_Error) = Error_Codes.Internal_Error, "internal error");
       AUnit.Assertions.Assert
         (Compiler_Semantics.Is_Warning (Compiler_Semantics.Unused_Using), "Unused_Using is warning");
@@ -983,6 +1379,15 @@ package body Lovelace.Compiler.Tests.Semantics is
       AUnit.Assertions.Assert
         (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Illegal_Result_Assignment),
          "Illegal_Result_Assignment is error");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Whole_Array_Assignment),
+         "Whole_Array_Assignment is error");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Invalid_Array_Length),
+         "Invalid_Array_Length is error");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Unsized_Array_Local),
+         "Unsized_Array_Local is error");
 
       for Code in Compiler_Semantics.Semantics_Error_Code loop
          declare
@@ -1085,6 +1490,8 @@ package body Lovelace.Compiler.Tests.Semantics is
         Analyze_Text ("program P is declare U : unsigned integer; begin U := -1; end.", "negative into unsigned");
       Narrow_Literal : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text ("program P is declare B : integer<8>; begin B := 300; end.", "literal out of range");
+      Mid_Literal    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text ("program P is declare B : integer<16>; begin B := 1; end.", "literal into 16-bit");
       Wide_Literal   : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text ("program P is declare L : integer<64>; begin L := 1; end.", "literal into 64-bit");
       Narrowing      : constant Compiler_Semantics.Analysis_Result :=
@@ -1150,6 +1557,7 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Only_Error (Bool_From_Var, Compiler_Semantics.Type_Mismatch, "assign integer var to boolean");
       Assert_Only_Error (Unsigned_Neg, Compiler_Semantics.Type_Mismatch, "negative into unsigned");
       Assert_Only_Error (Narrow_Literal, Compiler_Semantics.Type_Mismatch, "literal out of range");
+      Assert_Clean (Mid_Literal, "literal into 16-bit");
       Assert_Clean (Wide_Literal, "literal into 64-bit");
       Assert_Only_Error (Narrowing, Compiler_Semantics.Type_Mismatch, "no implicit narrowing");
       Assert_Clean (Assign_Ok, "well-typed assignments");
@@ -1369,6 +1777,18 @@ package body Lovelace.Compiler.Tests.Semantics is
 
       AUnit.Assertions.Assert (Lovelace_Types.Image (Int_32) = "integer", "image integer");
       AUnit.Assertions.Assert (Lovelace_Types.Image (Uint_8) = "unsigned integer<8>", "image unsigned integer<8>");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image
+           (Lovelace_Types.From_Expression
+              (Types.Integer_Type (Types.Signed, Types.Bits_16)))
+         = "integer<16>",
+         "image integer<16>");
+      AUnit.Assertions.Assert
+        (Lovelace_Types.Image
+           (Lovelace_Types.From_Expression
+              (Types.Integer_Type (Types.Signed, Types.Bits_64)))
+         = "integer<64>",
+         "image integer<64>");
       AUnit.Assertions.Assert (Lovelace_Types.Image (Flag) = "boolean", "image boolean");
       AUnit.Assertions.Assert (Lovelace_Types.Is_Integral (Literal (3)), "literal is integral");
       AUnit.Assertions.Assert (Lovelace_Types.Is_Numeric (Real), "float is numeric");

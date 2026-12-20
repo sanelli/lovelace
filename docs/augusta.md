@@ -8,6 +8,7 @@
 | --- | --- |
 | [`augusta/lovelace/`](../augusta/lovelace/) | Lovelace `.love` modules (in-tree `AUGUSTA_HOME` / `-I` root) |
 | [`augusta/lovelace/std.io.love`](../augusta/lovelace/std.io.love) | Module `std.io` |
+| [`augusta/lovelace/std.arrays.love`](../augusta/lovelace/std.arrays.love) | Module `std.arrays` |
 | [`augusta/libaugusta/`](../augusta/libaugusta/) | Freestanding Ada native library (future; `--flavor native`) |
 | [`augusta/libaugusta-js/`](../augusta/libaugusta-js/) | JavaScript glue (future; `--flavor web`) |
 
@@ -27,6 +28,7 @@ For **in-tree** development and CI, set `AUGUSTA_HOME` to `{repo}/augusta/lovela
 
 ```text
 ~/.lovelace/0.0.1-alpha.1/lib/augusta/std.io.love
+~/.lovelace/0.0.1-alpha.1/lib/augusta/std.arrays.love
 ```
 
 ## `std.io`
@@ -61,3 +63,13 @@ Build with Augusta visible, then run:
 AUGUSTA_HOME=./augusta/lovelace lovelace compile samples/io/Io.love --force
 wasmtime run -Sp3 -W component-model-async=y -W memory64=y -W component-model-memory64=y .output/bin/Io.wasm
 ```
+
+## `std.arrays`
+
+Public API (all flavors):
+
+```love
+export @intrinsic function length(values : array<integer>) returns unsigned integer<32>;
+```
+
+The closed intrinsic table matches `length` for **every** legal element type `T`, not only `array<integer>`. Callers write `std.arrays.length(A)` after `using std.arrays;`. Length `N` means indices `0 .. N-1`. IR emits an ordinary LIR body that loads the `u32` length from the array pointer; the backend does not synthesize a separate length intrinsic.

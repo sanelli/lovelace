@@ -1408,6 +1408,24 @@ package body Lovelace.Compiler.Tests.Backend is
       Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
       Model.Append (Instructions, (Kind => Model.I32_Constant, Value => 0));
       Model.Append (Instructions, (Kind => Model.I32_Store));
+      Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
+      Model.Append (Instructions, (Kind => Model.I64_Load));
+      Model.Append (Instructions, (Kind => Model.Drop));
+      Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
+      Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
+      Model.Append (Instructions, (Kind => Model.I64_Store));
+      Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
+      Model.Append (Instructions, (Kind => Model.F32_Load));
+      Model.Append (Instructions, (Kind => Model.Drop));
+      Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
+      Model.Append (Instructions, (Kind => Model.F32_Constant, Value_F32_Bits => 0));
+      Model.Append (Instructions, (Kind => Model.F32_Store));
+      Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
+      Model.Append (Instructions, (Kind => Model.F64_Load));
+      Model.Append (Instructions, (Kind => Model.Drop));
+      Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
+      Model.Append (Instructions, (Kind => Model.F64_Constant, Value_F64_Bits => 0));
+      Model.Append (Instructions, (Kind => Model.F64_Store));
       Model.Append (Instructions, (Kind => Model.Memory_Size));
       Model.Append (Instructions, (Kind => Model.Drop));
       Model.Append (Instructions, (Kind => Model.I64_Constant, Value_I64 => 0));
@@ -1476,6 +1494,12 @@ package body Lovelace.Compiler.Tests.Backend is
          "heap base global");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i32.load", "i32.load");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "i32.store", "i32.store");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      i64.load", "i64.load");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      i64.store", "i64.store");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f32.load", "f32.load");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f32.store", "f32.store");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f64.load", "f64.load");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f64.store", "f64.store");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "memory.size", "memory.size");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "memory.grow", "memory.grow");
       Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "memory.fill", "memory.fill");
@@ -2322,6 +2346,42 @@ package body Lovelace.Compiler.Tests.Backend is
                "intrinsic table miss",
                "print empty mismatch: detail");
       end case;
+
+      declare
+         Length_Params : Types.Parameter_Sequence := Types.Empty_Sequence;
+         Length_Rets   : Types.Value_Type_Sequence := Types.Empty_Sequence;
+         Length_Module : Modules.Module := Modules.Create ("std.arrays");
+         Length_Sub    : Subroutines.Subroutine;
+      begin
+         Types.Append (Length_Params, "values", Types.I64);
+         Types.Append (Length_Rets, Types.U32);
+         Length_Sub :=
+           Subroutines.Create
+             (The_Signature =>
+                (Name         =>
+                   Ada.Strings.Unbounded.To_Unbounded_String ("length"),
+                 Return_Types => Length_Rets,
+                 Parameters   => Length_Params),
+              Flags        => 0);
+         Subroutines.Set_Intrinsic (Length_Sub);
+         Modules.Append_Subroutine (Length_Module, Length_Sub);
+         Wat_Out := Wat_Backend.Emit_Wat (Length_Module);
+         case Wat_Out.Ok is
+            when True  =>
+               AUnit.Assertions.Assert
+                 (False, "length intrinsic: expected failure");
+
+            when False =>
+               AUnit.Assertions.Assert
+                 (Wat_Out.Error.Code
+                  = Lovelace.Compiler.Backend.Internal_Error,
+                  "length intrinsic: code");
+               Assert_Contains
+                 (Ada.Strings.Unbounded.To_String (Wat_Out.Error.Detail),
+                  "length intrinsic is lowered in IR",
+                  "length intrinsic: detail");
+         end case;
+      end;
    end Test_Native_Print_Signature_Mismatch;
 
    procedure Test_Noop_Body (The_Test : in out Fixture) is
@@ -2577,6 +2637,61 @@ package body Lovelace.Compiler.Tests.Backend is
 
       AUnit.Assertions.Assert (Ada.Strings.Unbounded."=" (Wat_Emitted.Wit_Text, Wasm_Emitted.Wit_Text), "wit equality");
    end Test_Wasm_Wit_Equality;
+
+   procedure Test_Wide_Load_Store_Body (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      The_Module   : Modules.Module := Modules.Create ("Wide_Load_Store");
+      The_Sub      : Subroutines.Subroutine := Make_Unit_Subroutine ("Run", Subroutines.Entrypoint_Flag);
+      Wat_Emitted  : Lovelace.Compiler.Backend.Wat_Emit_Result;
+      Wasm_Emitted : Lovelace.Compiler.Backend.Wasm_Emit_Result;
+      Wat_Text     : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.I64_Load));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Drop));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.I64_Store));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.F32_Load));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Drop));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction
+        (The_Sub,
+         (Operation => Lovelace.Lir.Opcodes.Constant_F32, Immediate_F32 => 16#0000_0000#));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.F32_Store));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.F64_Load));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.Drop));
+      Subroutines.Append_Instruction
+        (The_Sub, (Operation => Lovelace.Lir.Opcodes.Constant_I64, Immediate_I64 => 0));
+      Subroutines.Append_Instruction
+        (The_Sub,
+         (Operation     => Lovelace.Lir.Opcodes.Constant_F64,
+          Immediate_F64 => 16#0000_0000_0000_0000#));
+      Subroutines.Append_Instruction (The_Sub, (Operation => Lovelace.Lir.Opcodes.F64_Store));
+      Modules.Append_Subroutine (The_Module, The_Sub);
+      Wat_Emitted := Must_Emit_Wat (The_Module, "wide load store wat");
+      Wasm_Emitted := Must_Emit_Wasm (The_Module, "wide load store wasm");
+      Wat_Text := Wat_Emitted.Wat_Text;
+
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      i64.load", "i64.load");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      i64.store", "i64.store");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f32.load", "f32.load");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f32.store", "f32.store");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f64.load", "f64.load");
+      Assert_Contains (Ada.Strings.Unbounded.To_String (Wat_Text), "      f64.store", "f64.store");
+      Assert_Contains
+        (Ada.Strings.Unbounded.To_String (Wat_Text), "(memory (export ""memory"") i64 1)", "wide load store memory");
+      AUnit.Assertions.Assert
+        (Lovelace.Compiler.Backend.Length (Wasm_Emitted.Wasm_Bytes) > 0, "wide load store wasm non-empty");
+   end Test_Wide_Load_Store_Body;
 
    procedure Test_Zero_Call_Target (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

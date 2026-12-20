@@ -293,7 +293,10 @@ package body Lovelace.Compiler.Tokenizer is
          Value  => Tokens.With_Keyword),
       Keyword_Entry'
         (Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("step"),
-         Value  => Tokens.Step_Keyword)];
+         Value  => Tokens.Step_Keyword),
+      Keyword_Entry'
+        (Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("array"),
+         Value  => Tokens.Array_Keyword)];
 
    --  Exact lexemes classified as punctuation tokens (longer forms before prefixes for match order).
    Punctuation_Table : constant Punctuation_Entry_List :=
@@ -350,7 +353,13 @@ package body Lovelace.Compiler.Tokenizer is
          Value  => Tokens.Star),
       Punctuation_Entry'
         (Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("/"),
-         Value  => Tokens.Slash)];
+         Value  => Tokens.Slash),
+      Punctuation_Entry'
+        (Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("["),
+         Value  => Tokens.Left_Bracket),
+      Punctuation_Entry'
+        (Lexeme => Ada.Strings.Unbounded.To_Unbounded_String ("]"),
+         Value  => Tokens.Right_Bracket)];
 
    --  Exact lexemes classified as directive tokens (longest match prefers #elsif over #else).
    Directive_Table : constant Directive_Entry_List :=
@@ -1743,7 +1752,9 @@ package body Lovelace.Compiler.Tokenizer is
 
          when Tokens.Punctuation
          =>
-            return The_Token.Punctuation_Value = Tokens.Right_Parenthesis;
+            return
+              The_Token.Punctuation_Value = Tokens.Right_Parenthesis
+              or else The_Token.Punctuation_Value = Tokens.Right_Bracket;
 
          when others
          =>

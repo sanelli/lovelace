@@ -5,6 +5,11 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
    use type Types.Signedness;
    use type Types.Integer_Size;
    use type Types.Float_Size;
+   use type Types.Type_Kind;
+   use type Types.Type_Expression_Access;
+
+   function Array_Image (The_Type : Lovelace_Type) return String;
+   --  Image for Array_Class (`array<T>`).
 
    function Bits_Image (Size : Types.Integer_Size) return String;
 
@@ -19,6 +24,19 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
    begin
       Sequence.Items.Append (Component);
    end Append;
+
+   function Array_Element (The_Type : Lovelace_Type) return Lovelace_Type is
+   begin
+      if The_Type.Class /= Array_Class then
+         return Unknown_Type;
+      end if;
+      return From_Expression (Types.Array_Element (The_Type.Expression));
+   end Array_Element;
+
+   function Array_Image (The_Type : Lovelace_Type) return String is
+   begin
+      return "array<" & Image (Array_Element (The_Type)) & ">";
+   end Array_Image;
 
    function Bits_Image (Size : Types.Integer_Size) return String is
    begin
@@ -121,6 +139,16 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
                Expression    => Expression,
                Literal_Value => 0,
                Components    => null);
+
+         when Types.Array_Kind   =>
+            if Expression.Element = null then
+               return Unknown_Type;
+            end if;
+            return
+              (Class         => Array_Class,
+               Expression    => Expression,
+               Literal_Value => 0,
+               Components    => null);
       end case;
    end From_Expression;
 
@@ -152,18 +180,23 @@ package body Lovelace.Compiler.Semantics.Lovelace_Types is
 
          when Tuple_Class           =>
             return Tuple_Image (The_Type);
+
+         when Array_Class           =>
+            return Array_Image (The_Type);
       end case;
    end Image;
 
    function Integer_Class_Image (The_Type : Lovelace_Type) return String is
-      Sign : constant String :=
+      Sign     : constant String :=
         (if The_Type.Expression.The_Signedness = Types.Unsigned
          then "unsigned "
          else "");
-      Size : constant String :=
+      Bit_Text : constant String :=
+        Bits_Image (The_Type.Expression.Integer_Bit_Size);
+      Size     : constant String :=
         (if The_Type.Expression.Integer_Bit_Size = Types.Bits_32
          then ""
-         else "<" & Bits_Image (The_Type.Expression.Integer_Bit_Size) & ">");
+         else "<" & Bit_Text & ">");
    begin
       return Sign & "integer" & Size;
    end Integer_Class_Image;

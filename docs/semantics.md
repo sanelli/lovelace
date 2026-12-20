@@ -69,6 +69,7 @@ Call sites use the environment **at the call**, not only unit-leading usings. Le
 ### Name resolution for variables
 
 - Identifier expressions and `:=` LHS resolve through `Lookup_Variable` (locals + parameters).
+- `VARIABLE[INDEX]` resolves `VARIABLE`, requires an array type, typechecks `INDEX`, and has the array’s element type.
 - Unknown / out-of-scope name → `Unresolved_Name` (`LV00031`).
 - Shadowing of locals/parameters is rejected at parse (`LV00011`).
 
@@ -77,7 +78,7 @@ Call sites use the environment **at the call**, not only unit-leading usings. Le
 | Form | Semantics |
 | --- | --- |
 | Ordinary `procedure … is STATEMENT ;` | Analyze the statement (call, assignment, `if`, or nested `using`/`declare`/`begin`/`end` block) |
-| Ordinary `function … returns T1 { , Tn } is E1 { , Em } ;` | `returns` list → scalar (n = 1) or `Tuple_Class` (n ≥ 2). One body expression: assignability to that return type (`LV00027`). Multi-expr body: arity must equal `returns` arity (`Result_Arity_Mismatch` / `LV00039`); components form a tuple checked with `Check_Assignable` (`LV00027`). Parameters are in scope and definitely assigned |
+| Ordinary `function … returns T1 { , Tn } is E1 { , Em } ;` | `returns` list → scalar (n = 1) or `Tuple_Class` (n ≥ 2). One body expression: assignability to that return type (`LV00027`). Multi-expr body: arity must equal `returns` arity (`Result_Arity_Mismatch` / `LV00039`); components form a tuple checked with `Check_Assignable` (`LV00027`). Parameters are in scope and definitely assigned. Functions cannot return arrays (`LV00027`) |
 | `@intrinsic` / `@native` | Signature only — empty body; no expression walk |
 
 ### Call expressions and statement calls
@@ -130,6 +131,8 @@ LHS₁, LHS₂, … , LHSₙ := RHS₁, RHS₂, … , RHSₙ ;
 | Not parallel eval | Not “evaluate all RHS then store”; later pairs see DA / unused effects of earlier pairs |
 | Duplicate LHS | Allowed (sequential sugar), e.g. `A, A := 1, 2` leaves `A` assigned from the second store |
 | Types | Each pair uses the same assignability rules as a single `:=` (`Type_Mismatch` / `LV00027` per mismatched pair) |
+| Whole array | `ARRAY := EXPR` is illegal even when `EXPR` has the same array type (`Whole_Array_Assignment` / `LV00043`) |
+| Indexed store | `ARRAY[INDEX] := EXPR` analyzes `INDEX` before `EXPR`; `EXPR` must be assignable to the element type (`LV00027`). The store is a use of `ARRAY` |
 | Tuple unpack | `LHS₁, …, LHSₙ := E;` when **E** has semantic class **`Tuple_Class`** with **n** components — unpack left-to-right (same DA / unused order as sequential multi-assign). Otherwise → `Assignment_Arity_Mismatch` (`LV00037`) when **E**’s type is known |
 | Leading `:=` | **Result assignment** (`Result_Assignment` statement) — not this assignment form; see below |
 
@@ -164,7 +167,9 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 | --- | --- |
 | Parameters | **Assigned** at procedure entry |
 | Locals | Start **unassigned**; each `LHS := …` (including each multi-assign pair in order) marks that name assigned afterward |
-| Read of unassigned local | `Use_Before_Assignment` (`LV00026`) — RHS, call actual, condition, … |
+| Sized array locals | **Assigned** at block entry after `SIZE` is analyzed. Reading `A[I]` does not require a prior store to that index. Indexed `:=` does not change the array’s assigned bit |
+| Array `SIZE` | Analyzed in declaration order. Names used in `SIZE` must already be definitely assigned (parameters, outer locals, earlier locals / arrays in the same `declare`) |
+| Read of unassigned local | `Use_Before_Assignment` (`LV00026`) — RHS, call actual, condition, `SIZE`, index, … |
 | Nested block | Assignments inside remain assigned after the nested `end` (block always executes) |
 | `if` / `elsif` / `else` **statement** | Each arm starts from the **same** pre-`if` assigned set (sibling arms do not see each other’s writes). After the `if`, a name is assigned iff it is assigned on **every completing branch** (`then` + each `elsif` + `else` when present). **Missing `else`** = implicit empty branch → assign-only-in-`then`/`elsif` does **not** assign afterward |
 | `if` / `then` / `elsif` / `else` **expression** | Each condition and value arm is analyzed from the **same** pre-expression assigned set (sibling arms isolated). After the expression, the assigned set is **unchanged** (arms are expressions only in this slice — they do not assign) |
@@ -176,7 +181,7 @@ One assigned bit per variable slot (`Definite_Assignment.Tracker`). Straight-lin
 
 ## Types (`Lovelace_Type`)
 
-Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with classes: `Unknown`, `Unit`, `Boolean`, `Integer` (signedness + width), `Float` (width), `Integer_Literal` (value known), `Tuple_Class` (ordered **n ≥ 2** components — value-yielding multi-`:=` sites and tuple unpack targets).
+Syntactic `Types.Type_Expression` is lifted into a semantic `Lovelace_Type` with classes: `Unknown`, `Unit`, `Boolean`, `Integer` (signedness + width), `Float` (width), `Integer_Literal` (value known), `Tuple_Class` (ordered **n ≥ 2** components — value-yielding multi-`:=` sites and tuple unpack targets), `Array_Class` (`array<T>` of one element type).
 
 `Unknown` is used after earlier errors and is assignable both ways to limit cascades.
 
@@ -194,9 +199,13 @@ Each `:=` pair (single or multi) uses `Typecheck.Is_Assignable` / `Check_Assigna
 | float width *W* | float same width | OK |
 | float | integer / boolean / literal | Error |
 | integer | float / boolean | Error |
+| `array<T>` | `array<T>` (same element type) | OK |
+| `array<T>` | `array<U>` when `T` ≠ `U` | Error |
+| `array<T>` | scalar / boolean | Error |
+| scalar / boolean | `array<T>` | Error |
 | any | `Unknown` (or target `Unknown`) | OK (cascade suppression) |
 
-No implicit narrowing between distinct integer widths. No boolean ↔ integer. Distinct widths/signedness/float-widths need `cast<>`.
+No implicit narrowing between distinct integer widths. No boolean ↔ integer. Distinct widths/signedness/float-widths need `cast<>`. A sized local `array<T>[…]` is assignable to a formal `array<T>` of the same `T`. There are no array ↔ scalar / boolean / unit casts.
 
 Bare integer literals are typed as `Integer_Literal_Class` until checked against a target. Literals with a signedness/size suffix are typed as a concrete `Integer_Class` (and must fit that width).
 
@@ -226,13 +235,28 @@ Relational `<` `>` `<=` `>=`, `between`, and `<=>` use `Check_Comparison` / `Che
 
 `=` / `<>` use `Check_Equality`: both boolean, or both same-concrete numeric. Eager `and` / `or` and short-circuit `and then` / `or else` use `Check_Boolean_Binary`. Unary `not` uses `Check_Unary_Not`.
 
+## Arrays
+
+Unsized `array<T>` and sized `array<T>[SIZE]` share semantic type `array<T>`. `SIZE` lives on the local, not on the type. Nested `array<array<T>>` is rejected at parse.
+
+| Rule | Decision |
+| --- | --- |
+| Local / nested `declare` | Sized `array<T>[SIZE]` only. Unsized local `array<T>` → temporary `Unsized_Array_Local` (`LV90001`) |
+| Parameter | Unsized `array<T>` |
+| `SIZE` | Full integral expression (any integer width or integer literal). Not required to be constant. Foldable `SIZE` that is negative or `> 2^32-1` → `Invalid_Array_Length` (`LV00044`). Non-integral `SIZE` → `LV00027`. `SIZE = 0` is legal |
+| Declaration group | `A, B : array<T>[SIZE];` analyzes `SIZE` once |
+| Index read / write | `INDEX` is `unsigned integer<8>` / `<16>` / `<32>`, or an integer-literal expression whose foldable value is in `0 .. 2^32-1`. Signed integers, `unsigned integer<64>`, floats, booleans, and foldable negative indexes → `LV00027`. Result type is the element type. Valid indices are `0 .. length-1`. Default codegen traps when `INDEX >= length`; `--no-array-bound-checks` omits that trap |
+| Illegal uses | Array identifier in arithmetic, comparison, `if` conditions, if-expression values, function / program results, or bare result `:=` → `LV00027`. Array `=` / `<>` stay illegal |
+| `std.arrays.length` | Call actual may be any array type. Result type is `unsigned integer<32>`. Resolve matches `std.arrays.length` for every element type `T` |
+| Unused | Passing the array, indexing, indexed store, or `length` is a use. Unused-array rules reuse `LV00028` / `LV00029` |
+
 ## Unused analysis (warnings)
 
 Runs after resolve / DA / types on a successful-enough walk. Codes are warnings (`LV00028` / `LV00029` / `LV00032`); see [diagnostics.md](diagnostics.md) for CLI promote/suppress.
 
 | Code | When |
 | --- | --- |
-| `Unused_Variable` (`LV00028`) | Local **never read** (assignment alone is not a use) |
+| `Unused_Variable` (`LV00028`) | Local **never read** (assignment alone is not a use). An array is read by indexing, indexed store, passing it, or `std.arrays.length` |
 | `Unused_Assignment` (`LV00029`) | A specific `:=` whose value is never read before overwrite/end — only if the local is read at least once elsewhere |
 | `Unused_Using` (`LV00032`) | A `using M;` (unit-leading or block) was never required for call resolve — `Lookup_Module` never found that binding for a call |
 | `Redundant_Cast` (`LV00035`) | `cast<T>(E)` where `E` already has concrete type `T` (legal no-op) |
@@ -259,6 +283,7 @@ Statement-form `while` / `for … between` / `do`/`while` / `repeat`/`until` / `
 
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
+- Returning arrays, nested arrays, and unsized / heap locals → [2.002](roadmap/2.002-roadmap-arrays-type-records.md) / [2.003](roadmap/2.003-roadmap-allocation-pointers.md)
 - Value-yielding blocks / loops (roadmap step **20**); exotic loop flavors → [2.001](roadmap/2.001-roadmap-more-language-features.md)
 
 Those extend this API rather than inventing parallel checkers (see roadmap 1.002 / 2.001).

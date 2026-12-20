@@ -59,6 +59,7 @@ package body Lovelace.Compiler.Tests.Diagnostics is
 
    procedure Test_Error_Code_Labels (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
+      use type Error_Codes.Error_Code;
    begin
       AUnit.Assertions.Assert
         (Error_Codes.Label (Error_Codes.Internal_Error) = "LV00001",
@@ -180,6 +181,30 @@ package body Lovelace.Compiler.Tests.Diagnostics is
       AUnit.Assertions.Assert
         (Error_Codes.Label (Error_Codes.Forever_With_Result) = "LV00041",
          "LV00041");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Illegal_Array_Declaration) = "LV00042",
+         "LV00042");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Whole_Array_Assignment) = "LV00043",
+         "LV00043");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Invalid_Array_Length) = "LV00044",
+         "LV00044");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Unsized_Array_Local) = "LV90001",
+         "LV90001");
+      declare
+         Parsed : Error_Codes.Error_Code;
+      begin
+         AUnit.Assertions.Assert
+           (Error_Codes.Try_From_Label ("LV00042", Parsed), "from LV00042");
+         AUnit.Assertions.Assert
+           (Parsed = Error_Codes.Illegal_Array_Declaration, "LV00042 kind");
+         AUnit.Assertions.Assert
+           (Error_Codes.Try_From_Label ("LV90001", Parsed), "from LV90001");
+         AUnit.Assertions.Assert
+           (Parsed = Error_Codes.Unsized_Array_Local, "LV90001 kind");
+      end;
    end Test_Error_Code_Labels;
 
    procedure Test_Format_Inverted_Span (The_Test : in out Fixture) is
@@ -436,6 +461,22 @@ package body Lovelace.Compiler.Tests.Diagnostics is
          = Error_Codes.Error,
          "use before assignment is error");
       AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Illegal_Array_Declaration)
+         = Error_Codes.Error,
+         "illegal array declaration is error");
+      AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Whole_Array_Assignment)
+         = Error_Codes.Error,
+         "whole array assignment is error");
+      AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Invalid_Array_Length)
+         = Error_Codes.Error,
+         "invalid array length is error");
+      AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Unsized_Array_Local)
+         = Error_Codes.Error,
+         "unsized array local is error");
+      AUnit.Assertions.Assert
         (Lovelace.Compiler.Diagnostics.Effective_Severity
            (Error_Codes.Unused_Variable, The_Policy)
          = Error_Codes.Warning,
@@ -474,6 +515,13 @@ package body Lovelace.Compiler.Tests.Diagnostics is
       Lovelace.Compiler.Diagnostics.Suppress_Warning
         (The_Policy, Error_Codes.Name_Clash, Ok);
       AUnit.Assertions.Assert (not Ok, "cannot suppress error code");
+      Lovelace.Compiler.Diagnostics.Suppress_Warning
+        (The_Policy, Error_Codes.Illegal_Array_Declaration, Ok);
+      AUnit.Assertions.Assert
+        (not Ok, "cannot suppress illegal array declaration");
+      Lovelace.Compiler.Diagnostics.Suppress_Warning
+        (The_Policy, Error_Codes.Unsized_Array_Local, Ok);
+      AUnit.Assertions.Assert (not Ok, "cannot suppress unsized array local");
    end Test_Severity_Policy;
 
    procedure Test_Stage_Mappings (The_Test : in out Fixture) is
@@ -515,6 +563,10 @@ package body Lovelace.Compiler.Tests.Diagnostics is
         (Reporting.To_Error_Code (Parser.Assignment_Arity_Mismatch)
          = Error_Codes.Assignment_Arity_Mismatch,
          "assignment arity mismatch map");
+      AUnit.Assertions.Assert
+        (Reporting.To_Error_Code (Parser.Illegal_Array_Declaration)
+         = Error_Codes.Illegal_Array_Declaration,
+         "illegal array declaration map");
       AUnit.Assertions.Assert
         (Reporting.To_Error_Code (Ir_Generator.Unknown_Native_Binding)
          = Error_Codes.Unknown_Native_Binding,

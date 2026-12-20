@@ -34,9 +34,13 @@ Callers parse and run semantics first. `Generate` does not call `Tokenize` or `P
 | `Lovelace.Compiler.Ir_Generator` | `Generate`, `Generate_Result`, `Ir_Generator_Error` |
 
 ```ada
-function Generate (The_Module : Ast.Module) return Generate_Result;
-function Generate (Units : Unit_Graph.Compilation_Set) return Generate_Result;
+function Generate
+  (The_Module : Ast.Module; Bound_Checks : Boolean := True) return Generate_Result;
+function Generate
+  (Units : Unit_Graph.Compilation_Set; Bound_Checks : Boolean := True) return Generate_Result;
 ```
+
+`Bound_Checks` defaults to True. When True, each array access emits an unsigned `INDEX >= length` compare and traps (`Unreachable`) on failure. CLI `--no-array-bound-checks` passes False. The flag does not skip `SIZE` range traps or allocate OOM traps.
 
 The single-module overload wraps `The_Module` as a one-element compilation set. The multi-unit overload flattens root-first units into **one** LIR module (dependency procedures mangled as `Module.Proc`).
 
@@ -76,8 +80,10 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Call expression `MODULE.SUBROUTINE(…)` | Same as statement call: push actuals + `Call`; results stay on the stack |
 | Statement call of a valued function | `Call`, then `Drop` × return arity (results discarded) |
 | Program entrypoint | Outer `begin`…`end` wrapped as a `Nested_Block` statement (same flattening path) |
-| Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear) |
-| Assignment `LHS₁, … := RHS₁, …` | For each pair in order: evaluate RHS then `Local_Set` (1-based; params first, then flattened locals) |
+| Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear). Sized array locals are `I64` pointers |
+| `array<T>[SIZE]` in a block | `Memory_Save` at block entry; evaluate `SIZE` once per declaration group; range-trap; `Memory_Allocate` (`8 + length * slot_size`, align 8); store `u32` length at offset 0; `Memory_Restore` at block exit |
+| `VARIABLE[INDEX]` read / indexed `:=` | Pointer, index, optional bound check (`INDEX >= length` unsigned → `Unreachable`), then element address `ptr + 8 + index * slot_size` and typed load/store |
+| Assignment `LHS₁, … := RHS₁, …` | For each pair in order: evaluate RHS then `Local_Set` (1-based; params first, then flattened locals). Indexed targets store the element |
 | Assignment `LHS₁, …, LHSₙ := E` (n ≥ 2, one RHS) | Lower `E` (tuple / yielding expr leaves n stack values); `Local_Set` targets **last → first** (stack LIFO) |
 | Bare `:= E₁, …, Eₙ;` | Store into active construct’s synthetic `result.<i>.<slot>` locals (init to typed zeros at construct entry) |
 | Block / loop **expression** with ≥1 bare `:=` | Alloc/init result temps; lower body; `Local_Get` each result slot (expression value) |
@@ -140,7 +146,14 @@ Value-yielding constructs reuse ordinary `Local_*` plus step-19 structured contr
 
 ### Intrinsics (this slice)
 
-Closed table (`Lovelace.Compiler.Intrinsics`): only `std.io` / `print` / one `integer` param / `Unit` → `Print_Integer_Stdout`. Unknown `@intrinsic` → `Unknown_Intrinsic` (`LV00025`). The backend synthesizes the WASI 0.3 stdout body for that kind (see [codegen.md](codegen.md)). `@native` stores library/function metadata only (FFI invoke later).
+Closed table (`Lovelace.Compiler.Intrinsics`):
+
+| Match | Kind | IR body |
+| --- | --- | --- |
+| `std.io.print(integer) → Unit` | `Print_Integer_Stdout` | Empty body + `Intrinsic_Flag`; backend synthesizes WASI stdout (see [codegen.md](codegen.md)) |
+| `std.arrays.length(array<T>) → unsigned integer<32>` | `Arrays_Length` | Ordinary LIR body: `Local_Get` of the `i64` pointer + `I32_Load` of the length field. `Intrinsic_Flag` is omitted so Validate accepts the non-empty body |
+
+Unknown `@intrinsic` → `Unknown_Intrinsic` (`LV00025`). `@native` stores library/function metadata only (FFI invoke later).
 
 ### Call lowering (this slice)
 
@@ -163,6 +176,7 @@ IR lowers **every** actual with the same `Lower_Expression` path used for assign
 | `unsigned integer<64>` | `U64` |
 | `float` / `float<32>` | `F32` |
 | `float<64>` | `F64` |
+| `array<T>` (any legal scalar `T`) | `I64` (wasm64 pointer) |
 
 Empty Lovelace modules (`module Name is end.`) lower to LIR modules with **zero** subroutines. Using names (all usings in the unit) become LIR `Dependencies` (backend still ignores them).
 

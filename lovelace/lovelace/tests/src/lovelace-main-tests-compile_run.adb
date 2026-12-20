@@ -3,6 +3,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with AUnit.Assertions;
+with GNAT.OS_Lib;
 
 with Lovelace.Lir.Binary;
 with Lovelace.Lir.Modules;
@@ -156,6 +157,123 @@ package body Lovelace.Main.Tests.Compile_Run is
 
    function Source_Path (Work : String) return String
    is (Ada.Directories.Compose (Work, Minimal_Name & ".love"));
+
+   procedure Test_Array_Bound_Checks (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Work      : constant String := Work_Dir ("array-bound-checks");
+      Source    : constant String := Ada.Directories.Compose (Work, "Arrays.love");
+      Stamp     : constant String := Obj_File (Work, "Arrays.array-bound-checks");
+      Tlir      : constant String := Obj_File (Work, "Arrays.tlir");
+      First     : Run_Result;
+      Cached    : Run_Result;
+      Unchecked : Run_Result;
+      Restored  : Run_Result;
+   begin
+      Write_Source
+        (Source,
+         "program Arrays is"
+         & ASCII.LF
+         & "declare"
+         & ASCII.LF
+         & "   A : array<integer>[2];"
+         & ASCII.LF
+         & "begin"
+         & ASCII.LF
+         & "   A[0] := 1;"
+         & ASCII.LF
+         & "end."
+         & ASCII.LF);
+      First :=
+        Run_Compile
+          (Work, Make_Args (Source, "--force", "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+      AUnit.Assertions.Assert
+        (First.Ok, "default bound checks succeed: " & Ada.Strings.Unbounded.To_String (First.Stderr));
+      AUnit.Assertions.Assert (Ada.Directories.Exists (Stamp), "bound-check stamp exists");
+      AUnit.Assertions.Assert (Contains (Support.Read_File (Stamp), "on"), "default stamp is on");
+      AUnit.Assertions.Assert (Contains (Support.Read_File (Tlir), "(i32.ge_u)"), "default TLIR has bound check");
+
+      Cached :=
+        Run_Compile (Work, Make_Args (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+      AUnit.Assertions.Assert
+        (Cached.Ok, "unchanged bound checks succeed: " & Ada.Strings.Unbounded.To_String (Cached.Stderr));
+      AUnit.Assertions.Assert
+        (Contains (Ada.Strings.Unbounded.To_String (Cached.Stdout), "up to date, skipping backend"),
+         "unchanged bound checks skip backend");
+
+      Unchecked :=
+        Run_Compile
+          (Work,
+           Make_Args
+             (Source,
+              "--generate-tlir",
+              "--no-array-bound-checks",
+              "--no-wit",
+              "--output-folder",
+              Out_Dir (Work)));
+      AUnit.Assertions.Assert
+        (Unchecked.Ok, "no-array-bound-checks succeeds: " & Ada.Strings.Unbounded.To_String (Unchecked.Stderr));
+      AUnit.Assertions.Assert (Contains (Support.Read_File (Stamp), "off"), "flag stamp is off");
+      AUnit.Assertions.Assert
+        (not Contains (Support.Read_File (Tlir), "(i32.ge_u)"), "unchecked TLIR omits bound check");
+      AUnit.Assertions.Assert
+        (not Contains (Ada.Strings.Unbounded.To_String (Unchecked.Stdout), "up to date, skipping backend"),
+         "bound-check mode change rebuilds");
+
+      Restored :=
+        Run_Compile (Work, Make_Args (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+      AUnit.Assertions.Assert
+        (Restored.Ok, "restored bound checks succeed: " & Ada.Strings.Unbounded.To_String (Restored.Stderr));
+      AUnit.Assertions.Assert (Contains (Support.Read_File (Stamp), "on"), "restored stamp is on");
+      AUnit.Assertions.Assert (Contains (Support.Read_File (Tlir), "(i32.ge_u)"), "restored TLIR has bound check");
+      AUnit.Assertions.Assert
+        (not Contains (Ada.Strings.Unbounded.To_String (Restored.Stdout), "LIR up to date, skipping frontend"),
+         "returning to default regenerates LIR");
+
+      Write_Source (Stamp, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" & ASCII.LF);
+      declare
+         Long_Stamp : constant Run_Result :=
+           Run_Compile
+             (Work, Make_Args (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+      begin
+         AUnit.Assertions.Assert
+           (Long_Stamp.Ok,
+            "overlong stamp rebuilds: " & Ada.Strings.Unbounded.To_String (Long_Stamp.Stderr));
+         AUnit.Assertions.Assert (Contains (Support.Read_File (Stamp), "on"), "overlong stamp rewritten");
+      end;
+
+      Ada.Directories.Delete_File (Stamp);
+      Write_Source (Stamp, "on" & ASCII.LF);
+      GNAT.OS_Lib.Set_Non_Readable (Stamp);
+      if not GNAT.OS_Lib.Is_Readable_File (Stamp) then
+         declare
+            Unreadable : constant Run_Result :=
+              Run_Compile
+                (Work,
+                 Make_Args
+                   (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+         begin
+            AUnit.Assertions.Assert
+              (not Contains
+                 (Ada.Strings.Unbounded.To_String (Unreadable.Stdout),
+                  "up to date, skipping backend"),
+               "unreadable stamp does not skip backend");
+         end;
+      end if;
+      GNAT.OS_Lib.Set_Readable (Stamp);
+      Ada.Directories.Delete_File (Stamp);
+      Ada.Directories.Create_Directory (Stamp);
+      declare
+         Dir_Stamp : constant Run_Result :=
+           Run_Compile
+             (Work, Make_Args (Source, "--generate-tlir", "--no-wit", "--output-folder", Out_Dir (Work)));
+      begin
+         AUnit.Assertions.Assert (not Dir_Stamp.Ok, "stamp directory fails write");
+         AUnit.Assertions.Assert
+           (Contains (Ada.Strings.Unbounded.To_String (Dir_Stamp.Stderr), "failed to write"),
+            "reports stamp write failure");
+      end;
+      Remove (Work);
+   end Test_Array_Bound_Checks;
 
    procedure Test_Backend_Emit_Failure (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);

@@ -70,6 +70,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("tokenizer: assign punctuation", Lovelace.Compiler.Tests.Tokenizer.Test_Assign_Punctuation'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: array keyword", Lovelace.Compiler.Tests.Tokenizer.Test_Array_Keyword'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: comparison punctuation", Lovelace.Compiler.Tests.Tokenizer.Test_Comparison_Punctuation'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
@@ -232,6 +235,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: arithmetic expressions", Lovelace.Compiler.Tests.Parser.Test_Arithmetic_Expressions'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: array syntax", Lovelace.Compiler.Tests.Parser.Test_Array_Syntax'Access));
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: boolean expressions", Lovelace.Compiler.Tests.Parser.Test_Boolean_Expressions'Access));
@@ -433,6 +439,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Ir_Generator_Caller.Create
            ("ir generator: overload calls", Lovelace.Compiler.Tests.Ir_Generator.Test_Overload_Calls'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
+           ("ir generator: arrays", Lovelace.Compiler.Tests.Ir_Generator.Test_Array_Ir'Access));
 
       Result.Add_Test
         (Backend_Caller.Create ("backend: export only", Lovelace.Compiler.Tests.Backend.Test_Export_Only'Access));
@@ -512,6 +521,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: wasm wit equality", Lovelace.Compiler.Tests.Backend.Test_Wasm_Wit_Equality'Access));
+      Result.Add_Test
+        (Backend_Caller.Create
+           ("backend: wide load store body", Lovelace.Compiler.Tests.Backend.Test_Wide_Load_Store_Body'Access));
       Result.Add_Test
         (Backend_Caller.Create
            ("backend: native print integer", Lovelace.Compiler.Tests.Backend.Test_Native_Print_Integer'Access));
@@ -677,6 +689,12 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: array semantics", Lovelace.Compiler.Tests.Semantics.Test_Array_Semantics'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: array types", Lovelace.Compiler.Tests.Semantics.Test_Array_Types'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: arithmetic typing", Lovelace.Compiler.Tests.Semantics.Test_Arithmetic_Typing'Access));
       Result.Add_Test
         (Semantics_Caller.Create
@@ -755,6 +773,8 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Semantics.Test_Resolve_Bad_Callee_Names'Access));
 
       Result.Add_Test
+        (Ast_Caller.Create ("ast: array accessors", Lovelace.Compiler.Tests.Ast.Test_Array_Accessors'Access));
+      Result.Add_Test
         (Ast_Caller.Create ("ast: null block accessors", Lovelace.Compiler.Tests.Ast.Test_Null_Block_Accessors'Access));
       Result.Add_Test
         (Ast_Caller.Create
@@ -780,6 +800,10 @@ package body Lovelace.Compiler.Tests.Suite is
            ("ast: subroutine return and body sequences",
             Lovelace.Compiler.Tests.Ast.Test_Subroutine_Return_And_Body_Sequences'Access));
 
+      Result.Add_Test
+        (Intrinsics_Caller.Create
+           ("intrinsics: arrays length match",
+            Lovelace.Compiler.Tests.Intrinsics.Test_Arrays_Length_Match'Access));
       Result.Add_Test
         (Intrinsics_Caller.Create
            ("intrinsics: ast non-default integer",

@@ -39,7 +39,9 @@ native_clause         = "@native" , "(" , string_literal , "," , string_literal 
                       | "@intrinsic" ;
 block                 = { using_declaration } , [ declare_part ] , "begin" , { statement } , "end" ;
 declare_part          = "declare" , variable_declaration , { variable_declaration } ;
-variable_declaration  = identifier , { "," , identifier } , ":" , type_name , ";" ;
+variable_declaration  = identifier , { "," , identifier } , ":" , type_name ,
+                        [ "[" , expression , "]" ] , ";" ;
+(* "[" SIZE "]" is legal only when type_name is array_type; SIZE is a full expression *)
 statement             = call_statement | assignment_statement | result_assignment_statement
                       | block_statement | if_statement
                       | while_statement | for_statement | do_while_statement
@@ -48,7 +50,9 @@ result_assignment_statement =
     ":=" , expression , { "," , expression } , ";" ;
 (* n ≥ 1 RHS; no LHS — value-yielding block / loop result sites; legality is semantic (LV00038) *)
 block_statement       = block , ";" ;
-assignment_statement  = identifier , { "," , identifier } , ":=" , expression , { "," , expression } , ";" ;
+assignment_statement  = assignment_target , { "," , assignment_target } , ":=" ,
+                        expression , { "," , expression } , ";" ;
+assignment_target     = identifier , [ "[" , expression , "]" ] ;
 (* n ≥ 1 LHS; RHS count equals LHS count **or** is 1 (tuple unpack of a single expression).
    Other LHS/RHS count pairs → Assignment_Arity_Mismatch / LV00037 at parse.
    Sequential sugar: LHS₁ := RHS₁; … ; LHSₙ := RHSₙ; in order. Leading ":=" without LHS is result_assignment_statement. *)
@@ -108,10 +112,15 @@ unary_expression      = ( "+" | "-" | "not" ) , unary_expression
 (* cast has high precedence with unary (tighter than * / mod / rem) *)
 cast_expression       = "cast" , "<" , type_name , ">" , "(" , expression , ")" ;
 primary_expression    = integer_literal | "true" | "false" | call_expression
-                      | identifier | "(" , expression , ")" ;
+                      | identifier , [ "[" , expression , "]" ]
+                      | "(" , expression , ")" ;
+(* VARIABLE[INDEX] is a single index; nested A[I][J] is not accepted *)
 parameter_list        = parameter_group , { ";" , parameter_group } ;
 parameter_group       = identifier , { "," , identifier } , ":" , type_name ;
-type_name             = integer_type | float_type | boolean_type ;
+(* array parameters are unsized: array<T>, not array<T>[SIZE] *)
+type_name             = integer_type | float_type | boolean_type | array_type ;
+array_type            = "array" , "<" , scalar_type , ">" ;
+scalar_type           = integer_type | float_type | boolean_type ;
 integer_type          = [ "signed" | "unsigned" ] , "integer" , [ "<" , integer_size , ">" ] ;
 integer_size          = "8" | "16" | "32" | "64" ;
 float_type            = "float" , [ "<" , float_size , ">" ] ;
@@ -139,7 +148,7 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `"using"` | keyword `using` |
 | `"export"` | keyword `export` |
 | `"procedure"` | keyword `procedure` |
-| `"integer"` / `"float"` / `"signed"` / `"unsigned"` / `"boolean"` | matching keywords |
+| `"integer"` / `"float"` / `"signed"` / `"unsigned"` / `"boolean"` / `"array"` | matching keywords |
 | `"true"` / `"false"` | boolean literal keywords (expressions / call arguments) |
 | `"mod"` / `"rem"` | arithmetic keywords (multiplicative operators) |
 | `"and"` / `"or"` / `"not"` / `"then"` / `"else"` / `"between"` | boolean / between keywords (`and then` / `or else` are two tokens) |
@@ -152,7 +161,7 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `identifier` | identifier (including `@foo`, Unicode names; also `import` / `native`) |
 | `"$flavor"` | system-variable token (directive conditions) |
 | `string_literal` | double-quoted string (no escapes in this slice) |
-| `";"` / `"."` / `"("` / `")"` / `","` / `":"` / `":="` / `"<=>"` / `"<="` / `"<>"` / `">="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
+| `";"` / `"."` / `"("` / `")"` / `"["` / `"]"` / `","` / `":"` / `":="` / `"<=>"` / `"<="` / `"<>"` / `">="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
 | integer sizes in types | `Integer_Literal` tokens `8` / `16` / `32` / `64` |
 
 Operator precedence (high → low): `( … )` overrides; unary `+` / `-` / `not` and **`cast<TYPE>(…)`** (same high band); then `*` / `/` / `mod` / `rem` (left-assoc); then binary `+` / `-` (left-assoc); then comparisons / `between` / `<=>` (**non-associative**); then `and` / `and then` (left-assoc); then `or` / `or else` (left-assoc).
@@ -185,6 +194,7 @@ Examples (all valid when tokenized then parsed):
 | `module MyModule is procedure Whatever(x : integer; y, z : float<32>) is begin end; end.` | Module procedure with Ada-style params |
 | `module Lib is export procedure Print(Value : integer) is begin end; end.` | Exported module procedure (`Export_Flag`) |
 | `module Lib is export @intrinsic procedure print(value : integer); end.` | Intrinsic (`Intrinsic_Flag`; no `is` body; IR matches closed table) |
+| `program P is declare A : array<integer>[2]; begin A[0] := 1; end.` | Sized array local and indexed assignment |
 | `module Lib is export @native("libx", "print_fn") procedure print(value : integer); end.` | Native FFI (`Native_Flag` + library/function; no `is` body) |
 | `module Calls is procedure Sink(V : integer) is begin end; procedure Run() is begin Calls.Sink(42); end; end.` | Qualified call with integer literal arg |
 | `module Math is function Pair(X : integer) returns integer, integer is X, X + 1; end.` | Multi-value `returns` + multi-expr `is` body |

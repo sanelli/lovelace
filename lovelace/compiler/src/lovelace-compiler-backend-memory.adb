@@ -1890,7 +1890,13 @@ package body Lovelace.Compiler.Backend.Memory is
             | Opcodes.I32_Load8_U
             | Opcodes.I32_Store8
             | Opcodes.I32_Load
-            | Opcodes.I32_Store =>
+            | Opcodes.I32_Store
+            | Opcodes.I64_Load
+            | Opcodes.I64_Store
+            | Opcodes.F32_Load
+            | Opcodes.F32_Store
+            | Opcodes.F64_Load
+            | Opcodes.F64_Store =>
             return True;
 
          when others            =>

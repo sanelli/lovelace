@@ -7,6 +7,10 @@ package Lovelace.Compiler.Tests.Intrinsics is
    --  Fixture for intrinsic closed-table tests.
    type Fixture is new AUnit.Test_Fixtures.Test_Fixture with null record;
 
+   --  std.arrays.length matches any array formal and U32 return.
+   --  @param The_Test Unused fixture.
+   procedure Test_Arrays_Length_Match (The_Test : in out Fixture);
+
    --  AST Match_Intrinsic rejects print when the sole formal is not default integer.
    --  @param The_Test Unused fixture.
    procedure Test_Ast_Non_Default_Integer (The_Test : in out Fixture);

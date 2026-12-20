@@ -61,6 +61,7 @@ A `.love` path is **required** for now. Future builds may accept `.pjlove` / `.s
 | `--force` | Rebuild every stage from the `.love` file; ignore incremental mtime skips |
 | `--generate-tlir` | Also write `obj/<Unit>.tlir` (textual LIR) next to the binary `.lir`. Not used for incremental mtime decisions. |
 | `--no-wit` | Do not write the companion `.wit` file (WIT may still be computed when emitting) |
+| `--no-array-bound-checks` | Omit unsigned `INDEX >= length` traps on array access. The flag takes no value. Does not skip `SIZE` range traps or allocate OOM traps. Bound-check mode is an IR choice; a mode change regenerates `.lir` and outputs. |
 | `--output-format <fmt>` | `wasm` (default), `wat`, `wasm,wat`, or `wat,wasm` |
 | `--output-folder <path>` | Output root (default `.output` in the current working directory) |
 | `--flavor <name>` | Active compile-time flavor for `#if` selection: `wasi` (default), `native`, or `web`. See [directives.md](directives.md). |
@@ -109,10 +110,12 @@ Under the output root:
 
 ```text
 obj/<Unit>.lir
-obj/<Unit>.tlir    # only with --generate-tlir
-bin/<Unit>.wasm    # if format includes wasm
-bin/<Unit>.wat     # if format includes wat
-bin/<Unit>.wit     # unless --no-wit
+obj/<Unit>.tlir                 # only with --generate-tlir
+obj/<Unit>.memory-strategy      # arena or arena-large
+obj/<Unit>.array-bound-checks   # on or off
+bin/<Unit>.wasm                 # if format includes wasm
+bin/<Unit>.wat                  # if format includes wat
+bin/<Unit>.wit                  # unless --no-wit
 ```
 
 The `.lir` file is LIR **1.0** (origins included; see [lir-binary.md](lir-binary.md)). With `--generate-tlir`, the CLI also writes the companion textual form ([lir-text.md](lir-text.md)). Backends: [codegen.md](codegen.md).
@@ -121,8 +124,8 @@ The `.lir` file is LIR **1.0** (origins included; see [lir-binary.md](lir-binary
 
 | Stage | Skip when (unless `--force`) |
 | --- | --- |
-| Frontend (tokenize / parse / IR / write `.lir`) | `mtime(.lir) >= mtime(.love)` |
-| Backend (wasm / wat / wit) | each artifact’s mtime is `>=` mtime of `.lir` |
+| Frontend (tokenize / parse / IR / write `.lir`) | `mtime(.lir) >= mtime(.love)` **and** `obj/<Unit>.array-bound-checks` matches the current `--no-array-bound-checks` mode (`on` / `off`) |
+| Backend (wasm / wat / wit) | each artifact’s mtime is `>=` mtime of `.lir`, **and** `obj/<Unit>.memory-strategy` matches `--memory-strategy` |
 
 `.tlir` is **never** used for skip decisions (presence or mtime). When `--generate-tlir` is set, textual LIR is rewritten whenever the in-memory LIR module is available (including when the frontend was skipped and `.lir` was only re-read).
 
@@ -145,12 +148,11 @@ lovelace compile samples/module/ExportDemo.love --generate-tlir
 lovelace compile samples/overload/OverloadCaller.love --output-format wasm,wat --output-folder /tmp/out
 lovelace compile samples/module/ModuleDemo.love -I augusta/lovelace --no-wit --output-format wat
 lovelace compile samples/io/Io.love -I augusta/lovelace --memory-strategy arena-large
+lovelace compile samples/io/Io.love -I augusta/lovelace --no-array-bound-checks
 lovelace list-versions
 lovelace switch-version 0.0.1-alpha.1
 lovelace --use-version 0.0.1-alpha.1 compile samples/io/Io.love --force
 ```
-
-Roadmap step **23** will add `--no-array-bound-checks`. That flag is not implemented yet.
 
 Samples: the four sets under [`samples/`](../samples/) (`io/`, `module/`, `overload/`, `flavor/`). Policy: [samples.md](samples.md).
 

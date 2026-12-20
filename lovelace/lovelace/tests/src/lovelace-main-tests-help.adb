@@ -92,6 +92,9 @@ package body Lovelace.Main.Tests.Help is
       AUnit.Assertions.Assert
         (Ada.Strings.Fixed.Index (Ada.Strings.Unbounded.To_String (Contents), "--memory-strategy") > 0,
          "help compile mentions --memory-strategy");
+      AUnit.Assertions.Assert
+        (Ada.Strings.Fixed.Index (Ada.Strings.Unbounded.To_String (Contents), "--no-array-bound-checks") > 0,
+         "help compile mentions --no-array-bound-checks");
    end Test_Help_Build_Topic;
 
    procedure Test_Help_General (The_Test : in out Fixture) is

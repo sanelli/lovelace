@@ -861,7 +861,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          Errors.Invalid_Local_Index,
          "local.set past slots");
 
-      Expect (With_Instructions (One_Instruction (U16 (125))), Errors.Unknown_Opcode, "opcode just past the set");
+      Expect (With_Instructions (One_Instruction (U16 (131))), Errors.Unknown_Opcode, "opcode just past the set");
       Expect (With_Instructions (One_Instruction (U16 (16#FFFF#))), Errors.Unknown_Opcode, "opcode all ones");
 
       Expect (With_Instructions (U32 (1)), Errors.Truncated, "instruction missing");
@@ -988,7 +988,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
       Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Br, Label_Depth => 1));
       Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Br_If, Label_Depth => 0));
       Subroutines.Append_Instruction (Caller, (Operation => Opcodes.Drop));
-      for Operation in Opcodes.Memory_Allocate .. Opcodes.I32_Store loop
+      for Operation in Opcodes.Memory_Allocate .. Opcodes.F64_Store loop
          declare
             Item : Instructions.Instruction (Operation);
          begin
@@ -1005,7 +1005,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
            Subroutines.Get_Instructions (Modules.Get_Subroutine (Decoded, 1));
          Index       : Positive := 5;
       begin
-         AUnit.Assertions.Assert (Instructions.Length (Body_Instrs) = 4 + 73 + 4 + 3 + 10, "body length");
+         AUnit.Assertions.Assert (Instructions.Length (Body_Instrs) = 4 + 73 + 4 + 3 + 16, "body length");
          AUnit.Assertions.Assert
            (Instructions.Element (Body_Instrs, 1).Immediate_I64 = Interfaces.Integer_64'First, "i64 minimum");
          AUnit.Assertions.Assert
@@ -1039,7 +1039,7 @@ package body Lovelace.Lir.Tests.Binary_Format is
          Index := Index + 1;
          AUnit.Assertions.Assert (Instructions.Element (Body_Instrs, Index).Operation = Opcodes.Drop, "drop");
          Index := Index + 1;
-         for Operation in Opcodes.Memory_Allocate .. Opcodes.I32_Store loop
+         for Operation in Opcodes.Memory_Allocate .. Opcodes.F64_Store loop
             AUnit.Assertions.Assert
               (Instructions.Element (Body_Instrs, Index).Operation = Operation,
                "memory " & Opcodes.Opcode'Image (Operation));
