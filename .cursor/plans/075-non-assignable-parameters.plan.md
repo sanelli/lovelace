@@ -58,9 +58,9 @@ Plan file: `.cursor/plans/075-non-assignable-parameters.plan.md`.
 
 Roadmap: [docs/roadmap/1.002-roadmap-replace-synthesized-print.md](../../docs/roadmap/1.002-roadmap-replace-synthesized-print.md) § Macro step **24**.
 
-Prerequisite: step **23** done (arrays, unsized `array<T>` parameters, indexed store). Program / module structure and module variables land in step **25**. Unsized locals, records, `TString`, and Lovelace `Print` stay in later steps **26–30**. Pointer `in` / `out` / `inout` stay in [2.003](../../docs/roadmap/2.003-roadmap-allocation-pointers.md). Remaining `const` bindings stay in [2.014](../../docs/roadmap/2.014-roadmap-const-immutable.md).
+Prerequisite: step **23** done (arrays, unsized `array<T>` parameters, indexed store). Step **25** (`[shortcoming]`) locks remaining 1.002 language-definition gaps after this step. Program / module structure and module variables land in step **26**. Unsized locals, records, `TString`, and Lovelace `Print` stay in later steps **27–31**. Pointer `in` / `out` / `inout` stay in [2.003](../../docs/roadmap/2.003-roadmap-allocation-pointers.md). Remaining `const` bindings stay in [2.014](../../docs/roadmap/2.014-roadmap-const-immutable.md).
 
-**Forward note:** after this step, 1.002 step **25** reworks program / module structure and adds module-level variables. That work is a later issue, not this plan.
+**Forward note:** after this step, 1.002 step **25** locks every finding in `docs/roadmap/1.002-language-definition-shortcomings.md`. Step **26** reworks program / module structure and adds module-level variables. Both are later issues, not this plan.
 
 **Working-tree constraint (mandatory):** later 1.002 roadmap edits on this branch must stay with the feature work. Do **not** revert those files.
 
@@ -94,7 +94,7 @@ These close the TBC rows on 1.002 step **24** (stable `LV…` codes, overload, a
 - `immutable` may qualify any current formal type: scalars, `boolean`, `float`, and `array<T>`.
 - Same ABI as the underlying type. Immutability is a **semantic** check, not a distinct LIR type.
 - The callee may read the parameter. It must not assign the binding, and must not store into an immutable array.
-- Record formals and `this` do not exist yet. Environment / typecheck still carry an `Is_Immutable` bit so step **27** can mark record fields and immutable `this` without a second model.
+- Record formals and `this` do not exist yet. Environment / typecheck still carry an `Is_Immutable` bit so step **28** can mark record fields and immutable `this` without a second model.
 - An **immutable actual** cannot be passed to a formal that is **not** `immutable`. In this step an immutable actual is a name (optionally parenthesized) whose environment entity is immutable. Later: an immutable field, or `this` in an immutable method. Passing that name to an `immutable` formal stays legal.
 - Passing a **mutable** local / mutable parameter to an `immutable` formal is legal (the callee promises not to mutate).
 - `X[Y]` of an immutable array yields a **scalar copy**. That copy is not an immutable actual and may be passed to a mutable integer formal. The same holds for a call result, a literal, and any other non-name expression.
@@ -111,9 +111,9 @@ These close the TBC rows on 1.002 step **24** (stable `LV…` codes, overload, a
 ### `immutable` on subroutines
 
 - Only a **record method** may be marked `immutable`.
-- Later method spelling (step **27**): **`[export] immutable procedure` / `[export] immutable function`**. The keyword sits between `export` (if present) and `procedure` / `function`. Attributed headers follow the same slot after `@intrinsic` / `@native`.
+- Later method spelling (step **28**): **`[export] immutable procedure` / `[export] immutable function`**. The keyword sits between `export` (if present) and `procedure` / `function`. Attributed headers follow the same slot after `@intrinsic` / `@native`.
 - This step has **no** record methods, so any `immutable procedure` / `immutable function` (module, program-local, `@intrinsic`, `@native`) is an **error**.
-- Parse the keyword so the later method grammar can reuse it. Emit **`LV00047`** at parse in this step (one diagnostic, not parse plus semantics). Do **not** add an `Immutable` flag on `Ast.Subroutine` until step **27**.
+- Parse the keyword so the later method grammar can reuse it. Emit **`LV00047`** at parse in this step (one diagnostic, not parse plus semantics). Do **not** add an `Immutable` flag on `Ast.Subroutine` until step **28**.
 
 ### ABI
 
@@ -136,13 +136,13 @@ Reuse `LV00027` only for ordinary type / assignability mismatches. Add stable co
 - **`LV00047` `Immutable_On_Non_Method`**: `immutable` on a subroutine that is not a record method.
 - **`LV00048` `Immutable_Actual_To_Mutable`**: immutable actual passed to a non-immutable formal.
 
-No new warning codes. Messages must name the parameter and say that the binding / contents cannot be mutated, or that an immutable value cannot be passed to a mutable formal. Last current stable code is `LV00044`. Temporary `LV90001` stays until step **26**.
+No new warning codes. Messages must name the parameter and say that the binding / contents cannot be mutated, or that an immutable value cannot be passed to a mutable formal. Last current stable code is `LV00044`. Temporary `LV90001` stays until step **27**.
 
 ### Out of scope
 
-- Unsized array locals, user `allocate` / `deallocate` (step **26**)
-- Records, fields, methods, `this`, constructors (step **27**)
-- `TString`, string literals, Lovelace `Print` (steps **28–30**)
+- Unsized array locals, user `allocate` / `deallocate` (step **27**)
+- Records, fields, methods, `this`, constructors (step **28**)
+- `TString`, string literals, Lovelace `Print` (steps **29–31**)
 - `in` / `out` / `inout`, pointers, `reference` (2.003)
 - Remaining `const` bindings (2.014)
 - New `samples/` folder
