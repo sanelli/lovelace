@@ -73,6 +73,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("tokenizer: array keyword", Lovelace.Compiler.Tests.Tokenizer.Test_Array_Keyword'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: immutable keyword", Lovelace.Compiler.Tests.Tokenizer.Test_Immutable_Keyword'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: comparison punctuation", Lovelace.Compiler.Tests.Tokenizer.Test_Comparison_Punctuation'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
@@ -178,6 +181,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: overload signatures", Lovelace.Compiler.Tests.Parser.Test_Overload_Signatures'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: immutable parameters", Lovelace.Compiler.Tests.Parser.Test_Immutable_Parameters'Access));
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: flavor exclusive names", Lovelace.Compiler.Tests.Parser.Test_Flavor_Exclusive_Names'Access));
@@ -774,6 +780,9 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Ast_Caller.Create ("ast: array accessors", Lovelace.Compiler.Tests.Ast.Test_Array_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: immutable parameter", Lovelace.Compiler.Tests.Ast.Test_Immutable_Parameter'Access));
       Result.Add_Test
         (Ast_Caller.Create ("ast: null block accessors", Lovelace.Compiler.Tests.Ast.Test_Null_Block_Accessors'Access));
       Result.Add_Test

@@ -276,6 +276,34 @@ package body Lovelace.Compiler.Tests.Ast is
         (Ast.Length (Ast.Elsifs (With_Else)) = 0, "with-else no elsifs");
    end Test_If_Statement_Accessors;
 
+   procedure Test_Immutable_Parameter (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Integer_Type : constant Types.Type_Expression :=
+        Types.Integer_Type (Types.Signed, Types.Bits_32);
+      Mutable      : constant Ast.Parameter :=
+        (Parameter_Name => Ada.Strings.Unbounded.To_Unbounded_String ("P"),
+         Name_Span      => Dummy_Span,
+         Filename       => Source.Absent_Filename,
+         Parameter_Type => Integer_Type,
+         Immutable      => False);
+      Frozen       : constant Ast.Parameter :=
+        (Parameter_Name => Ada.Strings.Unbounded.To_Unbounded_String ("Q"),
+         Name_Span      => Dummy_Span,
+         Filename       => Source.Absent_Filename,
+         Parameter_Type => Integer_Type,
+         Immutable      => True);
+      Formals      : Ast.Parameter_Sequence := Ast.Empty_Parameter_Sequence;
+   begin
+      AUnit.Assertions.Assert (not Mutable.Immutable, "mutable default");
+      AUnit.Assertions.Assert (Frozen.Immutable, "immutable flag");
+      Ast.Append (Formals, Mutable);
+      Ast.Append (Formals, Frozen);
+      AUnit.Assertions.Assert
+        (not Ast.Element (Formals, 1).Immutable, "sequence mutable");
+      AUnit.Assertions.Assert
+        (Ast.Element (Formals, 2).Immutable, "sequence immutable");
+   end Test_Immutable_Parameter;
+
    procedure Test_Loop_Statement_Accessors (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       While_S : constant Ast.Statement :=

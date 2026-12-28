@@ -34,7 +34,8 @@ package body Lovelace.Compiler.Tests.Intrinsics is
           Filename       => Source.Absent_Filename,
           Parameter_Type =>
             Types.Array_Type
-              (Types.Integer_Type (Types.Signed, Types.Bits_32))));
+              (Types.Integer_Type (Types.Signed, Types.Bits_32)),
+          Immutable      => False));
       Sub :=
         Ast.Create_Subroutine
           (Name         => "length",
@@ -126,7 +127,8 @@ package body Lovelace.Compiler.Tests.Intrinsics is
           Name_Span      => Origin,
           Filename       => Source.Absent_Filename,
           Parameter_Type =>
-            Types.Integer_Type (Types.Unsigned, Types.Bits_32)));
+            Types.Integer_Type (Types.Unsigned, Types.Bits_32),
+          Immutable      => False));
       Sub :=
         Ast.Create_Subroutine
           (Name         => "print",
@@ -173,7 +175,8 @@ package body Lovelace.Compiler.Tests.Intrinsics is
             Ada.Strings.Unbounded.To_Unbounded_String ("value"),
           Name_Span      => Origin,
           Filename       => Source.Absent_Filename,
-          Parameter_Type => Types.Integer_Type (Types.Signed, Types.Bits_32)));
+          Parameter_Type => Types.Integer_Type (Types.Signed, Types.Bits_32),
+          Immutable      => False));
       Sub :=
         Ast.Create_Subroutine
           (Name         => "print",

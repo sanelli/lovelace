@@ -111,6 +111,7 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00042` | Illegal_Array_Declaration | Parser: sized parameter, nested array element, or empty `[]` |
 | `LV00043` | Whole_Array_Assignment | Semantics: `ARRAY := EXPR` is not a valid assignment |
 | `LV00044` | Invalid_Array_Length | Semantics: foldable `SIZE` is negative or greater than `2^32-1` |
+| `LV00047` | Immutable_On_Non_Method | Parser: `immutable` on a subroutine that is not a record method |
 | `LV90001` | Unsized_Array_Local | Temporary: local / nested `declare` of unsized `array<T>`. Later [2.002](roadmap/2.002-roadmap-arrays-type-records.md) / [2.003](roadmap/2.003-roadmap-allocation-pointers.md) will allow unsized locals that the user allocates at runtime, then retire this code |
 
 Stage-local enums (tokenizer, parser, semantics, IR generator, unit graph, …) map to these labels at report time via `Lovelace.Compiler.Reporting` (unit-graph failures also expose `Unit_Graph.Surface_Error_Code`).

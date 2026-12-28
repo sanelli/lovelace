@@ -27,6 +27,10 @@ package Lovelace.Compiler.Tests.Ast is
    --  @param The_Test Unused fixture.
    procedure Test_If_Statement_Accessors (The_Test : in out Fixture);
 
+   --  Parameter.Immutable defaults to False and stores True when set.
+   --  @param The_Test Unused fixture.
+   procedure Test_Immutable_Parameter (The_Test : in out Fixture);
+
    --  Make_* loop statements store kind, body, condition / for fields.
    --  @param The_Test Unused fixture.
    procedure Test_Loop_Statement_Accessors (The_Test : in out Fixture);

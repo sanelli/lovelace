@@ -490,6 +490,7 @@ package body Lovelace.Compiler.Parser is
    function Add_Parameters
      (Names          : Pending_Name_Vectors.Vector;
       The_Type       : Types.Type_Expression;
+      Immutable      : Boolean;
       Module_Name    : String;
       Procedure_Name : String;
       Subroutines    : Ast.Subroutine_Sequence;
@@ -540,6 +541,9 @@ package body Lovelace.Compiler.Parser is
       Source_Text : String;
       The_Type    : Types.Type_Expression) return Step_Result;
    --  Sized `array<T>[...]` is illegal outside a local declare.
+   function Reject_Immutable_On_Header
+     (The_Cursor : in out Cursor) return Step_Result;
+   --  Consume a leading `immutable` after export/markers; reject non-method headers (LV00047).
    function Reject_Self_Usings (The_Unit : Unit_Parse) return Step_Result;
    function Starts_Subroutine
      (Source_Text : String; The_Token : Tokens.Token) return Boolean;
@@ -562,6 +566,7 @@ package body Lovelace.Compiler.Parser is
    function Add_Parameters
      (Names          : Pending_Name_Vectors.Vector;
       The_Type       : Types.Type_Expression;
+      Immutable      : Boolean;
       Module_Name    : String;
       Procedure_Name : String;
       Subroutines    : Ast.Subroutine_Sequence;
@@ -581,7 +586,8 @@ package body Lovelace.Compiler.Parser is
               (Parameter_Name => Pending.Name,
                Name_Span      => Pending.Name_Span,
                Filename       => Pending.Filename,
-               Parameter_Type => The_Type));
+               Parameter_Type => The_Type,
+               Immutable      => Immutable));
       end loop;
 
       return Step;
@@ -760,7 +766,8 @@ package body Lovelace.Compiler.Parser is
         Tokens.Forever_Keyword   => "keyword ""forever""  ",
         Tokens.With_Keyword      => "keyword ""with""     ",
         Tokens.Step_Keyword      => "keyword ""step""     ",
-        Tokens.Array_Keyword     => "keyword ""array""    "];
+        Tokens.Array_Keyword     => "keyword ""array""    ",
+        Tokens.Immutable_Keyword => "keyword ""immutable"""];
 
    Punctuation_Descriptions :
      constant array (Tokens.Punctuation_Subtype) of String (1 .. 17) :=
@@ -4862,7 +4869,8 @@ package body Lovelace.Compiler.Parser is
               Span     => Current.Span,
               Filename => Current.Filename,
               Detail   =>
-                "expected ""export"", ""@intrinsic"", ""@native"", procedure, function, or ""#if"", found "
+                "expected ""export"", ""@intrinsic"", ""@native"", ""immutable"", "
+                & "procedure, function, or ""#if"", found "
                 & Describe_Token (Source_Text, Current));
       end;
    end Parse_Module_Declaration;
@@ -5209,11 +5217,12 @@ package body Lovelace.Compiler.Parser is
       Subroutines    : Ast.Subroutine_Sequence;
       Parameters     : in out Ast.Parameter_Sequence) return Step_Result
    is
-      Names    : Pending_Name_Vectors.Vector;
-      Step     : Step_Result;
-      The_Type : Types.Type_Expression;
+      Names     : Pending_Name_Vectors.Vector;
+      Step      : Step_Result;
+      The_Type  : Types.Type_Expression;
+      Immutable : Boolean := False;
    begin
-      --  parameter_group = identifier , { "," , identifier } , ":" , type_name
+      --  parameter_group = identifier , { "," , identifier } , ":" , [ "immutable" ] , type_name
       Step := Parse_Pending_Names (The_Cursor, Source_Text, Names);
 
       if Step.Ok then
@@ -5223,6 +5232,14 @@ package body Lovelace.Compiler.Parser is
               Source_Text => Source_Text,
               Expected    => Tokens.Colon,
               Label       => ":");
+      end if;
+
+      if Step.Ok
+        and then not At_End (The_Cursor)
+        and then Is_Keyword (Peek (The_Cursor), Tokens.Immutable_Keyword)
+      then
+         Advance (The_Cursor);
+         Immutable := True;
       end if;
 
       if Step.Ok then
@@ -5246,6 +5263,7 @@ package body Lovelace.Compiler.Parser is
            Add_Parameters
              (Names,
               The_Type,
+              Immutable,
               Module_Name,
               Procedure_Name,
               Subroutines,
@@ -5420,6 +5438,10 @@ package body Lovelace.Compiler.Parser is
 
       Parse_Export_Prefix (The_Cursor, Source_Text, Header.Flags);
       Step := Parse_Procedure_Markers (The_Cursor, Source_Text, Header);
+
+      if Step.Ok then
+         Step := Reject_Immutable_On_Header (The_Cursor);
+      end if;
 
       if Step.Ok then
          Step :=
@@ -6154,6 +6176,50 @@ package body Lovelace.Compiler.Parser is
       return (Ok => True);
    end Reject_Array_Size_Suffix;
 
+   --  After export / @intrinsic / @native, a leading `immutable` is parsed for the
+   --  later method grammar, then rejected because this slice has no record methods.
+   function Reject_Immutable_On_Header
+     (The_Cursor : in out Cursor) return Step_Result
+   is
+   begin
+      if At_End (The_Cursor)
+        or else not Is_Keyword (Peek (The_Cursor), Tokens.Immutable_Keyword)
+      then
+         return (Ok => True);
+      end if;
+
+      declare
+         Immutable_Token : constant Tokens.Token := Peek (The_Cursor);
+      begin
+         Advance (The_Cursor);
+
+         if At_End (The_Cursor) then
+            return
+              Step_End_Of_Input
+                (The_Cursor,
+                 "expected ""procedure"" or ""function"" after ""immutable""");
+         end if;
+
+         declare
+            Current : constant Tokens.Token := Peek (The_Cursor);
+         begin
+            if Is_Keyword (Current, Tokens.Procedure_Keyword)
+              or else Is_Keyword (Current, Tokens.Function_Keyword)
+            then
+               return
+                 Make_Failure
+                   (Code     => Immutable_On_Non_Method,
+                    Span     => Immutable_Token.Span,
+                    Filename => Immutable_Token.Filename,
+                    Detail   =>
+                      """immutable"" is legal only on a record method");
+            end if;
+         end;
+      end;
+
+      return (Ok => True);
+   end Reject_Immutable_On_Header;
+
    function Reject_Self_Usings (The_Unit : Unit_Parse) return Step_Result is
       Unit_Name : constant String :=
         Ada.Strings.Unbounded.To_String (The_Unit.Module_Name);
@@ -6186,6 +6252,7 @@ package body Lovelace.Compiler.Parser is
       return
         Is_Keyword (The_Token, Tokens.Procedure_Keyword)
         or else Is_Keyword (The_Token, Tokens.Function_Keyword)
+        or else Is_Keyword (The_Token, Tokens.Immutable_Keyword)
         or else Is_Identifier_Lexeme (Source_Text, The_Token, "@intrinsic")
         or else Is_Identifier_Lexeme (Source_Text, The_Token, "@native");
    end Starts_Subroutine;
@@ -6255,7 +6322,7 @@ package body Lovelace.Compiler.Parser is
               and then Ast.Length (Formals) = Ast.Length (Parameters)
             then
                declare
-                  Same_Types : Boolean := True;
+                  Same_Signature : Boolean := True;
                begin
                   for Param_Index in 1 .. Ast.Length (Parameters) loop
                      declare
@@ -6266,14 +6333,16 @@ package body Lovelace.Compiler.Parser is
                      begin
                         if Formal_Param.Parameter_Type
                           /= Actual_Param.Parameter_Type
+                          or else Formal_Param.Immutable
+                                    /= Actual_Param.Immutable
                         then
-                           Same_Types := False;
+                           Same_Signature := False;
                            exit;
                         end if;
                      end;
                   end loop;
 
-                  if Same_Types then
+                  if Same_Signature then
                      return True;
                   end if;
                end;

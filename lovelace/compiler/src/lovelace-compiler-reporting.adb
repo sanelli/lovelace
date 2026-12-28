@@ -62,7 +62,9 @@ package body Lovelace.Compiler.Reporting is
         Parser.Assignment_Arity_Mismatch =>
           Error_Codes.Assignment_Arity_Mismatch,
         Parser.Illegal_Array_Declaration =>
-          Error_Codes.Illegal_Array_Declaration];
+          Error_Codes.Illegal_Array_Declaration,
+        Parser.Immutable_On_Non_Method   =>
+          Error_Codes.Immutable_On_Non_Method];
 
    Tokenizer_Map :
      constant array (Tokenizer.Tokenizer_Error_Code)

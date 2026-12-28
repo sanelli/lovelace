@@ -2508,6 +2508,80 @@ package body Lovelace.Compiler.Tests.Parser is
         (Elsif_No_Body, 1, "if missing elsif body");
    end Test_If_Statements;
 
+   procedure Test_Immutable_Parameters (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Scalar_Mod    : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is procedure Take(P : immutable integer; Q : integer) is begin end; end.",
+           "immutable scalar");
+      Group_Mod     : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is procedure Take(A, B : immutable array<integer>) is begin end; end.",
+           "immutable array group");
+      Overload_Mod  : constant Ast.Module :=
+        Support.Must_Parse
+          ("module M is procedure Sink(V : array<integer>) is begin end; "
+           & "procedure Sink(V : immutable array<integer>) is begin end; end.",
+           "immutable overload");
+      Scalar_Params : constant Ast.Parameter_Sequence :=
+        Ast.Parameters (Ast.Get_Subroutine (Scalar_Mod, 1));
+      Group_Params  : constant Ast.Parameter_Sequence :=
+        Ast.Parameters (Ast.Get_Subroutine (Group_Mod, 1));
+      Mutable_Sink  : constant Ast.Parameter_Sequence :=
+        Ast.Parameters (Ast.Get_Subroutine (Overload_Mod, 1));
+      Frozen_Sink   : constant Ast.Parameter_Sequence :=
+        Ast.Parameters (Ast.Get_Subroutine (Overload_Mod, 2));
+   begin
+      AUnit.Assertions.Assert
+        (Ast.Length (Scalar_Params) = 2, "two scalar params");
+      AUnit.Assertions.Assert
+        (Ast.Element (Scalar_Params, 1).Immutable, "P immutable");
+      AUnit.Assertions.Assert
+        (not Ast.Element (Scalar_Params, 2).Immutable, "Q mutable");
+      AUnit.Assertions.Assert
+        (Ast.Length (Group_Params) = 2, "two array params");
+      AUnit.Assertions.Assert
+        (Ast.Element (Group_Params, 1).Immutable, "A immutable");
+      AUnit.Assertions.Assert
+        (Ast.Element (Group_Params, 2).Immutable, "B immutable");
+      AUnit.Assertions.Assert
+        (Ast.Subroutine_Count (Overload_Mod) = 2, "immutable overload count");
+      AUnit.Assertions.Assert
+        (not Ast.Element (Mutable_Sink, 1).Immutable, "mutable sink");
+      AUnit.Assertions.Assert
+        (Ast.Element (Frozen_Sink, 1).Immutable, "immutable sink");
+
+      Assert_Parse_Error
+        ("module M is immutable procedure Take(P : integer) is begin end; end.",
+         Compiler_Parser.Immutable_On_Non_Method,
+         "immutable procedure");
+      Assert_Parse_Error
+        ("module M is export immutable function Give() returns integer is 1; end.",
+         Compiler_Parser.Immutable_On_Non_Method,
+         "export immutable function");
+      Assert_Parse_Error
+        ("module M is @intrinsic immutable procedure Take(P : integer); end.",
+         Compiler_Parser.Immutable_On_Non_Method,
+         "intrinsic immutable");
+      Assert_Parse_Error
+        ("module M is @native (""lib"", ""take"") immutable procedure Take(P : integer); end.",
+         Compiler_Parser.Immutable_On_Non_Method,
+         "native immutable");
+      Assert_Parse_Error
+        ("program P is immutable procedure Local is begin end; begin end.",
+         Compiler_Parser.Immutable_On_Non_Method,
+         "program-local immutable");
+      Assert_Parse_Error
+        ("module M is procedure Sink(V : immutable integer) is begin end; "
+         & "procedure Sink(X : immutable integer) is begin end; end.",
+         Compiler_Parser.Name_Clash,
+         "identical immutable flags");
+      Assert_Parse_Error
+        ("module M is procedure Take(P : immutable) is begin end; end.",
+         Compiler_Parser.Unexpected_Token,
+         "immutable without type");
+   end Test_Immutable_Parameters;
+
    procedure Test_Incomplete_Input (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
    begin

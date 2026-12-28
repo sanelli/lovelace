@@ -155,6 +155,10 @@ package Lovelace.Compiler.Tests.Parser is
    --  @param The_Test Unused fixture.
    procedure Test_If_Statements (The_Test : in out Fixture);
 
+   --  `NAME : immutable TYPE` stores Immutable; `immutable` subroutine headers -> LV00047.
+   --  @param The_Test Unused fixture.
+   procedure Test_Immutable_Parameters (The_Test : in out Fixture);
+
    --  Trailing dot in a qualified name is Unexpected_Token or end of input.
    --  @param The_Test Unused fixture.
    procedure Test_Module_Trailing_Dot (The_Test : in out Fixture);

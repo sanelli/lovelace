@@ -39,6 +39,7 @@ package Lovelace.Compiler.Semantics.Environment is
    --  @field Unit_Index Owning unit for subroutines (0 otherwise).
    --  @field Subroutine_Index 1-based subroutine index within the owning unit (0 otherwise).
    --  @field Used For Module_Entity: True once a call resolve found this binding via Lookup_Module.
+   --  @field Is_Immutable True when the binding cannot be mutated (parameter `immutable`; later fields / this).
    type Entity is record
       Kind             : Entity_Kind := Local_Entity;
       Name             : Ada.Strings.Unbounded.Unbounded_String;
@@ -48,6 +49,7 @@ package Lovelace.Compiler.Semantics.Environment is
       Unit_Index       : Natural := 0;
       Subroutine_Index : Natural := 0;
       Used             : Boolean := False;
+      Is_Immutable     : Boolean := False;
    end record;
 
    --  Stack of scopes (innermost last).

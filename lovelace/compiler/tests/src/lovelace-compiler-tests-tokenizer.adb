@@ -724,6 +724,30 @@ package body Lovelace.Compiler.Tests.Tokenizer is
         ("#if #elsif", Directives, 2, Tokens.Elsif_Directive, "#elsif");
    end Test_If_Elsif_Keywords;
 
+   procedure Test_Immutable_Keyword (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Phrase        : constant String := "P : immutable integer";
+      Phrase_Tokens : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed (Phrase, "immutable phrase");
+      Case_Tokens   : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("Immutable", "Immutable ident");
+      Longer        : constant Tokens.Token_Sequence :=
+        Support.Must_Succeed ("immutablex", "immutablex");
+   begin
+      Support.Assert_Token_Count (Phrase_Tokens, 4, "immutable phrase");
+      Support.Assert_Identifier (Phrase, Phrase_Tokens, 1, "P", "immutable P");
+      Support.Assert_Punctuation
+        (Phrase_Tokens, 2, Tokens.Colon, "immutable colon");
+      Support.Assert_Keyword
+        (Phrase, Phrase_Tokens, 3, Tokens.Immutable_Keyword, "immutable");
+      Support.Assert_Keyword
+        (Phrase, Phrase_Tokens, 4, Tokens.Integer_Keyword, "immutable integer");
+      Support.Assert_Identifier
+        ("Immutable", Case_Tokens, 1, "Immutable", "Immutable identifier");
+      Support.Assert_Identifier
+        ("immutablex", Longer, 1, "immutablex", "immutablex identifier");
+   end Test_Immutable_Keyword;
+
    procedure Test_Import_Identifier (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Alone            : constant String := "import";

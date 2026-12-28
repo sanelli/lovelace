@@ -16,13 +16,13 @@ todos:
     status: completed
   - id: "5"
     content: "5. Tokenizer: keyword immutable; AUnit; token docs."
-    status: pending
+    status: completed
   - id: "6"
     content: "6. AST + environment: Immutable flag on Parameter and Entity; AUnit; gnatformat."
-    status: pending
+    status: completed
   - id: "7"
     content: "7. Parser: NAME : immutable TYPE; parse immutable on subroutine headers then reject non-methods with LV00047; AUnit; grammar docs."
-    status: pending
+    status: completed
   - id: "8"
     content: "8. Diagnostics LV00045-LV00048 + reporting; AUnit."
     status: pending
@@ -210,9 +210,9 @@ flowchart TD
 2. Keep uncommitted roadmap edits; do **not** revert or checkout latest `main`. Do **not** `git pull origin main`. Create, link, and check out `feature/75-non-assignable-parameters` from the **current local tree** that still contains those edits. **Done.**
 3. Save plan as `.cursor/plans/075-non-assignable-parameters.plan.md` with `#75`. **Done.**
 4. Envelope: lock step 24 TBC items (`LV00045`–`LV00048`, overload includes `immutable` plus ranking, immutable actuals, `for` INDEX, ABI docs); mark step 24 **In progress**. **Done.**
-5. Tokenizer: keyword `immutable`; AUnit; token docs.
-6. AST + environment: `Immutable` flag on `Parameter` and `Entity`; AUnit; gnatformat.
-7. Parser: `NAME : immutable TYPE`; parse `immutable` on subroutine headers then reject non-methods with `LV00047`; AUnit; grammar docs.
+5. Tokenizer: keyword `immutable`; AUnit; token docs. **Done.**
+6. AST + environment: `Immutable` flag on `Parameter` and `Entity`; AUnit; gnatformat. **Done.**
+7. Parser: `NAME : immutable TYPE`; parse `immutable` on subroutine headers then reject non-methods with `LV00047`; AUnit; grammar docs. **Done.**
 8. Diagnostics `LV00045`–`LV00048` + reporting; AUnit.
 9. Semantics: reject parameter `:=`, immutable indexed store, immutable actual to mutable formal, `for` INDEX on a parameter; overload by type+`immutable` with exact-match ranking; AUnit; [docs/semantics.md](../../docs/semantics.md).
 10. IR / ABI: confirm scalars by value and arrays by `i64` pointer; `immutable` does not change LIR types; AUnit.

@@ -52,11 +52,13 @@ package Lovelace.Compiler.Ast is
    --  @field Name_Span Source span of the parameter name.
    --  @field Filename Optional shared filename from the name token.
    --  @field Parameter_Type Frontend type expression.
+   --  @field Immutable True when the formal was written `NAME : immutable TYPE`.
    type Parameter is record
       Parameter_Name : Ada.Strings.Unbounded.Unbounded_String;
       Name_Span      : Source.Source_Span;
       Filename       : Source.Filename_Option;
       Parameter_Type : Types.Type_Expression;
+      Immutable      : Boolean := False;
    end record;
 
    --  Ordered list of parameters on a subroutine.

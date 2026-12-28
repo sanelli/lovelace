@@ -144,7 +144,8 @@ package body Lovelace.Compiler.Tests.Semantics is
          Variable_Id      => Variable_Id,
          Unit_Index       => 0,
          Subroutine_Index => 0,
-         Used             => False);
+         Used             => False,
+         Is_Immutable     => False);
    end Make_Entity;
 
    procedure Test_Arithmetic_Typing (The_Test : in out Fixture) is
@@ -904,8 +905,23 @@ package body Lovelace.Compiler.Tests.Semantics is
 
       Environment.Push_Scope (The_Stack);
       Environment.Declare_Entity (The_Stack, Make_Entity (Environment.Parameter_Entity, "X", 2));
+      declare
+         Frozen : Environment.Entity :=
+           Make_Entity (Environment.Parameter_Entity, "Frozen", 3);
+      begin
+         Frozen.Is_Immutable := True;
+         Environment.Declare_Entity (The_Stack, Frozen);
+      end;
 
       AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 2, "two scopes");
+      AUnit.Assertions.Assert
+        (not Environment.Lookup_Variable (The_Stack, "X").Value.Is_Immutable,
+         "mutable parameter default");
+      AUnit.Assertions.Assert
+        (Environment.Lookup_Variable (The_Stack, "Frozen").Found
+         and then Environment.Lookup_Variable (The_Stack, "Frozen").Value
+                    .Is_Immutable,
+         "immutable parameter flag");
       AUnit.Assertions.Assert
         (Environment.Lookup_Variable (The_Stack, "X").Found
          and then Environment.Lookup_Variable (The_Stack, "X").Value.Variable_Id = 2,

@@ -48,7 +48,7 @@ Empty source, whitespace-only source, and comment-only source succeed with an em
 
 | `Token_Kind` | Subtype | This slice |
 | --- | --- | --- |
-| `Keyword` | `Keyword_Subtype` | `program`, `module`, `begin`, `end`, `declare`, `export`, `using`, `procedure`, `integer`, `float`, `signed`, `unsigned`, `boolean`, `true`, `false`, `mod`, `rem`, `and`, `between`, `or`, `not`, `then`, `else`, `if`, `elsif`, `cast`, `is`, `function`, `returns`, `while`, `for`, `do`, `repeat`, `until`, `forever`, `with`, `step`, `array` |
+| `Keyword` | `Keyword_Subtype` | `program`, `module`, `begin`, `end`, `declare`, `export`, `using`, `procedure`, `integer`, `float`, `signed`, `unsigned`, `boolean`, `true`, `false`, `mod`, `rem`, `and`, `between`, `or`, `not`, `then`, `else`, `if`, `elsif`, `cast`, `is`, `function`, `returns`, `while`, `for`, `do`, `repeat`, `until`, `forever`, `with`, `step`, `array`, `immutable` |
 | `Identifier` | (none) | Names, including `@foo`, `café`, emoji; also lexemes `import` and `native` (not keywords) |
 | `Punctuation` | `Punctuation_Subtype` | `;` `.` `(` `)` `,` `:` `:=` `<=>` `<=` `<>` `<` `>=` `>` `=` `+` `-` `*` `/` `[` `]` |
 | `Integer_Literal` | (none) | Optional sign, `0b`/`0o`/`0x` or decimal, optional `_`/`'` digit separators, optional `s`/`u` size (see [token-grammar.md](token-grammar.md)) |

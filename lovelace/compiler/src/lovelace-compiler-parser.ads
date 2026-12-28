@@ -24,6 +24,7 @@ package Lovelace.Compiler.Parser is
    --  @enum Export_On_Program_Local `export` on a program-local subroutine.
    --  @enum Assignment_Arity_Mismatch Multi-assignment LHS count differs from RHS count.
    --  @enum Illegal_Array_Declaration Sized parameter, nested array element, or empty `[]` form.
+   --  @enum Immutable_On_Non_Method `immutable` on a subroutine that is not a record method.
    type Parser_Error_Code is
      (Internal_Error,
       Unexpected_End_Of_Input,
@@ -34,7 +35,8 @@ package Lovelace.Compiler.Parser is
       Invalid_Module_Version,
       Export_On_Program_Local,
       Assignment_Arity_Mismatch,
-      Illegal_Array_Declaration);
+      Illegal_Array_Declaration,
+      Immutable_On_Non_Method);
 
    --  One located parser diagnostic.
    --  @field Code Predefined parser error code.

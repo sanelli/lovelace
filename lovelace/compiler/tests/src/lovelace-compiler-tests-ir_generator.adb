@@ -2767,7 +2767,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Name_Span      => Origin,
              Filename       => Source.Absent_Filename,
              Parameter_Type =>
-               Types.Integer_Type (Types.Signed, Types.Bits_32)));
+               Types.Integer_Type (Types.Signed, Types.Bits_32),
+             Immutable      => False));
 
          Assert_Call_Fails ("NoDot", "split no dot");
          Assert_Call_Fails (".Sink", "split leading dot");

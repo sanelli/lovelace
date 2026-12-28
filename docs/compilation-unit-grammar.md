@@ -18,17 +18,18 @@ module_declaration   = procedure_declaration | function_declaration | flavor_con
 qualified_identifier = identifier , { "." , identifier } ;
 
 procedure_declaration = ordinary_procedure | attributed_procedure ;
-ordinary_procedure    = [ "export" ] , "procedure" , identifier ,
+ordinary_procedure    = [ "export" ] , [ "immutable" ] , "procedure" , identifier ,
                         "(" , [ parameter_list ] , ")" , "is" , statement ;
 (* statement already ends with ";" *)
-attributed_procedure  = [ "export" ] , native_clause , "procedure" , identifier ,
+(* `immutable` is parsed, then rejected: Immutable_On_Non_Method / LV00047 until record methods exist *)
+attributed_procedure  = [ "export" ] , native_clause , [ "immutable" ] , "procedure" , identifier ,
                         "(" , [ parameter_list ] , ")" , ";" ;
 (* @intrinsic / @native: signature only — no "is" body *)
 function_declaration  = ordinary_function | attributed_function ;
-ordinary_function     = [ "export" ] , "function" , identifier ,
+ordinary_function     = [ "export" ] , [ "immutable" ] , "function" , identifier ,
                         "(" , [ parameter_list ] , ")" , returns_clause ,
                         "is" , function_body , ";" ;
-attributed_function   = [ "export" ] , native_clause , "function" , identifier ,
+attributed_function   = [ "export" ] , native_clause , [ "immutable" ] , "function" , identifier ,
                         "(" , [ parameter_list ] , ")" , returns_clause , ";" ;
 returns_clause        = "returns" , type_name , { "," , type_name } ;
 (* n ≥ 1; no parentheses after returns *)
@@ -116,7 +117,7 @@ primary_expression    = integer_literal | "true" | "false" | call_expression
                       | "(" , expression , ")" ;
 (* VARIABLE[INDEX] is a single index; nested A[I][J] is not accepted *)
 parameter_list        = parameter_group , { ";" , parameter_group } ;
-parameter_group       = identifier , { "," , identifier } , ":" , type_name ;
+parameter_group       = identifier , { "," , identifier } , ":" , [ "immutable" ] , type_name ;
 (* array parameters are unsized: array<T>, not array<T>[SIZE] *)
 type_name             = integer_type | float_type | boolean_type | array_type ;
 array_type            = "array" , "<" , scalar_type , ">" ;

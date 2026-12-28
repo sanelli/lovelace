@@ -191,6 +191,9 @@ package body Lovelace.Compiler.Tests.Diagnostics is
         (Error_Codes.Label (Error_Codes.Invalid_Array_Length) = "LV00044",
          "LV00044");
       AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Immutable_On_Non_Method) = "LV00047",
+         "LV00047");
+      AUnit.Assertions.Assert
         (Error_Codes.Label (Error_Codes.Unsized_Array_Local) = "LV90001",
          "LV90001");
       declare
@@ -567,6 +570,10 @@ package body Lovelace.Compiler.Tests.Diagnostics is
         (Reporting.To_Error_Code (Parser.Illegal_Array_Declaration)
          = Error_Codes.Illegal_Array_Declaration,
          "illegal array declaration map");
+      AUnit.Assertions.Assert
+        (Reporting.To_Error_Code (Parser.Immutable_On_Non_Method)
+         = Error_Codes.Immutable_On_Non_Method,
+         "immutable on non-method map");
       AUnit.Assertions.Assert
         (Reporting.To_Error_Code (Ir_Generator.Unknown_Native_Binding)
          = Error_Codes.Unknown_Native_Binding,

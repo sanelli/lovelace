@@ -612,7 +612,8 @@ package body Lovelace.Compiler.Semantics is
                 Variable_Id      => 0,
                 Unit_Index       => 0,
                 Subroutine_Index => 0,
-                Used             => False));
+                Used             => False,
+                Is_Immutable     => False));
          end;
       end loop;
 
@@ -672,7 +673,8 @@ package body Lovelace.Compiler.Semantics is
              Variable_Id      => Id,
              Unit_Index       => 0,
              Subroutine_Index => 0,
-             Used             => False));
+             Used             => False,
+             Is_Immutable     => False));
       end Bind_Local;
 
       Index : Positive := 1;
@@ -1576,7 +1578,8 @@ package body Lovelace.Compiler.Semantics is
                 Variable_Id      => Id,
                 Unit_Index       => 0,
                 Subroutine_Index => 0,
-                Used             => False));
+                Used             => False,
+                Is_Immutable     => Formal.Immutable));
          end;
       end loop;
 
@@ -1655,7 +1658,8 @@ package body Lovelace.Compiler.Semantics is
                 Variable_Id      => 0,
                 Unit_Index       => 0,
                 Subroutine_Index => 0,
-                Used             => False));
+                Used             => False,
+                Is_Immutable     => False));
          end;
       end loop;
 
@@ -1676,7 +1680,8 @@ package body Lovelace.Compiler.Semantics is
                 Variable_Id      => 0,
                 Unit_Index       => Unit_Index,
                 Subroutine_Index => Index,
-                Used             => False));
+                Used             => False,
+                Is_Immutable     => False));
          end;
       end loop;
 
