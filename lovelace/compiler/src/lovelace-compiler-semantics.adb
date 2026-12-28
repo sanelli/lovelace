@@ -52,6 +52,11 @@ package body Lovelace.Compiler.Semantics is
       Results          : Result_State;
    end record;
 
+   function Actual_Is_Immutable
+     (The_Context    : Context;
+      The_Expression : Ast.Expression) return Boolean;
+   --  True when The_Expression is a name (optionally parenthesized) of an immutable entity.
+
    procedure Add_Error
      (The_Context : in out Context;
       Code        : Semantics_Error_Code;
@@ -274,6 +279,36 @@ package body Lovelace.Compiler.Semantics is
      (The_Expression : Ast.Expression) return Fold_Result;
    --  Fold unary `+` / `-` over a foldable operand.
 
+   function Actual_Is_Immutable
+     (The_Context    : Context;
+      The_Expression : Ast.Expression) return Boolean
+   is
+      Inner  : Ast.Expression := The_Expression;
+      Entity : Environment.Lookup_Result;
+   begin
+      while Inner.Kind = Ast.Group_Expression loop
+         Inner := Inner.Operand.all;
+      end loop;
+
+      case Inner.Kind is
+         when Ast.Name_Reference =>
+            Entity :=
+              Environment.Lookup_Variable
+                (The_Context.Scope,
+                 Ada.Strings.Unbounded.To_String (Inner.Lexeme));
+            case Entity.Found is
+               when True  =>
+                  return Entity.Value.Is_Immutable;
+
+               when False =>
+                  return False;
+            end case;
+
+         when others             =>
+            return False;
+      end case;
+   end Actual_Is_Immutable;
+
    procedure Add_Error
      (The_Context : in out Context;
       Code        : Semantics_Error_Code;
@@ -481,6 +516,19 @@ package body Lovelace.Compiler.Semantics is
 
          case The_Target.Index.Present is
             when True  =>
+               if Target.Value.Is_Immutable then
+                  Add_Error
+                    (The_Context,
+                     Store_To_Immutable,
+                     The_Target.Name_Span,
+                     "immutable array parameter '"
+                     & Target_Name
+                     & "' cannot be stored into; the contents cannot be mutated");
+                  Unused.Note_Read
+                    (The_Context.Usage, Target.Value.Variable_Id);
+                  return;
+               end if;
+
                if Target.Value.Value_Type.Class = Lovelace_Types.Array_Class
                then
                   Check :=
@@ -517,6 +565,18 @@ package body Lovelace.Compiler.Semantics is
                "whole-array assignment to '"
                & Target_Name
                & "' is not allowed");
+            Unused.Note_Read (The_Context.Usage, Target.Value.Variable_Id);
+            return;
+         end if;
+
+         if Target.Value.Kind = Environment.Parameter_Entity then
+            Add_Error
+              (The_Context,
+               Assign_To_Parameter,
+               The_Target.Name_Span,
+               "parameter '"
+               & Target_Name
+               & "' cannot be assigned; the binding cannot be mutated");
             Unused.Note_Read (The_Context.Usage, Target.Value.Variable_Id);
             return;
          end if;
@@ -757,25 +817,27 @@ package body Lovelace.Compiler.Semantics is
       The_Call    : Ast.Call_Statement;
       Resolved    : out Resolve.Resolve_Result)
    is
-      Callee_Text    : constant String :=
+      Callee_Text       : constant String :=
         Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
-      Actual_Count   : constant Natural := Ast.Length (The_Call.Arguments);
-      Actual_Types   : Resolve.Actual_Type_Sequence;
-      Unknown_Actual : Boolean := False;
+      Actual_Count      : constant Natural := Ast.Length (The_Call.Arguments);
+      Actual_Types      : Resolve.Actual_Type_Sequence;
+      Actual_Immutables : Resolve.Actual_Immutable_Sequence;
+      Unknown_Actual    : Boolean := False;
    begin
       --  Actuals are analysed first so resolve can select an overload by type.
       for Index in 1 .. Actual_Count loop
          declare
             Actual_Type : Lovelace_Types.Lovelace_Type;
+            The_Actual  : constant Ast.Expression :=
+              Ast.Element (The_Call.Arguments, Index);
          begin
-            Analyze_Expression
-              (The_Context,
-               Ast.Element (The_Call.Arguments, Index),
-               Actual_Type);
+            Analyze_Expression (The_Context, The_Actual, Actual_Type);
             if Actual_Type.Class = Lovelace_Types.Unknown_Class then
                Unknown_Actual := True;
             end if;
             Actual_Types.Append (Actual_Type);
+            Actual_Immutables.Append
+              (Actual_Is_Immutable (The_Context, The_Actual));
          end;
       end loop;
 
@@ -785,7 +847,8 @@ package body Lovelace.Compiler.Semantics is
            The_Context.Unit_Index,
            The_Context.Scope,
            Callee_Text,
-           Actual_Types);
+           Actual_Types,
+           Actual_Immutables);
 
       --  Unknown actuals already have a diagnostic; Unknown matches every formal
       --  so resolve would otherwise cascade Ambiguous_Call / Unresolved_Call.
@@ -1297,6 +1360,16 @@ package body Lovelace.Compiler.Semantics is
                      & "' does not name a visible local or parameter");
 
                when True  =>
+                  if Target.Value.Kind = Environment.Parameter_Entity then
+                     Add_Error
+                       (The_Context,
+                        Assign_To_Parameter,
+                        Index.Name_Span,
+                        "parameter '"
+                        & Index_Name
+                        & "' cannot be assigned; the binding cannot be mutated");
+                  end if;
+
                   if Target.Value.Value_Type.Class
                     /= Lovelace_Types.Integer_Class
                     and then Target.Value.Value_Type.Class

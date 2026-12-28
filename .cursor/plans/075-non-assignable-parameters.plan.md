@@ -25,13 +25,13 @@ todos:
     status: completed
   - id: "8"
     content: "8. Diagnostics LV00045-LV00048 + reporting; AUnit."
-    status: pending
+    status: completed
   - id: "9"
     content: "9. Semantics: reject parameter :=, immutable indexed store, immutable actual to mutable formal, for-INDEX on a parameter; overload by type+immutable with exact-match ranking; AUnit; docs/semantics.md."
-    status: pending
+    status: completed
   - id: "10"
     content: "10. IR / ABI: confirm scalars by value and arrays by i64 pointer; immutable does not change LIR types; AUnit."
-    status: pending
+    status: completed
   - id: "11"
     content: "11. Docs (grammar, parser, semantics, diagnostics, IR, codegen ABI) + TextMate keyword immutable + fixtures."
     status: pending
@@ -213,9 +213,9 @@ flowchart TD
 5. Tokenizer: keyword `immutable`; AUnit; token docs. **Done.**
 6. AST + environment: `Immutable` flag on `Parameter` and `Entity`; AUnit; gnatformat. **Done.**
 7. Parser: `NAME : immutable TYPE`; parse `immutable` on subroutine headers then reject non-methods with `LV00047`; AUnit; grammar docs. **Done.**
-8. Diagnostics `LV00045`–`LV00048` + reporting; AUnit.
-9. Semantics: reject parameter `:=`, immutable indexed store, immutable actual to mutable formal, `for` INDEX on a parameter; overload by type+`immutable` with exact-match ranking; AUnit; [docs/semantics.md](../../docs/semantics.md).
-10. IR / ABI: confirm scalars by value and arrays by `i64` pointer; `immutable` does not change LIR types; AUnit.
+8. Diagnostics `LV00045`–`LV00048` + reporting; AUnit. **Done.**
+9. Semantics: reject parameter `:=`, immutable indexed store, immutable actual to mutable formal, `for` INDEX on a parameter; overload by type+`immutable` with exact-match ranking; AUnit; [docs/semantics.md](../../docs/semantics.md). **Done.**
+10. IR / ABI: confirm scalars by value and arrays by `i64` pointer; `immutable` does not change LIR types; AUnit. **Done.**
 11. Docs (grammar, parser, semantics, diagnostics, IR, codegen ABI) + TextMate keyword `immutable` + fixtures.
 12. Light sample growth in the four locked sample sets; no new sample folder.
 13. Envelope: mark roadmap 1.002 step 24 **Done**.

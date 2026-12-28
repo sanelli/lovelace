@@ -46,6 +46,23 @@ package body Lovelace.Compiler.Semantics.Resolve is
       return Lovelace_Types.Lovelace_Type;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
+   function Actual_Immutable_At
+     (Sequence : Actual_Immutable_Sequence; Index : Positive) return Boolean;
+   --  True when the actual at Index is an immutable name; missing slots count as mutable.
+
+   procedure Collect_Compatible
+     (Candidates         : Candidate_Vectors.Vector;
+      Actual_Immutables  : Actual_Immutable_Sequence;
+      Compatible         : out Candidate_Vectors.Vector;
+      Rejected_Formal    : out Ada.Strings.Unbounded.Unbounded_String);
+   --  Keep type-matching candidates whose formals accept Actual_Immutables.
+
+   procedure Collect_Exact
+     (Compatible        : Candidate_Vectors.Vector;
+      Actual_Immutables : Actual_Immutable_Sequence;
+      Exact             : out Candidate_Vectors.Vector);
+   --  Keep Compatible candidates that bind every mutable actual to a mutable formal.
+
    procedure Collect_Exported_Candidates
      (Candidate_Unit  : Ast.Module;
       Unit_Index      : Positive;
@@ -67,6 +84,13 @@ package body Lovelace.Compiler.Semantics.Resolve is
    function Failure
      (Code : Semantics_Error_Code; Detail : String) return Resolve_Result;
 
+   function Formals_Accept_Immutables
+     (The_Subroutine     : Ast.Subroutine;
+      Actual_Immutables  : Actual_Immutable_Sequence;
+      Rejected_Formal    : out Ada.Strings.Unbounded.Unbounded_String)
+      return Boolean;
+   --  False when an immutable actual is passed to a mutable formal (length always True).
+
    function Formals_Match
      (The_Subroutine : Ast.Subroutine; Actual_Types : Actual_Type_Sequence)
       return Boolean;
@@ -74,21 +98,28 @@ package body Lovelace.Compiler.Semantics.Resolve is
    function Is_Arrays_Length (The_Subroutine : Ast.Subroutine) return Boolean;
    --  True when The_Subroutine is the compiler-matched std.arrays.length family.
 
+   function Is_Exact_Immutable_Match
+     (The_Subroutine    : Ast.Subroutine;
+      Actual_Immutables : Actual_Immutable_Sequence) return Boolean;
+   --  True when every mutable actual is bound to a mutable formal.
+
    function Length_Actual_Matches
      (Formal_Type : Lovelace_Types.Lovelace_Type;
       Actual_Type : Lovelace_Types.Lovelace_Type) return Boolean;
    --  std.arrays.length accepts any array actual for an array formal.
 
    function Pick_Overload
-     (Candidates : Candidate_Vectors.Vector; Callee_Name : String)
-      return Resolve_Result;
+     (Candidates        : Candidate_Vectors.Vector;
+      Callee_Name       : String;
+      Actual_Immutables : Actual_Immutable_Sequence) return Resolve_Result;
 
    function Resolve_Imported
-     (Units          : Unit_Graph.Compilation_Set;
-      Prefix_Text    : String;
-      Procedure_Text : String;
-      Callee_Name    : String;
-      Actual_Types   : Actual_Type_Sequence) return Resolve_Result;
+     (Units              : Unit_Graph.Compilation_Set;
+      Prefix_Text        : String;
+      Procedure_Text     : String;
+      Callee_Name        : String;
+      Actual_Types       : Actual_Type_Sequence;
+      Actual_Immutables  : Actual_Immutable_Sequence) return Resolve_Result;
    --  Resolve Prefix_Text.Procedure_Text among exported subroutines of Units.
 
    function Split_Callee
@@ -103,6 +134,68 @@ package body Lovelace.Compiler.Semantics.Resolve is
    begin
       return Sequence.Element (Index);
    end Actual_At;
+
+   function Actual_Immutable_At
+     (Sequence : Actual_Immutable_Sequence; Index : Positive) return Boolean is
+   begin
+      if Index > Natural (Sequence.Length) then
+         return False;
+      end if;
+      return Sequence.Element (Index);
+   end Actual_Immutable_At;
+
+   procedure Collect_Compatible
+     (Candidates         : Candidate_Vectors.Vector;
+      Actual_Immutables  : Actual_Immutable_Sequence;
+      Compatible         : out Candidate_Vectors.Vector;
+      Rejected_Formal    : out Ada.Strings.Unbounded.Unbounded_String)
+   is
+   begin
+      Compatible.Clear;
+      Rejected_Formal := Ada.Strings.Unbounded.Null_Unbounded_String;
+      for Index in 1 .. Natural (Candidates.Length) loop
+         declare
+            Candidate_Item : constant Candidate := Candidates.Element (Index);
+            Formal_Name    : Ada.Strings.Unbounded.Unbounded_String;
+            Accepts        : Boolean;
+         begin
+            Accepts :=
+              Formals_Accept_Immutables
+                (Candidate_Item.The_Subroutine,
+                 Actual_Immutables,
+                 Formal_Name);
+            case Accepts is
+               when True  =>
+                  Compatible.Append (Candidate_Item);
+
+               when False =>
+                  if Ada.Strings.Unbounded.Length (Rejected_Formal) = 0 then
+                     Rejected_Formal := Formal_Name;
+                  end if;
+            end case;
+         end;
+      end loop;
+   end Collect_Compatible;
+
+   procedure Collect_Exact
+     (Compatible        : Candidate_Vectors.Vector;
+      Actual_Immutables : Actual_Immutable_Sequence;
+      Exact             : out Candidate_Vectors.Vector)
+   is
+   begin
+      Exact.Clear;
+      for Index in 1 .. Natural (Compatible.Length) loop
+         declare
+            Candidate_Item : constant Candidate := Compatible.Element (Index);
+         begin
+            if Is_Exact_Immutable_Match
+                 (Candidate_Item.The_Subroutine, Actual_Immutables)
+            then
+               Exact.Append (Candidate_Item);
+            end if;
+         end;
+      end loop;
+   end Collect_Exact;
 
    procedure Collect_Exported_Candidates
      (Candidate_Unit  : Ast.Module;
@@ -169,6 +262,42 @@ package body Lovelace.Compiler.Semantics.Resolve is
          Detail => Ada.Strings.Unbounded.To_Unbounded_String (Detail));
    end Failure;
 
+   function Formals_Accept_Immutables
+     (The_Subroutine     : Ast.Subroutine;
+      Actual_Immutables  : Actual_Immutable_Sequence;
+      Rejected_Formal    : out Ada.Strings.Unbounded.Unbounded_String)
+      return Boolean
+   is
+      Formals     : constant Ast.Parameter_Sequence :=
+        Ast.Parameters (The_Subroutine);
+      Length_Call : constant Boolean := Is_Arrays_Length (The_Subroutine);
+   begin
+      Rejected_Formal := Ada.Strings.Unbounded.Null_Unbounded_String;
+      case Length_Call is
+         when True  =>
+            return True;
+
+         when False =>
+            null;
+      end case;
+
+      for Index in 1 .. Ast.Length (Formals) loop
+         declare
+            Formal_Param : constant Ast.Parameter :=
+              Ast_Parameter_Element (Formals, Index);
+         begin
+            if Actual_Immutable_At (Actual_Immutables, Index)
+              and then not Formal_Param.Immutable
+            then
+               Rejected_Formal := Formal_Param.Parameter_Name;
+               return False;
+            end if;
+         end;
+      end loop;
+
+      return True;
+   end Formals_Accept_Immutables;
+
    function Formals_Match
      (The_Subroutine : Ast.Subroutine; Actual_Types : Actual_Type_Sequence)
       return Boolean
@@ -211,6 +340,29 @@ package body Lovelace.Compiler.Semantics.Resolve is
       return Full_Name (The_Subroutine) = "std.arrays.length";
    end Is_Arrays_Length;
 
+   function Is_Exact_Immutable_Match
+     (The_Subroutine    : Ast.Subroutine;
+      Actual_Immutables : Actual_Immutable_Sequence) return Boolean
+   is
+      Formals : constant Ast.Parameter_Sequence :=
+        Ast.Parameters (The_Subroutine);
+   begin
+      for Index in 1 .. Ast.Length (Formals) loop
+         declare
+            Formal_Param : constant Ast.Parameter :=
+              Ast_Parameter_Element (Formals, Index);
+         begin
+            if not Actual_Immutable_At (Actual_Immutables, Index)
+              and then Formal_Param.Immutable
+            then
+               return False;
+            end if;
+         end;
+      end loop;
+
+      return True;
+   end Is_Exact_Immutable_Match;
+
    function Length_Actual_Matches
      (Formal_Type : Lovelace_Types.Lovelace_Type;
       Actual_Type : Lovelace_Types.Lovelace_Type) return Boolean is
@@ -222,11 +374,28 @@ package body Lovelace.Compiler.Semantics.Resolve is
    end Length_Actual_Matches;
 
    function Pick_Overload
-     (Candidates : Candidate_Vectors.Vector; Callee_Name : String)
-      return Resolve_Result is
+     (Candidates        : Candidate_Vectors.Vector;
+      Callee_Name       : String;
+      Actual_Immutables : Actual_Immutable_Sequence) return Resolve_Result
+   is
+      Compatible      : Candidate_Vectors.Vector;
+      Exact           : Candidate_Vectors.Vector;
+      Rejected_Formal : Ada.Strings.Unbounded.Unbounded_String;
+      Chosen_Set      : Candidate_Vectors.Vector;
    begin
-      case Natural (Candidates.Length) is
+      Collect_Compatible
+        (Candidates, Actual_Immutables, Compatible, Rejected_Formal);
+
+      case Natural (Compatible.Length) is
          when 0      =>
+            if Natural (Candidates.Length) > 0 then
+               return
+                 Failure
+                   (Immutable_Actual_To_Mutable,
+                    "immutable value cannot be passed to mutable formal '"
+                    & Ada.Strings.Unbounded.To_String (Rejected_Formal)
+                    & "'");
+            end if;
             return
               Failure
                 (Unresolved_Call,
@@ -234,9 +403,19 @@ package body Lovelace.Compiler.Semantics.Resolve is
                  & Callee_Name
                  & "': no matching overload");
 
+         when others =>
+            Collect_Exact (Compatible, Actual_Immutables, Exact);
+            if Natural (Exact.Length) > 0 then
+               Chosen_Set := Exact;
+            else
+               Chosen_Set := Compatible;
+            end if;
+      end case;
+
+      case Natural (Chosen_Set.Length) is
          when 1      =>
             declare
-               Chosen : constant Candidate := Candidates.Element (1);
+               Chosen : constant Candidate := Chosen_Set.Element (1);
             begin
                return
                  (Ok     => True,
@@ -253,11 +432,12 @@ package body Lovelace.Compiler.Semantics.Resolve is
    end Pick_Overload;
 
    function Resolve_Call
-     (Units             : Unit_Graph.Compilation_Set;
-      Caller_Unit_Index : Positive;
-      Scope             : in out Environment.Scope_Stack;
-      Callee_Name       : String;
-      Actual_Types      : Actual_Type_Sequence) return Resolve_Result
+     (Units              : Unit_Graph.Compilation_Set;
+      Caller_Unit_Index  : Positive;
+      Scope              : in out Environment.Scope_Stack;
+      Callee_Name        : String;
+      Actual_Types       : Actual_Type_Sequence;
+      Actual_Immutables  : Actual_Immutable_Sequence) return Resolve_Result
    is
       Caller_Loaded  : constant Unit_Graph.Loaded_Unit :=
         Unit_At (Units, Caller_Unit_Index);
@@ -286,7 +466,8 @@ package body Lovelace.Compiler.Semantics.Resolve is
                Procedure_Text,
                Actual_Types,
                Matching);
-            return Pick_Overload (Matching, Callee_Name);
+            return
+              Pick_Overload (Matching, Callee_Name, Actual_Immutables);
          end if;
 
          if not Module_Lookup.Found then
@@ -300,16 +481,22 @@ package body Lovelace.Compiler.Semantics.Resolve is
 
          return
            Resolve_Imported
-             (Units, Prefix_Text, Procedure_Text, Callee_Name, Actual_Types);
+             (Units,
+              Prefix_Text,
+              Procedure_Text,
+              Callee_Name,
+              Actual_Types,
+              Actual_Immutables);
       end;
    end Resolve_Call;
 
    function Resolve_Imported
-     (Units          : Unit_Graph.Compilation_Set;
-      Prefix_Text    : String;
-      Procedure_Text : String;
-      Callee_Name    : String;
-      Actual_Types   : Actual_Type_Sequence) return Resolve_Result
+     (Units              : Unit_Graph.Compilation_Set;
+      Prefix_Text        : String;
+      Procedure_Text     : String;
+      Callee_Name        : String;
+      Actual_Types       : Actual_Type_Sequence;
+      Actual_Immutables  : Actual_Immutable_Sequence) return Resolve_Result
    is
       Matching          : Candidate_Vectors.Vector;
       Same_Name_Count   : Natural := 0;
@@ -347,7 +534,7 @@ package body Lovelace.Compiler.Semantics.Resolve is
              (Not_Exported, "procedure '" & Callee_Name & "' is not exported");
       end if;
 
-      return Pick_Overload (Matching, Callee_Name);
+      return Pick_Overload (Matching, Callee_Name, Actual_Immutables);
    end Resolve_Imported;
 
    function Split_Callee

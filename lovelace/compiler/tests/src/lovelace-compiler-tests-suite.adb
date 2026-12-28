@@ -394,6 +394,10 @@ package body Lovelace.Compiler.Tests.Suite is
            ("ir generator: if statements", Lovelace.Compiler.Tests.Ir_Generator.Test_If_Statements'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
+           ("ir generator: immutable parameter ABI",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_Immutable_Parameter_Abi'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
            ("ir generator: if expressions", Lovelace.Compiler.Tests.Ir_Generator.Test_If_Expressions'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
@@ -737,6 +741,10 @@ package body Lovelace.Compiler.Tests.Suite is
         (Semantics_Caller.Create
            ("semantics: multi returns and call expressions",
             Lovelace.Compiler.Tests.Semantics.Test_Multi_Returns_And_Call_Expressions'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
+           ("semantics: non-assignable parameters",
+            Lovelace.Compiler.Tests.Semantics.Test_Non_Assignable_Parameters'Access));
       Result.Add_Test
         (Semantics_Caller.Create
            ("semantics: type mismatch", Lovelace.Compiler.Tests.Semantics.Test_Type_Mismatch'Access));

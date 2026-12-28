@@ -48,7 +48,11 @@ package Lovelace.Compiler.Error_Codes is
    --  @enum Illegal_Array_Declaration Parser: sized parameter, nested array element, or empty `[]` (LV00042).
    --  @enum Whole_Array_Assignment Semantics: `ARRAY := EXPR` is not a valid assignment (LV00043).
    --  @enum Invalid_Array_Length Semantics: foldable SIZE is negative or greater than 2^32-1 (LV00044).
+   --  @enum Assign_To_Parameter Semantics: `P := EXPR`, multi-assign / unpack onto `P`, or
+   --  `for P between ...` when `P` is a parameter (LV00045).
+   --  @enum Store_To_Immutable Semantics: `X[Y] := Z` when `X` is an immutable array parameter (LV00046).
    --  @enum Immutable_On_Non_Method Parser: `immutable` on a subroutine that is not a record method (LV00047).
+   --  @enum Immutable_Actual_To_Mutable Semantics: immutable actual passed to a non-immutable formal (LV00048).
    --  @enum Unsized_Array_Local Temporary: local declare of unsized `array<T>` (LV90001).
    type Error_Code is
      (Internal_Error,
@@ -95,7 +99,10 @@ package Lovelace.Compiler.Error_Codes is
       Illegal_Array_Declaration,
       Whole_Array_Assignment,
       Invalid_Array_Length,
+      Assign_To_Parameter,
+      Store_To_Immutable,
       Immutable_On_Non_Method,
+      Immutable_Actual_To_Mutable,
       Unsized_Array_Local);
 
    --  Diagnostic severity for Code (warnings include Unused_Variable / Unused_Assignment /

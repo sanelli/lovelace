@@ -84,6 +84,10 @@ package Lovelace.Compiler.Tests.Ir_Generator is
    --  @param The_Test Unused fixture.
    procedure Test_If_Statements (The_Test : in out Fixture);
 
+   --  Scalar formals stay value types; array formals stay i64; immutable does not change LIR types.
+   --  @param The_Test Unused fixture.
+   procedure Test_Immutable_Parameter_Abi (The_Test : in out Fixture);
+
    --  Leading and nested usings lower to unique LIR Dependencies; empty stay zero.
    --  @param The_Test Unused fixture.
    procedure Test_Import_Dependencies (The_Test : in out Fixture);

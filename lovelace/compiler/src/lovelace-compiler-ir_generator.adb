@@ -100,11 +100,22 @@ package body Lovelace.Compiler.Ir_Generator is
       return Lovelace_Types.Lovelace_Type;
    --  Wrapper so call sites are not dotted (gnatcov call coverage).
 
+   package Actual_Immutable_Vectors is new
+     Ada.Containers.Vectors
+       (Index_Type   => Positive,
+        Element_Type => Boolean);
+
+   function Actual_Immutable_At
+     (Sequence : Actual_Immutable_Vectors.Vector; Index : Positive)
+      return Boolean;
+   --  True when the actual at Index is an immutable name; missing slots count as mutable.
+
    --  One name -> 1-based LIR local slot binding in a scope frame.
    type Local_Binding is record
-      Name       : Ada.Strings.Unbounded.Unbounded_String;
-      Index      : Positive;
-      Value_Type : Lovelace_Types.Lovelace_Type;
+      Name         : Ada.Strings.Unbounded.Unbounded_String;
+      Index        : Positive;
+      Value_Type   : Lovelace_Types.Lovelace_Type;
+      Is_Immutable : Boolean := False;
    end record;
 
    package Binding_Vectors is new
@@ -206,10 +217,11 @@ package body Lovelace.Compiler.Ir_Generator is
    --  Context for arithmetic, else signed integer<32>).
 
    procedure Bind_Local
-     (The_Map    : in out Local_Map;
-      Name       : String;
-      Index      : Positive;
-      Value_Type : Lovelace_Types.Lovelace_Type);
+     (The_Map      : in out Local_Map;
+      Name         : String;
+      Index        : Positive;
+      Value_Type   : Lovelace_Types.Lovelace_Type;
+      Is_Immutable : Boolean := False);
 
    function Build_Symbols
      (Units : Unit_Graph.Compilation_Set) return Flat_Symbol_Vectors.Vector;
@@ -350,11 +362,12 @@ package body Lovelace.Compiler.Ir_Generator is
       Value_Type : out Lovelace_Types.Lovelace_Type) return Boolean;
 
    function Find_Symbol
-     (Callee_Name  : String;
-      Symbols      : Flat_Symbol_Vectors.Vector;
-      Actual_Types : Actual_Type_Vectors.Vector;
-      Target_Index : out Positive;
-      Callee_Ast   : out Ast.Subroutine) return Boolean;
+     (Callee_Name        : String;
+      Symbols            : Flat_Symbol_Vectors.Vector;
+      Actual_Types       : Actual_Type_Vectors.Vector;
+      Actual_Immutables  : Actual_Immutable_Vectors.Vector;
+      Target_Index       : out Positive;
+      Callee_Ast         : out Ast.Subroutine) return Boolean;
 
    function Formals_Match
      (The_Subroutine : Ast.Subroutine;
@@ -701,6 +714,53 @@ package body Lovelace.Compiler.Ir_Generator is
       return Sequence.Element (Index);
    end Actual_At;
 
+   function Actual_Immutable_At
+     (Sequence : Actual_Immutable_Vectors.Vector; Index : Positive)
+      return Boolean is
+   begin
+      if Index > Natural (Sequence.Length) then
+         return False;
+      end if;
+      return Sequence.Element (Index);
+   end Actual_Immutable_At;
+
+   function Actual_Is_Immutable
+     (The_Expression : Ast.Expression; Locals : Local_Map) return Boolean
+   is
+      Inner : Ast.Expression := The_Expression;
+      Name  : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      while Inner.Kind = Ast.Group_Expression loop
+         Inner := Inner.Operand.all;
+      end loop;
+
+      case Inner.Kind is
+         when Ast.Name_Reference =>
+            Name := Inner.Lexeme;
+            for Scope_Index in reverse 1 .. Natural (Locals.Scopes.Length) loop
+               declare
+                  Frame : constant Binding_Vectors.Vector :=
+                    Locals.Scopes.Element (Scope_Index);
+               begin
+                  for Binding_Index in reverse 1 .. Natural (Frame.Length) loop
+                     declare
+                        Binding : constant Local_Binding :=
+                          Frame.Element (Binding_Index);
+                     begin
+                        if Binding.Name = Name then
+                           return Binding.Is_Immutable;
+                        end if;
+                     end;
+                  end loop;
+               end;
+            end loop;
+            return False;
+
+         when others             =>
+            return False;
+      end case;
+   end Actual_Is_Immutable;
+
    function Result_Slot_At
      (Sequence : Result_Slot_Vectors.Vector; Index : Positive)
       return Result_Slot is
@@ -877,10 +937,11 @@ package body Lovelace.Compiler.Ir_Generator is
    end Binary_Operand_Type;
 
    procedure Bind_Local
-     (The_Map    : in out Local_Map;
-      Name       : String;
-      Index      : Positive;
-      Value_Type : Lovelace_Types.Lovelace_Type)
+     (The_Map      : in out Local_Map;
+      Name         : String;
+      Index        : Positive;
+      Value_Type   : Lovelace_Types.Lovelace_Type;
+      Is_Immutable : Boolean := False)
    is
       Last_Index : constant Positive := The_Map.Scopes.Last_Index;
       Frame      : Binding_Vectors.Vector :=
@@ -888,9 +949,10 @@ package body Lovelace.Compiler.Ir_Generator is
    begin
       Frame.Append
         (Local_Binding'
-           (Name       => Ada.Strings.Unbounded.To_Unbounded_String (Name),
-            Index      => Index,
-            Value_Type => Value_Type));
+           (Name         => Ada.Strings.Unbounded.To_Unbounded_String (Name),
+            Index        => Index,
+            Value_Type   => Value_Type,
+            Is_Immutable => Is_Immutable));
       The_Map.Scopes.Replace_Element (Last_Index, Frame);
    end Bind_Local;
 
@@ -1025,20 +1087,27 @@ package body Lovelace.Compiler.Ir_Generator is
         Ast.Call_Of (The_Expression);
       Callee_Text  : constant String :=
         Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
-      Actual_Types : Actual_Type_Vectors.Vector;
-      Target_Index : Positive;
-      Callee_Ast   : Ast.Subroutine;
+      Actual_Types      : Actual_Type_Vectors.Vector;
+      Actual_Immutables : Actual_Immutable_Vectors.Vector;
+      Target_Index      : Positive;
+      Callee_Ast        : Ast.Subroutine;
    begin
       for Arg_Index in 1 .. Ast.Length (The_Call.Arguments) loop
-         Actual_Types.Append
-           (Expression_Type
-              (Ast.Element (The_Call.Arguments, Arg_Index), Locals));
+         declare
+            The_Actual : constant Ast.Expression :=
+              Ast.Element (The_Call.Arguments, Arg_Index);
+         begin
+            Actual_Types.Append (Expression_Type (The_Actual, Locals));
+            Actual_Immutables.Append
+              (Actual_Is_Immutable (The_Actual, Locals));
+         end;
       end loop;
 
       if Find_Symbol
            (Callee_Text,
             Locals.Symbols,
             Actual_Types,
+            Actual_Immutables,
             Target_Index,
             Callee_Ast)
       then
@@ -1112,15 +1181,89 @@ package body Lovelace.Compiler.Ir_Generator is
    end Find_Local;
 
    function Find_Symbol
-     (Callee_Name  : String;
-      Symbols      : Flat_Symbol_Vectors.Vector;
-      Actual_Types : Actual_Type_Vectors.Vector;
-      Target_Index : out Positive;
-      Callee_Ast   : out Ast.Subroutine) return Boolean
+     (Callee_Name        : String;
+      Symbols            : Flat_Symbol_Vectors.Vector;
+      Actual_Types       : Actual_Type_Vectors.Vector;
+      Actual_Immutables  : Actual_Immutable_Vectors.Vector;
+      Target_Index       : out Positive;
+      Callee_Ast         : out Ast.Subroutine) return Boolean
    is
       Module_Prefix  : Ada.Strings.Unbounded.Unbounded_String;
       Procedure_Name : Ada.Strings.Unbounded.Unbounded_String;
       Match_Count    : Natural := 0;
+      Exact_Count    : Natural := 0;
+      Exact_Index    : Positive := 1;
+      Exact_Ast      : Ast.Subroutine;
+      Compatible     : Natural := 0;
+      Compat_Index   : Positive := 1;
+      Compat_Ast     : Ast.Subroutine;
+
+      function Accepts_Immutables
+        (The_Subroutine : Ast.Subroutine) return Boolean;
+      --  False when an immutable actual is passed to a mutable formal.
+
+      function Exact_Match (The_Subroutine : Ast.Subroutine) return Boolean;
+      --  True when every mutable actual is bound to a mutable formal.
+
+      function Is_Length (The_Subroutine : Ast.Subroutine) return Boolean;
+      --  True for the compiler-matched std.arrays.length family.
+
+      function Accepts_Immutables
+        (The_Subroutine : Ast.Subroutine) return Boolean
+      is
+         Formals : constant Ast.Parameter_Sequence :=
+           Ast.Parameters (The_Subroutine);
+      begin
+         case Is_Length (The_Subroutine) is
+            when True  =>
+               return True;
+
+            when False =>
+               null;
+         end case;
+
+         for Index in 1 .. Ast.Length (Formals) loop
+            declare
+               Formal_Param : constant Ast.Parameter :=
+                 Ast_Parameter_Element (Formals, Index);
+            begin
+               if Actual_Immutable_At (Actual_Immutables, Index)
+                 and then not Formal_Param.Immutable
+               then
+                  return False;
+               end if;
+            end;
+         end loop;
+
+         return True;
+      end Accepts_Immutables;
+
+      function Exact_Match (The_Subroutine : Ast.Subroutine) return Boolean is
+         Formals : constant Ast.Parameter_Sequence :=
+           Ast.Parameters (The_Subroutine);
+      begin
+         for Index in 1 .. Ast.Length (Formals) loop
+            declare
+               Formal_Param : constant Ast.Parameter :=
+                 Ast_Parameter_Element (Formals, Index);
+            begin
+               if not Actual_Immutable_At (Actual_Immutables, Index)
+                 and then Formal_Param.Immutable
+               then
+                  return False;
+               end if;
+            end;
+         end loop;
+
+         return True;
+      end Exact_Match;
+
+      function Is_Length (The_Subroutine : Ast.Subroutine) return Boolean is
+         function Full_Name (The_Subroutine : Ast.Subroutine) return String
+         renames Ast.Full_Name;
+      begin
+         return Full_Name (The_Subroutine) = "std.arrays.length";
+      end Is_Length;
    begin
       Target_Index := 1;
       if not Split_Callee (Callee_Name, Module_Prefix, Procedure_Name) then
@@ -1134,15 +1277,40 @@ package body Lovelace.Compiler.Ir_Generator is
             if Symbol.Module_Name = Module_Prefix
               and then Symbol.Procedure_Name = Procedure_Name
               and then Formals_Match (Symbol.The_Subroutine, Actual_Types)
+              and then Accepts_Immutables (Symbol.The_Subroutine)
             then
-               Match_Count := Match_Count + 1;
-               Target_Index := Index;
-               Callee_Ast := Symbol.The_Subroutine;
+               Compatible := Compatible + 1;
+               Compat_Index := Index;
+               Compat_Ast := Symbol.The_Subroutine;
+               if Exact_Match (Symbol.The_Subroutine) then
+                  Exact_Count := Exact_Count + 1;
+                  Exact_Index := Index;
+                  Exact_Ast := Symbol.The_Subroutine;
+               end if;
             end if;
          end;
       end loop;
 
-      return Match_Count = 1;
+      case Exact_Count is
+         when 1      =>
+            Target_Index := Exact_Index;
+            Callee_Ast := Exact_Ast;
+            return True;
+
+         when others =>
+            null;
+      end case;
+
+      case Compatible is
+         when 1      =>
+            Target_Index := Compat_Index;
+            Callee_Ast := Compat_Ast;
+            return True;
+
+         when others =>
+            Match_Count := Compatible;
+            return Match_Count = 1;
+      end case;
    end Find_Symbol;
 
    function Formals_Match
@@ -1595,19 +1763,30 @@ package body Lovelace.Compiler.Ir_Generator is
    is
       Callee_Text  : constant String :=
         Ada.Strings.Unbounded.To_String (The_Call.Callee_Name);
-      Actual_Types : Actual_Type_Vectors.Vector;
-      Target_Index : Positive;
-      Callee_Ast   : Ast.Subroutine;
+      Actual_Types      : Actual_Type_Vectors.Vector;
+      Actual_Immutables : Actual_Immutable_Vectors.Vector;
+      Target_Index      : Positive;
+      Callee_Ast        : Ast.Subroutine;
    begin
       for Arg_Index in 1 .. Ast.Length (The_Call.Arguments) loop
-         Actual_Types.Append
-           (Expression_Type
-              (Ast.Element (The_Call.Arguments, Arg_Index), Locals));
+         declare
+            The_Actual : constant Ast.Expression :=
+              Ast.Element (The_Call.Arguments, Arg_Index);
+         begin
+            Actual_Types.Append (Expression_Type (The_Actual, Locals));
+            Actual_Immutables.Append
+              (Actual_Is_Immutable (The_Actual, Locals));
+         end;
       end loop;
 
       --  Semantics already resolved and typed this call; the lookup recovers the flat overload index.
       if not Find_Symbol
-               (Callee_Text, Symbols, Actual_Types, Target_Index, Callee_Ast)
+               (Callee_Text,
+                Symbols,
+                Actual_Types,
+                Actual_Immutables,
+                Target_Index,
+                Callee_Ast)
       then
          return
            Failure
@@ -2743,7 +2922,8 @@ package body Lovelace.Compiler.Ir_Generator is
               (Locals,
                Ada.Strings.Unbounded.To_String (The_Parameter.Parameter_Name),
                Param_Index,
-               Lovelace_Types.From_Expression (The_Parameter.Parameter_Type));
+               Lovelace_Types.From_Expression (The_Parameter.Parameter_Type),
+               The_Parameter.Immutable);
          end;
       end loop;
       Locals.Next_Slot := Param_Count + 1;
