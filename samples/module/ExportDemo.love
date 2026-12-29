@@ -9,6 +9,10 @@ procedure InternalHelper(X : integer) is
 begin
 end;
 
+procedure Hold(Value : immutable integer) is
+begin
+end;
+
 procedure Sized(
    a : signed integer<8>;
    b : unsigned integer<64>;

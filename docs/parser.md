@@ -9,7 +9,7 @@ This slice accepts:
 { using QUALIFIED_NAME; } module QUALIFIED_NAME is { module_declaration } end.
 ```
 
-Leading `using` declarations (if any) come **before** `program` / `module`. A `module_declaration` is a procedure, function, or **flavor conditional** (`#if` … `#end`). Programs may declare **program-local** procedures (and functions) after `is` and before the outer `begin`; they are not `export`ed. Parameter lists are Ada-style (commas within a typed group; semicolons between groups). Flavor selection: [directives.md](directives.md). After parse, **semantics** (environment, definite assignment, types, call resolve, unused warnings) runs before IR; see [semantics.md](semantics.md), [diagnostics.md](diagnostics.md), and [ir-generator.md](ir-generator.md). Frontend AST and types remain distinct from LIR packages. The CLI wires Tokenize → Parse → Semantics → Generate → backends; see [cli.md](cli.md).
+Leading `using` declarations (if any) come **before** `program` / `module`. A `module_declaration` is a procedure, function, or **flavor conditional** (`#if` … `#end`). Programs may declare **program-local** procedures (and functions) after `is` and before the outer `begin`; they are not `export`ed. Parameter lists are Ada-style (commas within a typed group; semicolons between groups). A group may write `NAME : immutable TYPE`. Flavor selection: [directives.md](directives.md). After parse, **semantics** (environment, definite assignment, types, call resolve, unused warnings) runs before IR; see [semantics.md](semantics.md), [diagnostics.md](diagnostics.md), and [ir-generator.md](ir-generator.md). Frontend AST and types remain distinct from LIR packages. The CLI wires Tokenize → Parse → Semantics → Generate → backends; see [cli.md](cli.md).
 
 Public Ada APIs stay on the package specs (GNATdoc); see [gnatdoc.md](gnatdoc.md). Lexical tokens come from [tokenizer.md](tokenizer.md). Source spans and filenames: [source-locations.md](source-locations.md).
 
@@ -96,7 +96,7 @@ Keywords are case-sensitive. The unit terminator after a unit-level `end` is onl
 - A module named the qualified identifier (UTF-8 with `.` separators, e.g. `Foo.Bar`)
 - Ordered `Using_Declaration` list (may be empty)
 - Zero or more procedures from **active** declarations only. Optional `export` sets `Export_Flag` (not `Entrypoint_Flag`); optional `@intrinsic` sets `Intrinsic_Flag`; optional `@native(…)` sets `Native_Flag` and a present native binding; plain procedures keep flags `0`. Inactive `#if` arms do not appear in the AST.
-- Each subroutine has unqualified `Name`, `Full_Name` = `ModuleName.SubroutineName`, ordered parameters, `Return_Types` (empty ≡ unit / procedure), statement body (`Empty_Body_Statement` when intrinsic/native/function), `Body_Expressions` for ordinary functions (length ≥ 1), `Name_Span` (identifier), and `Span` (whole declaration through the final `;`)
+- Each subroutine has unqualified `Name`, `Full_Name` = `ModuleName.SubroutineName`, ordered parameters (each with type and `Immutable` flag), `Return_Types` (empty ≡ unit / procedure), statement body (`Empty_Body_Statement` when intrinsic/native/function), `Body_Expressions` for ordinary functions (length ≥ 1), `Name_Span` (identifier), and `Span` (whole declaration through the final `;`)
 - `Name_Span` on the module covers the whole qualified name; module `Span` covers the compilation unit
 
 **Call statement / call expression:** shared `Call_Statement` payload (`Callee_Name` dotted, `Name_Span`, ordered expression arguments). Expressions use AST kind `Call_Expression`. Call-target resolve runs in **semantics**, not the parser.
@@ -124,7 +124,7 @@ Keywords are case-sensitive. The unit terminator after a unit-level `end` is onl
 - Using module names unique in a scope; using name ≠ unit module name (self-using); nested using must not shadow an enclosing using
 - Parameter names unique within a procedure
 - Parameter name ≠ module name; ≠ any procedure name in the module
-- Procedure name ≠ module name; same procedure name allowed when **parameter type sequences** differ (return type ignored); identical name + identical param types → `Name_Clash`
+- Procedure name ≠ module name; same procedure name allowed when **parameter type sequences including `immutable`** differ (return type ignored); identical name + identical param types **and** identical immutable flags → `Name_Clash`
 - Local names unique within a declare part; must not shadow enclosing locals/parameters; must not reuse the unit name or any subroutine name in the unit
 - Clash rules for procedure **signatures** apply to the **selected** set only (two identical signatures in mutually exclusive arms may share a name; different param types may overload even in the same arm)
 - Violations → `Name_Clash` ([`LV00011`](diagnostics.md))
@@ -141,5 +141,6 @@ Spans cover names and the whole unit (first token through the final `.`). Option
 | `Unexpected_Trailing` | Tokens remain after a complete unit |
 | `Name_Clash` | Duplicate or conflicting procedure/parameter/using/local name (selected set only; includes self-using, no-shadow usings/locals, and identical procedure signatures) |
 | `Invalid_Flavor_Condition` | Flavor string is not exactly `wasi` / `native` / `web` ([`LV00012`](diagnostics.md)) |
+| `Immutable_On_Non_Method` | `immutable` on a subroutine that is not a record method ([`LV00047`](diagnostics.md)) |
 
 Empty input / empty token list reports `Unexpected_End_Of_Input` at a synthetic span `(1,1,1)` when nothing was consumed.

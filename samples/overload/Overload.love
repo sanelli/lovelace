@@ -1,6 +1,7 @@
-{ Same-name procedures overload by parameter types (return type ignored).
-  true → boolean; 42s32 → integer (bare 42 is Ambiguous_Call vs integer<8>);
-  1s8 → integer<8>. Functions also overload by parameters only. }
+{ Same-name procedures overload by parameter types including immutable
+  (return type ignored). true → boolean; 42s32 → integer (bare 42 is
+  Ambiguous_Call vs integer<8>); 1s8 → integer<8>. A mutable actual prefers
+  the mutable Sink; an immutable actual matches only Sink(immutable integer). }
 module Overload is
 procedure Sink(Value : integer) is
 begin
@@ -11,8 +12,15 @@ end;
 procedure Sink(Byte : integer<8>) is
 begin
 end;
+procedure Sink(Value : immutable integer) is
+begin
+end;
 function Tag(Value : integer) returns integer is Value;
 function Tag(Flag : boolean) returns integer is if Flag then 1 else 0;
+procedure Hold(Value : immutable integer) is
+begin
+   Overload.Sink(Value);
+end;
 procedure Run() is
 declare
    X : integer;
@@ -21,6 +29,7 @@ begin
    Overload.Sink(X);
    Overload.Sink(true);
    Overload.Sink(1s8);
+   Overload.Hold(X);
    X := Overload.Tag(false);
 end;
 end.

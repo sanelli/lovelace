@@ -1,4 +1,5 @@
-{ Cross-module overload selection: integer literal vs boolean literal; valued call expression. }
+{ Cross-module overload selection: integer literal vs boolean literal; valued call expression.
+  A mutable local prefers Sink(integer) over Sink(immutable integer). }
 using OverloadLib;
 program OverloadCaller is
 declare

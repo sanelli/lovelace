@@ -7,8 +7,11 @@ procedure Show(X : integer) is
    begin
       std.io.print(X);
    end;
+declare
+   Buf : array<integer>[1];
 begin
-   Lib.Pass(Lib.Identity(1));
+   Buf[0] := 1;
+   Lib.Pass(Lib.First(Buf));
    pkg.Util.Sink(2);
    ModuleDemo.Show(3);
 end.

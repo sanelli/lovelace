@@ -61,6 +61,10 @@
           "match": "\\b(?:integer|float|signed|unsigned|boolean|array)\\b"
         },
         {
+          "name": "storage.modifier.lovelace",
+          "match": "\\bimmutable\\b"
+        },
+        {
           "name": "keyword.operator.word.lovelace",
           "match": "\\b(?:mod|rem|and|or|not|then|else|between|cast|with|step)\\b"
         },

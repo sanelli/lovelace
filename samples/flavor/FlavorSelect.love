@@ -1,4 +1,7 @@
 module FlavorSelect is
+procedure Hold(Value : immutable integer) is
+begin
+end;
 #if $flavor = "wasi"
    procedure WasiOnly() is
    begin

@@ -34,13 +34,13 @@ todos:
     status: completed
   - id: "11"
     content: "11. Docs (grammar, parser, semantics, diagnostics, IR, codegen ABI) + TextMate keyword immutable + fixtures."
-    status: pending
+    status: completed
   - id: "12"
     content: "12. Light sample growth in the four locked sample sets; no new sample folder."
-    status: pending
+    status: completed
   - id: "13"
     content: "13. Envelope: mark roadmap 1.002 step 24 Done."
-    status: pending
+    status: completed
   - id: "14"
     content: "14. Quality gates: run-tests; coverage (statement >= 97%, decision >= 95%, fun_call >= 97%, uncovered calls <= 55, no gnatcov dotted-name warnings); metrics (CC/essential <= 10, nesting <= 4); crap (<= 15, average <= 3); check-encoding last."
     status: pending
@@ -216,8 +216,8 @@ flowchart TD
 8. Diagnostics `LV00045`–`LV00048` + reporting; AUnit. **Done.**
 9. Semantics: reject parameter `:=`, immutable indexed store, immutable actual to mutable formal, `for` INDEX on a parameter; overload by type+`immutable` with exact-match ranking; AUnit; [docs/semantics.md](../../docs/semantics.md). **Done.**
 10. IR / ABI: confirm scalars by value and arrays by `i64` pointer; `immutable` does not change LIR types; AUnit. **Done.**
-11. Docs (grammar, parser, semantics, diagnostics, IR, codegen ABI) + TextMate keyword `immutable` + fixtures.
-12. Light sample growth in the four locked sample sets; no new sample folder.
-13. Envelope: mark roadmap 1.002 step 24 **Done**.
+11. Docs (grammar, parser, semantics, diagnostics, IR, codegen ABI) + TextMate keyword `immutable` + fixtures. **Done.**
+12. Light sample growth in the four locked sample sets; no new sample folder. **Done.**
+13. Envelope: mark roadmap 1.002 step 24 **Done**. **Done.**
 14. Quality gates: `run-tests`; `coverage` (statement ≥ 97%, decision ≥ 95%, fun_call ≥ 97%, uncovered calls ≤ 55, no gnatcov dotted-name warnings); `metrics` (CC/essential ≤ 10, nesting ≤ 4); `crap` (≤ 15, average ≤ 3); `check-encoding` last.
 15. Push and open PR closing `#<n>` only if gates passed.

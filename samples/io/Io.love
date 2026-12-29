@@ -5,6 +5,7 @@ using std.arrays;
 program Io is
 function Id(X : integer) returns integer is X;
 function Parts(X : integer) returns integer, integer is X, 0;
+function First_Of(Values : immutable array<integer>) returns integer is Values[0];
 declare
    🚀 : integer;
    Value : integer;
@@ -37,7 +38,7 @@ begin
    Value := if Flag then Value elsif Value < 0 then 0 else 0;
    Value := if Flag then (if Value > 1_000 then Value else 0) else 0;
    Value := Value + cast<integer>(Digit) + cast<integer>(Narrow) + cast<integer>(Scale);
-   Value := Value + Buf[0] - 7;
+   Value := Value + Io.First_Of(Buf) - 7;
    Value := Value + cast<integer>(std.arrays.length(Buf)) - 2;
    Value := begin := Value; end;
    I := 0;
