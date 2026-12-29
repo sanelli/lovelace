@@ -5221,6 +5221,16 @@ package body Lovelace.Compiler.Parser is
       Step      : Step_Result;
       The_Type  : Types.Type_Expression;
       Immutable : Boolean := False;
+
+      function Sees_Immutable (The_Cursor : Cursor) return Boolean;
+      --  True when the next token is the immutable keyword.
+
+      function Sees_Immutable (The_Cursor : Cursor) return Boolean is
+      begin
+         return
+           not At_End (The_Cursor)
+           and then Is_Keyword (Peek (The_Cursor), Tokens.Immutable_Keyword);
+      end Sees_Immutable;
    begin
       --  parameter_group = identifier , { "," , identifier } , ":" , [ "immutable" ] , type_name
       Step := Parse_Pending_Names (The_Cursor, Source_Text, Names);
@@ -5234,10 +5244,7 @@ package body Lovelace.Compiler.Parser is
               Label       => ":");
       end if;
 
-      if Step.Ok
-        and then not At_End (The_Cursor)
-        and then Is_Keyword (Peek (The_Cursor), Tokens.Immutable_Keyword)
-      then
+      if Step.Ok and then Sees_Immutable (The_Cursor) then
          Advance (The_Cursor);
          Immutable := True;
       end if;
@@ -6181,10 +6188,17 @@ package body Lovelace.Compiler.Parser is
    function Reject_Immutable_On_Header
      (The_Cursor : in out Cursor) return Step_Result
    is
+      function Sees_Immutable (The_Cursor : Cursor) return Boolean;
+      --  True when the next token is the immutable keyword.
+
+      function Sees_Immutable (The_Cursor : Cursor) return Boolean is
+      begin
+         return
+           not At_End (The_Cursor)
+           and then Is_Keyword (Peek (The_Cursor), Tokens.Immutable_Keyword);
+      end Sees_Immutable;
    begin
-      if At_End (The_Cursor)
-        or else not Is_Keyword (Peek (The_Cursor), Tokens.Immutable_Keyword)
-      then
+      if not Sees_Immutable (The_Cursor) then
          return (Ok => True);
       end if;
 
@@ -6310,6 +6324,16 @@ package body Lovelace.Compiler.Parser is
       Parameters  : Ast.Parameter_Sequence) return Boolean
    is
       use type Types.Type_Expression;
+
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean;
+      --  True when the formal was written immutable.
+
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean is
+      begin
+         return The_Parameter.Immutable;
+      end Parameter_Immutable;
    begin
       for Index in 1 .. Ast.Length (Subroutines) loop
          declare
@@ -6333,8 +6357,8 @@ package body Lovelace.Compiler.Parser is
                      begin
                         if Formal_Param.Parameter_Type
                           /= Actual_Param.Parameter_Type
-                          or else Formal_Param.Immutable
-                                    /= Actual_Param.Immutable
+                          or else Parameter_Immutable (Formal_Param)
+                                    /= Parameter_Immutable (Actual_Param)
                         then
                            Same_Signature := False;
                            exit;

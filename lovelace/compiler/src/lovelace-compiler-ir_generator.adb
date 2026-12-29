@@ -729,6 +729,16 @@ package body Lovelace.Compiler.Ir_Generator is
    is
       Inner : Ast.Expression := The_Expression;
       Name  : Ada.Strings.Unbounded.Unbounded_String;
+
+      function Binding_Immutable
+        (The_Binding : Local_Binding) return Boolean;
+      --  True when the local / parameter binding is immutable.
+
+      function Binding_Immutable
+        (The_Binding : Local_Binding) return Boolean is
+      begin
+         return The_Binding.Is_Immutable;
+      end Binding_Immutable;
    begin
       while Inner.Kind = Ast.Group_Expression loop
          Inner := Inner.Operand.all;
@@ -748,7 +758,7 @@ package body Lovelace.Compiler.Ir_Generator is
                           Frame.Element (Binding_Index);
                      begin
                         if Binding.Name = Name then
-                           return Binding.Is_Immutable;
+                           return Binding_Immutable (Binding);
                         end if;
                      end;
                   end loop;
@@ -1091,8 +1101,16 @@ package body Lovelace.Compiler.Ir_Generator is
       Actual_Immutables : Actual_Immutable_Vectors.Vector;
       Target_Index      : Positive;
       Callee_Ast        : Ast.Subroutine;
+
+      function Argument_Count return Natural;
+      --  Number of actuals on The_Call.
+
+      function Argument_Count return Natural is
+      begin
+         return Ast.Length (The_Call.Arguments);
+      end Argument_Count;
    begin
-      for Arg_Index in 1 .. Ast.Length (The_Call.Arguments) loop
+      for Arg_Index in 1 .. Argument_Count loop
          declare
             The_Actual : constant Ast.Expression :=
               Ast.Element (The_Call.Arguments, Arg_Index);
@@ -1208,6 +1226,10 @@ package body Lovelace.Compiler.Ir_Generator is
       function Is_Length (The_Subroutine : Ast.Subroutine) return Boolean;
       --  True for the compiler-matched std.arrays.length family.
 
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean;
+      --  True when the formal was written immutable.
+
       function Accepts_Immutables
         (The_Subroutine : Ast.Subroutine) return Boolean
       is
@@ -1228,7 +1250,7 @@ package body Lovelace.Compiler.Ir_Generator is
                  Ast_Parameter_Element (Formals, Index);
             begin
                if Actual_Immutable_At (Actual_Immutables, Index)
-                 and then not Formal_Param.Immutable
+                 and then not Parameter_Immutable (Formal_Param)
                then
                   return False;
                end if;
@@ -1248,7 +1270,7 @@ package body Lovelace.Compiler.Ir_Generator is
                  Ast_Parameter_Element (Formals, Index);
             begin
                if not Actual_Immutable_At (Actual_Immutables, Index)
-                 and then Formal_Param.Immutable
+                 and then Parameter_Immutable (Formal_Param)
                then
                   return False;
                end if;
@@ -1264,6 +1286,12 @@ package body Lovelace.Compiler.Ir_Generator is
       begin
          return Full_Name (The_Subroutine) = "std.arrays.length";
       end Is_Length;
+
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean is
+      begin
+         return The_Parameter.Immutable;
+      end Parameter_Immutable;
    begin
       Target_Index := 1;
       if not Split_Callee (Callee_Name, Module_Prefix, Procedure_Name) then
@@ -1319,6 +1347,16 @@ package body Lovelace.Compiler.Ir_Generator is
    is
       Formals : constant Ast.Parameter_Sequence :=
         Ast.Parameters (The_Subroutine);
+
+      function Formal_Type
+        (The_Parameter : Ast.Parameter) return Lovelace_Types.Lovelace_Type;
+      --  Lovelace type of one formal.
+
+      function Formal_Type
+        (The_Parameter : Ast.Parameter) return Lovelace_Types.Lovelace_Type is
+      begin
+         return From_Expression (The_Parameter.Parameter_Type);
+      end Formal_Type;
    begin
       if Ast.Length (Formals) /= Natural (Actual_Types.Length) then
          return False;
@@ -1326,14 +1364,14 @@ package body Lovelace.Compiler.Ir_Generator is
 
       for Index in 1 .. Ast.Length (Formals) loop
          declare
-            Formal_Param : constant Ast.Parameter :=
+            Formal_Param    : constant Ast.Parameter :=
               Ast_Parameter_Element (Formals, Index);
-            Formal_Type  : constant Lovelace_Types.Lovelace_Type :=
-              From_Expression (Formal_Param.Parameter_Type);
-            Actual_Type  : constant Lovelace_Types.Lovelace_Type :=
+            The_Formal_Type : constant Lovelace_Types.Lovelace_Type :=
+              Formal_Type (Formal_Param);
+            Actual_Type     : constant Lovelace_Types.Lovelace_Type :=
               Actual_At (Actual_Types, Index);
          begin
-            if not Typecheck.Is_Assignable (Formal_Type, Actual_Type) then
+            if not Typecheck.Is_Assignable (The_Formal_Type, Actual_Type) then
                return False;
             end if;
          end;
@@ -1767,8 +1805,16 @@ package body Lovelace.Compiler.Ir_Generator is
       Actual_Immutables : Actual_Immutable_Vectors.Vector;
       Target_Index      : Positive;
       Callee_Ast        : Ast.Subroutine;
+
+      function Argument_Count return Natural;
+      --  Number of actuals on The_Call.
+
+      function Argument_Count return Natural is
+      begin
+         return Ast.Length (The_Call.Arguments);
+      end Argument_Count;
    begin
-      for Arg_Index in 1 .. Ast.Length (The_Call.Arguments) loop
+      for Arg_Index in 1 .. Argument_Count loop
          declare
             The_Actual : constant Ast.Expression :=
               Ast.Element (The_Call.Arguments, Arg_Index);
@@ -1797,7 +1843,7 @@ package body Lovelace.Compiler.Ir_Generator is
               & "' was not resolved by semantic analysis");
       end if;
 
-      for Arg_Index in 1 .. Ast.Length (The_Call.Arguments) loop
+      for Arg_Index in 1 .. Argument_Count loop
          declare
             Formal     : constant Ast.Parameter :=
               Ast_Parameter_Element (Ast.Parameters (Callee_Ast), Arg_Index);

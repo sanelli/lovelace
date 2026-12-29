@@ -43,7 +43,7 @@ todos:
     status: completed
   - id: "14"
     content: "14. Quality gates: run-tests; coverage (statement >= 97%, decision >= 95%, fun_call >= 97%, uncovered calls <= 55, no gnatcov dotted-name warnings); metrics (CC/essential <= 10, nesting <= 4); crap (<= 15, average <= 3); check-encoding last."
-    status: pending
+    status: completed
   - id: "15"
     content: "15. Push and open PR closing #75 only if gates passed."
     status: pending
@@ -219,5 +219,5 @@ flowchart TD
 11. Docs (grammar, parser, semantics, diagnostics, IR, codegen ABI) + TextMate keyword `immutable` + fixtures. **Done.**
 12. Light sample growth in the four locked sample sets; no new sample folder. **Done.**
 13. Envelope: mark roadmap 1.002 step 24 **Done**. **Done.**
-14. Quality gates: `run-tests`; `coverage` (statement ≥ 97%, decision ≥ 95%, fun_call ≥ 97%, uncovered calls ≤ 55, no gnatcov dotted-name warnings); `metrics` (CC/essential ≤ 10, nesting ≤ 4); `crap` (≤ 15, average ≤ 3); `check-encoding` last.
+14. Quality gates: `run-tests`; `coverage` (statement ≥ 97%, decision ≥ 95%, fun_call ≥ 97%, uncovered calls ≤ 55, no gnatcov dotted-name warnings); `metrics` (CC/essential ≤ 10, nesting ≤ 4); `crap` (≤ 15, average ≤ 3); `check-encoding` last. **Done.**
 15. Push and open PR closing `#<n>` only if gates passed.

@@ -150,10 +150,17 @@ package body Lovelace.Compiler.Semantics.Resolve is
       Compatible         : out Candidate_Vectors.Vector;
       Rejected_Formal    : out Ada.Strings.Unbounded.Unbounded_String)
    is
+      function Candidate_Count return Natural;
+      --  Number of type-matching candidates.
+
+      function Candidate_Count return Natural is
+      begin
+         return Natural (Candidates.Length);
+      end Candidate_Count;
    begin
       Compatible.Clear;
       Rejected_Formal := Ada.Strings.Unbounded.Null_Unbounded_String;
-      for Index in 1 .. Natural (Candidates.Length) loop
+      for Index in 1 .. Candidate_Count loop
          declare
             Candidate_Item : constant Candidate := Candidates.Element (Index);
             Formal_Name    : Ada.Strings.Unbounded.Unbounded_String;
@@ -182,9 +189,16 @@ package body Lovelace.Compiler.Semantics.Resolve is
       Actual_Immutables : Actual_Immutable_Sequence;
       Exact             : out Candidate_Vectors.Vector)
    is
+      function Candidate_Count return Natural;
+      --  Number of immutable-compatible candidates.
+
+      function Candidate_Count return Natural is
+      begin
+         return Natural (Compatible.Length);
+      end Candidate_Count;
    begin
       Exact.Clear;
-      for Index in 1 .. Natural (Compatible.Length) loop
+      for Index in 1 .. Candidate_Count loop
          declare
             Candidate_Item : constant Candidate := Compatible.Element (Index);
          begin
@@ -271,6 +285,16 @@ package body Lovelace.Compiler.Semantics.Resolve is
       Formals     : constant Ast.Parameter_Sequence :=
         Ast.Parameters (The_Subroutine);
       Length_Call : constant Boolean := Is_Arrays_Length (The_Subroutine);
+
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean;
+      --  True when the formal was written immutable.
+
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean is
+      begin
+         return The_Parameter.Immutable;
+      end Parameter_Immutable;
    begin
       Rejected_Formal := Ada.Strings.Unbounded.Null_Unbounded_String;
       case Length_Call is
@@ -287,7 +311,7 @@ package body Lovelace.Compiler.Semantics.Resolve is
               Ast_Parameter_Element (Formals, Index);
          begin
             if Actual_Immutable_At (Actual_Immutables, Index)
-              and then not Formal_Param.Immutable
+              and then not Parameter_Immutable (Formal_Param)
             then
                Rejected_Formal := Formal_Param.Parameter_Name;
                return False;
@@ -305,6 +329,16 @@ package body Lovelace.Compiler.Semantics.Resolve is
       Formals     : constant Ast.Parameter_Sequence :=
         Ast.Parameters (The_Subroutine);
       Length_Call : constant Boolean := Is_Arrays_Length (The_Subroutine);
+
+      function Formal_Type
+        (The_Parameter : Ast.Parameter) return Lovelace_Types.Lovelace_Type;
+      --  Lovelace type of one formal.
+
+      function Formal_Type
+        (The_Parameter : Ast.Parameter) return Lovelace_Types.Lovelace_Type is
+      begin
+         return From_Expression (The_Parameter.Parameter_Type);
+      end Formal_Type;
    begin
       if Ast.Length (Formals) /= Natural (Actual_Types.Length) then
          return False;
@@ -312,18 +346,18 @@ package body Lovelace.Compiler.Semantics.Resolve is
 
       for Index in 1 .. Ast.Length (Formals) loop
          declare
-            Formal_Param : constant Ast.Parameter :=
+            Formal_Param    : constant Ast.Parameter :=
               Ast_Parameter_Element (Formals, Index);
-            Formal_Type  : constant Lovelace_Types.Lovelace_Type :=
-              From_Expression (Formal_Param.Parameter_Type);
-            Actual_Type  : constant Lovelace_Types.Lovelace_Type :=
+            The_Formal_Type : constant Lovelace_Types.Lovelace_Type :=
+              Formal_Type (Formal_Param);
+            Actual_Type     : constant Lovelace_Types.Lovelace_Type :=
               Actual_At (Actual_Types, Index);
          begin
             if Length_Call then
-               if not Length_Actual_Matches (Formal_Type, Actual_Type) then
+               if not Length_Actual_Matches (The_Formal_Type, Actual_Type) then
                   return False;
                end if;
-            elsif not Is_Assignable (Formal_Type, Actual_Type) then
+            elsif not Is_Assignable (The_Formal_Type, Actual_Type) then
                return False;
             end if;
          end;
@@ -346,6 +380,16 @@ package body Lovelace.Compiler.Semantics.Resolve is
    is
       Formals : constant Ast.Parameter_Sequence :=
         Ast.Parameters (The_Subroutine);
+
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean;
+      --  True when the formal was written immutable.
+
+      function Parameter_Immutable
+        (The_Parameter : Ast.Parameter) return Boolean is
+      begin
+         return The_Parameter.Immutable;
+      end Parameter_Immutable;
    begin
       for Index in 1 .. Ast.Length (Formals) loop
          declare
@@ -353,7 +397,7 @@ package body Lovelace.Compiler.Semantics.Resolve is
               Ast_Parameter_Element (Formals, Index);
          begin
             if not Actual_Immutable_At (Actual_Immutables, Index)
-              and then Formal_Param.Immutable
+              and then Parameter_Immutable (Formal_Param)
             then
                return False;
             end if;
@@ -382,13 +426,23 @@ package body Lovelace.Compiler.Semantics.Resolve is
       Exact           : Candidate_Vectors.Vector;
       Rejected_Formal : Ada.Strings.Unbounded.Unbounded_String;
       Chosen_Set      : Candidate_Vectors.Vector;
+
+      function Candidate_Count
+        (Sequence : Candidate_Vectors.Vector) return Natural;
+      --  Number of overload candidates in Sequence.
+
+      function Candidate_Count
+        (Sequence : Candidate_Vectors.Vector) return Natural is
+      begin
+         return Natural (Sequence.Length);
+      end Candidate_Count;
    begin
       Collect_Compatible
         (Candidates, Actual_Immutables, Compatible, Rejected_Formal);
 
-      case Natural (Compatible.Length) is
+      case Candidate_Count (Compatible) is
          when 0      =>
-            if Natural (Candidates.Length) > 0 then
+            if Candidate_Count (Candidates) > 0 then
                return
                  Failure
                    (Immutable_Actual_To_Mutable,
@@ -405,14 +459,14 @@ package body Lovelace.Compiler.Semantics.Resolve is
 
          when others =>
             Collect_Exact (Compatible, Actual_Immutables, Exact);
-            if Natural (Exact.Length) > 0 then
+            if Candidate_Count (Exact) > 0 then
                Chosen_Set := Exact;
             else
                Chosen_Set := Compatible;
             end if;
       end case;
 
-      case Natural (Chosen_Set.Length) is
+      case Candidate_Count (Chosen_Set) is
          when 1      =>
             declare
                Chosen : constant Candidate := Chosen_Set.Element (1);

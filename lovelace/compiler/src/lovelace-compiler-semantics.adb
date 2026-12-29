@@ -285,6 +285,16 @@ package body Lovelace.Compiler.Semantics is
    is
       Inner  : Ast.Expression := The_Expression;
       Entity : Environment.Lookup_Result;
+
+      function Entity_Immutable
+        (The_Entity : Environment.Entity) return Boolean;
+      --  True when the looked-up entity is immutable.
+
+      function Entity_Immutable
+        (The_Entity : Environment.Entity) return Boolean is
+      begin
+         return The_Entity.Is_Immutable;
+      end Entity_Immutable;
    begin
       while Inner.Kind = Ast.Group_Expression loop
          Inner := Inner.Operand.all;
@@ -298,7 +308,7 @@ package body Lovelace.Compiler.Semantics is
                  Ada.Strings.Unbounded.To_String (Inner.Lexeme));
             case Entity.Found is
                when True  =>
-                  return Entity.Value.Is_Immutable;
+                  return Entity_Immutable (Entity.Value);
 
                when False =>
                   return False;
@@ -500,6 +510,26 @@ package body Lovelace.Compiler.Semantics is
            Ada.Strings.Unbounded.To_String (The_Target.Name);
          Target      : Environment.Lookup_Result;
          Check       : Typecheck.Assign_Result;
+
+         function Entity_Immutable
+           (The_Entity : Environment.Entity) return Boolean;
+         --  True when the target binding is immutable.
+
+         function Entity_Parameter
+           (The_Entity : Environment.Entity) return Boolean;
+         --  True when the target binding is a subroutine parameter.
+
+         function Entity_Immutable
+           (The_Entity : Environment.Entity) return Boolean is
+         begin
+            return The_Entity.Is_Immutable;
+         end Entity_Immutable;
+
+         function Entity_Parameter
+           (The_Entity : Environment.Entity) return Boolean is
+         begin
+            return The_Entity.Kind = Environment.Parameter_Entity;
+         end Entity_Parameter;
       begin
          Target :=
            Environment.Lookup_Variable (The_Context.Scope, Target_Name);
@@ -516,7 +546,7 @@ package body Lovelace.Compiler.Semantics is
 
          case The_Target.Index.Present is
             when True  =>
-               if Target.Value.Is_Immutable then
+               if Entity_Immutable (Target.Value) then
                   Add_Error
                     (The_Context,
                      Store_To_Immutable,
@@ -569,7 +599,7 @@ package body Lovelace.Compiler.Semantics is
             return;
          end if;
 
-         if Target.Value.Kind = Environment.Parameter_Entity then
+         if Entity_Parameter (Target.Value) then
             Add_Error
               (The_Context,
                Assign_To_Parameter,
@@ -823,9 +853,17 @@ package body Lovelace.Compiler.Semantics is
       Actual_Types      : Resolve.Actual_Type_Sequence;
       Actual_Immutables : Resolve.Actual_Immutable_Sequence;
       Unknown_Actual    : Boolean := False;
+
+      function Argument_Count return Natural;
+      --  Number of actuals on The_Call.
+
+      function Argument_Count return Natural is
+      begin
+         return Actual_Count;
+      end Argument_Count;
    begin
       --  Actuals are analysed first so resolve can select an overload by type.
-      for Index in 1 .. Actual_Count loop
+      for Index in 1 .. Argument_Count loop
          declare
             Actual_Type : Lovelace_Types.Lovelace_Type;
             The_Actual  : constant Ast.Expression :=
@@ -1315,6 +1353,10 @@ package body Lovelace.Compiler.Semantics is
            (The_Expression : Ast.Expression; Label : String);
          --  Analyze The_Expression and require assignability to INDEX when found.
 
+         function Entity_Parameter
+           (The_Entity : Environment.Entity) return Boolean;
+         --  True when INDEX resolved to a subroutine parameter.
+
          procedure Resolve_Index;
          --  Diagnose missing / non-integral for INDEX.
 
@@ -1347,6 +1389,12 @@ package body Lovelace.Compiler.Semantics is
             end case;
          end Check_Bound;
 
+         function Entity_Parameter
+           (The_Entity : Environment.Entity) return Boolean is
+         begin
+            return The_Entity.Kind = Environment.Parameter_Entity;
+         end Entity_Parameter;
+
          procedure Resolve_Index is
          begin
             case Target.Found is
@@ -1360,7 +1408,7 @@ package body Lovelace.Compiler.Semantics is
                      & "' does not name a visible local or parameter");
 
                when True  =>
-                  if Target.Value.Kind = Environment.Parameter_Entity then
+                  if Entity_Parameter (Target.Value) then
                      Add_Error
                        (The_Context,
                         Assign_To_Parameter,
