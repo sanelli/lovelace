@@ -44,7 +44,7 @@ Example: [`samples/flavor/FlavorSelect.love`](../samples/flavor/FlavorSelect.lov
 
 ## Reserved for later
 
-- `import … as …` and other directives
+- `using … as …` and other directives
 - `#pragma` warning control
 - General conditions beyond `$flavor = "…"`
 - Per-flavor output folders (`bin/wasi/`, …) — deferred to [1.003](roadmap/1.003-roadmap-print-integer-web.md) / [1.004](roadmap/1.004-roadmap-print-integer-native.md)

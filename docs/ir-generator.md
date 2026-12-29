@@ -81,7 +81,7 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Statement call of a valued function | `Call`, then `Drop` × return arity (results discarded) |
 | Program entrypoint | Outer `begin`…`end` wrapped as a `Nested_Block` statement (same flattening path) |
 | Block locals (including nested `declare`) | Flattened into LIR `Append_Local` in DFS / preorder (nested scopes disappear). Sized array locals are `I64` pointers |
-| `array<T>[SIZE]` in a block | `Memory_Save` at block entry; evaluate `SIZE` once per declaration group; range-trap; `Memory_Allocate` (`8 + length * slot_size`, align 8); store `u32` length at offset 0; `Memory_Restore` at block exit |
+| `array<T>[SIZE]` in a block | Sized **scalar** arrays: `Memory_Save` at block entry; evaluate `SIZE` once per declaration group; range-trap; scoped allocate (`8 + length * slot_size`, align 8); store `u32` length at offset 0; `Memory_Restore` at block exit. Heap objects in the same block survive Restore |
 | `VARIABLE[INDEX]` read / indexed `:=` | Pointer, index, optional bound check (`INDEX >= length` unsigned → `Unreachable`), then element address `ptr + 8 + index * slot_size` and typed load/store |
 | Assignment `LHS₁, … := RHS₁, …` | For each pair in order: evaluate RHS then `Local_Set` (1-based; params first, then flattened locals). Indexed targets store the element |
 | Assignment `LHS₁, …, LHSₙ := E` (n ≥ 2, one RHS) | Lower `E` (tuple / yielding expr leaves n stack values); `Local_Set` targets **last → first** (stack LIFO) |
@@ -98,7 +98,7 @@ Value-yielding constructs reuse ordinary `Local_*` plus step-19 structured contr
 | Unary `not` | Operand, then `Eqz_I32` |
 | Binary `+` `-` `*` `/` `mod` `rem` | Left, right, then the typed opcode for the operand family (see [Numeric lowering](#numeric-lowering)); 8/16-bit results re-narrow |
 | Relational `<` `>` `<=` `>=` `=` `<>` | Left, right, then the typed compare (`Lt_S_I32` / `Lt_U_I32` / `Lt_S_I64` / `Lt_F32` / …) |
-| `<=>` | Left, right, then `Spaceship_I32` / `I64` / `F32` / `F64` (backend expands to −1/0/+1). Unsigned operands are each biased by adding the signed minimum first, so the signed spaceship gives unsigned order |
+| `<=>` | Left, right, then `Spaceship_I32` / `I64` / `F32` / `F64` (backend expands to −1/0/+1). Unsigned operands are each biased by adding the signed minimum first, so the signed spaceship gives unsigned order. Locked: float unordered / NaN **traps**. `-0.0 <=> +0.0` is `0`. Current backend still yields `0` on unordered until that lowering is updated |
 | `X between Y and Z` | `Y`, `X`, typed `Le_*`; `X`, `Z`, typed `Le_*`; `And_I32` |
 | `cast<T>(E)` | `E`, then the conversion sequence in [Casts](#casts) |
 | Eager `and` / `or` | Left, right, then `And_I32` / `Or_I32` |
@@ -109,7 +109,7 @@ Value-yielding constructs reuse ordinary `Local_*` plus step-19 structured contr
 | `do S while E;` | `Block`; `Begin_Loop`; `S`; `E`; `Br_If` 0; `End_Loop`; `End_Block` |
 | `repeat S until E;` | `Block`; `Begin_Loop`; `S`; `E`; `Eqz_I32`; `Br_If` 0; `End_Loop`; `End_Block` |
 | `forever S` | `Begin_Loop`; `S`; `Br` 0; `End_Loop` |
-| `for INDEX between …` | Evaluate FROM / TO / STEP (default `+1`) into synthetic `for.from.*` / `for.to.*` / `for.step.*` locals; `INDEX := FROM`; then while-shaped continue test `(STEP >= 0 and INDEX <= TO) or (STEP < 0 and INDEX >= TO)` with `Eqz` / `Br_If` 1; body; `INDEX := INDEX + STEP`; `Br` 0; close loop/block |
+| `for INDEX between …` | Evaluate FROM / TO / STEP (default `+1`) into synthetic `for.from.*` / `for.to.*` / `for.step.*` locals; `INDEX := FROM`; then while-shaped continue test `(STEP >= 0 and INDEX <= TO) or (STEP < 0 and INDEX >= TO)` with `Eqz` / `Br_If` 1; body; if the next increment would pass `TO` or wrap, exit without wrapping; otherwise `INDEX := INDEX + STEP`; `Br` 0; close loop/block. The loop **must** terminate when `TO` is `Integer_32'Last`. Current lowering still assigns wrapping `INDEX := INDEX + STEP` until that path is updated |
 | Group `( … )` | Recurse into operand |
 | Same-unit / cross-module `MODULE.SUBROUTINE(…)` | Lower each actual expression, then `Call` (1-based subroutine index); overload already selected by semantics |
 | Procedure LIR name | Always `Module.Proc` (root and dependencies). Overloads **share** the name; distinction is the index (see LIR/TLIR `(index)` / binary preamble). Non-root units also set `from-dependency` |
@@ -128,7 +128,7 @@ Value-yielding constructs reuse ordinary `Local_*` plus step-19 structured contr
 | Float 64 | `float<64>` | `f64` | `*_F64` | — | `*_F64` |
 
 - **Literal context.** A bare integer literal takes the concrete type of its peer operand, else the expected type of the surrounding construct (assignment target, formal parameter, valued-if join), else signed `integer<32>`.
-- **Full-width ops, narrow after.** 8/16-bit values live in `i32` and are kept normalized. After `+ - * / mod rem` and integer negation, signed 8/16-bit results re-narrow with `I32_Extend8_S` / `I32_Extend16_S`; unsigned ones mask with `Constant_I32 255` / `65535` + `And_I32`. Arithmetic wraps; there are no overflow traps.
+- **Full-width ops, narrow after.** 8/16-bit values live in `i32` and are kept normalized. After `+ - * / mod rem` and integer negation, signed 8/16-bit results re-narrow with `I32_Extend8_S` / `I32_Extend16_S`; unsigned ones mask with `Constant_I32 255` / `65535` + `And_I32`. `+` `-` `*` and unary `-` wrap. `/` `rem` `mod` by zero trap. Signed `INT_MIN / -1` and `INT_MIN rem -1` trap.
 
 ### Casts
 
@@ -151,7 +151,7 @@ Closed table (`Lovelace.Compiler.Intrinsics`):
 | Match | Kind | IR body |
 | --- | --- | --- |
 | `std.io.print(integer) → Unit` | `Print_Integer_Stdout` | Empty body + `Intrinsic_Flag`; backend synthesizes WASI stdout (see [codegen.md](codegen.md)) |
-| `std.arrays.length(array<T>) → unsigned integer<32>` | `Arrays_Length` | Ordinary LIR body: `Local_Get` of the `i64` pointer + `I32_Load` of the length field. `Intrinsic_Flag` is omitted so Validate accepts the non-empty body |
+| `std.arrays.length(array<T>) → unsigned integer<32>` | `Arrays_Length` | Closed-table bypass: the Augusta declaration writes `array<integer>`, and resolve matches every legal element type `T` until generics. Ordinary LIR body: `Local_Get` of the `i64` pointer + `I32_Load` of the length field. `Intrinsic_Flag` is omitted so Validate accepts the non-empty body |
 
 Unknown `@intrinsic` → `Unknown_Intrinsic` (`LV00025`). `@native` stores library/function metadata only (FFI invoke later).
 

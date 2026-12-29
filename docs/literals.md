@@ -50,7 +50,7 @@ Integer and float digit runs may use **`_`** and/or **`'`** as separators (mixab
 
 `Interpret_Integer` strips separators from `Digits_Text` before magnitude evaluation. Invalid placement fails interpretation (and typically does not form a single numeric token in the tokenizer).
 
-Apostrophe is **not** a character-literal delimiter: Lovelace has **no** character type (strings are UTF-8 `array<unsigned integer<8>>` only). A lone `'` is `Unrecognized_Symbol`.
+Apostrophe is **not** a character-literal delimiter: Lovelace has **no** character type (text is UTF-8 `array<unsigned integer<8>>`). After 1.002 steps **29**–**30**, user-facing strings and string literals type as `std.strings.TString`. A lone `'` is `Unrecognized_Symbol`.
 
 ## Float forms
 
@@ -74,11 +74,11 @@ There is **no** lone `f` / `F` suffix. Hex integers such as `0xf` / `0xF32` stay
 
 | Lexeme | Semantic type |
 | --- | --- |
-| Bare (`42`, `0xFF`) | `Integer_Literal` — matches a formal/variable by **range fit** (≤32-bit targets in this slice) |
+| Bare (`42`, `0xFF`) | `Integer_Literal` — matches a formal/variable by **range fit**, including 64-bit targets when the value fits |
 | Size and/or signedness (`1s8`, `255u8`, `2s`, `0xFFs32`) | Concrete `integer` / `unsigned integer` / `integer<N>` — defaults: missing signedness → signed; missing size → `32` |
 
-The value must still fit the pinned type (e.g. `300s8` is a type error). Suffixed literals do **not** range-match other widths, so they disambiguate overloads such as `Sink(integer)` vs `Sink(integer<8>)` (`1s8` picks the latter; bare `1` stays ambiguous). Details: [semantics.md](semantics.md).
+The value must still fit the pinned type (e.g. `300s8` is a type error). Suffixed literals do **not** range-match other widths, so they disambiguate overloads such as `Sink(integer)` vs `Sink(integer<8>)` (`1s8` picks the latter). A bare integer literal that range-fits more than one overload prefers the unique default **`integer`** formal when the literal fits `integer`; `Sink(integer<8>)` vs `Sink(integer<16>)` for `Sink(1)` stays `LV00033`. Details: [semantics.md](semantics.md).
 
-## Out of scope
+## Evaluation
 
-- Evaluating float literals to `Float_32` / `Float_64`
+`Interpret_Float` evaluates float literals to `Float_32` / `Float_64`. Semantics and IR use that evaluation from step **15**.

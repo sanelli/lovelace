@@ -45,7 +45,7 @@ export procedure print(value : integer);
 | `native` | Empty stub (compiles; does not print yet) |
 | `web` | Empty stub (compiles; does not print yet) |
 
-**TEMPORARY:** the wasi `print` is an `@intrinsic` so the backend can synthesize formatting and stdout writes. Once Lovelace has locals, assignment, loops, and integer arithmetic ([roadmap 1.002](roadmap/1.002-roadmap-replace-synthesized-print.md)), replace it with a normal Lovelace body — not an intrinsic — leaving only a narrow `PrintUTF8Character` synthesis until full WASI async is in-language. The same note lives as a `{ … }` comment above the wasi `print` declaration in [`std.io.love`](../augusta/lovelace/std.io.love).
+**TEMPORARY:** the wasi `print` is an `@intrinsic` so the backend can synthesize formatting and stdout writes. Once Lovelace has locals, assignment, loops, and integer arithmetic ([roadmap 1.002](roadmap/1.002-roadmap-replace-synthesized-print.md)), replace it with a normal Lovelace body — not an intrinsic — leaving only a narrow non-exported `@intrinsic PrintUTF8Byte(Byte : unsigned integer<8>)` synthesis until full WASI async is in-language. Enabled `assert` writes with the matching stderr intrinsic `PrintStderrUTF8Byte`. The same note lives as a `{ … }` comment above the wasi `print` declaration in [`std.io.love`](../augusta/lovelace/std.io.love).
 
 Example:
 
@@ -72,4 +72,4 @@ Public API (all flavors):
 export @intrinsic function length(values : array<integer>) returns unsigned integer<32>;
 ```
 
-The closed intrinsic table matches `length` for **every** legal element type `T`, not only `array<integer>`. Callers write `std.arrays.length(A)` after `using std.arrays;`. Length `N` means indices `0 .. N-1`. IR emits an ordinary LIR body that loads the `u32` length from the array pointer; the backend does not synthesize a separate length intrinsic.
+The Augusta declaration writes `array<integer>`. Resolve matches **every** legal element type `T` through a closed-table bypass until generics ([2.007](roadmap/2.007-roadmap-templates-generics.md)). Callers write `std.arrays.length(A)` after `using std.arrays;`. Length `N` means indices `0 .. N-1`. IR emits an ordinary LIR body that loads the `u32` length from the array pointer; the backend does not synthesize a separate length intrinsic.
