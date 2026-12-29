@@ -66,6 +66,7 @@ package Lovelace.Compiler.Tokens is
    --  @enum With_Keyword with (`with step` on `for`)
    --  @enum Step_Keyword step (`with step` on `for`)
    --  @enum Array_Keyword array (`array<T>` / `array<T>[SIZE]`)
+   --  @enum Immutable_Keyword immutable (parameter qualifier; later record methods)
    --  Note: `import` and `native` are ordinary identifiers (not keywords).
    type Keyword_Subtype is
      (Program_Keyword,
@@ -105,7 +106,8 @@ package Lovelace.Compiler.Tokens is
       Forever_Keyword,
       With_Keyword,
       Step_Keyword,
-      Array_Keyword);
+      Array_Keyword,
+      Immutable_Keyword);
 
    --  Which punctuation token was matched.
    --  @enum Semicolon ;

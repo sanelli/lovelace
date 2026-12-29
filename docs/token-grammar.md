@@ -12,7 +12,7 @@ keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | 
               | "or" | "not" | "then" | "else" | "if" | "elsif" | "cast"
               | "is" | "function" | "returns"
               | "while" | "for" | "do" | "repeat" | "until" | "forever" | "with" | "step"
-              | "array" ;
+              | "array" | "immutable" ;
 punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
               | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
               | "+" | "-" | "*" | "/" | "[" | "]" ;
@@ -97,5 +97,7 @@ Examples:
 | `modulex` | identifier `modulex` |
 | `@foo` | identifier `@foo` |
 | `array<integer>[10]` | `array` `<` `integer` `>` `[` `10` `]` |
+| `immutable` | keyword `immutable` |
+| `Immutable` | identifier `Immutable` |
 | `Array` | identifier `Array` |
 | `A[0]+2` | `A` `[` `0` `]` `+` `2` |

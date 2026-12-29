@@ -18,17 +18,18 @@ module_declaration   = procedure_declaration | function_declaration | flavor_con
 qualified_identifier = identifier , { "." , identifier } ;
 
 procedure_declaration = ordinary_procedure | attributed_procedure ;
-ordinary_procedure    = [ "export" ] , "procedure" , identifier ,
+ordinary_procedure    = [ "export" ] , [ "immutable" ] , "procedure" , identifier ,
                         "(" , [ parameter_list ] , ")" , "is" , statement ;
 (* statement already ends with ";" *)
-attributed_procedure  = [ "export" ] , native_clause , "procedure" , identifier ,
+(* `immutable` is parsed, then rejected: Immutable_On_Non_Method / LV00047 until record methods exist *)
+attributed_procedure  = [ "export" ] , native_clause , [ "immutable" ] , "procedure" , identifier ,
                         "(" , [ parameter_list ] , ")" , ";" ;
 (* @intrinsic / @native: signature only — no "is" body *)
 function_declaration  = ordinary_function | attributed_function ;
-ordinary_function     = [ "export" ] , "function" , identifier ,
+ordinary_function     = [ "export" ] , [ "immutable" ] , "function" , identifier ,
                         "(" , [ parameter_list ] , ")" , returns_clause ,
                         "is" , function_body , ";" ;
-attributed_function   = [ "export" ] , native_clause , "function" , identifier ,
+attributed_function   = [ "export" ] , native_clause , [ "immutable" ] , "function" , identifier ,
                         "(" , [ parameter_list ] , ")" , returns_clause , ";" ;
 returns_clause        = "returns" , type_name , { "," , type_name } ;
 (* n ≥ 1; no parentheses after returns *)
@@ -116,7 +117,7 @@ primary_expression    = integer_literal | "true" | "false" | call_expression
                       | "(" , expression , ")" ;
 (* VARIABLE[INDEX] is a single index; nested A[I][J] is not accepted *)
 parameter_list        = parameter_group , { ";" , parameter_group } ;
-parameter_group       = identifier , { "," , identifier } , ":" , type_name ;
+parameter_group       = identifier , { "," , identifier } , ":" , [ "immutable" ] , type_name ;
 (* array parameters are unsized: array<T>, not array<T>[SIZE] *)
 type_name             = integer_type | float_type | boolean_type | array_type ;
 array_type            = "array" , "<" , scalar_type , ">" ;
@@ -192,6 +193,7 @@ Examples (all valid when tokenized then parsed):
 | `using Lib.A; module Host is end.` | Leading using before module |
 | `module Foo.Bar is end.` | Dotted module name |
 | `module MyModule is procedure Whatever(x : integer; y, z : float<32>) is begin end; end.` | Module procedure with Ada-style params |
+| `module Lib is procedure Peek(A : immutable array<integer>) is begin end; end.` | Immutable parameter (`NAME : immutable TYPE`) |
 | `module Lib is export procedure Print(Value : integer) is begin end; end.` | Exported module procedure (`Export_Flag`) |
 | `module Lib is export @intrinsic procedure print(value : integer); end.` | Intrinsic (`Intrinsic_Flag`; no `is` body; IR matches closed table) |
 | `program P is declare A : array<integer>[2]; begin A[0] := 1; end.` | Sized array local and indexed assignment |
@@ -204,7 +206,7 @@ Examples (all valid when tokenized then parsed):
 
 Usings may be **file-leading** (before `program` / `module`) **or** at the start of a **block** (before optional `declare` / `begin`). Duplicate using names and self-using (using name equals the unit name), or a nested using that shadows an enclosing using, are `Name_Clash` ([`LV00011`](diagnostics.md)). Sibling nested blocks may each `using M;`. `using … as …` is reserved and not parsed. Lexeme `import` is not a keyword — writing `import M;` fails as `Unexpected_Token`.
 
-Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module … is begin end.` (modules have no unit-level `begin`), `export` on program-local procedures, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), chained comparisons (`1 < 2 < 3`), float relational/arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types is allowed (overload). Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
+Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module … is begin end.` (modules have no unit-level `begin`), `export` on program-local procedures, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), chained comparisons (`1 < 2 < 3`), float relational/arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types **and** identical `immutable` flags; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types or immutable flags is allowed (overload). `immutable procedure` / `immutable function` parse, then fail as `Immutable_On_Non_Method` ([`LV00047`](diagnostics.md)) until record methods exist. Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
 
 **Scopes:** each block’s usings and `declare` push names for that block only (visible inward, not outward). Nested blocks must not shadow enclosing usings/locals/parameters or clash with the unit name / subroutine names in the same unit. Sibling nested blocks may reuse the same local or using name. Semantic resolve / DA / types / unused: [semantics.md](semantics.md).
 

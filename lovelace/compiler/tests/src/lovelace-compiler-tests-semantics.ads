@@ -73,6 +73,10 @@ package Lovelace.Compiler.Tests.Semantics is
    procedure Test_Multi_Returns_And_Call_Expressions
      (The_Test : in out Fixture);
 
+   --  Parameters are not assignable; immutable stores / actuals / overload ranking.
+   --  @param The_Test Unused fixture.
+   procedure Test_Non_Assignable_Parameters (The_Test : in out Fixture);
+
    --  Overload resolve by parameter types; Ambiguous_Call; export visibility of overloads.
    --  @param The_Test Unused fixture.
    procedure Test_Overload_Resolve (The_Test : in out Fixture);

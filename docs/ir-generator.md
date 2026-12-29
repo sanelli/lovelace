@@ -2,7 +2,7 @@
 
 `Lovelace.Compiler.Ir_Generator` lowers a frontend AST module into a LIR module. It lives in crate `lovelace_compiler`, which depends on `lovelace_lir`. Frontend AST and types stay separate from LIR; only this package (and tests) reference `Lovelace.Lir.*`.
 
-The CLI (`lovelace compile`) calls Tokenize → Parse → **Semantics** → `Generate` → `Lir.Binary.Write`, then the backends; see [cli.md](cli.md). Semantics (environment, definite assignment, typecheck, call-target / overload resolve, unused warnings) runs **before** IR and owns `LV00014` / `LV00017` / `LV00018` / `LV00026`–`LV00029` / `LV00031`–`LV00033` — rules: [semantics.md](semantics.md). IR assumes a resolved, well-typed AST and only lowers.
+The CLI (`lovelace compile`) calls Tokenize → Parse → **Semantics** → `Generate` → `Lir.Binary.Write`, then the backends; see [cli.md](cli.md). Semantics (environment, definite assignment, typecheck, call-target / overload resolve, unused warnings) runs **before** IR and owns `LV00014` / `LV00017` / `LV00018` / `LV00026`–`LV00029` / `LV00031`–`LV00033` / `LV00043`–`LV00046` / `LV00048` — rules: [semantics.md](semantics.md). IR assumes a resolved, well-typed AST and only lowers.
 
 Public Ada APIs stay on the package specs (GNATdoc); see [gnatdoc.md](gnatdoc.md). AST input comes from [parser.md](parser.md). LIR shapes and codecs: [lir.md](lir.md). Source locations: [source-locations.md](source-locations.md).
 
@@ -69,7 +69,7 @@ After building, `Generate` calls `Lovelace.Lir.Modules.Validate`. A validation f
 | Subroutine name | `Signature.Name` as `Module.Proc` (always qualified) |
 | Subroutine name span, declaration span, filename | `Subroutines.Set_Origin` (`Subroutine_Origin`); same absolutized `Source_Path` preference as the module origin |
 | Return type `Unit` | `Lir.Types.Unit` |
-| Parameters (name + type) | named LIR parameters (same order) |
+| Parameters (name + type) | named LIR parameters (same order). Scalar formals keep their value types; `array<T>` formals are `I64` pointers. `immutable` does not change the LIR type |
 | `Integer` / `Float` / `Boolean` type expressions | LIR `I8`…`I64` / `U8`…`U64` / `F32` / `F64` / `I32` for boolean (see table below) |
 | `Export_Flag` / `Entrypoint_Flag` / `Native_Flag` / `Intrinsic_Flag` | same-named LIR flag bits |
 | `@native("lib", "fn")` binding | LIR `Set_Native_Binding` (empty instruction body; no statement lower; no closed-set check) |
@@ -157,9 +157,19 @@ Unknown `@intrinsic` → `Unknown_Intrinsic` (`LV00025`). `@native` stores libra
 
 ### Call lowering (this slice)
 
-Call-target resolve (module in scope via `using`, subroutine exists, `Export_Flag` for cross-module) and actual-vs-formal typing are **semantics**, not IR. Failures there → `Call_Without_Using` (`LV00017`), `Not_Exported` (`LV00018`), or `Unresolved_Call` (`LV00014`) when no overload matches.
+Call-target resolve (module in scope via `using`, subroutine exists, `Export_Flag` for cross-module) and actual-vs-formal typing are **semantics**, not IR. Failures there → `Call_Without_Using` (`LV00017`), `Not_Exported` (`LV00018`), `Unresolved_Call` (`LV00014`) when no overload matches, or `Immutable_Actual_To_Mutable` (`LV00048`) when the only type match would pass an immutable actual to a mutable formal.
 
-IR lowers **every** actual with the same `Lower_Expression` path used for assignment RHS (literals, locals, arithmetic, comparisons, boolean ops, `between`, groups). After all actuals are on the stack it emits `Call` at the resolved flat index. There is no separate IR argument-type gate.
+IR re-looks up the callee with the same type-plus-`immutable` ranking as semantics, then lowers **every** actual with the same `Lower_Expression` path used for assignment RHS (literals, locals, arithmetic, comparisons, boolean ops, `between`, groups). After all actuals are on the stack it emits `Call` at the resolved flat index. There is no separate IR argument-type gate.
+
+### Parameter-passing ABI
+
+| Lovelace formal | LIR | Passing |
+| --- | --- | --- |
+| Signed/unsigned integer, float, `boolean` | value type (`I8`…`I64` / `U8`…`U64` / `F32` / `F64` / `I32`) | **By value** |
+| `array<T>` | `I64` pointer to the array storage | **By reference** |
+| `immutable` formal | same LIR type as the underlying formal | same ABI; immutability is a semantics check |
+
+No new LIR opcodes. Format version stays **1.0**. The backend lowers those LIR types to core Wasm as in [codegen.md](codegen.md).
 
 ### Type map
 

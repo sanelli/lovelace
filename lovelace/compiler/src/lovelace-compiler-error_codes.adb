@@ -46,6 +46,10 @@ package body Lovelace.Compiler.Error_Codes is
       Illegal_Array_Declaration      => "LV00042",
       Whole_Array_Assignment         => "LV00043",
       Invalid_Array_Length           => "LV00044",
+      Assign_To_Parameter            => "LV00045",
+      Store_To_Immutable             => "LV00046",
+      Immutable_On_Non_Method        => "LV00047",
+      Immutable_Actual_To_Mutable    => "LV00048",
       Unsized_Array_Local            => "LV90001"];
 
    function Default_Severity (Code : Error_Code) return Severity is

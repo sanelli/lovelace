@@ -43,6 +43,12 @@ package body Lovelace.Compiler.Reporting is
           Error_Codes.Whole_Array_Assignment,
         Semantics.Invalid_Array_Length      =>
           Error_Codes.Invalid_Array_Length,
+        Semantics.Assign_To_Parameter       =>
+          Error_Codes.Assign_To_Parameter,
+        Semantics.Store_To_Immutable        =>
+          Error_Codes.Store_To_Immutable,
+        Semantics.Immutable_Actual_To_Mutable =>
+          Error_Codes.Immutable_Actual_To_Mutable,
         Semantics.Unsized_Array_Local       =>
           Error_Codes.Unsized_Array_Local];
 
@@ -62,7 +68,9 @@ package body Lovelace.Compiler.Reporting is
         Parser.Assignment_Arity_Mismatch =>
           Error_Codes.Assignment_Arity_Mismatch,
         Parser.Illegal_Array_Declaration =>
-          Error_Codes.Illegal_Array_Declaration];
+          Error_Codes.Illegal_Array_Declaration,
+        Parser.Immutable_On_Non_Method   =>
+          Error_Codes.Immutable_On_Non_Method];
 
    Tokenizer_Map :
      constant array (Tokenizer.Tokenizer_Error_Code)

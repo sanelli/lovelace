@@ -24,7 +24,7 @@ export function Pair(x : integer) returns integer, integer is x, x + 1;
 
 export function Double(x : integer) returns integer is x * 2;
 
-export procedure demo(flag : boolean) is
+export procedure demo(flag : boolean; Held : immutable integer) is
 declare
    N : integer;
    M : integer;

@@ -6,4 +6,5 @@ export procedure Pass(Value : integer) is
 begin
    std.io.print(Value);
 end;
+export function First(Values : immutable array<integer>) returns integer is Values[0];
 end.

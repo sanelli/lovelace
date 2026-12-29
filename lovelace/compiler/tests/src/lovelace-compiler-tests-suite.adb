@@ -73,6 +73,9 @@ package body Lovelace.Compiler.Tests.Suite is
            ("tokenizer: array keyword", Lovelace.Compiler.Tests.Tokenizer.Test_Array_Keyword'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
+           ("tokenizer: immutable keyword", Lovelace.Compiler.Tests.Tokenizer.Test_Immutable_Keyword'Access));
+      Result.Add_Test
+        (Tokenizer_Caller.Create
            ("tokenizer: comparison punctuation", Lovelace.Compiler.Tests.Tokenizer.Test_Comparison_Punctuation'Access));
       Result.Add_Test
         (Tokenizer_Caller.Create
@@ -178,6 +181,9 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: overload signatures", Lovelace.Compiler.Tests.Parser.Test_Overload_Signatures'Access));
+      Result.Add_Test
+        (Parser_Caller.Create
+           ("parser: immutable parameters", Lovelace.Compiler.Tests.Parser.Test_Immutable_Parameters'Access));
       Result.Add_Test
         (Parser_Caller.Create
            ("parser: flavor exclusive names", Lovelace.Compiler.Tests.Parser.Test_Flavor_Exclusive_Names'Access));
@@ -386,6 +392,10 @@ package body Lovelace.Compiler.Tests.Suite is
       Result.Add_Test
         (Ir_Generator_Caller.Create
            ("ir generator: if statements", Lovelace.Compiler.Tests.Ir_Generator.Test_If_Statements'Access));
+      Result.Add_Test
+        (Ir_Generator_Caller.Create
+           ("ir generator: immutable parameter ABI",
+            Lovelace.Compiler.Tests.Ir_Generator.Test_Immutable_Parameter_Abi'Access));
       Result.Add_Test
         (Ir_Generator_Caller.Create
            ("ir generator: if expressions", Lovelace.Compiler.Tests.Ir_Generator.Test_If_Expressions'Access));
@@ -733,6 +743,10 @@ package body Lovelace.Compiler.Tests.Suite is
             Lovelace.Compiler.Tests.Semantics.Test_Multi_Returns_And_Call_Expressions'Access));
       Result.Add_Test
         (Semantics_Caller.Create
+           ("semantics: non-assignable parameters",
+            Lovelace.Compiler.Tests.Semantics.Test_Non_Assignable_Parameters'Access));
+      Result.Add_Test
+        (Semantics_Caller.Create
            ("semantics: type mismatch", Lovelace.Compiler.Tests.Semantics.Test_Type_Mismatch'Access));
       Result.Add_Test
         (Semantics_Caller.Create
@@ -774,6 +788,9 @@ package body Lovelace.Compiler.Tests.Suite is
 
       Result.Add_Test
         (Ast_Caller.Create ("ast: array accessors", Lovelace.Compiler.Tests.Ast.Test_Array_Accessors'Access));
+      Result.Add_Test
+        (Ast_Caller.Create
+           ("ast: immutable parameter", Lovelace.Compiler.Tests.Ast.Test_Immutable_Parameter'Access));
       Result.Add_Test
         (Ast_Caller.Create ("ast: null block accessors", Lovelace.Compiler.Tests.Ast.Test_Null_Block_Accessors'Access));
       Result.Add_Test

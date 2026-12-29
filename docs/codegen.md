@@ -142,10 +142,22 @@ Component Model `externname`s must be kebab-case. Pure non-ASCII names (e.g. emo
 
 ## Types (this slice)
 
+### Parameter-passing ABI
+
+Lovelace locks the call ABI independently of WIT export:
+
+| Formal kind | LIR / core | Passing |
+| --- | --- | --- |
+| Signed/unsigned integer, float, `boolean` | value type; small integers widen to `i32` | **By value** |
+| `array<T>` | LIR `I64` / core `i64` pointer to the array storage | **By reference** |
+| `immutable` formal | same types as the underlying formal | same ABI; the callee must not mutate the binding or immutable contents (checked in semantics) |
+
+`I64` is therefore either a 64-bit integer value or an array pointer, depending on the source type. No new core opcodes are required for this split.
+
 | LIR signature | Supported |
 | --- | --- |
 | `Unit` return (empty `Return_Types`), no parameters | Yes → core `[] -> []`, WIT/component `func()` when nullary `Export_Flag` |
-| `Unit` return, numeric parameters, **not** entrypoint (including `Export_Flag`) | Yes → core functype with widened params (see below); WIT kebab export only if nullary `Export_Flag` |
+| `Unit` return, numeric or `i64` pointer parameters, **not** entrypoint (including `Export_Flag`) | Yes → core functype with widened params (see below); WIT kebab export only if nullary `Export_Flag` |
 | Non-empty `Return_Types` (scalar or multi) | Yes → core `(result …)` / multi-value functype (types widened like parameters); component/WIT lift of valued exports is not in this slice (nullary valued exports stay core-only) |
 | Entrypoint wrapper `_start` | Yes → core `[] -> [i32]`, component `func() -> result` inside `wasi:cli/run` |
 | Entrypoint with parameters | No → `Unsupported_Type` |
@@ -159,7 +171,7 @@ Small integers widen to core `i32` / `i64`. WIT column is the Canonical ABI / WI
 | `I8` | `i32` | `s8` |
 | `I16` | `i32` | `s16` |
 | `I32` | `i32` | `s32` |
-| `I64` | `i64` | `s64` |
+| `I64` | `i64` | `s64` (also the core type of an array pointer) |
 | `U8` | `i32` | `u8` |
 | `U16` | `i32` | `u16` |
 | `U32` | `i32` | `u32` |

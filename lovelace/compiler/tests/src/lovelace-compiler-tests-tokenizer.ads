@@ -79,6 +79,10 @@ package Lovelace.Compiler.Tests.Tokenizer is
    --  @param The_Test Unused fixture.
    procedure Test_If_Elsif_Keywords (The_Test : in out Fixture);
 
+   --  Keyword `immutable`; case and longer identifiers stay identifiers.
+   --  @param The_Test Unused fixture.
+   procedure Test_Immutable_Keyword (The_Test : in out Fixture);
+
    --  `import` is an ordinary identifier (not a keyword); Import / importer too.
    --  @param The_Test Unused fixture.
    procedure Test_Import_Identifier (The_Test : in out Fixture);

@@ -2416,6 +2416,106 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
          "elsif-only: nineteen instructions");
    end Test_If_Statements;
 
+   procedure Test_Immutable_Parameter_Abi (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Source_Text : constant String :=
+        "module M is"
+        & " procedure Scalar(P : integer) is begin end;"
+        & " procedure Imm_Scalar(P : immutable integer) is begin end;"
+        & " procedure Arr(A : array<integer>) is begin end;"
+        & " procedure Imm_Arr(A : immutable array<integer>) is begin end;"
+        & " procedure Flag(F : boolean) is begin end;"
+        & " procedure Imm_Flag(F : immutable boolean) is begin end;"
+        & " procedure Real(X : float) is begin end;"
+        & " procedure Imm_Real(X : immutable float) is begin end;"
+        & " procedure Sink(A : array<integer>) is begin end;"
+        & " procedure Sink(A : immutable array<integer>) is begin end;"
+        & " procedure Run() is declare A : array<integer>[1]; begin"
+        & " A[0] := 1; M.Sink(A); end;"
+        & " procedure Run_Imm(A : immutable array<integer>) is begin"
+        & " M.Sink(A); end;"
+        & " end.";
+      Ast_Module  : constant Ast.Module :=
+        Support.Must_Parse (Source_Text, "immutable parameter ABI");
+      Lir_Module  : constant Modules.Module :=
+        Support.Must_Generate (Ast_Module, "immutable parameter ABI");
+
+      function First_Call_Target
+        (Subroutine_Index : Positive) return Interfaces.Unsigned_32;
+      --  Target_Index of the first Call in Subroutine_Index.
+
+      function Param_Type
+        (Subroutine_Index : Positive) return Lovelace.Lir.Types.Value_Type;
+      --  First LIR parameter type of Subroutine_Index.
+
+      function First_Call_Target
+        (Subroutine_Index : Positive) return Interfaces.Unsigned_32
+      is
+         Body_Ops : constant Lovelace.Lir.Instructions.Instruction_Sequence :=
+           Subroutines.Get_Instructions
+             (Modules.Get_Subroutine (Lir_Module, Subroutine_Index));
+      begin
+         for Index in 1 .. Lovelace.Lir.Instructions.Length (Body_Ops) loop
+            declare
+               Item : constant Lovelace.Lir.Instructions.Instruction :=
+                 Lovelace.Lir.Instructions.Element (Body_Ops, Index);
+            begin
+               if Item.Operation = Lovelace.Lir.Opcodes.Call then
+                  return Item.Target_Index;
+               end if;
+            end;
+         end loop;
+         return 0;
+      end First_Call_Target;
+
+      function Param_Type
+        (Subroutine_Index : Positive) return Lovelace.Lir.Types.Value_Type
+      is
+         The_Signature : constant Subroutines.Signature :=
+           Subroutines.Get_Signature
+             (Modules.Get_Subroutine (Lir_Module, Subroutine_Index));
+         Parameters    : constant Lovelace.Lir.Types.Parameter_Sequence :=
+           The_Signature.Parameters;
+         The_Parameter : constant Lovelace.Lir.Types.Parameter :=
+           Lovelace.Lir.Types.Element (Parameters, 1);
+      begin
+         return The_Parameter.The_Type;
+      end Param_Type;
+   begin
+      AUnit.Assertions.Assert
+        (Modules.Subroutine_Count (Lir_Module) = 12,
+         "immutable ABI: twelve subroutines");
+      AUnit.Assertions.Assert
+        (Param_Type (1) = Lovelace.Lir.Types.I32, "scalar integer is I32");
+      AUnit.Assertions.Assert
+        (Param_Type (2) = Lovelace.Lir.Types.I32,
+         "immutable integer stays I32");
+      AUnit.Assertions.Assert
+        (Param_Type (3) = Lovelace.Lir.Types.I64, "array parameter is I64");
+      AUnit.Assertions.Assert
+        (Param_Type (4) = Lovelace.Lir.Types.I64,
+         "immutable array stays I64");
+      AUnit.Assertions.Assert
+        (Param_Type (5) = Lovelace.Lir.Types.I32, "boolean parameter is I32");
+      AUnit.Assertions.Assert
+        (Param_Type (6) = Lovelace.Lir.Types.I32,
+         "immutable boolean stays I32");
+      AUnit.Assertions.Assert
+        (Param_Type (7) = Lovelace.Lir.Types.F32, "float parameter is F32");
+      AUnit.Assertions.Assert
+        (Param_Type (8) = Lovelace.Lir.Types.F32,
+         "immutable float stays F32");
+      AUnit.Assertions.Assert
+        (Param_Type (9) = Param_Type (10),
+         "immutable overload keeps the same LIR parameter type");
+      AUnit.Assertions.Assert
+        (First_Call_Target (11) = 9,
+         "mutable actual calls the mutable Sink overload");
+      AUnit.Assertions.Assert
+        (First_Call_Target (12) = 10,
+         "immutable actual calls the immutable Sink overload");
+   end Test_Immutable_Parameter_Abi;
+
    procedure Test_Import_Dependencies (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Program_Source : constant String :=
@@ -2767,7 +2867,8 @@ package body Lovelace.Compiler.Tests.Ir_Generator is
              Name_Span      => Origin,
              Filename       => Source.Absent_Filename,
              Parameter_Type =>
-               Types.Integer_Type (Types.Signed, Types.Bits_32)));
+               Types.Integer_Type (Types.Signed, Types.Bits_32),
+             Immutable      => False));
 
          Assert_Call_Fails ("NoDot", "split no dot");
          Assert_Call_Fails (".Sink", "split leading dot");

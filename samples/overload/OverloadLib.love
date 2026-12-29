@@ -7,4 +7,7 @@ export procedure Sink(Flag : boolean) is
 begin
 end;
 export function Echo(Value : integer) returns integer is Value;
+export procedure Sink(Value : immutable integer) is
+begin
+end;
 end.

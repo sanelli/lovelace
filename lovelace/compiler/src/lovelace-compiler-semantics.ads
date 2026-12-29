@@ -34,6 +34,10 @@ package Lovelace.Compiler.Semantics is
    --  @enum Forever_With_Result Warning: `forever` contains bare `:=` (LV00041).
    --  @enum Whole_Array_Assignment `ARRAY := EXPR` is not a valid assignment (LV00043).
    --  @enum Invalid_Array_Length Foldable SIZE is negative or greater than 2^32-1 (LV00044).
+   --  @enum Assign_To_Parameter `P := EXPR`, multi-assign / unpack onto `P`, or `for P between ...`
+   --  when `P` is a parameter (LV00045).
+   --  @enum Store_To_Immutable `X[Y] := Z` when `X` is an immutable array parameter (LV00046).
+   --  @enum Immutable_Actual_To_Mutable Immutable actual passed to a non-immutable formal (LV00048).
    --  @enum Unsized_Array_Local Temporary: local declare of unsized `array<T>` (LV90001).
    type Semantics_Error_Code is
      (Internal_Error,
@@ -56,6 +60,9 @@ package Lovelace.Compiler.Semantics is
       Forever_With_Result,
       Whole_Array_Assignment,
       Invalid_Array_Length,
+      Assign_To_Parameter,
+      Store_To_Immutable,
+      Immutable_Actual_To_Mutable,
       Unsized_Array_Local);
 
    --  True when Code is a warning code (explicit cases; not a contiguous subtype range).

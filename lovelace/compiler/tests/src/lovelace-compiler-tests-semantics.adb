@@ -144,7 +144,8 @@ package body Lovelace.Compiler.Tests.Semantics is
          Variable_Id      => Variable_Id,
          Unit_Index       => 0,
          Subroutine_Index => 0,
-         Used             => False);
+         Used             => False,
+         Is_Immutable     => False);
    end Make_Entity;
 
    procedure Test_Arithmetic_Typing (The_Test : in out Fixture) is
@@ -904,8 +905,23 @@ package body Lovelace.Compiler.Tests.Semantics is
 
       Environment.Push_Scope (The_Stack);
       Environment.Declare_Entity (The_Stack, Make_Entity (Environment.Parameter_Entity, "X", 2));
+      declare
+         Frozen : Environment.Entity :=
+           Make_Entity (Environment.Parameter_Entity, "Frozen", 3);
+      begin
+         Frozen.Is_Immutable := True;
+         Environment.Declare_Entity (The_Stack, Frozen);
+      end;
 
       AUnit.Assertions.Assert (Environment.Depth (The_Stack) = 2, "two scopes");
+      AUnit.Assertions.Assert
+        (not Environment.Lookup_Variable (The_Stack, "X").Value.Is_Immutable,
+         "mutable parameter default");
+      AUnit.Assertions.Assert
+        (Environment.Lookup_Variable (The_Stack, "Frozen").Found
+         and then Environment.Lookup_Variable (The_Stack, "Frozen").Value
+                    .Is_Immutable,
+         "immutable parameter flag");
       AUnit.Assertions.Assert
         (Environment.Lookup_Variable (The_Stack, "X").Found
          and then Environment.Lookup_Variable (The_Stack, "X").Value.Variable_Id = 2,
@@ -1272,6 +1288,165 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Clean (Unpack_Ok, "multi-assign unpack from call");
    end Test_Multi_Returns_And_Call_Expressions;
 
+   procedure Test_Non_Assignable_Parameters (The_Test : in out Fixture) is
+      pragma Unreferenced (The_Test);
+      Length_Lib      : constant String :=
+        "module std.arrays is export @intrinsic function length"
+        & "(values : array<integer>) returns unsigned integer<32>; end.";
+      Assign_Param    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Run(P : integer) is begin P := 1; end; end.",
+           "assign to parameter");
+      Multi_Param     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Run(P : integer; Q : integer) is begin "
+           & "P, Q := 1, 2; end; end.",
+           "multi-assign onto parameters");
+      Unpack_Param    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is function Pair() returns integer, integer is 1, 2; "
+           & "procedure Run(P : integer; Q : integer) is begin "
+           & "P, Q := M.Pair(); end; end.",
+           "tuple unpack onto parameters");
+      For_Param       : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Run(P : integer) is begin "
+           & "for P between 1 and 2 do begin end; end; end.",
+           "for INDEX is a parameter");
+      Mutable_Store   : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : array<integer>) is begin "
+           & "A[0] := 1; end; end.",
+           "mutable array parameter indexed store");
+      Immutable_Store : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : immutable array<integer>) is begin "
+           & "A[0] := 1; end; end.",
+           "immutable array parameter indexed store");
+      Immutable_Read  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : immutable array<integer>) is "
+           & "declare N : integer; begin N := A[0]; end; end.",
+           "read of immutable array parameter");
+      Whole_Param     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : array<integer>) is begin "
+           & "A := A; end; end.",
+           "whole-array assignment of parameter");
+      Imm_To_Mutable  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : array<integer>) is begin end; "
+           & "procedure Run(A : immutable array<integer>) is begin "
+           & "M.Sink(A); end; end.",
+           "immutable actual to mutable formal");
+      Imm_Grouped     : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : array<integer>) is begin end; "
+           & "procedure Run(A : immutable array<integer>) is begin "
+           & "M.Sink((A)); end; end.",
+           "parenthesized immutable actual");
+      Mut_To_Imm      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : immutable array<integer>) is begin end; "
+           & "procedure Run() is declare A : array<integer>[2]; begin "
+           & "A[0] := 1; M.Sink(A); end; end.",
+           "mutable local to immutable formal");
+      Index_Copy      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(N : integer) is begin end; "
+           & "procedure Run(A : immutable array<integer>) is begin "
+           & "M.Sink(A[0]); end; end.",
+           "index of immutable array to integer formal");
+      Rank_Mutable    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : array<integer>) is begin end; "
+           & "procedure Sink(A : immutable array<integer>) is begin end; "
+           & "procedure Run() is declare A : array<integer>[2]; begin "
+           & "A[0] := 1; M.Sink(A); end; end.",
+           "mutable actual prefers mutable formal");
+      Rank_Immutable  : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : array<integer>) is begin end; "
+           & "procedure Sink(A : immutable array<integer>) is begin end; "
+           & "procedure Run(A : immutable array<integer>) is begin "
+           & "M.Sink(A); end; end.",
+           "immutable actual prefers immutable formal");
+      Only_Mutable    : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Sink(A : array<integer>) is begin end; "
+           & "procedure Run(A : immutable array<integer>) is begin "
+           & "M.Sink(A); end; end.",
+           "only mutable formal with immutable actual");
+      Length_Imm      : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Pair
+          ("using std.arrays; module M is procedure Run"
+           & "(A : immutable array<integer>) is declare "
+           & "N : unsigned integer; begin "
+           & "N := std.arrays.length(A); N := N + 0; end; end.",
+           Length_Lib,
+           "length of immutable array");
+      Rhs_Read        : constant Compiler_Semantics.Analysis_Result :=
+        Analyze_Text
+          ("module M is procedure Run(P : integer) is declare X : integer; "
+           & "begin X := 1; P := X; end; end.",
+           "rejected store still reads RHS");
+   begin
+      Assert_Only_Error
+        (Assign_Param, Compiler_Semantics.Assign_To_Parameter, "assign to parameter");
+      AUnit.Assertions.Assert
+        (Natural (Multi_Param.Errors.Length) = 2,
+         "multi-assign onto parameters: two errors");
+      AUnit.Assertions.Assert
+        (Multi_Param.Errors.Element (1).Code
+         = Compiler_Semantics.Assign_To_Parameter,
+         "multi-assign first parameter");
+      AUnit.Assertions.Assert
+        (Multi_Param.Errors.Element (2).Code
+         = Compiler_Semantics.Assign_To_Parameter,
+         "multi-assign second parameter");
+      AUnit.Assertions.Assert
+        (Natural (Unpack_Param.Errors.Length) = 2,
+         "tuple unpack onto parameters: two errors");
+      AUnit.Assertions.Assert
+        (Unpack_Param.Errors.Element (1).Code
+         = Compiler_Semantics.Assign_To_Parameter,
+         "unpack first parameter");
+      Assert_Only_Error
+        (For_Param, Compiler_Semantics.Assign_To_Parameter, "for INDEX is a parameter");
+      Assert_Clean (Mutable_Store, "mutable array parameter indexed store");
+      Assert_Only_Error
+        (Immutable_Store,
+         Compiler_Semantics.Store_To_Immutable,
+         "immutable array parameter indexed store");
+      Assert_Clean (Immutable_Read, "read of immutable array parameter");
+      Assert_Only_Error
+        (Whole_Param,
+         Compiler_Semantics.Whole_Array_Assignment,
+         "whole-array assignment of parameter");
+      Assert_Only_Error
+        (Imm_To_Mutable,
+         Compiler_Semantics.Immutable_Actual_To_Mutable,
+         "immutable actual to mutable formal");
+      Assert_Only_Error
+        (Imm_Grouped,
+         Compiler_Semantics.Immutable_Actual_To_Mutable,
+         "parenthesized immutable actual");
+      Assert_Clean (Mut_To_Imm, "mutable local to immutable formal");
+      Assert_Clean (Index_Copy, "index of immutable array to integer formal");
+      Assert_Clean (Rank_Mutable, "mutable actual prefers mutable formal");
+      Assert_Clean (Rank_Immutable, "immutable actual prefers immutable formal");
+      Assert_Only_Error
+        (Only_Mutable,
+         Compiler_Semantics.Immutable_Actual_To_Mutable,
+         "only mutable formal with immutable actual");
+      Assert_Clean (Length_Imm, "length of immutable array");
+      Assert_Only_Error
+        (Rhs_Read, Compiler_Semantics.Assign_To_Parameter, "rejected store still reads RHS");
+      AUnit.Assertions.Assert
+        (Count_Code (Rhs_Read.Warnings, Compiler_Semantics.Unused_Variable) = 0,
+         "rejected store still reads RHS: X is used");
+   end Test_Non_Assignable_Parameters;
+
    procedure Test_Overload_Resolve (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
       Overloads       : constant String :=
@@ -1362,6 +1537,17 @@ package body Lovelace.Compiler.Tests.Semantics is
         (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Invalid_Array_Length)) = "LV00044",
          "LV00044");
       AUnit.Assertions.Assert
+        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Assign_To_Parameter)) = "LV00045",
+         "LV00045");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Store_To_Immutable)) = "LV00046",
+         "LV00046");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label
+           (Reporting.To_Error_Code (Compiler_Semantics.Immutable_Actual_To_Mutable))
+         = "LV00048",
+         "LV00048");
+      AUnit.Assertions.Assert
         (Error_Codes.Label (Reporting.To_Error_Code (Compiler_Semantics.Unsized_Array_Local)) = "LV90001",
          "LV90001");
       AUnit.Assertions.Assert
@@ -1386,6 +1572,15 @@ package body Lovelace.Compiler.Tests.Semantics is
         (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Invalid_Array_Length),
          "Invalid_Array_Length is error");
       AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Assign_To_Parameter),
+         "Assign_To_Parameter is error");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Store_To_Immutable),
+         "Store_To_Immutable is error");
+      AUnit.Assertions.Assert
+        (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Immutable_Actual_To_Mutable),
+         "Immutable_Actual_To_Mutable is error");
+      AUnit.Assertions.Assert
         (not Compiler_Semantics.Is_Warning (Compiler_Semantics.Unsized_Array_Local),
          "Unsized_Array_Local is error");
 
@@ -1404,10 +1599,11 @@ package body Lovelace.Compiler.Tests.Semantics is
 
    procedure Test_Resolve_Bad_Callee_Names (The_Test : in out Fixture) is
       pragma Unreferenced (The_Test);
-      Units   : Unit_Graph.Compilation_Set;
-      Scope   : Environment.Scope_Stack;
-      Actuals : Resolve.Actual_Type_Sequence;
-      Result  : Resolve.Resolve_Result;
+      Units       : Unit_Graph.Compilation_Set;
+      Scope       : Environment.Scope_Stack;
+      Actuals     : Resolve.Actual_Type_Sequence;
+      Immutables  : Resolve.Actual_Immutable_Sequence;
+      Result      : Resolve.Resolve_Result;
       Module  : constant Ast.Module :=
         Support.Must_Parse ("module Host is procedure Run() is begin end; end.", "resolve host");
    begin
@@ -1419,15 +1615,18 @@ package body Lovelace.Compiler.Tests.Semantics is
               Ada.Strings.Unbounded.To_Unbounded_String ("module Host is procedure Run() is begin" & " end; end."),
             Version     => Ada.Strings.Unbounded.To_Unbounded_String ("0.0.1")));
 
-      Result := Resolve.Resolve_Call (Units, 1, Scope, "NoDot", Actuals);
+      Result :=
+        Resolve.Resolve_Call (Units, 1, Scope, "NoDot", Actuals, Immutables);
       AUnit.Assertions.Assert (not Result.Ok, "undotted fails");
       AUnit.Assertions.Assert (Result.Code = Compiler_Semantics.Unresolved_Call, "undotted code");
 
-      Result := Resolve.Resolve_Call (Units, 1, Scope, ".Run", Actuals);
+      Result :=
+        Resolve.Resolve_Call (Units, 1, Scope, ".Run", Actuals, Immutables);
       AUnit.Assertions.Assert (not Result.Ok, "leading dot fails");
       AUnit.Assertions.Assert (Result.Code = Compiler_Semantics.Unresolved_Call, "leading dot code");
 
-      Result := Resolve.Resolve_Call (Units, 1, Scope, "Host.", Actuals);
+      Result :=
+        Resolve.Resolve_Call (Units, 1, Scope, "Host.", Actuals, Immutables);
       AUnit.Assertions.Assert (not Result.Ok, "trailing dot fails");
       AUnit.Assertions.Assert (Result.Code = Compiler_Semantics.Unresolved_Call, "trailing dot code");
    end Test_Resolve_Bad_Callee_Names;
@@ -1919,8 +2118,8 @@ package body Lovelace.Compiler.Tests.Semantics is
         Analyze_Text ("module M is procedure Run(A : integer) is begin end; end.", "parameter never read");
       Param_Dead          : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
-          (Sink_Module & "procedure Run(A : integer) is begin A := 1; A := 2; M.Sink(A); end; end.",
-           "parameter dead store");
+          (Sink_Module & "procedure Run(A : integer) is begin M.Sink(A); end; end.",
+           "parameter read is not unused");
       Nested_Unread       : constant Compiler_Semantics.Analysis_Result :=
         Analyze_Text
           (Sink_Module & Run_Open & "declare Y : integer; begin Y := 1; X := 1; M.Sink(X); end;" & Run_Done,
@@ -1945,7 +2144,7 @@ package body Lovelace.Compiler.Tests.Semantics is
       Assert_Warnings (All_Used, 0, 0, "every store read");
       Assert_Warnings (Self_Assign, 0, 1, "self assignment: trailing store is dead");
       Assert_Warnings (Param_Unread, 0, 0, "parameters never get Unused_Variable");
-      Assert_Warnings (Param_Dead, 0, 1, "parameter dead store");
+      Assert_Warnings (Param_Dead, 0, 0, "parameter read is not unused");
       Assert_Warnings (Nested_Unread, 1, 0, "nested local never read");
       Assert_Warnings (Nested_Dead, 0, 1, "store dead at nested block end");
    end Test_Unused_Priority;

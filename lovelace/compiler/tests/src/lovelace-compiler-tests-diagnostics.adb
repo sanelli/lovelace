@@ -191,6 +191,19 @@ package body Lovelace.Compiler.Tests.Diagnostics is
         (Error_Codes.Label (Error_Codes.Invalid_Array_Length) = "LV00044",
          "LV00044");
       AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Assign_To_Parameter) = "LV00045",
+         "LV00045");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Store_To_Immutable) = "LV00046",
+         "LV00046");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Immutable_On_Non_Method) = "LV00047",
+         "LV00047");
+      AUnit.Assertions.Assert
+        (Error_Codes.Label (Error_Codes.Immutable_Actual_To_Mutable)
+         = "LV00048",
+         "LV00048");
+      AUnit.Assertions.Assert
         (Error_Codes.Label (Error_Codes.Unsized_Array_Local) = "LV90001",
          "LV90001");
       declare
@@ -200,6 +213,22 @@ package body Lovelace.Compiler.Tests.Diagnostics is
            (Error_Codes.Try_From_Label ("LV00042", Parsed), "from LV00042");
          AUnit.Assertions.Assert
            (Parsed = Error_Codes.Illegal_Array_Declaration, "LV00042 kind");
+         AUnit.Assertions.Assert
+           (Error_Codes.Try_From_Label ("LV00045", Parsed), "from LV00045");
+         AUnit.Assertions.Assert
+           (Parsed = Error_Codes.Assign_To_Parameter, "LV00045 kind");
+         AUnit.Assertions.Assert
+           (Error_Codes.Try_From_Label ("LV00046", Parsed), "from LV00046");
+         AUnit.Assertions.Assert
+           (Parsed = Error_Codes.Store_To_Immutable, "LV00046 kind");
+         AUnit.Assertions.Assert
+           (Error_Codes.Try_From_Label ("LV00047", Parsed), "from LV00047");
+         AUnit.Assertions.Assert
+           (Parsed = Error_Codes.Immutable_On_Non_Method, "LV00047 kind");
+         AUnit.Assertions.Assert
+           (Error_Codes.Try_From_Label ("LV00048", Parsed), "from LV00048");
+         AUnit.Assertions.Assert
+           (Parsed = Error_Codes.Immutable_Actual_To_Mutable, "LV00048 kind");
          AUnit.Assertions.Assert
            (Error_Codes.Try_From_Label ("LV90001", Parsed), "from LV90001");
          AUnit.Assertions.Assert
@@ -473,6 +502,22 @@ package body Lovelace.Compiler.Tests.Diagnostics is
          = Error_Codes.Error,
          "invalid array length is error");
       AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Assign_To_Parameter)
+         = Error_Codes.Error,
+         "assign to parameter is error");
+      AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Store_To_Immutable)
+         = Error_Codes.Error,
+         "store to immutable is error");
+      AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Immutable_On_Non_Method)
+         = Error_Codes.Error,
+         "immutable on non-method is error");
+      AUnit.Assertions.Assert
+        (Error_Codes.Default_Severity (Error_Codes.Immutable_Actual_To_Mutable)
+         = Error_Codes.Error,
+         "immutable actual to mutable is error");
+      AUnit.Assertions.Assert
         (Error_Codes.Default_Severity (Error_Codes.Unsized_Array_Local)
          = Error_Codes.Error,
          "unsized array local is error");
@@ -567,6 +612,10 @@ package body Lovelace.Compiler.Tests.Diagnostics is
         (Reporting.To_Error_Code (Parser.Illegal_Array_Declaration)
          = Error_Codes.Illegal_Array_Declaration,
          "illegal array declaration map");
+      AUnit.Assertions.Assert
+        (Reporting.To_Error_Code (Parser.Immutable_On_Non_Method)
+         = Error_Codes.Immutable_On_Non_Method,
+         "immutable on non-method map");
       AUnit.Assertions.Assert
         (Reporting.To_Error_Code (Ir_Generator.Unknown_Native_Binding)
          = Error_Codes.Unknown_Native_Binding,
