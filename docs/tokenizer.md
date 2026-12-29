@@ -2,7 +2,7 @@
 
 `Lovelace.Compiler.Tokenizer` turns UTF-8 source into a token sequence, or a list of located errors. It lives in crate `lovelace_compiler` and uses the host [regex engine](regex-engine.md) (`Compile` / `Match_Prefix`) for whitespace, identifiers, punctuation, and numeric literals.
 
-This slice covers keywords, identifiers, punctuation for units and type lists, integer/float literals, flavor **directives** (`#if` / `#elsif` / `#else` / `#end`), double-quoted **string literals** (no escapes), and **`{` … `}` block comments** (non-nesting; skipped like whitespace). A recursive-descent parser for program and module compilation units is documented in [parser.md](parser.md) and [compilation-unit-grammar.md](compilation-unit-grammar.md). Flavor selection: [directives.md](directives.md). Literal lexeme interpretation (not wired into bodies yet) is in [literals.md](literals.md).
+This slice covers keywords, identifiers, punctuation for units and type lists, integer/float literals, flavor **directives** (`#if` / `#elsif` / `#else` / `#end`), double-quoted **string literals** (no escapes in this slice; 1.002 step **30** locks `\"`, `\\`, `\n`, `\r`, `\t`, and `\u{H…}`), and **`{` … `}` block comments** (non-nesting; skipped like whitespace). A recursive-descent parser for program and module compilation units is documented in [parser.md](parser.md) and [compilation-unit-grammar.md](compilation-unit-grammar.md). Flavor selection: [directives.md](directives.md). Literal lexeme interpretation (not wired into bodies yet) is in [literals.md](literals.md).
 
 Public Ada APIs stay on the package specs (GNATdoc); see [gnatdoc.md](gnatdoc.md). The token grammar for this slice is in [token-grammar.md](token-grammar.md).
 
@@ -54,7 +54,7 @@ Empty source, whitespace-only source, and comment-only source succeed with an em
 | `Integer_Literal` | (none) | Optional sign, `0b`/`0o`/`0x` or decimal, optional `_`/`'` digit separators, optional `s`/`u` size (see [token-grammar.md](token-grammar.md)) |
 | `Float_Literal` | (none) | Decimal forms with `.`, exponent, and/or `f32`/`f64` width |
 | `Directive` | `Directive_Subtype` | `#if`, `#elsif`, `#else`, `#end` |
-| `String_Literal` | (none) | `"…"` with no escapes; Lexeme includes both quotes |
+| `String_Literal` | (none) | `"…"` with no escapes in this slice; Lexeme includes both quotes |
 | `System_Variable` | (none) | `$` + identifier-shaped name (e.g. `$flavor`); not a user identifier. `$` alone is `Unrecognized_Symbol` |
 
 Keywords are **case-sensitive**. `Program`, `Module`, `BEGIN`, `Procedure`, `Export`, `Native`, `Import`, `End`, `Mod`, `Rem`, `And`, `Between`, `Or`, `Not`, `Then`, `Else`, `If`, `Elsif`, `Cast`, `Is`, `Function`, `Returns`, `While`, `For`, `Do`, `Repeat`, `Until`, `Forever`, `With`, `Step`, and `Array` are identifiers. `#if` / `#elsif` / `#end` / `#else` are **directives**, distinct from keywords `if` / `elsif` / `end` / `else`. Lexeme `import` is **not** a keyword (ordinary identifier); module visibility uses keyword `using`.

@@ -13,12 +13,18 @@ keyword       = "program" | "module" | "begin" | "end" | "declare" | "export" | 
               | "is" | "function" | "returns"
               | "while" | "for" | "do" | "repeat" | "until" | "forever" | "with" | "step"
               | "array" | "immutable" ;
+(* Locked future keywords, landed with the named 1.002 steps: allocate, deallocate
+   (step 27); type, record, constructor, destructor, operator, this, private (step 28);
+   assert (step 36). *)
 punctuation   = ";" | "." | "(" | ")" | "," | ":" | ":="
               | "<=>" | "<=" | "<>" | "<" | ">=" | ">" | "="
               | "+" | "-" | "*" | "/" | "[" | "]" ;
 directive     = "#if" | "#elsif" | "#else" | "#end" ;
 string_literal = '"' , { string_character } , '"' ;
-(* no escape sequences in this slice; Lexeme includes both quotes *)
+(* this slice: no escape sequences; Lexeme includes both quotes.
+   Locked for 1.002 step 30: escapes \" \\ \n \r \t and \u{H…} (1–6 hex digits,
+   Unicode scalar, encoded as UTF-8). Invalid escape → LV00067. Multi-line
+   string literals stay illegal. Empty "" is legal. *)
 
 system_variable = "$" , identifier_first , { identifier_continue } ;
 (* not a user identifier; `$` alone is unrecognized_symbol *)

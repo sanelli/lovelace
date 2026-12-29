@@ -112,7 +112,7 @@ unary_expression      = ( "+" | "-" | "not" ) , unary_expression
                       | primary_expression ;
 (* cast has high precedence with unary (tighter than * / mod / rem) *)
 cast_expression       = "cast" , "<" , type_name , ">" , "(" , expression , ")" ;
-primary_expression    = integer_literal | "true" | "false" | call_expression
+primary_expression    = integer_literal | float_literal | "true" | "false" | call_expression
                       | identifier , [ "[" , expression , "]" ]
                       | "(" , expression , ")" ;
 (* VARIABLE[INDEX] is a single index; nested A[I][J] is not accepted *)
@@ -153,6 +153,7 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `"true"` / `"false"` | boolean literal keywords (expressions / call arguments) |
 | `"mod"` / `"rem"` | arithmetic keywords (multiplicative operators) |
 | `"and"` / `"or"` / `"not"` / `"then"` / `"else"` / `"between"` | boolean / between keywords (`and then` / `or else` are two tokens) |
+| `"cast"` / `"is"` / `"function"` / `"returns"` / `"with"` / `"step"` | cast, unit/subroutine `is`, function header, and `for` step keywords |
 | `"begin"` | keyword `begin` |
 | `"end"` | keyword `end` |
 | `"declare"` | keyword `declare` |
@@ -162,6 +163,7 @@ Defaults: omitted signedness → signed; omitted integer size → 32; omitted fl
 | `identifier` | identifier (including `@foo`, Unicode names; also `import` / `native`) |
 | `"$flavor"` | system-variable token (directive conditions) |
 | `string_literal` | double-quoted string (no escapes in this slice) |
+| integer / float literals | `Integer_Literal` / `Float_Literal` tokens |
 | `";"` / `"."` / `"("` / `")"` / `"["` / `"]"` / `","` / `":"` / `":="` / `"<=>"` / `"<="` / `"<>"` / `">="` / `"<"` / `">"` / `"="` / `"+"` / `"-"` / `"*"` / `"/"` | punctuation |
 | integer sizes in types | `Integer_Literal` tokens `8` / `16` / `32` / `64` |
 
@@ -206,7 +208,35 @@ Examples (all valid when tokenized then parsed):
 
 Usings may be **file-leading** (before `program` / `module`) **or** at the start of a **block** (before optional `declare` / `begin`). Duplicate using names and self-using (using name equals the unit name), or a nested using that shadows an enclosing using, are `Name_Clash` ([`LV00011`](diagnostics.md)). Sibling nested blocks may each `using M;`. `using … as …` is reserved and not parsed. Lexeme `import` is not a keyword — writing `import M;` fails as `Unexpected_Token`.
 
-Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module … is begin end.` (modules have no unit-level `begin`), `export` on program-local procedures, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), chained comparisons (`1 < 2 < 3`), float relational/arithmetic, `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types **and** identical `immutable` flags; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types or immutable flags is allowed (overload). `immutable procedure` / `immutable function` parse, then fail as `Immutable_On_Non_Method` ([`LV00047`](diagnostics.md)) until record methods exist. Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
+Not accepted in this slice: `using` after `declare` / after `begin` (wrong preamble order), `end;` after a program `end`, `module … is begin end.` (modules have no unit-level `begin`), `export` on program-local procedures, `#if` in `program` units or inside procedure bodies, empty `declare` (`declare begin`), shadowing / duplicate locals / locals that reuse unit entity or parameter names ([`LV00011`](diagnostics.md)), bare `native(…)` headers (`native` is an ordinary identifier), `@intrinsic`/`@native` together with a `begin`…`end` body, unqualified call targets (`Sink(42);` — need `MODULE.SUBROUTINE`), chained comparisons (`1 < 2 < 3`), `float<16>` / `integer<128>` / `boolean<…>`, wrong keyword order, missing final `.`, trailing tokens after `.`, `Program` / `Module` as the unit keyword (identifiers, not keywords), trailing `.` in a qualified name (`module Foo.;`), duplicate parameter names, or duplicate procedure **signatures** (same name + same ordered parameter types **and** identical `immutable` flags; return type ignored) among **surviving** declarations ([`LV00011`](diagnostics.md)). Same procedure name with different parameter types or immutable flags is allowed (overload). Float relational / arithmetic **are** accepted since step **15**. `immutable procedure` / `immutable function` parse, then fail as `Immutable_On_Non_Method` ([`LV00047`](diagnostics.md)) until record methods exist. Call-target / overload resolve, definite assignment, and typecheck run in **semantics** after parse ([`diagnostics.md`](diagnostics.md)). `@intrinsic` signature matching against the closed table is an IR concern ([`LV00025`](diagnostics.md)).
+
+## Locked future productions (1.002 steps 26–36)
+
+These productions are locked by roadmap 1.002 step **25**. The parser lands them with the named implementation steps. They are **not** accepted by the current compiler.
+
+```ebnf
+(* step 36 *)
+primary_expression    = … | system_variable ;
+system_variable       = "$line" | "$column" | "$filename" | "$filepath"
+                      | "$filepathname" | "$flavor" ;
+assert_statement      = "assert" , "(" , expression , [ "," , string_literal ] , ")" , ";" ;
+
+(* step 27 *)
+allocate_expression   = "allocate" , [ "<" , type_name , ">" ] , "[" , expression , "]"
+                      | "allocate" , "<" , "array" , "<" , type_name , ">" , ">" , "[" , expression , "]" ;
+deallocate_statement  = "deallocate" , "(" , identifier , ")" , ";" ;
+(* allocate is a primary, same high band as calls / grouping *)
+
+(* step 28 *)
+type_declaration      = [ "export" ] , "type" , "record" , identifier , ";"
+                      | [ "export" ] , "type" , "record" , identifier , "is" ,
+                        { record_member } , "end" , ";" ;
+constructor_call      = identifier , "(" , [ argument_list ] , ")" ;
+method_call           = postfix_expression , "." , identifier , "(" , [ argument_list ] , ")" ;
+this_method_call      = "this" , "." , identifier , "(" , [ argument_list ] , ")" ;
+```
+
+Unqualified `TRecord(…)` is a constructor call. Postfix method calls on a primary (`GetRecord().Method()`, `Arr[0].Method()`) are legal once records exist. Nested `A[I][J]` stays illegal. If a dotted prefix names a local, parameter, or module variable, parse `VARIABLE.SUBROUTINE`; otherwise `MODULE.SUBROUTINE`.
 
 **Scopes:** each block’s usings and `declare` push names for that block only (visible inward, not outward). Nested blocks must not shadow enclosing usings/locals/parameters or clash with the unit name / subroutine names in the same unit. Sibling nested blocks may reuse the same local or using name. Semantic resolve / DA / types / unused: [semantics.md](semantics.md).
 

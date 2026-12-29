@@ -114,14 +114,34 @@ When there is no useful source span (or for CLI usage errors):
 | `LV00045` | Assign_To_Parameter | Semantics: `P := EXPR`, multi-assign / unpack onto `P`, or `for P between …` when `P` is a parameter |
 | `LV00046` | Store_To_Immutable | Semantics: `X[Y] := Z` when `X` is an immutable array parameter |
 | `LV00047` | Immutable_On_Non_Method | Parser: `immutable` on a subroutine that is not a record method |
-| `LV00048` | Immutable_Actual_To_Mutable | Semantics: immutable actual passed to a non-immutable formal |
-| `LV90001` | Unsized_Array_Local | Temporary: local / nested `declare` of unsized `array<T>`. Later [2.002](roadmap/2.002-roadmap-arrays-type-records.md) / [2.003](roadmap/2.003-roadmap-allocation-pointers.md) will allow unsized locals that the user allocates at runtime, then retire this code |
+| `LV00048` | Immutable_Actual_To_Mutable | Semantics: immutable by-reference actual passed to a non-immutable formal |
+| `LV00049` | Declaration_After_Declare | Semantics: type or subroutine after program `declare` |
+| `LV00050` | Incomplete_Type_Never_Completed | Semantics: `type record T;` with no completing definition |
+| `LV00051` | Record_Export_Mismatch | Semantics: `export` differs on split record declaration / definition |
+| `LV00052` | Unsized_Module_Array | Semantics: unsized `array<T>` module variable |
+| `LV00053` | Illegal_Deallocate | Semantics: `deallocate` of a sized local, parameter, immutable array, unassigned local, or non-array |
+| `LV00054` | Ambiguous_Allocate | Semantics: bare `allocate[N]` with no unique expected array type |
+| `LV00055` | Export_Method_On_Hidden_Type | Warning: `export` method on a non-`export` record type |
+| `LV00056` | Private_And_Export | Parser / semantics: same record subroutine marked `private` and `export` |
+| `LV00057` | Immutable_Receiver_Call | Semantics: non-`immutable` method on an immutable receiver / `this` |
+| `LV00058` | Illegal_Destructor_Call | Semantics: destructor invoked from source |
+| `LV00059` | Illegal_Operator_Call | Semantics: `operator…` called by name |
+| `LV00060` | Recursive_Record_Field | Semantics: field type is the enclosing record |
+| `LV00061` | External_Field_Access | Semantics: `V.Field` outside the record |
+| `LV00062` | Invalid_Operator_Cast | Semantics: `operator cast` with neither or both types equal to `TRecord` |
+| `LV00063` | Invalid_Operator_Kind | Semantics: `procedure operator+` or wrong `operator[]` kind |
+| `LV00064` | Illegal_Program_Return | Semantics: non-integral or `>32`-bit `program … returns` |
+| `LV00065` | Unknown_System_Variable | Parser / semantics: unknown `$…` name |
+| `LV00066` | Assert_Message_Not_Literal | Parser / semantics: `assert` second argument is not a string literal |
+| `LV00067` | Invalid_String_Escape | Tokenizer: bad `\` escape or illegal `\u{…}` |
+| `LV00068` | Allocate_On_Non_Array | Semantics: `allocate` whose target is not `array<T>` |
+| `LV90001` | Unsized_Array_Local | Temporary: local / nested `declare` of unsized `array<T>`. Roadmap 1.002 step **27** accepts that spelling and retires this code |
 
 Stage-local enums (tokenizer, parser, semantics, IR generator, unit graph, …) map to these labels at report time via `Lovelace.Compiler.Reporting` (unit-graph failures also expose `Unit_Graph.Surface_Error_Code`).
 
 ## Warnings
 
-Warning codes today: `Unused_Variable` (`LV00028`), `Unused_Assignment` (`LV00029`), `Unused_Using` (`LV00032`), `Redundant_Cast` (`LV00035`), `Unused_Result` (`LV00040`), `Forever_With_Result` (`LV00041`).
+Warning codes today: `Unused_Variable` (`LV00028`), `Unused_Assignment` (`LV00029`), `Unused_Using` (`LV00032`), `Redundant_Cast` (`LV00035`), `Unused_Result` (`LV00040`), `Forever_With_Result` (`LV00041`), `Export_Method_On_Hidden_Type` (`LV00055`).
 
 **Priority:** if a local is never read → only **Unused_Variable** (even if assigned). If a local is read at least once → emit **Unused_Assignment** for any `:=` whose value is not read before overwrite/end. Parameters never get Unused_Variable. Unused_Using is independent. Full semantic rules: [semantics.md](semantics.md).
 

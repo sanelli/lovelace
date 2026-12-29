@@ -137,7 +137,7 @@ Opcodes in this slice (words are contiguous `0`–`130`; `32`+ added for full nu
 | `Gt_F32` | `67` | `(f32.gt)` | none |
 | `Le_F32` | `68` | `(f32.le)` | none |
 | `Ge_F32` | `69` | `(f32.ge)` | none |
-| `Spaceship_F32` | `70` | `(f32.spaceship)` | none (push i32 -1/0/1; unordered → 0) |
+| `Spaceship_F32` | `70` | `(f32.spaceship)` | none (push i32 -1/0/1; locked: unordered / NaN traps; current backend still yields 0) |
 | `Add_F64` | `71` | `(f64.add)` | none |
 | `Sub_F64` | `72` | `(f64.sub)` | none |
 | `Mul_F64` | `73` | `(f64.mul)` | none |
@@ -148,7 +148,7 @@ Opcodes in this slice (words are contiguous `0`–`130`; `32`+ added for full nu
 | `Gt_F64` | `78` | `(f64.gt)` | none |
 | `Le_F64` | `79` | `(f64.le)` | none |
 | `Ge_F64` | `80` | `(f64.ge)` | none |
-| `Spaceship_F64` | `81` | `(f64.spaceship)` | none (push i32 -1/0/1; unordered → 0) |
+| `Spaceship_F64` | `81` | `(f64.spaceship)` | none (push i32 -1/0/1; locked: unordered / NaN traps; current backend still yields 0) |
 | `If_Result_I64` | `82` | `(i64.if_result)` | none (value-producing `if` with **i64** result) |
 | `I32_Extend8_S` | `83` | `(i32.extend8_s)` | none (narrow after signed `integer<8>` arithmetic) |
 | `I32_Extend16_S` | `84` | `(i32.extend16_s)` | none (narrow after signed `integer<16>` arithmetic) |

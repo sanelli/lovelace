@@ -15,7 +15,7 @@ Public Ada APIs stay on the package specs (GNATdoc); see [gnatdoc.md](gnatdoc.md
 | `…Semantics.Resolve` | Call-target resolve (`MODULE.SUBROUTINE`) |
 | `…Semantics.Definite_Assignment` | Assigned-bit tracker; `Snapshot` / `Restore` / `Intersect` for `if` joins |
 | `…Semantics.Lovelace_Types` | Semantic type model (`Lovelace_Type`) |
-| `…Semantics.Typecheck` | Assignability / implicit-cast queries |
+| `…Semantics.Typecheck` | Assignability and explicit-cast queries |
 | `…Semantics.Unused` | Unused_Variable / Unused_Assignment |
 | (environment `Used` flag) | Unused_Using for module bindings via `using` |
 
@@ -102,15 +102,15 @@ Resolution:
 2. Same-unit prefix **or** module in scope via `using` (mark that using **used**); else `Call_Without_Using` (`LV00017`).
 3. Collect same-name procedures (cross-module: only `export`ed).
 4. Keep candidates where arity matches **and** each actual is assignable to the corresponding formal (`Typecheck.Is_Assignable`).
-5. An **immutable actual** is a name (optionally parenthesized) whose environment entity is immutable. An immutable actual matches **only** an immutable formal of the same type. Literals, indexed elements, call results, and other non-name expressions count as mutable actuals.
+5. An **immutable actual** for `LV00048` is a **by-reference** value: an immutable array name (optionally parenthesized), later an immutable record / `TString` / immutable field / immutable `this`. **By-value** scalars are copied, so an immutable scalar name may match a mutable scalar formal. A string-literal `TString` is an immutable actual. Numeric / boolean literals, indexed scalar copies, call results, and other non-name scalar expressions count as mutable actuals. Literals of by-reference type are immutable actuals. An immutable actual matches **only** an immutable formal of the same type.
 6. A mutable actual may match both a mutable formal and an immutable formal of the same type. Prefer the **exact** mutable formal.
-7. If type-matching overloads exist but every remaining candidate would pass an immutable actual to a mutable formal → `Immutable_Actual_To_Mutable` (`LV00048`), not `LV00014`. If both overloads exist and the actual is immutable, the immutable formal matches. If both exist and the actual is mutable, the mutable formal matches (not `LV00033`).
-8. **0** type-matching candidates → `Unresolved_Call` (`LV00014`); **1** remaining after ranking → use it; **≥2** → `Ambiguous_Call` (`LV00033`).
+7. If type-matching overloads exist but every remaining candidate would pass an immutable actual to a mutable formal → `Immutable_Actual_To_Mutable` (`LV00048`), not `LV00014`. If both overloads exist and the actual is immutable, the immutable formal matches. If both exist and the actual is mutable, the mutable formal matches (not `LV00033`). Rank each parameter independently. If two or more overloads remain after that ranking → `LV00033`.
+8. **0** type-matching candidates → `Unresolved_Call` (`LV00014`); **1** remaining after ranking → use it; **≥2** → `Ambiguous_Call` (`LV00033`), except the bare-integer-literal tie-break below.
 9. If cross-module same-name procedures exist but none are exported → `Not_Exported` (`LV00018`).
 
 Passing a mutable local or mutable parameter to an `immutable` formal is legal. `X[Y]` of an immutable array yields a scalar copy and may be passed to a mutable integer formal.
 
-Bare integer literals (`1`) are `Integer_Literal` and match by range, so `Sink(integer)` vs `Sink(integer<8>)` is ambiguous for `Sink(1)`. A trailing signedness/size suffix pins a concrete integer type (`1s8` → `integer<8>`, `1s32` / `1s` → `integer`) and removes that ambiguity — see [literals.md](literals.md).
+Bare integer literals (`1`) are `Integer_Literal` and match by range. If more than one overload remains and **exactly one** remaining formal is default **`integer`** and the literal fits `integer`, pick that overload. Otherwise `Sink(integer<8>)` vs `Sink(integer<16>)` for `Sink(1)` stays `LV00033`. A trailing signedness/size suffix pins a concrete integer type (`1s8` → `integer<8>`, `1s32` / `1s` → `integer`) and removes that ambiguity — see [literals.md](literals.md). `"count: " + 42` binds `operator+(Value : integer)` once numeric `operator+` exists.
 
 Same-unit calls do **not** mark usings used. Unqualified calls stay illegal at parse.
 
@@ -224,9 +224,9 @@ Spelling **`cast<TYPE>(EXPRESSION)`** (keyword `cast`). **Precedence:** high, sa
 | From → to | Compile-time |
 | --- | --- |
 | Same concrete type (incl. boolean) | OK + warning `Redundant_Cast` (`LV00035`) |
-| Integer ↔ integer (any width/signedness) | OK (out-of-range → run-time trap; foldable integer-literal OOR → `LV00027`) |
+| Integer ↔ integer (any width/signedness) | OK (out-of-range → run-time trap; foldable integer-literal OOR → `LV00027`). A **foldable** integer expression is a literal, grouping, unary `+` / `-`, or `+` `-` `*` `/` of foldable operands with a non-zero divisor |
 | Float ↔ float (any width) | OK (f64→f32 overflow → ±Inf at run time) |
-| Integer ↔ float | OK (int→float ties away from zero; float→int trunc toward zero) |
+| Integer ↔ float | OK (int→float ties away from zero; float→int trunc toward zero). `cast<integer>(NaN)` and `cast<integer>(±Inf)` **trap** |
 | Integer literal → integer | OK iff value fits target range; else `LV00027` |
 | Integer literal → float | OK |
 | Boolean ↔ numeric; anything involving unit | `Type_Mismatch` (`LV00027`) |
@@ -235,11 +235,11 @@ IR lowers `cast<>` to convert + range-check (`Unreachable` on OOR); f64→f32 de
 
 ### Arithmetic operators (this slice)
 
-Unary `+` / `-` and binary `+` `-` `*` `/` `mod` `rem` use `Typecheck.Check_Unary_Arithmetic` / `Check_Binary_Arithmetic`. Operands must share the **same concrete numeric type** after literal resolution: any integer width/signedness, or float width (`Unknown` cascades). Two `Integer_Literal`s stay `Integer_Literal_Class`; literal + concrete integer → concrete if the literal range-fits; literal + float → fail (needs `cast<float…>`). Result type is that concrete type. Float `mod` / `rem` → `Type_Mismatch` (`LV00027`). Boolean or mismatched widths/signedness → `Type_Mismatch` (`LV00027`).
+Unary `+` / `-` and binary `+` `-` `*` `/` `mod` `rem` use `Typecheck.Check_Unary_Arithmetic` / `Check_Binary_Arithmetic`. Operands must share the **same concrete numeric type** after literal resolution: any integer width/signedness, or float width (`Unknown` cascades). Two `Integer_Literal`s stay `Integer_Literal_Class`; literal + concrete integer → concrete if the literal range-fits; literal + float → fail (needs `cast<float…>`). Result type is that concrete type. Float `mod` / `rem` → `Type_Mismatch` (`LV00027`). Boolean or mismatched widths/signedness → `Type_Mismatch` (`LV00027`). Integer `+` `-` `*` and unary `-` wrap. `/` `rem` `mod` by zero trap. Signed `INT_MIN / -1` and `INT_MIN rem -1` trap.
 
 ### Comparison and boolean operators (this slice)
 
-Relational `<` `>` `<=` `>=`, `between`, and `<=>` use `Check_Comparison` / `Check_Between` / `Check_Spaceship` with the same same-concrete numeric rule (integers all widths + floats). Results: comparisons/`between` → `boolean`; `<=>` → `signed integer<8>`.
+Relational `<` `>` `<=` `>=`, `between`, and `<=>` use `Check_Comparison` / `Check_Between` / `Check_Spaceship` with the same same-concrete numeric rule (integers all widths + floats). Results: comparisons/`between` → `boolean`; `<=>` → `signed integer<8>`. Float `NaN <=> X` traps. `-0.0 = +0.0` is true; `-0.0 <=> +0.0` is `0`.
 
 `=` / `<>` use `Check_Equality`: both boolean, or both same-concrete numeric. Eager `and` / `or` and short-circuit `and then` / `or else` use `Check_Boolean_Binary`. Unary `not` uses `Check_Unary_Not`.
 
@@ -251,11 +251,11 @@ Unsized `array<T>` and sized `array<T>[SIZE]` share semantic type `array<T>`. `S
 | --- | --- |
 | Local / nested `declare` | Sized `array<T>[SIZE]` only. Unsized local `array<T>` → temporary `Unsized_Array_Local` (`LV90001`) |
 | Parameter | Unsized `array<T>`. Mutable parameters accept `A[I] := EXPR`. Immutable parameters reject indexed stores (`LV00046`) |
-| `SIZE` | Full integral expression (any integer width or integer literal). Not required to be constant. Foldable `SIZE` that is negative or `> 2^32-1` → `Invalid_Array_Length` (`LV00044`). Non-integral `SIZE` → `LV00027`. `SIZE = 0` is legal |
+| `SIZE` | Full integral expression (any integer width or integer literal). Not required to be constant. A **foldable** integer expression is a literal, grouping, unary `+` / `-`, or `+` `-` `*` `/` of foldable operands with a non-zero divisor. Foldable `SIZE` that is negative or `> 2^32-1` → `Invalid_Array_Length` (`LV00044`). Non-integral `SIZE` → `LV00027`. `SIZE = 0` is legal |
 | Declaration group | `A, B : array<T>[SIZE];` analyzes `SIZE` once |
 | Index read / write | `INDEX` is `unsigned integer<8>` / `<16>` / `<32>`, or an integer-literal expression whose foldable value is in `0 .. 2^32-1`. Signed integers, `unsigned integer<64>`, floats, booleans, and foldable negative indexes → `LV00027`. Result type is the element type. Valid indices are `0 .. length-1`. Default codegen traps when `INDEX >= length`; `--no-array-bound-checks` omits that trap |
 | Illegal uses | Array identifier in arithmetic, comparison, `if` conditions, if-expression values, function / program results, or bare result `:=` → `LV00027`. Array `=` / `<>` stay illegal |
-| `std.arrays.length` | Call actual may be any array type, including an immutable array (the call only reads). Result type is `unsigned integer<32>`. Resolve matches `std.arrays.length` for every element type `T` |
+| `std.arrays.length` | Call actual may be any array type, including an immutable array (the call only reads). Result type is `unsigned integer<32>`. The Augusta declaration writes `array<integer>`; resolve matches every legal element type `T` through a closed-table bypass until generics |
 | Unused | Passing the array, indexing, indexed store, or `length` is a use. Unused-array rules reuse `LV00028` / `LV00029` |
 
 ## Unused analysis (warnings)
@@ -285,13 +285,14 @@ Expression-form `if` / `then` / { `elsif` / `then` } / `else` (**`else` required
 
 ## Loop statements
 
-Statement-form `while` / `for … between` / `do`/`while` / `repeat`/`until` / `forever` (roadmap 1.002 step **19**). Conditions for `while` / `do`/`while` / `repeat`/`until` must be assignable to **`boolean`**. `for` INDEX is an existing integral **local**; FROM / TO / STEP (default `+1`) must be assignable to INDEX’s concrete integer type. If INDEX is a parameter → `Assign_To_Parameter` (`LV00045`). Path-sensitive DA uses the loop table above (no back-edge credit). IR lowers to `Block` / `Begin_Loop` / `End_*` / `Br` / `Br_If`; the backend emits Wasm `block` / `loop` / `end` / `br` / `br_if` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
+Statement-form `while` / `for … between` / `do`/`while` / `repeat`/`until` / `forever` (roadmap 1.002 step **19**). Conditions for `while` / `do`/`while` / `repeat`/`until` must be assignable to **`boolean`**. `for` INDEX is an existing integral **local**; FROM / TO / STEP (default `+1`) must be assignable to INDEX’s concrete integer type. If INDEX is a parameter → `Assign_To_Parameter` (`LV00045`). After the body, if the next increment would pass `TO` or wrap, the loop exits without wrapping; it **must** terminate when `TO` is `Integer_32'Last`. `do` / `repeat` loop **expressions** keep the statement trailing `;` (`X := do S; while C;;`). 1.002 has no `break` / `continue` / `exit`; `forever` stays non-returning. Path-sensitive DA uses the loop table above (no back-edge credit). IR lowers to `Block` / `Begin_Loop` / `End_*` / `Br` / `Br_If`; the backend emits Wasm `block` / `loop` / `end` / `br` / `br_if` ([ir-generator.md](ir-generator.md), [codegen.md](codegen.md)).
 
 ## Out of scope (here)
 
 - `using … as …`, unqualified use after using
 - Module-level variables, initializers on `declare`
-- Returning arrays, nested arrays, and unsized / heap locals → [2.002](roadmap/2.002-roadmap-arrays-type-records.md) / [2.003](roadmap/2.003-roadmap-allocation-pointers.md)
-- Value-yielding blocks / loops (roadmap step **20**); exotic loop flavors → [2.001](roadmap/2.001-roadmap-more-language-features.md)
+- Returning arrays and nested arrays → [2.002](roadmap/2.002-roadmap-arrays-type-records.md)
+- Unsized / heap array locals → 1.002 step **27**; pointer allocate → [2.003](roadmap/2.003-roadmap-allocation-pointers.md)
+- Exotic loop flavors → [2.001](roadmap/2.001-roadmap-more-language-features.md)
 
 Those extend this API rather than inventing parallel checkers (see roadmap 1.002 / 2.001).

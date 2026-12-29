@@ -19,7 +19,7 @@ Ordered planning docs. Filenames use `{series}.{nnn}-roadmap-….md`.
 
 | Id | Doc | Summary |
 | --- | --- | --- |
-| 2.001 | [more language features](2.001-roadmap-more-language-features.md) | More loops, switch/case, richer blocks beyond 1.002 step 18, `using … as …` / unqualified use (block `using` already in 1.002), remaining `integer<N>`/`float<N>`, cast matrix, … |
+| 2.001 | [more language features](2.001-roadmap-more-language-features.md) | More loops, `break` / `continue` / `exit`, switch/case, richer blocks beyond 1.002 step **20**, `using … as …` / unqualified use (block `using` already in 1.002). Full numerics and the cast matrix moved to 1.002 step **15** |
 | 2.002 | [returning arrays & remaining productization](2.002-roadmap-arrays-type-records.md) | Returning arrays; remaining array / record polish (basic arrays, unsized `allocate`, records, `TString`, Lovelace `Print` in 1.002) |
 | 2.003 | [allocation, pointers, modes](2.003-roadmap-allocation-pointers.md) | Pointer `allocate()` / `allocate(X)`, legal pointer `allocate<…>`, pointer auto-pointee operations, `reference`, `gcallocate` / `gcpointer` / `gcarray` on a separate GC memory, `in`/`out`/`inout` (array `allocate[N]` and LIR memory infra in 1.002) |
 | 2.004 | [residual numerics](2.004-roadmap-floats-integer-types.md) | Soft-float / decimal / leftover numeric polish (types+casts → 2.001) |

@@ -77,6 +77,8 @@ Scratch pointers, stream write ptr/len, and the `future.read` result pointer are
 
 The backend emits **wasm64** linear memory (`i64` addresses) whenever a module needs memory: any memory opcode, or the stdout print intrinsic. Modules with neither stay without memory. There is one linear memory, index **0**.
 
+**Locked regions (roadmap 1.002 step 25):** that memory has two regions. The **scoped bump** holds sized scalar arrays and compiler scratch; `Save` / `Restore` reclaim it at block exit. The **process heap** holds user `allocate` / `deallocate`, records, interned string-literal backing arrays, and module-level sized arrays; a freelist really frees. Heap objects survive scoped Restore. Block exit runs record destructors LIFO, then scoped Restore. `--memory-strategy arena|arena-large` selects only the scoped-bump strategy. Until steps **27**–**28** land, the emitted runtime still implements the scoped bump below; the heap freelist is the locked contract for later allocate / records / literals.
+
 Layout:
 
 ```text
@@ -93,7 +95,7 @@ Initial memory is unshared `(memory i64 1)`. Address `0` is reserved. A successf
 
 | CLI name | Runtime |
 | --- | --- |
-| `arena` (default) | One upward bump per thread. Allocations of any size stay in that arena |
+| `arena` (default) | One upward bump per thread for the **scoped** region. Allocations of any size stay in that arena |
 | `arena-large` | Occupied span `<= 65536` uses the small bump. Larger spans use that thread’s downward tail. Save/restore snapshots both cursors |
 
 The strategy is a backend choice. LIR opcodes stay identical.
@@ -109,13 +111,13 @@ LIR memory opcodes lower to `call` of the reserved helpers:
 | Reset | `std.memory.native.$reset` | `$std_2ememory_2enative_2e$reset` |
 | Fill | `std.memory.native.$fill` | `$std_2ememory_2enative_2e$fill` |
 
-WAT sanitizes `.` to `_2e` and keeps `$`. The helpers are core functions. They are not WIT / Canonical ABI exports.
+WAT sanitizes `.` to `_2e` and keeps `$`. The helpers are core functions. They are not WIT / Canonical ABI exports. The current helpers implement the **scoped bump**. Heap allocate / deallocate for user `allocate`, records, interned literals, and module-level sized arrays may reuse `Memory_Allocate` / `Memory_Deallocate` with a distinct runtime helper pair when steps **27**–**28** land; extra helper names stay an implementation detail of those steps.
 
 `cabi_realloc` is `(param i64 i64 i64 i64) (result i64)`: `old_ptr`, `old_size`, `align`, `new_size`. It allocates `new_size` from the calling thread’s arena, copies `min(old_size, new_size)` bytes when `old_ptr` is nonzero, and returns the new pointer. Arena deallocate of the old block is optional because arena deallocate is a no-op unless that block is still the LIFO top.
 
 ### Array layout and bound checks
 
-Compiler-managed arrays use the arena above. Guest layout of one array:
+Compiler-managed sized **scalar** arrays use the scoped bump above. Guest layout of one array:
 
 ```text
 ptr+0   u32 length
@@ -126,7 +128,7 @@ slot_size = 8  for integer<64>, unsigned integer<64>, float<64>
 allocate size = 8 + length * slot_size, align 8
 ```
 
-IR emits Save / Allocate / Restore around blocks that declare arrays. Default codegen keeps the IR bound-check traps (`INDEX >= length`). `--no-array-bound-checks` is an IR choice (see [cli.md](cli.md)); the backend still emits whatever LIR it is given. `std.arrays.length` is ordinary LIR (`i32.load` of the length field), not a backend-synthesized intrinsic.
+IR emits Save / Allocate / Restore around blocks that declare sized scalar arrays. Heap objects allocated in the same block survive Restore. Default codegen keeps the IR bound-check traps (`INDEX >= length`). `--no-array-bound-checks` is an IR choice (see [cli.md](cli.md)); the backend still emits whatever LIR it is given. `std.arrays.length` is ordinary LIR (`i32.load` of the length field), not a backend-synthesized intrinsic.
 
 After any call that can `memory.grow`, hosts must re-acquire typed-array views.
 
@@ -208,8 +210,8 @@ In the component type section, bare `(result)` is a separate `defvaltype`; the `
 | `Local_Get` | `local.get` (0-based Wasm index = LIR index − 1) |
 | `Local_Set` | `local.set` (0-based Wasm index = LIR index − 1) |
 | Arithmetic / compare (see [Numeric ops](#numeric-ops)) | One core op each, except `Mod_*` and `Spaceship_*` |
-| `Mod_I32` / `Mod_I64` | Ada `mod`: `rem_s` plus sign adjust so the result follows the divisor (two scratch locals of that type) |
-| `Spaceship_I32` / `I64` / `F32` / `F64` | `(a > b) - (a < b)` with `gt` / `lt` + `i32.sub` (two scratch locals of the operand type); unordered floats give 0 |
+| `Mod_I32` / `Mod_I64` | Ada `mod`: `rem_s` plus sign adjust so the result follows the divisor (two scratch locals of that type). Divisor `0` traps. Signed `INT_MIN rem -1` traps before the Ada adjust |
+| `Spaceship_I32` / `I64` / `F32` / `F64` | `(a > b) - (a < b)` with `gt` / `lt` + `i32.sub` (two scratch locals of the operand type). Locked: float unordered / NaN **traps** (`unreachable`). `-0.0` and `+0.0` compare equal. The current emitter still yields `0` on unordered until that lowering is updated |
 | Converts (see [Numeric ops](#numeric-ops)) | One core op each, except integer → float converts that can round |
 | `F32_Convert_*` / `F64_Convert_I64_*` | Ties-away expand (below; three scratch `i64` locals) |
 | `Unreachable` | `unreachable` (range-check traps from `cast<>`) |
@@ -232,8 +234,8 @@ Direct one-to-one lowerings (`Model` kind spelled as the Wasm mnemonic):
 
 | LIR group | Core Wasm |
 | --- | --- |
-| `Add` / `Sub` / `Mul` / `Div_S` / `Rem_S` `_I32` / `_I64` | `i32.*` / `i64.*` (`div_s` / `rem_s` truncate toward zero; division by zero traps) |
-| `Div_U` / `Rem_U` `_I32` / `_I64` | `i32.div_u` / `rem_u`, `i64.div_u` / `rem_u` |
+| `Add` / `Sub` / `Mul` / `Div_S` / `Rem_S` `_I32` / `_I64` | `i32.*` / `i64.*` (`div_s` / `rem_s` truncate toward zero; division by zero traps; signed `INT_MIN / -1` and `INT_MIN rem -1` trap) |
+| `Div_U` / `Rem_U` `_I32` / `_I64` | `i32.div_u` / `rem_u`, `i64.div_u` / `rem_u` (division by zero traps) |
 | `Eq` / `Ne` / `Lt_S` / `Gt_S` / `Le_S` / `Ge_S` `_I32` / `_I64` | `i32.eq` … `i32.ge_s`, `i64.eq` … `i64.ge_s` |
 | `Lt_U` / `Gt_U` / `Le_U` / `Ge_U` `_I32` / `_I64` | `*.lt_u` … `*.ge_u` |
 | `Eqz_I32` / `Eqz_I64` | `i32.eqz` / `i64.eqz` |
